@@ -80,7 +80,7 @@ def rock_reach_reward(
     robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     tip_pos_agx = robot.get_tip_position()
     tip_rot_agx = robot.get_tip_rotation().asVec4()
-    rock_pos_agx = env.scene.mesh_objects["stone"].get_position()
+    rock_pos_agx = env.scene.rigid_bodies["stone"].body.getCmPosition()
     bucket_curl = torch.tensor(robot.get_bucket_curl(), device=env.device)
 
     # Convert positions to tensors
@@ -269,8 +269,8 @@ def lateral_stone_punishment(
     """
     Reward function to penalize lateral stone movement when stone is not lifted.
     """
-    stone = env.scene.mesh_objects[stone_cfg.name]
-    stone_pos = vec3_to_tensor(stone.get_position(), env.device)
+    stone = env.scene.rigid_bodies[stone_cfg.name]
+    stone_pos = vec3_to_tensor(stone.body.getCmPosition(), env.device)
 
     # Only apply penalty when stone is not lifted (below threshold height)
     if stone_pos[2] < max_height_threshold:
@@ -733,11 +733,11 @@ def bucket_stone_distance(
     touches the stone and decays smoothly with distance.
     """
     robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
-    stone = env.scene.mesh_objects[stone_cfg.name]
+    stone = env.scene.rigid_bodies[stone_cfg.name]
 
     tip_pos_agx = robot.get_tip_position()
     tip_pos = torch.tensor([tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device)
-    stone_pos = vec3_to_tensor(stone.get_position(), env.device)
+    stone_pos = vec3_to_tensor(stone.body.getCmPosition(), env.device)
 
     dist = torch.norm(tip_pos - stone_pos)
     reward = 1.0 - torch.tanh(dist / std)
@@ -758,7 +758,7 @@ def stone_capture_score(
     bucket's scoop volume.
     """
     robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
-    stone = env.scene.mesh_objects[stone_cfg.name]
+    stone = env.scene.rigid_bodies[stone_cfg.name]
 
     tip_pos_agx = robot.get_tip_position()
     tip_rot_agx = robot.get_tip_rotation().asVec4()
@@ -768,7 +768,7 @@ def stone_capture_score(
         [tip_rot_agx.x(), tip_rot_agx.y(), tip_rot_agx.z(), tip_rot_agx.w()],
         device=env.device,
     )
-    rock_pos = vec3_to_tensor(stone.get_position(), env.device)
+    rock_pos = vec3_to_tensor(stone.body.getCmPosition(), env.device)
 
     # Rock position in bucket-local frame
     vec_to_rock_world = rock_pos - tip_pos
@@ -793,8 +793,8 @@ def stone_is_lifted(
     min_height: float = 1.5,
 ) -> torch.Tensor:
     """Binary reward: 1.0 when the stone's z-coordinate exceeds *min_height*."""
-    stone = env.scene.mesh_objects[stone_cfg.name]
-    stone_z = stone.get_position().z()
+    stone = env.scene.rigid_bodies[stone_cfg.name]
+    stone_z = stone.body.getCmPosition().z()
     return torch.tensor(1.0 if stone_z > min_height else 0.0, device=env.device)
 
 
@@ -810,8 +810,8 @@ def stone_goal_tracking(
 
     The target position is read from the live configured scene frame.
     """
-    stone = env.scene.mesh_objects[stone_cfg.name]
-    stone_pos = vec3_to_tensor(stone.get_position(), env.device)
+    stone = env.scene.rigid_bodies[stone_cfg.name]
+    stone_pos = vec3_to_tensor(stone.body.getCmPosition(), env.device)
 
     target = vec3_to_tensor(env.scene.frames[target_cfg.name].get_position(), env.device)
     dist = torch.norm(stone_pos - target)

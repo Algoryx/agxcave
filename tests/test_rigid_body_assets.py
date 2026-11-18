@@ -1,7 +1,14 @@
 import os
 import math
+from typing import Literal
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
+
+pytest.importorskip("agx")
+
+import agx
 
 from agxcave.agxenvs.assets.rigid_body_cfg import (
     BoxRigidBodyCfg,
@@ -25,14 +32,8 @@ from agxcave.agxenvs.assets.brick_wall.brick_wall_cfg import BrickWallCfg
 from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import MultiSquareLogCfg
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg, RelaxationCfg
-
-try:
-    import agx  # noqa: F401
-except Exception as exc:  # pragma: no cover
-    raise RuntimeError(
-        "AGX Dynamics bindings are required for tests in test_rigid_body_assets.py. "
-        "Install AGX and ensure the environment is configured."
-    ) from exc
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.mdp.events import randomize_asset_geometry
 
 
 def test_box_rigid_body_creation(application):
@@ -150,7 +151,8 @@ def test_capsule_rigid_body_creation(application):
     assert len(asset.body.getGeometries()) == 1
 
 
-def test_mesh_rigid_body_creation(application):
+@pytest.mark.parametrize("mesh_type", [None, "trimesh", "convex"])
+def test_mesh_rigid_body_creation(application, mesh_type: Literal["trimesh", "convex"] | None):
     mesh_path = os.path.join(
         os.path.dirname(__file__),
         "..",
@@ -164,11 +166,78 @@ def test_mesh_rigid_body_creation(application):
         name="mesh",
         mesh_file=os.path.abspath(mesh_path),
     )
+    if mesh_type is not None:
+        cfg.mesh_type = mesh_type
     asset = MeshRigidBody(cfg)
 
     assert asset.body is not None
     assert asset.body.getName() == "mesh"
     assert len(asset.body.getGeometries()) == 1
+    shape = asset.body.getGeometries()[0].getShapes()[0]
+    if mesh_type == "convex":
+        assert shape.asConvex() is not None
+    else:
+        assert shape.asTrimesh() is not None
+    assert shape.getRenderData() is not None
+    asset.close()
+
+
+@pytest.mark.parametrize("mesh_type", ["trimesh", "convex"])
+@pytest.mark.parametrize("separate_visual", [False, True])
+def test_mesh_rigid_body_randomization_preserves_settings_and_updates_mass(
+    application, tmp_path, mesh_type: Literal["trimesh", "convex"], separate_visual
+):
+    mesh_file = tmp_path / "tetrahedron.obj"
+    mesh_file.write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n")
+    replacement_file = tmp_path / "replacement.obj"
+    replacement_file.write_text(mesh_file.read_text())
+    cfg = MeshRigidBodyCfg(
+        name="mesh",
+        mesh_file=str(mesh_file),
+        visual_mesh_file=str(mesh_file) if separate_visual else None,
+        mesh_type=mesh_type,
+        scale=(2.0, 3.0, 4.0),
+        density=1200.0,
+        enable_collisions=False,
+        init_state=MeshRigidBodyCfg.InitialStateCfg(pos=(1.0, 2.0, 3.0)),
+    )
+    asset = MeshRigidBody(cfg)
+    try:
+        geometry = asset.body.getGeometries()[0]
+        assert asset.body.getMassProperties().getMass() == pytest.approx(4800.0)
+
+        env = SimpleNamespace(scene=SimpleNamespace(rigid_bodies={"mesh": asset}))
+        mesh_paths = [str(mesh_file), str(replacement_file)]
+        with (
+            patch("agxcave.agxenvs.mdp.events.random.choice", return_value=str(replacement_file)) as choose_mesh,
+            patch("agxcave.agxenvs.mdp.events.random.uniform", return_value=2.0) as sample_scale,
+            patch.object(asset, "replace_mesh", wraps=asset.replace_mesh) as replace_mesh,
+        ):
+            randomize_asset_geometry(env, SceneEntityCfg(name="mesh"), mesh_paths, scale_range=(1.0, 3.0))
+            choose_mesh.assert_called_once_with(mesh_paths)
+            sample_scale.assert_called_once_with(1.0, 3.0)
+            replace_mesh.assert_called_once_with(
+                str(replacement_file), str(mesh_file) if separate_visual else str(replacement_file), (2.0, 2.0, 2.0)
+            )
+
+        shape = geometry.getShapes()[0]
+        assert (shape.asConvex() if mesh_type == "convex" else shape.asTrimesh()) is not None
+        assert shape.getRenderData() is not None
+        assert geometry.getMaterial() == asset.get_material(cfg.material_name)
+        assert not geometry.getEnableCollisions()
+        assert asset.body.getMassProperties().getMass() == pytest.approx(1600.0)
+        assert tuple(asset.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
+
+        asset.replace_mesh(str(mesh_file), str(mesh_file), (2.0, 3.0, 4.0))
+        assert asset.body.getMassProperties().getMass() == pytest.approx(4800.0)
+        asset.set_root_pose((4.0, 5.0, 6.0), (0.0, 0.0, 0.0, 1.0))
+        asset.set_root_velocity((1.0, 2.0, 3.0), (4.0, 5.0, 6.0))
+        asset.reset()
+        assert tuple(asset.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
+        assert tuple(asset.body.getVelocity()) == pytest.approx((0.0, 0.0, 0.0))
+        assert tuple(asset.body.getAngularVelocity()) == pytest.approx((0.0, 0.0, 0.0))
+    finally:
+        asset.close()
 
 
 def test_rigid_body_collection_creation(application):

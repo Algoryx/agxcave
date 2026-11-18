@@ -89,6 +89,8 @@ class MeshRigidBodyCfg(RigidBodyCfg):
 
     class_type: type[MeshRigidBody] = MeshRigidBody
     mesh_file: str = MISSING
+    mesh_type: Literal["trimesh", "convex"] = "trimesh"
+    """Collision mesh representation. "convex" builds the mesh's convex hull."""
     visual_mesh_file: str | None = None
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
     material_name = "MeshMaterial"

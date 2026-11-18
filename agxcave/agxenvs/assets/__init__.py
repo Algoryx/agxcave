@@ -1,7 +1,6 @@
-from .asset_cfg import AssetBaseCfg, MeshObjectCfg
+from .asset_cfg import AssetBaseCfg
 from .articulation_cfg import ArticulationCfg
 from .articulation import Articulation
-from .mesh_object import MeshObject
 from .rigid_body_cfg import (
     RigidBodyCfg,
     BoxRigidBodyCfg,

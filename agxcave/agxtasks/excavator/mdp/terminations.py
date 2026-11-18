@@ -18,8 +18,8 @@ def stone_position_reached(
 ):
     """Task completion when stone reaches target position."""
     # Get stone (object) position
-    stone = env.scene.mesh_objects[object_cfg.name]
-    stone_pos_t = vec3_to_tensor(stone.get_position(), env.device)
+    stone = env.scene.rigid_bodies[object_cfg.name]
+    stone_pos_t = vec3_to_tensor(stone.body.getCmPosition(), env.device)
 
     target = env.scene.frames[target_cfg.name]
     target_pos_t = vec3_to_tensor(target.get_position(), env.device)
@@ -68,8 +68,8 @@ def too_deep_termination(env, robot_cfg: SceneEntityCfg, depth_threshold: float 
 
 def stone_x_distance_termination(env, stone_cfg: SceneEntityCfg, x_distance_threshold: float = 2.0) -> torch.Tensor:
     """Terminate episode if stone moves too far away on the x-axis."""
-    stone = env.scene.mesh_objects[stone_cfg.name]
-    stone_pos = stone.get_position()
+    stone = env.scene.rigid_bodies[stone_cfg.name]
+    stone_pos = stone.body.getCmPosition()
     # Check if stone has moved too far from initial x position (0.1)
     x_distance = abs(stone_pos.x() - 0.1)
     return torch.tensor([x_distance > x_distance_threshold], device=env.device)

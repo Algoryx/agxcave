@@ -370,10 +370,6 @@ Current asset behavior:
   a pose are shuffled for placement and stacked independently of fixed logs.
   Individual logs only clear velocities. Piles restored from files or copied from
   logs keep their saved world poses on reset.
-- `MeshObject.reset()` is a no-op, so the scene reset does not restore its pose.
-  Tasks that need a mesh object reset,
-  such as the rock-capturing stone, use a reset event like
-  `reset_asset_state_uniform`.
 
 Articulation body transforms are cached only during asset initialization and
 then used as the stable baseline for `reset()`. Reset events and asset resets

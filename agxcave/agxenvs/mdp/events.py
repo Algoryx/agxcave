@@ -14,9 +14,7 @@ from agxPythonModules.utils.environment import simulation, root
 import agxUtil
 
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.assets import MeshObject
-from agxcave.agxenvs.assets import Articulation
-from agxcave.agxenvs.assets import RigidBody, RigidBodyCollection
+from agxcave.agxenvs.assets import Articulation, MeshRigidBody, RigidBody, RigidBodyCollection
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
@@ -93,7 +91,7 @@ def reset_asset_state_uniform(
 
     quat = quat_from(roll_val, pitch_val, yaw_val)
     rot = (quat.x(), quat.y(), quat.z(), quat.w())
-    if isinstance(asset, (RigidBody, Articulation, MeshObject)):
+    if isinstance(asset, (RigidBody, Articulation)):
         asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
         asset.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
     else:
@@ -107,11 +105,18 @@ def randomize_asset_geometry(
     scale_range: tuple[float, float] = (0.001, 0.002),
 ) -> None:
     """
-    Look up the MeshObject by name, then pick one mesh and a random uniform
-    scale in [scale_range[0], scale_range[1]]. All AGX calls are hidden inside MeshObject.
+    Look up the MeshRigidBody by name, then pick one mesh and a random uniform
+    scale in [scale_range[0], scale_range[1]].
     """
-    asset = env.scene.mesh_objects[asset_cfg.name]
-    asset.randomize_geometry(asset_mesh_paths, scale_range=scale_range)
+    asset = env.scene.rigid_bodies[asset_cfg.name]
+    if not isinstance(asset, MeshRigidBody):
+        raise RuntimeError(f"Cannot randomize geometry of {asset_cfg.name!r}: must be a MeshRigidBody")
+
+    mesh_file = random.choice(asset_mesh_paths)
+    visual_mesh_file = mesh_file
+    uniform_scale = random.uniform(*scale_range)
+    mesh_scale = (uniform_scale, uniform_scale, uniform_scale)
+    asset.replace_mesh(mesh_file, visual_mesh_file, mesh_scale)
 
 
 def randomize_rock_density(

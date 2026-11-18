@@ -1,5 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-
 from typing import cast
 import torch
 import agx
@@ -21,8 +19,8 @@ def rock_pos_rel_cabin(
     """
     robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
 
-    body = env.scene.mesh_objects[body_cfg.name]
-    body_pos_w = body.get_position()
+    body = env.scene.rigid_bodies[body_cfg.name]
+    body_pos_w = body.body.getCmPosition()
 
     # Express the position in the robot cabin frame
     pos_rel_cabin = transform_point_to_local(body_pos_w, robot.cabin_frame)

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import agx
 import agxCollide
@@ -37,6 +37,7 @@ class RigidBody(AssetBase, ABC):
     _mat: agx.Material
     _spawn_transform: agx.AffineMatrix4x4
 
+    @override
     def _initialize_impl(self) -> None:
         body = agx.RigidBody(self._build_geometry())
         self._initialize_body(body)
@@ -85,6 +86,7 @@ class RigidBody(AssetBase, ABC):
         else:
             body.setMotionControl(agx.RigidBody.DYNAMICS)
 
+    @override
     def _create_visual(self) -> None:
         if not self.cfg.visible:
             return
@@ -108,6 +110,7 @@ class RigidBody(AssetBase, ABC):
         if self.cfg.cm_frame_visual:
             agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
 
+    @override
     def get_material(self, name: str) -> agx.Material:
         if name != self.cfg.material_name:
             raise KeyError(name)
@@ -134,11 +137,13 @@ class RigidBody(AssetBase, ABC):
         self._body.setVelocity(agx_lin_vel)
         self._body.setAngularVelocity(agx_ang_vel)
 
+    @override
     def reset(self) -> None:
         self._body.setTransform(self._spawn_transform)
         self._body.setVelocity(agx.Vec3(*self.cfg.init_state.lin_vel))
         self._body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
 
+    @override
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
         default_body_name = self._body.getName()
         body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=default_body_name),)
@@ -167,10 +172,12 @@ class OpenPlxRigidBody(RigidBody):
 
     cfg: OpenPlxRigidBodyCfg
 
+    @override
     def _initialize_impl(self) -> None:
         self.cfg.validate()
         self._initialize_body(self._load_body())
 
+    @override
     def _build_geometry(self) -> agxCollide.Geometry:
         raise RuntimeError("OpenPlxRigidBody geometry is loaded from OpenPLX.")
 
@@ -207,6 +214,7 @@ class OpenPlxRigidBody(RigidBody):
 
         return body
 
+    @override
     def _create_visual(self) -> None:
         # The OpenPLX loader creates the file-defined visuals
 
@@ -218,6 +226,7 @@ class OpenPlxRigidBody(RigidBody):
 class BoxRigidBody(RigidBody):
     cfg: BoxRigidBodyCfg
 
+    @override
     def _build_geometry(self) -> agxCollide.Geometry:
         sx, sy, sz = self.cfg.size
         shape_obj = agxCollide.Box(sx * 0.5, sy * 0.5, sz * 0.5)
@@ -227,6 +236,7 @@ class BoxRigidBody(RigidBody):
 class SphereRigidBody(RigidBody):
     cfg: SphereRigidBodyCfg
 
+    @override
     def _build_geometry(self) -> agxCollide.Geometry:
         return agxCollide.Geometry(agxCollide.Sphere(self.cfg.radius))
 
@@ -234,6 +244,7 @@ class SphereRigidBody(RigidBody):
 class CylinderRigidBody(RigidBody):
     cfg: CylinderRigidBodyCfg
 
+    @override
     def _build_geometry(self) -> agxCollide.Geometry:
         return agxCollide.Geometry(agxCollide.Cylinder(self.cfg.radius, self.cfg.height))
 
@@ -241,6 +252,7 @@ class CylinderRigidBody(RigidBody):
 class CapsuleRigidBody(RigidBody):
     cfg: CapsuleRigidBodyCfg
 
+    @override
     def _build_geometry(self) -> agxCollide.Geometry:
         return agxCollide.Geometry(agxCollide.Capsule(self.cfg.radius, self.cfg.height))
 
@@ -248,21 +260,37 @@ class CapsuleRigidBody(RigidBody):
 class MeshRigidBody(RigidBody):
     cfg: MeshRigidBodyCfg
 
+    def replace_mesh(self, mesh_file: str, visual_mesh_file: str, scale: tuple[float, float, float]) -> None:
+        """Replace the collision and visual mesh
+
+        Geometry settings are retained and the mass properties are updated.
+        """
+        shape = self._build_mesh(mesh_file, visual_mesh_file, scale)
+        self._body.getGeometries()[0].replace(0, shape)
+        self._body.updateMassProperties()
+
+    @override
     def _build_geometry(self) -> agxCollide.Geometry:
         mesh_file = self.cfg.mesh_file
         visual_mesh_file = self.cfg.visual_mesh_file if self.cfg.visual_mesh_file else mesh_file
         if mesh_file is None or mesh_file is MISSING:
             raise ValueError("MeshRigidBody requires mesh_file to be set.")
-        mesh_shape = self._build_trimesh_shape(mesh_file, visual_mesh_file, self.cfg.scale)
+        mesh_shape = self._build_mesh(mesh_file, visual_mesh_file, self.cfg.scale)
         return agxCollide.Geometry(mesh_shape)
 
-    def _build_trimesh_shape(
+    def _build_mesh(
         self, mesh_file: str, visual_mesh_file: str, scale: tuple[float, float, float]
-    ) -> agxCollide.Trimesh:
-        m = agx.Matrix3x3(agx.Vec3(*scale))
-        mesh: agxCollide.Trimesh = agxUtil.createTrimesh(
-            mesh_file, agxCollide.Trimesh.REMOVE_DUPLICATE_VERTICES, m, agx.Vec3()
-        )
-        render_data = agxUtil.createRenderData(visual_mesh_file, m, agx.Vec3())
+    ) -> agxCollide.Trimesh | agxCollide.Convex:
+        rotation_and_scale = agx.Matrix3x3(agx.Vec3(*scale))
+        match self.cfg.mesh_type:
+            case "convex":
+                mesh = agxUtil.createConvex(mesh_file, rotation_and_scale)
+            case "trimesh":
+                mesh = agxUtil.createTrimesh(
+                    mesh_file, agxCollide.Trimesh.REMOVE_DUPLICATE_VERTICES, rotation_and_scale
+                )
+            case _:
+                raise ValueError(f"Unsupported mesh_type: {self.cfg.mesh_type!r}")
+        render_data = agxUtil.createRenderData(visual_mesh_file, rotation_and_scale)
         mesh.setRenderData(render_data)
         return mesh

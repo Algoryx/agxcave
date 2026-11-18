@@ -18,7 +18,6 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.rigid_body import RigidBody
 from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
-from agxcave.agxenvs.assets.mesh_object import MeshObject
 from agxcave.agxenvs.sensors import SensorCfg, Sensor
 from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
@@ -78,7 +77,6 @@ class InteractiveScene:
         self._articulations: dict[str, Articulation] = {}
         self._rigid_bodies: dict[str, RigidBody] = {}
         self._rigid_body_collections: dict[str, RigidBodyCollection] = {}
-        self._mesh_objects: dict[str, MeshObject] = {}
         self._terrain: TerrainBase | None = None
         self._frames: dict[str, Frame] = {}
 
@@ -111,11 +109,6 @@ class InteractiveScene:
     def rigid_body_collections(self) -> Mapping[str, RigidBodyCollection]:
         """Top-level collections; their members remain owned by the collection."""
         return MappingProxyType(self._rigid_body_collections)
-
-    @property
-    def mesh_objects(self) -> Mapping[str, MeshObject]:
-        """Convex mesh assets indexed by scene configuration name."""
-        return MappingProxyType(self._mesh_objects)
 
     @property
     def sensors(self) -> Mapping[str, Sensor]:
@@ -259,10 +252,6 @@ class InteractiveScene:
     @_index_asset.register
     def _index_rigid_body_collection(self, asset: RigidBodyCollection, name: str) -> None:
         self._rigid_body_collections[name] = asset
-
-    @_index_asset.register
-    def _index_mesh_object(self, asset: MeshObject, name: str) -> None:
-        self._mesh_objects[name] = asset
 
     def update_overlay(self, context: StepContext) -> None:
         """Update the display overlay from the supplied step context."""

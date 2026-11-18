@@ -1,0 +1,3 @@
+  - Breaking change: Remove `MeshObject` and `MeshObjectCfg` in favor of using the similar `MeshRigidBody` and `MeshRigidBodyCfg`.
+    - Added `mesh_type` to `MeshRigidBodyCfg` so that previous users of `MeshObjectCfg` can migrate to use `MeshRigidBodyCfg` with `mesh_type="convex"`. The default remains `"trimesh"`.
+    - You can now replace the mesh of a `MeshRigidBody`, previously only supported by `MeshObject`, which also recalculates the mass properties.
