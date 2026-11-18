@@ -1,2 +1,3 @@
-  - Add an opt-in guarded avalanche reset for the supported homogeneous sand profile, preserving the full native scan by default and falling back for unsupported states.
-  - Add configurable initial soil compaction and layer depth used by the guarded reset profile.
+  - Add opt-in guarded avalanche resets based on native soil properties, preserving full scans by default and falling back for unsupported or unstable surfaces.
+  - Add optional terrain readiness to shared reset relaxation, checking surface changes, native modification activity and free-soil-particle motion separately from queue diagnostics.
+  - Add configurable initial soil compaction and layer depth, native regression coverage and a reproducible paired benchmark at training/paper terrain sizes.

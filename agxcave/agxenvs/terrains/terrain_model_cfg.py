@@ -24,6 +24,29 @@ TerrainMaterialLib = Literal[
 
 
 @configclass
+class TerrainRelaxationCfg(ConfigBase):
+    """Optional terrain convergence criteria for scene-owned reset relaxation."""
+
+    enabled: bool = False
+    required: bool = True
+    max_height_change: float = 1e-6
+    """Maximum surface-height change in metres over the last simulation step."""
+    max_particle_speed: float = 0.05
+    """Maximum free-soil-particle linear speed in metres per second."""
+    max_particle_angular_speed: float = 0.05
+    """Maximum free-soil-particle angular speed in radians per second."""
+
+    def validate(self) -> None:
+        for name, value in (
+            ("max_height_change", self.max_height_change),
+            ("max_particle_speed", self.max_particle_speed),
+            ("max_particle_angular_speed", self.max_particle_angular_speed),
+        ):
+            if not isfinite(value) or value < 0.0:
+                raise ValueError(f"TerrainRelaxationCfg.{name} must be non-negative and finite.")
+
+
+@configclass
 class TerrainBaseCfg(ConfigBase):
     class_type: type = MISSING
     name: str = "TerrainGeometry"  # Need to be exactly TerrainGeometry for SimulationView
@@ -31,6 +54,7 @@ class TerrainBaseCfg(ConfigBase):
     num_elements_y: int = 300
     element_size: float = 0.1
     seed: int | None = None
+    relaxation: TerrainRelaxationCfg = TerrainRelaxationCfg()
 
     heightfield: HeightfieldSourceCfg = HeightfieldGeneratorCfg(recipe=FlatCfg())
     regenerate_each_episode: bool = False
@@ -66,14 +90,12 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     depth applies it only to a surface layer, leaving deeper soil nominal.
     """
 
-    reset_avalanche_mode: Literal["full", "guarded_sand"] = "full"
-    """Reset avalanche queue policy; normal runtime avalanching is unchanged.
+    reset_avalanche_mode: Literal["full", "guarded"] = "full"
+    """Queue the full native scan, or guard stable homogeneous loose/nominal soil.
 
-    ``full`` preserves the original forced whole-terrain scan. ``guarded_sand``
-    can queue only stale repose thresholds on stable homogeneous sand_1 with
-    initial compaction 0.85 in the top 0.10 m and nominal deeper soil. Unsupported
-    profiles, materials, authored slopes and potentially unstable surfaces use
-    the full scan. The first reset may still refresh every column.
+    Guarding requires enabled terrain relaxation. Unsupported material/state or
+    unstable slopes fall back to full native processing; runtime avalanching is
+    never disabled. This policy does not report physical convergence.
     """
 
     # ----- rendering -----
@@ -86,8 +108,11 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     debug_render_particles: bool = False
 
     def validate(self) -> None:
-        if self.reset_avalanche_mode not in ("full", "guarded_sand"):
-            raise ValueError("DeformableTerrainCfg.reset_avalanche_mode must be 'full' or 'guarded_sand'.")
+        self.relaxation.validate()
+        if self.reset_avalanche_mode not in ("full", "guarded"):
+            raise ValueError("DeformableTerrainCfg.reset_avalanche_mode must be 'full' or 'guarded'.")
+        if self.reset_avalanche_mode == "guarded" and not self.relaxation.enabled:
+            raise ValueError("Guarded avalanche resets require terrain relaxation.enabled=True.")
         if not isfinite(self.initial_compaction) or self.initial_compaction <= 0.0:
             raise ValueError("DeformableTerrainCfg.initial_compaction must be positive and finite.")
         if self.initial_compaction_depth is not None and (

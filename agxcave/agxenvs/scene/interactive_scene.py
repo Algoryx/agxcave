@@ -26,7 +26,7 @@ from agxcave.agxenvs.terrains import TerrainBase, TerrainBaseCfg
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
 from agxcave.agxenvs.scene.frame import Frame
 from agxcave.agxenvs.scene.frame_cfg import FrameCfg
-from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationResult
+from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationParticipant, ResetRelaxationResult
 from agxcave.agxenvs.sim import SimulationContext
 
 if TYPE_CHECKING:
@@ -307,18 +307,20 @@ class InteractiveScene:
             self.terrain.close()
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
-        """Step the simulation to settle participating assets after reset events.
+        """Step the simulation to settle participating assets and terrain after reset events.
 
-        Uses asset cfg.relaxation settings and scene cfg.reset_relaxation.
+        Uses entity cfg.relaxation settings and scene cfg.reset_relaxation.
         Resets simulation and capture times before and after relaxation, even
         when disabled or on failure. Reset sensor buffers before collecting
         initial observations.
         """
-        participants = [
+        participants: list[ResetRelaxationParticipant] = [
             (name, asset, asset.cfg.relaxation.required)
             for name, asset in self.assets.items()
             if asset.cfg.relaxation.enabled
         ]
+        if self.terrain is not None and self.terrain.cfg.relaxation.enabled:
+            participants.append(("terrain", self.terrain, self.terrain.cfg.relaxation.required))
         self._sim_ctx.reset_sim_and_capture_time()
         try:
             with ResetRelaxation(

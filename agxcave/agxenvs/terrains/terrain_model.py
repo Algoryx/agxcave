@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 import numpy as np
 
@@ -16,6 +16,7 @@ from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 from agxPythonModules.utils.environment import application, simulation, root
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import TerrainMaterialVariant
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 
 if TYPE_CHECKING:
     from .terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg, TerrainBaseCfg
@@ -26,8 +27,11 @@ class TerrainBase(ABC):
     _height_field: agxCollide.HeightField
 
     def __init__(self, cfg: TerrainBaseCfg) -> None:
+        cfg.relaxation.validate()
         self.cfg = cfg
         self.sim = simulation()
+        self._relaxation_heights: np.ndarray | None = None
+        self._relaxation_timestamp: float | None = None
         self._rng = np.random.default_rng(cfg.seed)
 
         source_cfg = cfg.heightfield
@@ -61,6 +65,39 @@ class TerrainBase(ABC):
         self,
         variant: TerrainMaterialVariant,
     ) -> agx.Material: ...
+
+    def _surface_heights(self) -> np.ndarray:
+        """Read current native heights; callers must not retain a view across steps."""
+        nx, ny = self.resolution
+        vertices = self._height_field.getMeshData().getVertices()
+        values = wrap_vector_as_numpy_array(vertices, np.float64)
+        return values[:, 2].reshape(ny, nx).T
+
+    def prepare_reset_relaxation(self) -> None:
+        self._relaxation_heights = self._surface_heights().copy()
+        self._relaxation_timestamp = self.sim.getTimeStamp()
+
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        if self._relaxation_heights is None or self._relaxation_timestamp is None:
+            raise RuntimeError("Terrain relaxation status requires prepare_reset_relaxation().")
+        heights = self._surface_heights()
+        change = float(np.max(np.abs(heights - self._relaxation_heights)))
+        timestamp = self.sim.getTimeStamp()
+        advanced = timestamp > self._relaxation_timestamp
+        self._relaxation_heights[:] = heights
+        self._relaxation_timestamp = timestamp
+        return ResetRelaxationStatus(
+            relaxed=advanced and change <= self.cfg.relaxation.max_height_change,
+            name=self.cfg.name,
+            reason="awaiting_simulation_step"
+            if not advanced
+            else ("surface_moving" if not change <= self.cfg.relaxation.max_height_change else None),
+            metrics={"max_height_change": change, "simulation_advanced": float(advanced)},
+        )
+
+    def finalize_reset_relaxation(self) -> None:
+        self._relaxation_heights = None
+        self._relaxation_timestamp = None
 
     def close(self) -> None:
         """Release resources that are not automatically garbage collected, e.g. AGX StepEventListeners."""
@@ -161,7 +198,7 @@ _MATERIAL_MAP: dict[TerrainMaterialVariant, int] = {
 class ResetAvalancheResult:
     """Last reset's queue decision; full scans do not count individual columns."""
 
-    mode: Literal["full", "guarded_sand"]
+    mode: Literal["full", "guarded"]
     reason: str
     queued_columns: int | None
 
@@ -311,6 +348,38 @@ class DeformableTerrain(TerrainBase):
 
         self.last_reset_avalanche = self._queue_reset_avalanche()
 
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        status = super().reset_relaxation_status()
+        modified = len(self.terrain.getModifiedVertices())
+        particles = self.terrain.getSoilSimulationInterface().getGranularBodySystem().getParticles()
+        max_speed = 0.0
+        max_angular_speed = 0.0
+        for particle in particles:
+            speed = particle.velocity().length()
+            angular_speed = particle.angularVelocity().length()
+            if not math.isfinite(speed) or not math.isfinite(angular_speed):
+                max_speed = max_angular_speed = math.inf
+                break
+            max_speed = max(max_speed, speed)
+            max_angular_speed = max(max_angular_speed, angular_speed)
+        particles_stable = (
+            max_speed <= self.cfg.relaxation.max_particle_speed
+            and max_angular_speed <= self.cfg.relaxation.max_particle_angular_speed
+        )
+        metrics = dict(status.metrics or {})
+        metrics.update(
+            modified_vertices=float(modified),
+            max_particle_speed=max_speed,
+            max_particle_angular_speed=max_angular_speed,
+        )
+        return replace(
+            status,
+            relaxed=status.relaxed and modified == 0 and particles_stable,
+            reason=status.reason
+            or ("terrain_modified" if modified else ("soil_particles_moving" if not particles_stable else None)),
+            metrics=metrics,
+        )
+
     def _queue_reset_avalanche(self) -> ResetAvalancheResult:
         def full_scan(reason: str) -> ResetAvalancheResult:
             self.terrain.triggerForceAvalancheAll()
@@ -318,11 +387,10 @@ class DeformableTerrain(TerrainBase):
 
         if self.cfg.reset_avalanche_mode == "full":
             return full_scan("configured_full")
-        if (
-            self.cfg.terrain_material != "sand_1"
-            or self.cfg.initial_compaction != 0.85
-            or self.cfg.initial_compaction_depth != 0.10
-        ):
+        # Native height reset clears previous compaction before the configured
+        # state is applied. Loose/nominal surface compaction gives the base
+        # repose tangent regardless of material name or layer depth.
+        if self.cfg.initial_compaction > 1.0:
             return full_scan("unsupported_profile")
 
         native = self.terrain
@@ -330,11 +398,14 @@ class DeformableTerrain(TerrainBase):
         bulk = material.getBulkProperties()
         compression_rate = material.getCompactionProperties().getAngleOfReposeCompactionRate()
         angle = bulk.getFrictionAngle() + bulk.getDeltaReposeAngle()
+        error_threshold = native.getProperties().getAvalancheErrorThreshold()
         if (
             native.hasMultipleTerrainMaterials()
             or bulk.getSwellFactor() != 1.0
             or not math.isfinite(compression_rate)
             or compression_rate < 0.0
+            or not math.isfinite(error_threshold)
+            or error_threshold < 0.0
             or not math.isfinite(angle)
             or not 0.0 < angle < math.pi / 2.0
             or not native.getProperties().getEnableAvalanching()
@@ -350,7 +421,7 @@ class DeformableTerrain(TerrainBase):
         if not _surface_is_stable(heights, self.cfg.element_size, threshold):
             return full_scan("unstable_surface")
 
-        # The authored reset has compaction <= 1 and swell factor 1. Native
+        # The supported reset has compaction <= 1 and swell factor 1. Native
         # compaction scaling is clamped to at least one, so the fresh threshold
         # is the base tangent. Resetting heights does not refresh this cache.
         # Queue stale columns through AGX rather than silently keeping hardened
@@ -366,7 +437,7 @@ class DeformableTerrain(TerrainBase):
                 if native.getTanReposeAngle(index) != threshold:
                     native.addTerrainIndexToAvalanche(index)
                     queued += 1
-        return ResetAvalancheResult("guarded_sand", "stable_surface", queued)
+        return ResetAvalancheResult("guarded", "stable_surface", queued)
 
     def get_material(
         self,

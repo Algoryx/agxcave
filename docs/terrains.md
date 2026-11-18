@@ -61,8 +61,9 @@ Deformable terrain exposes the following optional physical settings:
 | `initial_compaction_depth` | `None` | Apply compaction through the whole soil depth, or specify a positive surface-layer depth in metres. |
 | `soil_particle_size_scaling` | `1.0` | Scale AGX's target particle radius independently of terrain grid spacing. |
 
-The defaults preserve nominal compaction and unscaled particles. The current
-guarded reset prototype supports compaction `0.85` over the top `0.10 m`.
+The defaults preserve nominal compaction and unscaled particles. The guarded
+reset policy supports loose or nominal initial compaction, subject to the native
+material conditions below; it does not require a task-specific preset.
 
 Initial compaction is applied at construction and after each height reset;
 compaction then evolves normally during the episode. Surface-layer depth is
@@ -80,31 +81,88 @@ than `max_depth`. The terrain validates these values before native construction.
 
 ### Guarded avalanche resets
 
-Deformable terrain defaults to `reset_avalanche_mode="full"`, which forces the
-original whole-terrain avalanche scan at each reset. Explicitly selecting
-`"guarded_sand"` reduces repeated-reset work for the supported soil profile
-without disabling runtime avalanching. No task opts in by default on this branch.
+`reset_avalanche_mode="full"` retains the original native whole-terrain scan.
+`"guarded"` is an explicit optimization for stable homogeneous soil. It does
+not disable runtime avalanching and no existing task enables it by default.
 
-The guarded mode currently supports homogeneous `sand_1`, initial compaction
-`0.85` in the top `0.10` m and nominal deeper soil. It checks all eight-neighbor
-slopes against a conservative material threshold and refreshes stale cached
-repose thresholds through AGX's avalanche queue. Unsupported profiles/materials,
-authored slope overrides and potentially unstable surfaces retain the full scan.
-The first reset may still refresh every column; subsequent resets benefit most.
+The supported conditions are physical properties, not material names:
 
-`terrain.last_reset_avalanche` records the actual mode, reason and number of
-queued columns (`None` for full scans). This reports queued work, not whether
-that work has completed or whether terrain has settled. Terrain currently does
-not participate in the shared reset-relaxation convergence checks; integration
-with that lifecycle remains review work. Explicitly select `"full"` to use the
-original policy.
+- Initial compaction at most `1.0`; any valid initial-compaction layer depth.
+- A single terrain material with swell factor `1.0`, a finite non-negative
+  angle-of-repose compaction rate, and an effective repose angle between zero
+  and pi/2. The native properties are inspected after height/compaction reset.
+- Enabled native avalanching with a finite non-negative avalanche error
+  threshold, no authored slope overrides, and all eight-neighbor
+  surface slopes below 95% of the base material repose tangent.
+
+Other conditions, including compacted initial soil, swelling materials, mixed
+materials and unstable slopes, retain the full native scan. Material names and
+H1's sand/compaction/depth preset are not embedded in the policy.
+
+AGX computes the base tangent from friction plus delta repose and scales it by
+compaction, with a multiplier of at least one. In the supported loose/nominal
+reset state that multiplier is one. Height/compaction reset can leave previously
+hardened cached thresholds behind: guarding inspects every eligible column and
+queues stale thresholds through AGX's own avalanche API. It never writes the cache
+itself. Locked borders retain native full-scan treatment. The first reset can
+queue every column and be slower; the benefit targets repeated resets. These
+native assumptions must be revalidated when upgrading AGX.
+
+`terrain.last_reset_avalanche` records mode, fallback reason and queued columns
+(`None` for full scans). **It reports queued work, not physical convergence.**
+
+### Terrain readiness during reset
+
+`TerrainBaseCfg.relaxation` is a `TerrainRelaxationCfg`, disabled by default.
+Enabled terrain joins assets in the existing scene-owned relaxation lifecycle;
+the scene steps AGX, collects each participant's status, applies consecutive
+stable-step requirements, and enforces the shared maximum-step/failure policy.
+Native queue operations remain in `DeformableTerrain`. A zero-column queue
+result does not bypass the first physical step or these readiness checks.
+
+The terrain's status requires an actual simulation step after preparation,
+surface-height changes within the configured tolerance, no native modified
+surface vertices, and free-soil particles below configured linear/angular speed
+limits. Defaults are `max_height_change=1e-6` metres,
+`max_particle_speed=0.05` m/s and `max_particle_angular_speed=0.05` rad/s.
+These are convergence criteria, not a claim that a fixed number of steps settles
+all scenes. An unstable cliff can need a larger scene-level budget; hitting it
+with required terrain raises normally unless `fail_on_unstable=False`.
+
+Selecting `"guarded"` requires enabled terrain participation. Full-scan terrain
+can also opt in independently. For example:
 
 ```python
-terrain_cfg.reset_avalanche_mode = "guarded_sand"
-terrain_cfg.terrain_material = "sand_1"
-terrain_cfg.initial_compaction = 0.85
-terrain_cfg.initial_compaction_depth = 0.10
+from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainRelaxationCfg
+
+terrain_cfg.reset_avalanche_mode = "guarded"
+terrain_cfg.relaxation = TerrainRelaxationCfg(enabled=True, required=True)
 ```
+
+The material and soil parameters remain task configuration. Setting
+`required=False` reports terrain status without gating scene success; explicitly
+disabling scene relaxation skips all participants and performs no steps. Those
+settings deliberately weaken the readiness guarantee. The default full policy
+and disabled terrain participation preserve existing task behavior.
+
+### Benchmarking reset work
+
+After sourcing AGX, run the terrain-only paired benchmark:
+
+```bash
+NUMBA_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  uv run python scripts/debug/benchmark_terrain_reset.py \
+  --suite --output /tmp/terrain-reset-review.json
+```
+
+Fresh-process full/guarded pairs cover 751x751/.08m/particle1 and
+801x801/.02m/particle.5 at difficulties 0 and 5. Each records the first reset,
+a repeated regenerated reset, and reset after deliberately hardening a native
+column. Measurements include the queue decision and shared relaxation;
+height/repose-cache hashes, solid mass and particle counts are compared outside
+the timed region. Construction and diagnostic costs are recorded separately.
+This measures terrain reset work, not robot interaction or training throughput.
+See the [review and measured results](terrain_reset_review.md) for the current native evidence and limitations.
 
 ### Installation and use
 The package is included in the requirements file (`agxcave/pyproject.toml`).
