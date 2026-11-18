@@ -34,6 +34,15 @@ def _isolate_lerobot_logs(config: pytest.Config) -> None:
     configure a separate log directory for each pytest process before collection
     to prevent workers from writing to the same files.
     """
+
+    # Initialize PyArrow before LeRobot's policy stack to avoid a Windows
+    # startup crash caused by PyArrow 24's bundled mimalloc. See
+    # _plan/lerobot-windows-startup.md for more details.
+    import pyarrow  # noqa: F401
+
+    # This prevents import sorting from importing pyarrow after lerobot:
+    # isort: split
+
     from lerobot.async_inference import helpers
 
     directory = TemporaryDirectory(prefix="agxcave-pytest-logs-")
