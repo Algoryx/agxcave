@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from math import isfinite
 from typing import Literal
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from .heightfield_recipes_cfg import FlatCfg
@@ -49,6 +50,32 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     spacing. The default preserves AGX's unscaled particle sizing.
     """
 
+    initial_compaction: float = 1.0
+    """Positive finite initial density ratio relative to the material's bank state.
+
+    Values below 1.0 author looser soil without changing the material preset.
+    Reapplied after each height reset; compaction can evolve normally during an
+    episode. Initialization preserves heights, so changing density changes the
+    initial soil mass rather than simulating a mass-conserving raking operation.
+    """
+
+    initial_compaction_depth: float | None = None
+    """Depth in metres below the surface to initialize, at voxel resolution.
+
+    None applies the compaction through the whole terrain depth. A positive
+    depth applies it only to a surface layer, leaving deeper soil nominal.
+    """
+
+    reset_avalanche_mode: Literal["full", "guarded_sand"] = "full"
+    """Reset avalanche queue policy; normal runtime avalanching is unchanged.
+
+    ``full`` preserves the original forced whole-terrain scan. ``guarded_sand``
+    can queue only stale repose thresholds on stable homogeneous sand_1 with
+    initial compaction 0.85 in the top 0.10 m and nominal deeper soil. Unsupported
+    profiles, materials, authored slopes and potentially unstable surfaces use
+    the full scan. The first reset may still refresh every column.
+    """
+
     # ----- rendering -----
     visual_roughness: float = 1.0
     visual_specular_color: tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -59,6 +86,18 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     debug_render_particles: bool = False
 
     def validate(self) -> None:
+        if self.reset_avalanche_mode not in ("full", "guarded_sand"):
+            raise ValueError("DeformableTerrainCfg.reset_avalanche_mode must be 'full' or 'guarded_sand'.")
+        if not isfinite(self.initial_compaction) or self.initial_compaction <= 0.0:
+            raise ValueError("DeformableTerrainCfg.initial_compaction must be positive and finite.")
+        if self.initial_compaction_depth is not None and (
+            not isfinite(self.initial_compaction_depth) or not 0.0 < self.initial_compaction_depth <= self.max_depth
+        ):
+            raise ValueError(
+                "DeformableTerrainCfg.initial_compaction_depth must be positive, finite and no greater than max_depth."
+            )
+        if not isfinite(self.soil_particle_size_scaling) or self.soil_particle_size_scaling <= 0.0:
+            raise ValueError("DeformableTerrainCfg.soil_particle_size_scaling must be positive and finite.")
         if not 0.0 <= self.visual_roughness <= 1.0:
             raise ValueError("DeformableTerrainCfg.visual_roughness must be between 0 and 1.")
         if len(self.visual_specular_color) != 3 or any(

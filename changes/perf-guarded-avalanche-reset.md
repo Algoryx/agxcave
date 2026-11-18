@@ -1,0 +1,2 @@
+  - Add an opt-in guarded avalanche reset for the supported homogeneous sand profile, preserving the full native scan by default and falling back for unsupported states.
+  - Add configurable initial soil compaction and layer depth used by the guarded reset profile.

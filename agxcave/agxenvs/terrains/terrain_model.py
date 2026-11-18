@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
+import math
 import numpy as np
 
 import agx
@@ -155,10 +157,41 @@ _MATERIAL_MAP: dict[TerrainMaterialVariant, int] = {
 }
 
 
+@dataclass(frozen=True)
+class ResetAvalancheResult:
+    """Last reset's queue decision; full scans do not count individual columns."""
+
+    mode: Literal["full", "guarded_sand"]
+    reason: str
+    queued_columns: int | None
+
+
+def _surface_is_stable(heights: np.ndarray, element_size: float, repose_tangent: float) -> bool:
+    """Require all eight-neighbor slopes to be below 95% of the base threshold."""
+    if (
+        min(heights.shape) < 2
+        or not np.isfinite(heights).all()
+        or not math.isfinite(element_size)
+        or element_size <= 0.0
+        or not math.isfinite(repose_tangent)
+        or repose_tangent <= 0.0
+    ):
+        return False
+    height_limit = 0.95 * repose_tangent * element_size
+    diagonal_limit = height_limit * math.sqrt(2.0)
+    return bool(
+        np.all(np.abs(np.diff(heights, axis=0)) < height_limit)
+        and np.all(np.abs(np.diff(heights, axis=1)) < height_limit)
+        and np.all(np.abs(heights[1:, 1:] - heights[:-1, :-1]) < diagonal_limit)
+        and np.all(np.abs(heights[1:, :-1] - heights[:-1, 1:]) < diagonal_limit)
+    )
+
+
 class DeformableTerrain(TerrainBase):
     cfg: DeformableTerrainCfg
 
     def __init__(self, cfg: DeformableTerrainCfg) -> None:
+        cfg.validate()
         super().__init__(cfg)
 
         self.terrain = agxTerrain.Terrain(
@@ -178,6 +211,7 @@ class DeformableTerrain(TerrainBase):
         self._load_material()
 
         self._initial_heights: np.ndarray | None = None
+        self.last_reset_avalanche: ResetAvalancheResult | None = None
 
         # Always initialize the terrain so it is valid before the first environment reset.
         heights = self._generate_and_apply()
@@ -240,6 +274,22 @@ class DeformableTerrain(TerrainBase):
             flipY=False,
             resetCompaction=True,
         )
+        self._apply_initial_compaction()
+
+    def _apply_initial_compaction(self) -> None:
+        # Height resets restore AGX's nominal state. Apply authored initial state
+        # here, not each step, so loading/episode resets agree and soil can settle.
+        compaction = self.cfg.initial_compaction
+        if compaction == 1.0:
+            return
+        depth = self.cfg.initial_compaction_depth
+        if depth is None:
+            self.terrain.setCompaction(compaction)
+        else:
+            grid = self.terrain.getTerrainGridControl()
+            for x in range(self.cfg.num_elements_x):
+                for y in range(self.cfg.num_elements_y):
+                    grid.setSurfaceCompactionToDepth(agx.Vec2i64(x, y), compaction, depth)
 
     def _set_position_xy(self, position_xy: np.ndarray) -> None:
         position: agx.Vec3 = self.terrain.getPosition()
@@ -259,7 +309,64 @@ class DeformableTerrain(TerrainBase):
         if application().hasRenderContext():
             self.renderer.last(self.sim.getTimeStamp())
 
-        self.terrain.triggerForceAvalancheAll()
+        self.last_reset_avalanche = self._queue_reset_avalanche()
+
+    def _queue_reset_avalanche(self) -> ResetAvalancheResult:
+        def full_scan(reason: str) -> ResetAvalancheResult:
+            self.terrain.triggerForceAvalancheAll()
+            return ResetAvalancheResult("full", reason, None)
+
+        if self.cfg.reset_avalanche_mode == "full":
+            return full_scan("configured_full")
+        if (
+            self.cfg.terrain_material != "sand_1"
+            or self.cfg.initial_compaction != 0.85
+            or self.cfg.initial_compaction_depth != 0.10
+        ):
+            return full_scan("unsupported_profile")
+
+        native = self.terrain
+        material = native.getTerrainMaterial()
+        bulk = material.getBulkProperties()
+        compression_rate = material.getCompactionProperties().getAngleOfReposeCompactionRate()
+        angle = bulk.getFrictionAngle() + bulk.getDeltaReposeAngle()
+        if (
+            native.hasMultipleTerrainMaterials()
+            or bulk.getSwellFactor() != 1.0
+            or not math.isfinite(compression_rate)
+            or compression_rate < 0.0
+            or not math.isfinite(angle)
+            or not 0.0 < angle < math.pi / 2.0
+            or not native.getProperties().getEnableAvalanching()
+        ):
+            return full_scan("unsupported_material")
+
+        threshold = math.tan(angle)
+        nx, ny = self.resolution
+        vertices = self._height_field.getMeshData().getVertices()
+        # Native Vec3 has four scalar slots for alignment; x varies fastest.
+        vertex_array = wrap_vector_as_numpy_array(vertices, np.float64)
+        heights = vertex_array[:, 2].reshape(ny, nx).T
+        if not _surface_is_stable(heights, self.cfg.element_size, threshold):
+            return full_scan("unstable_surface")
+
+        # The authored reset has compaction <= 1 and swell factor 1. Native
+        # compaction scaling is clamped to at least one, so the fresh threshold
+        # is the base tangent. Resetting heights does not refresh this cache.
+        # Queue stale columns through AGX rather than silently keeping hardened
+        # thresholds from the last episode. Keep native locked-border behavior.
+        atlas = native.getTerrainDataAtlas()
+        border = 1 if native.getProperties().getEnableLockedBorders() else 0
+        queued = 0
+        for x in range(border, nx - border):
+            for y in range(border, ny - border):
+                index = agx.Vec2i64(x, y)
+                if atlas.getAuthoredTanSlope(index) != 0.0:
+                    return full_scan("authored_slopes")
+                if native.getTanReposeAngle(index) != threshold:
+                    native.addTerrainIndexToAvalanche(index)
+                    queued += 1
+        return ResetAvalancheResult("guarded_sand", "stable_surface", queued)
 
     def get_material(
         self,

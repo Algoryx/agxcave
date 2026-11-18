@@ -51,6 +51,61 @@ matching the non-shader terrain more closely without changing the physical terra
 
 `regenerate_each_episode` determines whether the terrain is regenerated each episode or reused.
 
+### Initial soil state and particle sizing
+
+Deformable terrain exposes the following optional physical settings:
+
+| Field | Default | Behavior |
+| --- | --- | --- |
+| `initial_compaction` | `1.0` | Density ratio relative to the material's nominal state; values below one initialize looser soil. |
+| `initial_compaction_depth` | `None` | Apply compaction through the whole soil depth, or specify a positive surface-layer depth in metres. |
+| `soil_particle_size_scaling` | `1.0` | Scale AGX's target particle radius independently of terrain grid spacing. |
+
+The defaults preserve nominal compaction and unscaled particles. The current
+guarded reset prototype supports compaction `0.85` over the top `0.10 m`.
+
+Initial compaction is applied at construction and after each height reset;
+compaction then evolves normally during the episode. Surface-layer depth is
+resolved to whole native voxels, including the voxel containing its boundary,
+so a `0.10 m` layer has a coarser boundary on an `0.08 m` grid than an `0.02 m`
+grid. Deeper voxels retain nominal compaction. Heights stay unchanged while
+initial density changes, so this changes initial solid mass. It authors an
+initial soil state rather than simulating a mass-conserving loosening process.
+
+Particle scaling sets a target used by native dynamic resizing; individual
+particle radii can vary. It does not change the heightfield resolution, element
+size or initial solid mass. Both compaction and particle scaling must be positive
+and finite; an explicit layer depth must be positive, finite and no greater
+than `max_depth`. The terrain validates these values before native construction.
+
+### Guarded avalanche resets
+
+Deformable terrain defaults to `reset_avalanche_mode="full"`, which forces the
+original whole-terrain avalanche scan at each reset. Explicitly selecting
+`"guarded_sand"` reduces repeated-reset work for the supported soil profile
+without disabling runtime avalanching. No task opts in by default on this branch.
+
+The guarded mode currently supports homogeneous `sand_1`, initial compaction
+`0.85` in the top `0.10` m and nominal deeper soil. It checks all eight-neighbor
+slopes against a conservative material threshold and refreshes stale cached
+repose thresholds through AGX's avalanche queue. Unsupported profiles/materials,
+authored slope overrides and potentially unstable surfaces retain the full scan.
+The first reset may still refresh every column; subsequent resets benefit most.
+
+`terrain.last_reset_avalanche` records the actual mode, reason and number of
+queued columns (`None` for full scans). This reports queued work, not whether
+that work has completed or whether terrain has settled. Terrain currently does
+not participate in the shared reset-relaxation convergence checks; integration
+with that lifecycle remains review work. Explicitly select `"full"` to use the
+original policy.
+
+```python
+terrain_cfg.reset_avalanche_mode = "guarded_sand"
+terrain_cfg.terrain_material = "sand_1"
+terrain_cfg.initial_compaction = 0.85
+terrain_cfg.initial_compaction_depth = 0.10
+```
+
 ### Installation and use
 The package is included in the requirements file (`agxcave/pyproject.toml`).
 It can also be installed directly via:
