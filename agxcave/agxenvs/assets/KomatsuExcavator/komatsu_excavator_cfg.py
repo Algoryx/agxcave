@@ -27,6 +27,8 @@ ExcavatorControlModels = Literal[
 class KomatsuExcavatorCfg(ArticulationCfg):
     class_type: ClassVar[type[KomatsuExcavator]] = KomatsuExcavator
 
+    lock_motors_during_relaxation: bool = True
+
     # Related to the OpenPLX model.
     ee_frame_name: str = "Bucket.G_ObserverBucketEdge"
     reference_body_name: str = "Body"
