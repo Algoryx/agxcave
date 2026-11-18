@@ -57,6 +57,19 @@ def test_moves_changes_into_releaselog_and_git_removes_them(repo: Path):
     assert sorted(staged) == ["D\tchanges/feature-a.md", "D\tchanges/fix-b.md", "M\treleaselog.md"]
 
 
+@pytest.mark.parametrize("stage_edit", [True, False])
+def test_removes_change_files_with_local_edits(repo: Path, stage_edit: bool):
+    (repo / "changes" / "fix-b.md").write_text("  - Fix B, edited.\n")
+    if stage_edit:
+        _git(repo, "add", "changes/fix-b.md")
+
+    update_releaselog(repo, date=DATE)
+
+    assert "  - Fix B, edited.\n" in (repo / "releaselog.md").read_text()
+    assert not (repo / "changes" / "fix-b.md").exists()
+    assert "D\tchanges/fix-b.md" in _git(repo, "diff", "--cached", "--name-status").splitlines()
+
+
 def test_explicit_version_and_dry_run_leave_files_unchanged(repo: Path):
     entry = update_releaselog(repo, version="0.2.0", date=DATE, dry_run=True)
 

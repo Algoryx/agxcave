@@ -121,8 +121,14 @@ def update_releaselog(
     if dry_run:
         return entry
 
+    original_releaselog = releaselog_path.read_text(encoding="utf-8")
     releaselog_path.write_text(updated_releaselog, encoding="utf-8")
-    _git(repo_root, "rm", "--quiet", "--", *relative_paths)
+    try:
+        # --force: the change files may have staged or unstaged edits; their contents are now in releaselog.md.
+        _git(repo_root, "rm", "--quiet", "--force", "--", *relative_paths)
+    except subprocess.CalledProcessError as error:
+        releaselog_path.write_text(original_releaselog, encoding="utf-8")
+        raise UpdateReleaselogError(f"git rm failed; releaselog.md was restored:\n{error.stderr}") from error
     _git(repo_root, "add", "--", "releaselog.md")
     return entry
 
