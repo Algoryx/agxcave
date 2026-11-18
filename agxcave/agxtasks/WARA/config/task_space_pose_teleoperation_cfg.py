@@ -82,33 +82,36 @@ class KeyboardTeleoperationCfg(ConfigBase):
 class JoystickTeleoperationCfg(ConfigBase):
     joystick_control = JoystickControlCfg(
         action_mappings={
+            # Magnitudes: how far ahead of the measured pose the target is set each action (x the task's
+            # scale 0.5), which sets the speed. 10x lower than before: with the fitted arm damping the arm
+            # follows the target within a few steps, so the old values (0.2, 0.5) were far too fast.
             "arm_action": JoystickControlCfg.PoseActionMappingCfg(
                 x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
                     axis=ThumbstickAxis.L3_Y,
-                    magnitude=0.2,
+                    magnitude=0.02,
                     is_inverted=True,
                 ),
                 y=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
                     axis=ThumbstickAxis.L3_X,
-                    magnitude=0.2,
+                    magnitude=0.02,
                     is_inverted=True,
                 ),
                 z=JoystickControlCfg.ScalarActionTriggerMappingCfg(
-                    magnitude=0.2,
+                    magnitude=0.02,
                 ),
                 rot_x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
                     axis=ThumbstickAxis.R3_X,
-                    magnitude=0.5,
+                    magnitude=0.05,
                 ),
                 rot_y=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
                     axis=ThumbstickAxis.R3_Y,
-                    magnitude=0.5,
+                    magnitude=0.05,
                     is_inverted=True,
                 ),
                 rot_z=JoystickControlCfg.ScalarActionButtonMappingCfg(
                     button_positive=Button.L1,
                     button_negative=Button.R1,
-                    magnitude=0.5,
+                    magnitude=0.05,
                 ),
             ),
             GOFA_GRIPPER_JOINT_NAME: JoystickControlCfg.ScalarActionButtonMappingCfg(
