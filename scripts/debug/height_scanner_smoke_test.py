@@ -1,6 +1,7 @@
 # INTERNAL DEBUG SCRIPT — NOT A PUBLIC ENTRY POINT.
 # Autostepping sandbox to sanity-check heightscanner sensor with asset integration.
 
+from pathlib import Path
 import agx
 import agxOSG
 import agxRender
@@ -42,7 +43,7 @@ def build_scene():
     # Add a stone. The height scanner won't see it.
     stone_cfg = MeshRigidBodyCfg(
         name="stone",
-        mesh_file="convex_stones/convex_rock2.obj",
+        mesh_file=Path("convex_stones/convex_rock2.obj"),
         mesh_type="convex",
         scale=(0.0005, 0.0005, 0.0008),
         density=2000.0,

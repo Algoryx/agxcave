@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+from pathlib import Path
 import logging
 from typing import Dict, Tuple, Any, TYPE_CHECKING, cast
 from dataclasses import fields
@@ -101,7 +102,7 @@ def reset_asset_state_uniform(
 def randomize_asset_geometry(
     env,
     asset_cfg: SceneEntityCfg,
-    asset_mesh_paths: list[str],
+    asset_mesh_paths: list[Path],
     scale_range: tuple[float, float] = (0.001, 0.002),
 ) -> None:
     """

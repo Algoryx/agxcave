@@ -143,9 +143,7 @@ def test_stone_consumers_follow_live_named_target_and_preserve_distance_math(sim
     @configclass
     class StoneSceneCfg(_FramesSceneCfg):
         stone: MeshRigidBodyCfg = MeshRigidBodyCfg(
-            mesh_file=str(
-                Path(__file__).resolve().parents[1] / "agxcave/agxenvs/assets/convex_stones/convex_rock2.obj"
-            ),
+            mesh_file=Path(__file__).resolve().parents[1] / "agxcave/agxenvs/assets/convex_stones/convex_rock2.obj",
             mesh_type="convex",
         )
 

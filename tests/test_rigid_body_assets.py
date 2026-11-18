@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 import math
 from typing import Literal
 from types import SimpleNamespace
@@ -153,18 +153,10 @@ def test_capsule_rigid_body_creation(application):
 
 @pytest.mark.parametrize("mesh_type", [None, "trimesh", "convex"])
 def test_mesh_rigid_body_creation(application, mesh_type: Literal["trimesh", "convex"] | None):
-    mesh_path = os.path.join(
-        os.path.dirname(__file__),
-        "..",
-        "agxcave",
-        "agxenvs",
-        "assets",
-        "convex_stones",
-        "convex_rock2.obj",
-    )
+    mesh_path = Path(__file__).resolve().parents[1] / "agxcave/agxenvs/assets/convex_stones/convex_rock2.obj"
     cfg = MeshRigidBodyCfg(
         name="mesh",
-        mesh_file=os.path.abspath(mesh_path),
+        mesh_file=mesh_path,
     )
     if mesh_type is not None:
         cfg.mesh_type = mesh_type
@@ -193,8 +185,8 @@ def test_mesh_rigid_body_randomization_preserves_settings_and_updates_mass(
     replacement_file.write_text(mesh_file.read_text())
     cfg = MeshRigidBodyCfg(
         name="mesh",
-        mesh_file=str(mesh_file),
-        visual_mesh_file=str(mesh_file) if separate_visual else None,
+        mesh_file=mesh_file,
+        visual_mesh_file=mesh_file if separate_visual else None,
         mesh_type=mesh_type,
         scale=(2.0, 3.0, 4.0),
         density=1200.0,
@@ -207,18 +199,16 @@ def test_mesh_rigid_body_randomization_preserves_settings_and_updates_mass(
         assert asset.body.getMassProperties().getMass() == pytest.approx(4800.0)
 
         env = SimpleNamespace(scene=SimpleNamespace(rigid_bodies={"mesh": asset}))
-        mesh_paths = [str(mesh_file), str(replacement_file)]
+        mesh_paths = [mesh_file, replacement_file]
         with (
-            patch("agxcave.agxenvs.mdp.events.random.choice", return_value=str(replacement_file)) as choose_mesh,
+            patch("agxcave.agxenvs.mdp.events.random.choice", return_value=replacement_file) as choose_mesh,
             patch("agxcave.agxenvs.mdp.events.random.uniform", return_value=2.0) as sample_scale,
             patch.object(asset, "replace_mesh", wraps=asset.replace_mesh) as replace_mesh,
         ):
             randomize_asset_geometry(env, SceneEntityCfg(name="mesh"), mesh_paths, scale_range=(1.0, 3.0))
             choose_mesh.assert_called_once_with(mesh_paths)
             sample_scale.assert_called_once_with(1.0, 3.0)
-            replace_mesh.assert_called_once_with(
-                str(replacement_file), str(mesh_file) if separate_visual else str(replacement_file), (2.0, 2.0, 2.0)
-            )
+            replace_mesh.assert_called_once_with(replacement_file, replacement_file, (2.0, 2.0, 2.0))
 
         shape = geometry.getShapes()[0]
         assert (shape.asConvex() if mesh_type == "convex" else shape.asTrimesh()) is not None
@@ -228,7 +218,7 @@ def test_mesh_rigid_body_randomization_preserves_settings_and_updates_mass(
         assert asset.body.getMassProperties().getMass() == pytest.approx(1600.0)
         assert tuple(asset.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
 
-        asset.replace_mesh(str(mesh_file), str(mesh_file), (2.0, 3.0, 4.0))
+        asset.replace_mesh(mesh_file, mesh_file, (2.0, 3.0, 4.0))
         assert asset.body.getMassProperties().getMass() == pytest.approx(4800.0)
         asset.set_root_pose((4.0, 5.0, 6.0), (0.0, 0.0, 0.0, 1.0))
         asset.set_root_velocity((1.0, 2.0, 3.0), (4.0, 5.0, 6.0))

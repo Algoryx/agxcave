@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg
@@ -51,7 +53,7 @@ class SceneCfg(InteractiveSceneCfg):
     )
     stone = MeshRigidBodyCfg(
         name="stone",
-        mesh_file="convex_stones/convex_rock2.obj",
+        mesh_file=Path("convex_stones/convex_rock2.obj"),
         mesh_type="convex",
         scale=(0.0005, 0.0005, 0.0008),
         density=2000.0,

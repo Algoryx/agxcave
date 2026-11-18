@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, override
 
@@ -260,7 +261,7 @@ class CapsuleRigidBody(RigidBody):
 class MeshRigidBody(RigidBody):
     cfg: MeshRigidBodyCfg
 
-    def replace_mesh(self, mesh_file: str, visual_mesh_file: str, scale: tuple[float, float, float]) -> None:
+    def replace_mesh(self, mesh_file: Path, visual_mesh_file: Path, scale: tuple[float, float, float]) -> None:
         """Replace the collision and visual mesh
 
         Geometry settings are retained and the mass properties are updated.
@@ -279,18 +280,18 @@ class MeshRigidBody(RigidBody):
         return agxCollide.Geometry(mesh_shape)
 
     def _build_mesh(
-        self, mesh_file: str, visual_mesh_file: str, scale: tuple[float, float, float]
+        self, mesh_file: Path, visual_mesh_file: Path, scale: tuple[float, float, float]
     ) -> agxCollide.Trimesh | agxCollide.Convex:
         rotation_and_scale = agx.Matrix3x3(agx.Vec3(*scale))
         match self.cfg.mesh_type:
             case "convex":
-                mesh = agxUtil.createConvex(mesh_file, rotation_and_scale)
+                mesh = agxUtil.createConvex(str(mesh_file), rotation_and_scale)
             case "trimesh":
                 mesh = agxUtil.createTrimesh(
-                    mesh_file, agxCollide.Trimesh.REMOVE_DUPLICATE_VERTICES, rotation_and_scale
+                    str(mesh_file), agxCollide.Trimesh.REMOVE_DUPLICATE_VERTICES, rotation_and_scale
                 )
             case _:
                 raise ValueError(f"Unsupported mesh_type: {self.cfg.mesh_type!r}")
-        render_data = agxUtil.createRenderData(visual_mesh_file, rotation_and_scale)
+        render_data = agxUtil.createRenderData(str(visual_mesh_file), rotation_and_scale)
         mesh.setRenderData(render_data)
         return mesh

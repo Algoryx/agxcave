@@ -126,7 +126,7 @@ def registry_scene(sim_ctx):
         collection: RigidBodyCollectionCfg = RigidBodyCollectionCfg(
             class_type=_CustomCollection, rigid_bodies={"member": BoxRigidBodyCfg()}
         )
-        mesh: MeshRigidBodyCfg = MeshRigidBodyCfg(mesh_file=str(mesh_file), mesh_type="convex")
+        mesh: MeshRigidBodyCfg = MeshRigidBodyCfg(mesh_file=mesh_file, mesh_type="convex")
         custom: AssetBaseCfg = AssetBaseCfg(class_type=_CustomAsset)
         sensor: SensorCfg = SensorCfg(class_type=_SceneSensor)
         contact: ContactMaterialCfg = ContactMaterialCfg(
