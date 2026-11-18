@@ -9,7 +9,7 @@ from agxPythonModules.utils.Struct import Struct
 
 from agxPythonModules.utils.environment import simulation
 
-# Settings for TwoBodyTire and rolling friction
+# Settings for TwoBodyTire.
 tire_settings: dict[str, Any] = dict(
     {
         "stiffness": {
@@ -24,7 +24,6 @@ tire_settings: dict[str, Any] = dict(
             "bending": 2.0e6,
             "torsional": 2.0e6,
         },
-        "rolling_friction": 0.03,
     }
 )
 
@@ -120,9 +119,6 @@ class WheelBogie:
         # These hinge motors on the wheels are only used during vehicle deployment on the terrain
         # and are not used during data collection.
         self.motors: list[agx.Motor1D] = [front_hinge.getMotor1D(), rear_hinge.getMotor1D()]
-        for motor in self.motors:
-            motor.setEnable(False)
-            motor.setForceRange(agx.RangeReal(-4e4, 4e4))
 
         self.update_tire_settings()
         self.setup_planetary_gear()
@@ -152,11 +148,6 @@ class WheelBogie:
                 tire_settings["damping_coefficient"]["torsional"] * multiplier, agxModel.TwoBodyTire.TORSIONAL
             )
             tire.getHinge().setSolveType(agx.Constraint.DIRECT)
-
-        for hinge in self.wheel_hinges:
-            # Enable the friction controller in the hinge to emulate rolling resistance.
-            hinge.getFrictionController().setEnable(True)
-            hinge.getFrictionController().setFrictionCoefficient(self.wheel_radius * tire_settings["rolling_friction"])
 
     @property
     def wheels(self) -> list[agx.RigidBody]:
