@@ -1,9 +1,9 @@
-# Copyright (c) 2025, AGX Cave Project Developers.
+# Copyright (c) 2025, AGXCave Project Developers.
 # All rights reserved.
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Stable Baselines3 (SB3) integration for AGX Cave environments."""
+"""Stable Baselines3 (SB3) integration for AGXCave environments."""
 
 from agxcave.agxenvs.realtime_wrapper import RealtimeWrapper, optional_realtime_wrapper
 

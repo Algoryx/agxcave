@@ -1,4 +1,4 @@
-"""Safe-RL training script for AGX Cave environments."""
+"""Safe-RL training script for AGXCave environments."""
 
 import os
 import sys

@@ -1,6 +1,6 @@
 # Karam Daaboul | daaboul@fzi.de
 
-"""Optimized Safe-RL training script for AGX Cave environments."""
+"""Optimized Safe-RL training script for AGXCave environments."""
 
 import os
 import torch
