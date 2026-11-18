@@ -3,6 +3,7 @@
 import argparse
 
 from ..lerobot_options import add_play_options
+from ..optional_dependencies import require_extra
 
 
 def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
@@ -59,12 +60,14 @@ def add_client_options(parser: argparse.ArgumentParser) -> None:
 
 
 def run_client(args: argparse.Namespace) -> None:
+    require_extra("lerobot", "LeRobot async playback", "lerobot")
     from agxcave.cli.play_async.play_lerobot_async_impl import run_client
 
     run_client(args)
 
 
 def run_server(args: argparse.Namespace) -> None:
+    require_extra("lerobot", "LeRobot async playback", "lerobot")
     from agxcave.cli.play_async.serve_lerobot_async_impl import run_server
 
     run_server(args)

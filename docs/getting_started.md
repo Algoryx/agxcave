@@ -61,6 +61,19 @@ source .venv/bin/activate
 python -m pip install -e ".[learn]" --group dev
 ```
 
+### Optional extras
+
+Running tasks, `random-agent`, `zero-agent` and `agxcave play sb3` (including the pretrained policies) work with a plain install (`uv sync` or `pip install -e .`). Training and LeRobot need extras:
+
+Extra     | Needed for
+----------|-----------------------------------------------------------------------
+`sb3`     | `agxcave train` (TensorBoard/W&B logging, progress bar)
+`lerobot` | LeRobot datasets, training (optional W&B logging), `agxcave play lerobot` and `play-async`
+`saferl`  | Safe RL scripts (TensorBoard/W&B logging)
+`learn`   | All of the above; use this for development and running the tests
+
+Combine extras with `uv sync --extra sb3 --extra lerobot` or `pip install -e ".[sb3,lerobot]"`.
+
  ### Troubleshooting conda (GLIBCXX\_3.4.30)
 
  If you hit a `GLIBCXX_3.4.30` error on Linux with conda, try:
