@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import agx
 import agxOSG
@@ -38,9 +38,8 @@ class Forwarder895(Articulation):
     def __init__(self, cfg: KomatsuForwarderCfg):
         super().__init__(cfg)
 
-    def _initialize_impl(self):
-        super()._initialize_impl()
-
+    @override
+    def _initialize_model_components(self) -> None:
         model_path = self.cfg.plx_cfg.get_full_model_name()
         positions = ["fl", "fr", "rl", "rr"]
         self.bogies = [WheelBogie(p, model_path, self._assembly) for p in positions]
@@ -53,8 +52,9 @@ class Forwarder895(Articulation):
 
         self.loads = self.setup_load()
         self.remove_load()
-        self._refresh_cached_members()
 
+    @override
+    def _capture_additional_reset_state(self) -> None:
         # The drivetrain and grapple shafts, and their start transforms to restore on reset
         powerline = agxPowerLine.PowerLine.find(self.sim, "OpenPlxPowerLine")
         if powerline is None:
@@ -62,10 +62,12 @@ class Forwarder895(Articulation):
         self._powerline: agxPowerLine.PowerLine = powerline
         self._shaft_transforms = powerline_shaft_transforms(powerline, exclude=self._bodies)
 
+    @override
     def _reset_internal_state(self) -> None:
         # The grapple's coupled drivetrain holds the claws at an angle, so restore the shafts' rotation too
         reset_powerline(self._powerline, self._shaft_transforms)
 
+    @override
     def close(self) -> None:
         self.engine_control.close()
         super().close()
