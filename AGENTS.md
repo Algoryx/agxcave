@@ -79,8 +79,8 @@ Use this both when generating code and reviewing code
 
 To prepare a release
 
-1. Make sure releaselog contains entry for the next release, it should be x.x.x-SNAPSHOT where x.x.x is a non-existing git tag.
-2. Remove the -SNAPSHOT from releaselog.
+1. Run `uv run python scripts/update_releaselog.py --dry-run` and check the printed entry. The version defaults to the latest x.x.x git tag with the patch number bumped; pass `--version x.x.x` to choose another non-existing tag. If the script reports invalid change files, show them to the user and fix their formatting before continuing.
+2. Run `uv run python scripts/update_releaselog.py` (with the same `--version` if used). It adds a `x.x.x (YYYY-MM-DD):` entry with all `changes/*.md` files, in alphabetical order, at the top of `releaselog.md`, then `git rm`s the change files and stages `releaselog.md`.
 3. Update the ## AGX Compatibility matrix in README.md
 4. Update version in pyproject.toml and run uv sync --extra learn
 5. Commit with message "Prepare release x.x.x" where x.x.x is the actual version.
