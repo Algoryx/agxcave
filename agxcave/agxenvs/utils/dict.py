@@ -156,6 +156,8 @@ def update_class_from_dict(obj: object, data: Mapping[str, Any], _ns: str = "") 
             value = string_to_callable(value)
         elif isinstance(value, type(obj_mem)) or value is None:
             pass
+        elif obj_mem is None and _field_allows_optional_scalar_value(obj, key, value):
+            pass
         else:
             raise ValueError(
                 f"[Config]: Incorrect type under namespace: {key_ns}."
@@ -169,6 +171,22 @@ def update_class_from_dict(obj: object, data: Mapping[str, Any], _ns: str = "") 
 
 
 _UNRESOLVED_ANNOTATION = object()
+
+
+def _field_allows_optional_scalar_value(obj: object, key: str, value: object) -> bool:
+    """Allow scalar values declared by optional annotations when the current value is None."""
+    if type(value) not in (bool, int, float, str):
+        return False
+    for cls in obj.__class__.__mro__:
+        annotations = inspect.get_annotations(cls, eval_str=False)
+        if key not in annotations:
+            continue
+        annotation = _resolve_field_annotation(cls, annotations[key])
+        if annotation is _UNRESOLVED_ANNOTATION:
+            continue
+        members = get_args(annotation)
+        return type(None) in members and type(value) in members
+    return False
 
 
 def _field_allows_mapping_value(obj: object, key: str) -> bool:

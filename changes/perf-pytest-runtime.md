@@ -1,3 +1,0 @@
-  - Reduce pytest scheduling batches to distribute expensive tests across the default five workers.
-  - Use SDL's dummy audio driver in mocked gamepad tests to avoid repeated audio hardware initialization attempts.
-  - Remove redundant test parameter combinations and a duplicate CLI validation case while retaining backend, target-latching, and invalid-input checks.

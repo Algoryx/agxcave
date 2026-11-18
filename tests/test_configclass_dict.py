@@ -125,3 +125,15 @@ def test_from_dict_invalid_nested_key_reports_nested_namespace():
 
     with pytest.raises(KeyError, match="/nested/missing"):
         cfg.from_dict({"nested": {"missing": 1.0}})
+
+
+@configclass
+class OptionalScalarCfg(ConfigBase):
+    count: int | None = None
+    enabled: bool | None = None
+
+
+@pytest.mark.parametrize("name,value", [("count", "3"), ("enabled", 0)])
+def test_from_dict_rejects_wrong_types_for_optional_scalar_defaults(name, value):
+    with pytest.raises(ValueError, match=f"/{name}"):
+        OptionalScalarCfg().from_dict({name: value})

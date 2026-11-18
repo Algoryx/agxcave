@@ -1,4 +1,0 @@
-  - Add configurable velocity and effort command deadbands as inclusive (lower, upper) intervals to implicit joint controllers, including delayed controllers and their mimics.
-  - Breaking changes:
-    - Implicit joint controllers now preserve requested targets when computing outputs. Previously, velocity limiting overwrote the stored target velocity; clipping and deadband filtering now affect only the computed output, leaving targets and delayed command history unchanged, even when deadbands are disabled.
-    - Replace implicit controller `velocity_limit` with a `velocity_limits=(lower, upper)` interval. Each bound is independently optional, with nonpositive lower and nonnegative upper bounds.

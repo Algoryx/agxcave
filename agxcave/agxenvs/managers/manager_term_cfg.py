@@ -1,5 +1,4 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
+"""Configuration for manager terms and observation groups."""
 
 from __future__ import annotations
 
@@ -122,8 +121,6 @@ class ObservationTermCfg(ManagerTermBaseCfg):
     func: Callable[..., torch.Tensor] = MISSING
     noise: NoiseCfg | None = None  # simple Gaussian noise
     clip: tuple[float, float] | None = None
-    # history_length: int = 0
-    # flatten_history_dim: bool = False
     num_steps: int = 1
     """Number of samples, including the current observation. Must be at least 1.
 
@@ -150,6 +147,10 @@ class ObservationGroupCfg(ConfigBase):
 
     concatenate_terms: bool = True
     enable_corruption: bool = False
+    num_steps: int | None = None
+    """Override every term's sample count, including explicit term values. None preserves term settings."""
+    flatten_history: bool | None = None
+    """Override every term's history layout independently of num_steps. None preserves term settings."""
 
 
 # -----------------------------------------------------------------------------#

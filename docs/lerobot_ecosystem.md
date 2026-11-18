@@ -30,10 +30,10 @@ Currently available policies:
 
 ## Prerequisites
 
-Training policies with the LeRobot ecosystem requires Python 3.12 or later and the `learn` extra:
+Training and playing policies with the LeRobot ecosystem requires Python 3.12 or later and the `lerobot` extra (also included in `learn`):
 
 ```bash
-uv sync --extra learn
+uv sync --extra lerobot
 ```
 
 > **Note**: Some LeRobot policies needs specifically Python 3.12 or Python 3.13. This includes Gr00t and HIL-SERL.

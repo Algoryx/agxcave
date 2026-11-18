@@ -15,6 +15,8 @@ import numpy as np
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
+from agxcave.agxenvs import ManagerBasedEnvCfg
+
 logger = logging.getLogger(__name__)
 
 
@@ -91,7 +93,7 @@ class VideoEvalCallback(BaseCallback):
     def __init__(
         self,
         task_name: str,
-        env_cfg,
+        env_cfg: ManagerBasedEnvCfg,
         eval_freq: int,
         save_path: str,
         n_eval_episodes: int = 1,
@@ -132,6 +134,15 @@ class VideoEvalCallback(BaseCallback):
             if verbose > 0:
                 logger.info("Video recording enabled with GUI (local mode)")
 
+    def _create_eval_cfg(self) -> ManagerBasedEnvCfg:
+        """Apply the task profile to an independent copy of the resolved run config."""
+        # ConfigBase.copy() reruns task initialization and can overwrite run overrides.
+        cfg = copy.deepcopy(self.env_cfg)
+        cfg.play_mode()
+        cfg.sim.headless = False
+        cfg.sim.render_interval = max(1, cfg.sim.render_interval)
+        return cfg
+
     def _create_eval_env(self):
         """Create evaluation environment once for reuse."""
         if self.eval_env is not None:
@@ -141,9 +152,7 @@ class VideoEvalCallback(BaseCallback):
             from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 
             # Create evaluation environment with GUI for video recording
-            cfg = copy.deepcopy(self.env_cfg)
-            cfg.sim.headless = False
-            cfg.sim.render_interval = max(1, cfg.sim.render_interval)
+            cfg = self._create_eval_cfg()
             # Note: We'll set video capture per evaluation, not here
             base_env = gym.make(self.task_name, cfg=cfg, render_mode="human")
             wrapped_env = EpisodeStatsWrapper(base_env, obs_groups=self.obs_groups, policy=self.policy)
@@ -222,9 +231,7 @@ class VideoEvalCallback(BaseCallback):
             from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 
             # Create temporary evaluation environment with video recording
-            cfg = copy.deepcopy(self.env_cfg)
-            cfg.sim.headless = False
-            cfg.sim.render_interval = max(1, cfg.sim.render_interval)
+            cfg = self._create_eval_cfg()
             logger.info(f"Creating environment with video capture: {video_path}")
             logger.info(f"AGX args: {agx_args}")
             base_env = gym.make(self.task_name, cfg=cfg, render_mode="human", agx_args=agx_args)

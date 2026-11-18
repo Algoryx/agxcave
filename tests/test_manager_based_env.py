@@ -9,6 +9,7 @@ import torch
 
 try:
     from agxCollide import Geometry
+    from agxOSG import GeometryNode
     from agxcave.agxenvs import ManagerBasedEnv
     from agxcave.agxenvs.managers.manager_base import ManagerTermBase
     from agxcave.agxenvs.ui import Viewer
@@ -58,15 +59,16 @@ def test_manager_based_env_close_continues_close_callchain():
     ):
         setattr(env, attr, object())
 
+    env.command_manager = SimpleNamespace(set_debug_vis=lambda enabled: calls.append(f"command.debug_vis:{enabled}"))
     ManagerBasedEnv.close(env)
 
-    assert calls == ["viewer.close", "scene.close", "sim_ctx.close"]
+    assert calls == ["command.debug_vis:False", "viewer.close", "scene.close", "sim_ctx.close"]
 
 
 def test_viewer_close_releases_orbit_target_references():
     viewer = Viewer.__new__(Viewer)
     viewer._orbit_marker = cast(Geometry, object())
-    viewer._orbit_marker_node = object()
+    viewer._orbit_marker_node = GeometryNode()
 
     Viewer.close(viewer)
 
@@ -189,6 +191,7 @@ def test_stateful_term_reset_uses_post_relaxation_state(reset_env, application, 
     scene._rigid_bodies = {"box": asset}
     scene._terrain = None
     scene._sensors = {}
+    scene._frames = {}
     scene.scene_decorator = None
     reset_env.scene = scene
     reset_env.raw_progress = []
@@ -239,6 +242,7 @@ def test_reset_events_run_after_asset_reset_and_before_reward_reset(reset_env, a
     scene._rigid_bodies = {"box": asset}
     scene._terrain = None
     scene._sensors = {}
+    scene._frames = {}
     scene.scene_decorator = None
     scene.post_reset_relaxation = lambda: ResetRelaxationResult(steps=0, stable=True)
     reset_env.scene = scene

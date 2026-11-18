@@ -1,1 +1,0 @@
-  - Breaking change: Remove the unused `agxcave.agxenvs.evaluation` API for standalone benchmarking, metrics collection, and report generation, along with its benchmark example. Existing CLI evaluation, SB3 evaluation callbacks, and video capture remain available and unchanged.

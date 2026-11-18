@@ -36,6 +36,90 @@ def make_manager(*, num_steps=3, flatten=True, concatenate=True):
     return ObservationManager({"policy": group}, cast(ManagerBasedEnv, env)), env
 
 
+@pytest.mark.parametrize(
+    "num_steps,flatten_history,expected_steps,expected_shapes",
+    [
+        (None, None, (2, 3), ((1, 4), (1, 3, 2))),
+        (4, None, (4, 4), ((1, 8), (1, 4, 2))),
+        (None, True, (2, 3), ((1, 4), (1, 6))),
+        (None, False, (2, 3), ((1, 2, 2), (1, 3, 2))),
+        (1, None, (1, 1), ((1, 2), (1, 2))),
+    ],
+)
+def test_group_history_settings_override_independently_without_mutating_caller(
+    num_steps, flatten_history, expected_steps, expected_shapes
+):
+    env = SimpleNamespace(value=torch.tensor([[1.0, 2.0]]), device="cpu", scene=None)
+    group = HistoryGroup(concatenate_terms=False, num_steps=num_steps, flatten_history=flatten_history)
+    group.value.num_steps = 2
+    group.other = ObservationTermCfg(func=values, params={"offset": 10.0}, num_steps=3, flatten_history=False)
+    original = group.to_dict()
+    manager = ObservationManager({"policy": group, "critic": HistoryGroup()}, cast(ManagerBasedEnv, env))
+    assert manager.group_obs_history_length["policy"] == {"value": expected_steps[0], "other": expected_steps[1]}
+    assert manager.group_obs_history_length["critic"] == {"value": 3}
+    assert manager.group_obs_term_dim["policy"] == list(expected_shapes)
+    env.value.add_(2)
+    result = cast(dict[str, torch.Tensor], manager.compute()["policy"])
+    assert list(result) == ["value", "other"]
+    space = cast(gym.spaces.Dict, manager.space["policy"])
+    for (name, tensor), shape in zip(result.items(), expected_shapes):
+        assert tuple(tensor.shape) == shape
+        assert space[name].shape == shape[1:]
+        assert space[name].contains(tensor[0].numpy())
+    torch.testing.assert_close(result["value"].reshape(-1, 2)[-1], torch.tensor([3.0, 4.0]))
+    torch.testing.assert_close(result["other"].reshape(-1, 2)[-1], torch.tensor([13.0, 14.0]))
+    assert group.to_dict() == original
+
+
+@pytest.mark.parametrize("flatten", [True, False])
+def test_group_history_overrides_explicit_terms_before_validation_and_concatenation(flatten):
+    env = SimpleNamespace(value=torch.tensor([[1.0, 2.0]]), device="cpu", scene=None)
+    group = HistoryGroup(num_steps=2, flatten_history=flatten)
+    group.value.num_steps = 0  # A valid group override replaces this otherwise invalid length.
+    group.value.flatten_history = not flatten
+    group.other = ObservationTermCfg(func=values, params={"offset": 10.0}, num_steps=3, flatten_history=not flatten)
+    original = group.to_dict()
+    manager = ObservationManager({"policy": group}, cast(ManagerBasedEnv, env))
+    env.value.add_(2)
+    result = manager.compute()["policy"]
+    expected = (
+        torch.tensor([[1.0, 2.0, 3.0, 4.0, 11.0, 12.0, 13.0, 14.0]])
+        if flatten
+        else torch.tensor([[[1.0, 2.0, 11.0, 12.0], [3.0, 4.0, 13.0, 14.0]]])
+    )
+    assert isinstance(result, torch.Tensor)
+    torch.testing.assert_close(result, expected)
+    assert manager.group_obs_history_length["policy"] == {"value": 2, "other": 2}
+    assert manager.space["policy"].shape == expected.shape[1:]
+    assert manager.space["policy"].contains(result[0].numpy())
+    assert group.to_dict() == original
+
+
+@pytest.mark.parametrize("group_steps,term_steps", [(-1, 3), (0, 3), (None, 0)])
+def test_group_history_rejects_invalid_resolved_lengths(group_steps, term_steps):
+    env = SimpleNamespace(value=torch.ones(1, 2), device="cpu", scene=None)
+    group = HistoryGroup(num_steps=group_steps)
+    group.value.num_steps = term_steps
+    with pytest.raises(ValueError, match="num_steps must be >= 1"):
+        ObservationManager({"policy": group}, cast(ManagerBasedEnv, env))
+
+
+def test_group_history_settings_restore_from_yaml_and_reset_to_none():
+    source = HistoryGroup(num_steps=4, flatten_history=False)
+    restored = HistoryGroup()
+    restored.from_dict(yaml.safe_load(yaml.safe_dump(source.to_dict())))
+    env = SimpleNamespace(value=torch.ones(1, 2), device="cpu", scene=None)
+    manager = ObservationManager({"policy": restored}, cast(ManagerBasedEnv, env))
+    assert manager.group_obs_term_dim["policy"] == [(1, 4, 2)]
+    restored.from_dict({"num_steps": None, "flatten_history": None})
+    default_manager = ObservationManager({"policy": restored}, cast(ManagerBasedEnv, env))
+    assert default_manager.group_obs_term_dim["policy"] == [(1, 6)]
+    assert manager.group_obs_term_dim["policy"] == [(1, 4, 2)]
+    restored.from_dict({"num_steps": 1, "flatten_history": True})
+    assert restored.num_steps == 1
+    assert restored.flatten_history is True
+
+
 @pytest.fixture(params=["rgb", "depth"])
 def builtin_camera(request, monkeypatch):
     from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg

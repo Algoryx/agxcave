@@ -17,6 +17,8 @@ ForwarderControlModels = Literal["PrismaticVelocityForwarder"]
 class KomatsuForwarderCfg(ArticulationCfg):
     class_type: ClassVar[type[Forwarder895]] = Forwarder895
 
+    lock_motors_during_relaxation: bool = True
+
     # Related to the OpenPLX model.
     ee_frame_name: str = "Gripper.ee_frame"
     reference_body_name: str = "FrontFrame"

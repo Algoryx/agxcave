@@ -1,2 +1,0 @@
-  - Match the WARA gripper mounting and visual materials to the physical workcell.
-  - Tune WARA friction for gripping boxes while allowing parts to slide inside them.

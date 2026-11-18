@@ -8,7 +8,11 @@ from typing import TYPE_CHECKING, cast
 import torch
 import numpy as np
 import gymnasium as gym
-from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
+from hydra.core.hydra_config import HydraConfig
+from omegaconf import OmegaConf
+
+from agxcave.agxenvs.utils.dict import replace_strings_with_slices
+from agxcave.agxenvs.utils.hydra_utils import _rehydrate_enum_values, hydra_overrides_to_config, hydra_task_config
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxrl.saferl.vecenv_wrapper import SubprocSafeRlWrapper
 import agxcave.agxtasks  # noqa: F401 - task registration
@@ -149,6 +153,17 @@ def main(env_cfg, agent_cfg):
     if not os.path.exists(model_path):
         raise FileNotFoundError(f"Model file not found: {model_path}")
 
+    env_cfg.play_mode()
+    # Hydra has already applied user overrides; restore their precedence over the profile.
+    env_overrides = []
+    for override in HydraConfig.get().overrides.task:
+        # Hydra has already handled add/force-add; reapply the resulting value.
+        override = override.lstrip("+")
+        if override.startswith("env."):
+            env_overrides.append(override.removeprefix("env."))
+    if env_overrides:
+        overrides = cast(dict, OmegaConf.to_container(hydra_overrides_to_config(env_overrides), resolve=True))
+        env_cfg.from_dict(_rehydrate_enum_values(replace_strings_with_slices(overrides), env_cfg))
     env_cfg.sim.headless = args_cli.headless
 
     agx_args = list(args_cli.agx_args) if args_cli.agx_args else []
