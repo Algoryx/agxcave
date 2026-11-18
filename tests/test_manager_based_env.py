@@ -9,6 +9,7 @@ import torch
 
 try:
     from agxCollide import Geometry
+    from agxOSG import GeometryNode
     from agxcave.agxenvs import ManagerBasedEnv
     from agxcave.agxenvs.managers.manager_base import ManagerTermBase
     from agxcave.agxenvs.ui import Viewer
@@ -67,7 +68,7 @@ def test_manager_based_env_close_continues_close_callchain():
 def test_viewer_close_releases_orbit_target_references():
     viewer = Viewer.__new__(Viewer)
     viewer._orbit_marker = cast(Geometry, object())
-    viewer._orbit_marker_node = object()
+    viewer._orbit_marker_node = GeometryNode()
 
     Viewer.close(viewer)
 

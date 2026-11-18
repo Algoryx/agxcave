@@ -150,6 +150,7 @@ uses the real scene root while rendering is disabled. Repository Ruff check,
 format check (474 files), and git diff --check passed. Project-wide Pyright:
 0 errors, 0 warnings. No commits, pushes or replies posted.
 
+
 ## MR !322 review comment 4 (17 November 2026)
 - [x] Add Frame.get_pose() / set_pose() using the existing AgxPose type:
   (agx.Quat rotation, agx.Vec3 position), both in world coordinates.
@@ -196,3 +197,29 @@ Review comment 6 verification: 41 passed across test_scene_frames,
 test_scene_frame_loading and test_interactive_scene. Repository Ruff check,
 format check (474 files) and git diff --check passed. Project-wide Pyright:
 0 errors, 0 warnings. No commits, pushes or replies posted.
+
+## MR !322 follow-up: concrete createVisual overloads (18 November 2026)
+- [x] Recheck installed agxOSG/utils.h and GeometryNode.h and inventory all
+  repository createVisual callers.
+- [x] Replace the unrestricted createVisual fallback with concrete ObserverFrame,
+  Geometry, RigidBody and Assembly overloads, preserving native defaults and
+  positional arguments. Add GeometryNode's MatrixTransform inheritance.
+- [x] Run project-wide Pyright, explicit positive/negative type probes, native
+  return-type probes for all four overloads, and relevant visualization tests.
+- [x] Run Ruff and diff checks and record results; leave commits/publication to
+  the user.
+
+- [x] Complete GeometryNode's native default/geometry constructor declarations.
+  Stricter typing exposed two nullable observer lookups in debug scripts; use
+  the excavator's already-checked cabin_frame. Replace object() visual-node
+  stand-ins with real GeometryNode instances in viewer/environment tests.
+
+Verification: 93 passed in frame, viewer, rigid-body visibility/assets, scanner
+and terrain tests. After adapting viewer fixtures, 47 viewer/environment tests
+passed (these runs overlap). A native headless probe verified all four overload
+return types with default and explicit options, plus GeometryNode constructors.
+Project-wide Pyright: 0 errors, 0 warnings. A temporary assert_type probe verified
+eight createVisual forms and two GeometryNode constructor forms; a separate
+negative probe confirmed all six invalid source/root/option/arity calls are
+rejected. Both temporary source probes were removed. No unrestricted createVisual
+fallback remains. No permanent tests removed or added, no ignores introduced.

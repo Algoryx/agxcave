@@ -60,7 +60,7 @@ def test_viewer_orbit_state_preserves_configured_pose_on_first_joystick_update(m
         setParentFrame=lambda _frame: None,
         getPosition=lambda: agx.Vec3(0.0, 0.0, 0.0),
     )
-    marker_node = object()
+    marker_node = agxOSG.GeometryNode()
     orbit_camera_calls = []
     joystick_camera_calls = []
 
@@ -112,7 +112,7 @@ def test_viewer_orbit_camera_clamps_pitch_and_zoom():
     viewer = Viewer.__new__(Viewer)
     calls = []
     viewer._camera_mode = "orbit"
-    viewer._orbit_marker_node = object()
+    viewer._orbit_marker_node = agxOSG.GeometryNode()
     viewer._last_orbit_submission = None
     viewer._orbit_marker = cast(
         agxCollide.Geometry,
@@ -145,7 +145,7 @@ def test_joystick_orbit_continues_from_mouse_adjusted_camera():
     viewer = Viewer.__new__(Viewer)
     calls = []
     viewer._camera_mode = "orbit"
-    viewer._orbit_marker_node = object()
+    viewer._orbit_marker_node = agxOSG.GeometryNode()
     viewer._last_orbit_submission = None
     viewer._orbit_marker = cast(
         agxCollide.Geometry,
@@ -179,7 +179,7 @@ def test_joystick_zoom_accumulates_between_renders_and_resyncs_after_mouse_move(
     """A target-relative eye must not be mistaken for a world-space eye."""
     viewer = Viewer.__new__(Viewer)
     viewer._camera_mode = "orbit"
-    viewer._orbit_marker_node = object()
+    viewer._orbit_marker_node = agxOSG.GeometryNode()
     viewer._last_orbit_submission = None
     marker_position = agx.Vec3(10.0, 0.0, 0.0)
     viewer._orbit_marker = cast(
@@ -238,7 +238,7 @@ def test_joystick_camera_gradually_levels_mouse_roll(yaw_delta: float, pitch_del
     """Any joystick camera input must ease a mouse-rolled camera upright."""
     viewer = Viewer.__new__(Viewer)
     viewer._camera_mode = "orbit"
-    viewer._orbit_marker_node = object()
+    viewer._orbit_marker_node = agxOSG.GeometryNode()
     viewer._last_orbit_submission = None
     viewer._orbit_marker = cast(
         agxCollide.Geometry,
@@ -283,7 +283,7 @@ def test_joystick_orbit_keeps_the_mouse_manipulator():
     """Repeated joystick camera updates must not replace the mouse manipulator."""
     viewer = Viewer.__new__(Viewer)
     viewer._camera_mode = "orbit"
-    viewer._orbit_marker_node = object()
+    viewer._orbit_marker_node = agxOSG.GeometryNode()
     viewer._last_orbit_submission = None
     viewer._orbit_marker = cast(
         agxCollide.Geometry,
@@ -355,7 +355,7 @@ def _viewer_with_live_camera(eye: agx.Vec3, up: agx.Vec3 | None = None) -> tuple
     viewer = Viewer.__new__(Viewer)
     calls = []
     viewer._camera_mode = "orbit"
-    viewer._orbit_marker_node = object()
+    viewer._orbit_marker_node = agxOSG.GeometryNode()
     viewer._last_orbit_submission = None
     viewer._orbit_marker = cast(
         agxCollide.Geometry,
