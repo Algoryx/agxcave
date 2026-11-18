@@ -222,7 +222,10 @@ class PoseActionMapping(PositionActionMapping):
         targets, the current pose is used to construct an absolute rotation.
         """
 
-        mapped_rotation = agx.Vec3(self._rot_x.values[0], self._rot_y.values[0], self._rot_z.values[0])
+        rot_x = self._rot_x.values[0]
+        if self.cfg.invert_rot_x_in_ee_frame and getattr(self._action.cfg, "tilt_frame", "ee") == "ee":
+            rot_x = -rot_x
+        mapped_rotation = agx.Vec3(rot_x, self._rot_y.values[0], self._rot_z.values[0])
 
         if self._action.cfg.command_type == "twist":
             return mapped_rotation

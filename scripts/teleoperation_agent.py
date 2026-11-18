@@ -31,6 +31,13 @@ parser.add_argument(
 parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
 parser.add_argument("--video-dir", type=str, default="teleoperation_runs/video", help="Directory to save videos")
 add_realtime_arg(parser)
+parser.add_argument(
+    "--tilt-frame",
+    choices=["ee", "base", "heading"],
+    default=None,
+    help="Axes of a task-space pose action's rot_x/rot_y: the end effector's, the robot base's, or the base's "
+    "turned with the first joint (the way the robot faces). Default: the task's.",
+)
 parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments (e.g., -- --useShadows)")
 
 args = parser.parse_args()
@@ -63,6 +70,12 @@ if not hasattr(teleop_module, "create_env_cfg_with_teleoperation"):
     raise RuntimeError("Teleoperation module missing create_env_cfg_with_teleoperation")
 
 cfg = teleop_module.create_env_cfg_with_teleoperation(cfg, args.device, args.show_transitions)
+if args.tilt_frame is not None:
+    arm_action = getattr(cfg.actions, "arm_action", None)
+    if arm_action is None or not hasattr(arm_action, "tilt_frame"):
+        raise SystemExit(f"--tilt-frame: {args.task} has no task-space pose arm_action")
+    arm_action.tilt_frame = args.tilt_frame
+    arm_action.__post_init__()
 logger.info(f"Teleoperation enabled: {args.device}")
 
 env = gym.make(args.task, cfg=cfg, agx_args=agx_args)

@@ -109,9 +109,16 @@ class TaskSpacePoseActionCfg(TaskSpaceActionCfg[AgxPose]):
     Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``DifferentialIKMethodCfg``
     to use differential inverse kinematics.
     """
+    tilt_frame: Literal["ee", "base", "heading"] = "ee"
+    """Axes of the relative rot_x and rot_y (rot_z is always about the end effector's own z axis):
+    "ee": the end effector's x and y; "base": the chain base frame's x and y; "heading": the base
+    frame's x and y turned about z by the chain's first joint (the way the robot faces).
+    The rotation is about the end effector's origin. "base" and "heading" need use_relative_targets."""
 
     def __post_init__(self) -> None:
         self.method.validate_objective(self.class_type.IK_OBJECTIVE)
+        if self.tilt_frame != "ee" and not self.use_relative_targets:
+            raise ValueError(f"tilt_frame {self.tilt_frame!r} needs use_relative_targets.")
 
 
 @configclass

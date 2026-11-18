@@ -90,6 +90,13 @@ class PoseActionMappingCfg(PositionActionMappingCfg):
     rot_y: ScalarActionMappingCfg = MISSING
     rot_z: ScalarActionMappingCfg = MISSING
 
+    invert_rot_x_in_ee_frame: bool = False
+    """Negate rot_x when the action's ``tilt_frame`` is ``"ee"``.
+
+    For a tool pointing down with its y axis along the base's, the end effector's x axis is opposite the
+    base's, so the same stick direction tilts the other way than in the ``"base"``/``"heading"`` frames.
+    """
+
 
 @configclass
 class ScaleModifierMappingCfg(MappingCfg):
