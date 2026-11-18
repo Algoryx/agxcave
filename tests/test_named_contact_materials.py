@@ -48,8 +48,7 @@ def test_rigid_bodies_with_same_material_name_share_registered_material(sim_ctx)
         second = scene.rigid_bodies["second"].get_material("SharedMaterial")
 
         registered = scene.sim.getMaterialManager().getMaterial("SharedMaterial")
-        # A registered material must exist before comparing its native UUID.
-        assert registered is not None
+        assert registered is not None, "the scene registers SharedMaterial in the material manager"
         # Compare UUIDs, not identity: separate SWIG proxies can wrap the same native material.
         assert first.getUuid() == second.getUuid()
         assert registered.getUuid() == first.getUuid()

@@ -144,15 +144,9 @@ jobs:
         if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
         run: uv run ruff format --check
 
-      - name: Pyright (no more errors than pyright-status.txt)
+      - name: Pyright
         if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
-        run: |
-          uv run pyright > pyright.txt || true
-          cat pyright.txt
-          current=$(tail -1 pyright.txt | awk '{print $1}')
-          allowed=$(awk '{print $1}' pyright-status.txt)
-          echo "pyright errors: $current, allowed: $allowed"
-          [ "$current" -le "$allowed" ]
+        run: uv run pyright
 
       - name: Install AGX license
         if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
