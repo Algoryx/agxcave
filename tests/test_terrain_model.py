@@ -266,3 +266,13 @@ def test_rigid_terrain_texture_is_optional_and_applied(monkeypatch, texture):
     monkeypatch.setattr(agxOSG, "setTexture", apply_texture)
     terrain._set_visual()
     assert calls == ([] if texture is None else [(texture, True, agxOSG.DIFFUSE_TEXTURE, 3.0, 5.0)])
+
+
+def test_deformable_terrain_applies_soil_particle_size_scaling(sim_ctx):
+    cfg = DeformableTerrainCfg(num_elements_x=11, num_elements_y=11, element_size=0.04, soil_particle_size_scaling=0.5)
+
+    terrain = DeformableTerrain(cfg)
+    try:
+        assert terrain.terrain.getProperties().getSoilParticleSizeScaling() == pytest.approx(0.5)
+    finally:
+        terrain.close()

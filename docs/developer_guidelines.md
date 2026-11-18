@@ -11,7 +11,7 @@ Preserve copyright and license notices belonging to copied or adapted third-part
 Before committing to code review, please make sure
 - Tests run with no failures
 - There are no linting and formatting issues from ruff
-- There are fewer pyright errors than on main - see [pyright](###pyright) below
+- There are no pyright errors - see [pyright](###pyright) below
 - No more `# type: ignore` or other ignores are introduced, and if one is then there is a comment explaining the reason - use very rarely!
 - There is a high-level description of what this MR adds in its own Markdown file under `changes/`, following [Releaselog entries](#releaselog-entries) below
 
@@ -71,16 +71,6 @@ methods by class; `--maxschedchunk` has no effect with this scheduler.
 uv sync --extra learn
 uv run pyright
 ```
-
-pyright was introduced late in the project and all errors are not yet fixed because of that.
-
-To help developers the current count is in [pyright-status.txt](../pyright-status.txt), we urge developers to fix these as we go along so we can get to 0 over time.
-
-To update the count run `uv run pyright | tail -1 > pyright-status.txt` in project root and **make sure that you are lowering the count**!
-
-To check the count, run `uv run pyright` and compare output with [pyright-status.txt](../pyright-status.txt)
-
-Please make a habit of updating [pyright-status.txt](../pyright-status.txt) in each branch/MR.
 
 When fixing pyright errors you should
 - not introduce Any - that goes againts the purpose of typing
