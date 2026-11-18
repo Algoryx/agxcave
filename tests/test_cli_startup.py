@@ -103,7 +103,7 @@ def test_playback_help_does_not_import_lerobot(entry_point: str, arguments: list
     assert help_option in result.stdout
 
 
-def test_async_policy_server_starts_without_agx():
+def test_async_policy_server_starts_without_agx(tmp_path):
     script = dedent(
         """
         import importlib.abc
@@ -164,7 +164,7 @@ def test_async_policy_server_starts_without_agx():
     environment.pop("LD_LIBRARY_PATH", None)
     result = subprocess.run(
         [sys.executable, "-B", "-c", script],
-        cwd=Path(__file__).resolve().parents[1],
+        cwd=tmp_path,
         env=environment,
         capture_output=True,
         text=True,
@@ -173,6 +173,7 @@ def test_async_policy_server_starts_without_agx():
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Server started without AGX" in result.stdout
+    assert list((tmp_path / "logs").glob("policy_server_*.log"))
 
 
 @pytest.mark.parametrize(
