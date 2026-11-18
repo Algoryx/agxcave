@@ -15,6 +15,19 @@ changes, the prior audit branch was deleted locally and remotely at user request
 The November 13 scope below supersedes the earlier proposed task migration.
 External task-provider packages are outside this audit.
 
+## Naming review (2026-11-18)
+
+Rename the LeRobot opt-in boolean and helper keyword to `apply_play_mode`,
+including synchronous/asynchronous callers, forwarding, tests and documentation.
+This describes whether to apply the profile; the task configuration method
+remains `play_mode()`. Defaults and playback behavior remain unchanged.
+
+Verification: existing playback/CLI/async tests pass (157 passed, one expected
+H1 base-profile skip). Scoped Ruff check/format, Pyright (zero diagnostics) and
+whitespace checks pass. Sandbox attempts encountered temporary-directory/cache
+permissions and import-resolution limitations; rerunning the checks outside the
+sandbox with the sourced AGX environment succeeded. No tests added or removed.
+
 ## Merge with origin/main eaad6c10
 
 Resolved the two callback conflicts by retaining `_create_eval_cfg()` in both

@@ -512,7 +512,7 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
                 "headless": True,
                 "render_interval": 5,
                 "agx_args": [],
-                "play_mode": True,
+                "apply_play_mode": True,
             },
         )
     ]

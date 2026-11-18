@@ -223,8 +223,8 @@ def test_sb3_loads_task_profile_before_explicit_overrides(
 
 
 @pytest.mark.parametrize("control", ["random", "policy"])
-@pytest.mark.parametrize("play_mode", [False, True])
-def test_lerobot_only_applies_profile_when_explicitly_requested(registered_task, monkeypatch, control, play_mode):
+@pytest.mark.parametrize("apply_play_mode", [False, True])
+def test_lerobot_only_applies_profile_when_explicitly_requested(registered_task, monkeypatch, control, apply_play_mode):
     captured = []
 
     def make_env(task, *, cfg, agx_args):
@@ -234,17 +234,17 @@ def test_lerobot_only_applies_profile_when_explicitly_requested(registered_task,
     monkeypatch.setattr(lerobot_environment.gym, "make", make_env)
     with pytest.raises(EnvironmentReached):
         lerobot_environment.create_env(
-            registered_task, control, headless=True, render_interval=0, max_steps=3, play_mode=play_mode
+            registered_task, control, headless=True, render_interval=0, max_steps=3, apply_play_mode=apply_play_mode
         )
 
     cfg = captured[0]
     assert isinstance(cfg, PlaybackEnvCfg)
-    assert cfg.profile_calls == int(play_mode)
-    assert cfg.marker == ("playback" if play_mode else "registered")
+    assert cfg.profile_calls == int(apply_play_mode)
+    assert cfg.marker == ("playback" if apply_play_mode else "registered")
     assert cfg.sim.headless is True
     assert cfg.sim.render_interval == 0
     assert cfg.terminations.max_steps.params["limit"] == 3
-    expected_size = 51 if play_mode else 201
+    expected_size = 51 if apply_play_mode else 201
     assert cfg.scene.terrain.num_elements_x == cfg.scene.terrain.num_elements_y == expected_size
 
 

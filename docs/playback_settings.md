@@ -126,9 +126,9 @@ Reapplication preserves Hydra's ordinary, add (`+env...`) and force-add
 
 LeRobot playback currently loads registered environment configuration, without
 SB3-style `env.yaml` restoration. Its shared environment helper applies the task
-profile only when `play_mode=True` is explicitly supplied. Rendering options,
+profile only when `apply_play_mode=True` is explicitly supplied. Rendering options,
 screen-text settings, and the existing termination/max-step options then apply.
-Sync playback opts in directly; async playback sets `AgxCaveRobotConfig.play_mode`
+Sync playback opts in directly; async playback sets `AgxCaveRobotConfig.apply_play_mode`
 to true. The helper and robot config default to false for other workflows.
 
 ## Workflow boundaries

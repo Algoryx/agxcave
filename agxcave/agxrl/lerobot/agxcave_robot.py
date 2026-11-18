@@ -45,7 +45,7 @@ class AgxCaveRobotConfig(RobotConfig):
     captured_eval_video_path: str | None = None
     headless: bool = False
     render_interval: int = 1
-    play_mode: bool = False
+    apply_play_mode: bool = False
     """Apply the task playback profile; leave false for dataset replay."""
 
 
@@ -169,7 +169,7 @@ class AgxCaveRobot(Robot):
             agx_args=self.config.agx_args,
             headless=self.config.headless,
             render_interval=self.config.render_interval,
-            play_mode=self.config.play_mode,
+            apply_play_mode=self.config.apply_play_mode,
         )
         try:
             if self.config.policy_features is not None:
