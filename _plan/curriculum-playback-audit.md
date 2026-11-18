@@ -15,6 +15,18 @@ changes, the prior audit branch was deleted locally and remotely at user request
 The November 13 scope below supersedes the earlier proposed task migration.
 External task-provider packages are outside this audit.
 
+## Test review (2026-11-18)
+
+Remove the registry-wide base-no-op test following Anna's review, accepted by
+Nikia in this review follow-up. It repeats the same no-op assertion for each
+registered task and skips task-owned profiles. Retain the caller/precedence,
+training-isolation and H1-specific behavior tests. Earlier test counts and skip
+reports below describe historical runs before this removal.
+
+Verification: combined playback, CLI, async and gait test modules pass all 149
+cases with no skips. Scoped Ruff/format and whitespace checks pass. Both imports
+used by the removed test remain required by the retained tests and fixtures.
+
 ## Naming review (2026-11-18)
 
 Rename the LeRobot opt-in boolean and helper keyword to `apply_play_mode`,

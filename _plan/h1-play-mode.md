@@ -15,8 +15,9 @@ range, including when evaluating intermediate checkpoints.
 1. Expose only the starting gait period through
    `curriculums.vel_prog.params.initial_cycle_time`. `WalkingCurriculum` consumes
    it at construction, before observations are read. Missing values retain the
-   legacy 0.64-second training start. Reject nonpositive/nonfinite periods at
-   consumption to prevent invalid phase calculations.
+   legacy 0.64-second training start. Reject booleans, nonnumeric values and
+   nonpositive/nonfinite periods at consumption to prevent invalid phase
+   calculations. Store accepted integers/floats as a float.
 2. Override `LocomotionEnvCfg.play_mode()`, call the base hook, set the period to
    0.54872 seconds and forward commands to [-1, 2] m/s, and disable advancement
    through the existing command `curriculum` switch. Retain `vel_prog` because
@@ -47,6 +48,10 @@ range, including when evaluating intermediate checkpoints.
 
 Verification results:
 
+- Naming/type review on 2026-11-18: replace the cast with runtime validation of
+  numeric initial periods and normalize accepted values to float. Expanded the
+  rejection test and added accepted integer/float cases. All 18 gait cases pass;
+  scoped Ruff/format, Pyright (zero diagnostics) and whitespace checks pass.
 - Focused gait/shared-playback batch: 54 passed, 1 expected skip in 17.07 s.
   H1 is skipped by the base-no-op compatibility check and covered by its own
   assertions. This adds three test functions / seven cases to the gait module.

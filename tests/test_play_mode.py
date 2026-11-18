@@ -94,17 +94,6 @@ class EnvironmentReached(Exception):
     """Stop playback at construction, without loading a policy or simulator."""
 
 
-@pytest.mark.parametrize("task", sorted(name for name in gym.registry if name.startswith("agxcave/")))
-def test_base_play_mode_preserves_builtin_task_settings(task):
-    cfg = parse_env_cfg(task)
-    if type(cfg).play_mode is not ManagerBasedEnvCfg.play_mode:
-        pytest.skip("Task-owned playback profiles require their own task-specific assertions.")
-    before = cfg.to_dict()
-    cfg.play_mode()
-    assert cfg.to_dict() == before
-    assert "play_mode" not in before
-
-
 def test_general_config_loading_does_not_apply_play_mode(registered_task):
     first = parse_env_cfg(registered_task)
     assert isinstance(first, PlaybackEnvCfg)

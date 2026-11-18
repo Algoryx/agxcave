@@ -75,11 +75,9 @@ def create_env(
 ) -> gym.Env:
     """Create an environment for collection, replay, or policy playback.
 
-    Policy playback opts into the task's ``play_mode()`` profile with
-    ``apply_play_mode=True``.
-    Policy-controlled collection and dataset replay retain their configuration
-    by default. Operational rendering and episode options take precedence over
-    the task profile. Human control requires a teleoperation entry point.
+    If ``apply_play_mode`` is true, apply the task's playback settings before
+    creating the environment. Rendering and episode options take precedence
+    over those settings.
     """
     logger.info("Creating environment: %s", task)
     cfg = parse_env_cfg(task, device="cpu", headless=headless, render_interval=render_interval)

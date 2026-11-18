@@ -71,9 +71,20 @@ def test_walking_curriculum_reset_preserves_cycle_time():
     assert 0.0 <= curriculum.gait_phase_offset < 1.0
 
 
-@pytest.mark.parametrize("period", [0.0, -0.1, float("nan"), float("inf")])
+@pytest.mark.parametrize("period", [1, 0.54872])
+def test_walking_curriculum_accepts_numeric_initial_period(period):
+    curriculum = WalkingCurriculum(
+        CurriculumTermCfg(func=WalkingCurriculum, params={"initial_cycle_time": period}),
+        cast(ManagerBasedEnv, SimpleNamespace()),
+    )
+
+    assert curriculum.cycle_time == period
+    assert isinstance(curriculum.cycle_time, float)
+
+
+@pytest.mark.parametrize("period", [True, False, "0.6", None, [0.6], 0.0, -0.1, float("nan"), float("inf")])
 def test_walking_curriculum_rejects_invalid_initial_period(period):
-    with pytest.raises(ValueError, match="initial_cycle_time"):
+    with pytest.raises(ValueError, match="initial_cycle_time must be a finite number greater than zero"):
         WalkingCurriculum(
             CurriculumTermCfg(func=WalkingCurriculum, params={"initial_cycle_time": period}),
             cast(ManagerBasedEnv, SimpleNamespace()),
