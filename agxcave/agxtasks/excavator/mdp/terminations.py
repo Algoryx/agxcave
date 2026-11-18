@@ -1,10 +1,11 @@
 from typing import cast
-import torch
+
 import numpy as np
+import torch
+
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
-
 
 # Equivalent to the historical bucket cylinder extension threshold of 0.30 m.
 BUCKET_CURL_ANGLE_AT_0_30_M_EXTENSION_RAD = -0.6796499

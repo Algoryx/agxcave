@@ -1,14 +1,14 @@
 # INTERNAL DEBUG SCRIPT — NOT A PUBLIC ENTRY POINT.
 # Autostepping sandbox to sanity-check lidar sensor with asset integration.
 
-from pathlib import Path
 import math
+from pathlib import Path
 
 import agx
 import agxOSG
 import agxRender
-from agxPythonModules.utils.environment import simulation, application, root, init_app
 from agxPythonModules.utils.callbacks import StepEventCallback as sec
+from agxPythonModules.utils.environment import application, init_app, root, simulation
 
 from agxcave.agxenvs.assets import MeshRigidBody, MeshRigidBodyCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
@@ -16,11 +16,11 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
     base_observer_name,
 )
-from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
-from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
-from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 from agxcave.agxenvs.sensors import Lidar, LidarCfg
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import MountansInHorizonCfg
+from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
+from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
+from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
 
 
 def build_scene():

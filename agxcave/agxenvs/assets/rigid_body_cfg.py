@@ -8,12 +8,12 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from .asset_cfg import AssetBaseCfg
 from .rigid_body import (
-    RigidBody,
     BoxRigidBody,
     CapsuleRigidBody,
     CylinderRigidBody,
     MeshRigidBody,
     OpenPlxRigidBody,
+    RigidBody,
     SphereRigidBody,
 )
 

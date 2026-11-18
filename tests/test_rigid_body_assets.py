@@ -1,7 +1,7 @@
-from pathlib import Path
 import math
-from typing import Literal
+from pathlib import Path
 from types import SimpleNamespace
+from typing import Literal
 from unittest.mock import patch
 
 import pytest
@@ -10,30 +10,30 @@ pytest.importorskip("agx")
 
 import agx
 
-from agxcave.agxenvs.assets.rigid_body_cfg import (
-    BoxRigidBodyCfg,
-    SphereRigidBodyCfg,
-    CylinderRigidBodyCfg,
-    CapsuleRigidBodyCfg,
-    MeshRigidBodyCfg,
-)
-from agxcave.agxenvs.assets.rigid_body import (
-    BoxRigidBody,
-    SphereRigidBody,
-    CylinderRigidBody,
-    CapsuleRigidBody,
-    MeshRigidBody,
-)
-from agxcave.agxenvs.assets.rigid_body_collection_cfg import RigidBodyCollectionCfg, RigidBodyCollection
-from agxcave.agxenvs.assets.pile import Pile
-from agxcave.agxenvs.assets.pile_cfg import PileCfg
 from agxcave.agxenvs.assets.brick_wall.brick_wall import BrickWall
 from agxcave.agxenvs.assets.brick_wall.brick_wall_cfg import BrickWallCfg
-from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import MultiSquareLogCfg
+from agxcave.agxenvs.assets.pile import Pile
+from agxcave.agxenvs.assets.pile_cfg import PileCfg
+from agxcave.agxenvs.assets.rigid_body import (
+    BoxRigidBody,
+    CapsuleRigidBody,
+    CylinderRigidBody,
+    MeshRigidBody,
+    SphereRigidBody,
+)
+from agxcave.agxenvs.assets.rigid_body_cfg import (
+    BoxRigidBodyCfg,
+    CapsuleRigidBodyCfg,
+    CylinderRigidBodyCfg,
+    MeshRigidBodyCfg,
+    SphereRigidBodyCfg,
+)
+from agxcave.agxenvs.assets.rigid_body_collection_cfg import RigidBodyCollection, RigidBodyCollectionCfg
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
-from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg, RelaxationCfg
+from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import MultiSquareLogCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp.events import randomize_asset_geometry
+from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, RelaxedBodyCfg
 
 
 def test_box_rigid_body_creation(application):

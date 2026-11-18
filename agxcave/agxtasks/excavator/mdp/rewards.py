@@ -13,7 +13,6 @@ from agxcave.agxenvs.sensors import IdealIMU
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 from agxcave.agxenvs.utils.openplx import get_agx_name
 
-
 # Equivalent to the historical bucket cylinder extension threshold of 0.0 m.
 BUCKET_CURL_ANGLE_AT_ZERO_EXTENSION_RAD = 0.0079612
 

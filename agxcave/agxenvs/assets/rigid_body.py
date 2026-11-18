@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import TYPE_CHECKING, override
 
 import agx

@@ -22,13 +22,14 @@ from agxcave.agxenvs.assets import (
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
+from agxcave.agxenvs.mdp.events import sample_reach_target_pos
 from agxcave.agxenvs.scene import FrameCfg, InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
     ContactMaterialParametersCfg,
 )
-from agxcave.agxenvs.mdp.events import sample_reach_target_pos
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
@@ -39,7 +40,6 @@ from agxcave.agxtasks.WARA.config.lift_part_easy_cfg import (
     ObservationsCfg,
     PolicyObservationsCfg,
 )
-from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
 
 
 def test_wara_policy_observations_preserve_inherited_action_initialization():

@@ -1,32 +1,31 @@
 from __future__ import annotations
 
-import random
-from pathlib import Path
 import logging
-from typing import Dict, Tuple, Any, TYPE_CHECKING, cast
+import random
 from dataclasses import fields
-import numpy as np
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Dict, Tuple, cast
 
 import agx
-import agxOSG
 import agxCollide
+import agxOSG
 import agxRender
-from agxPythonModules.utils.environment import simulation, root
 import agxUtil
+import numpy as np
+from agxPythonModules.utils.environment import root, simulation
 
-from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import Articulation, MeshRigidBody, RigidBody, RigidBodyCollection
-from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.mdp.utils import extract_non_none_params
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
     ParamDirection,
 )
-from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
-from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
-from agxcave.agxenvs.terrains import DeformableTerrain
+from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg, set_material_parameters_from_cfg
 from agxcave.agxenvs.sensors import HeightScanner
+from agxcave.agxenvs.terrains import DeformableTerrain
+from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 from agxcave.agxenvs.utils.agx_math import quat_from
-from agxcave.agxenvs.mdp.utils import extract_non_none_params
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
