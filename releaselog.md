@@ -1,5 +1,79 @@
 # Releases
 
+0.1.27 (2026-11-18):
+  - Breaking change: Remove the unused `agxcave.agxenvs.evaluation` API for standalone benchmarking, metrics collection, and report generation, along with its benchmark example. Existing CLI evaluation, SB3 evaluation callbacks, and video capture remain available and unchanged.
+  - Document asset authoring policy: maximize OpenPLX usage, minimize new Python code, and subclass Articulation for robot assets only when absolutely necessary. Require agents to read the policy and discuss exceptions with the person requesting the work before implementation.
+  - Document the file-header policy for contributors and coding agents.
+  - Update wood-log assets:
+    - Support segmented procedural logs with bends and taper using `SegmentedGeometryCfg`.
+    - Breaking change: Use shape-specific configs instead of setting `class_type` on `WoodLogCfg`. For example, replace `WoodLogCfg(class_type=CylinderLog, ...)` with `CylinderLogCfg(...)`.
+    - Breaking change: All log shapes now use the local Y axis as their longitudinal axis, including mesh logs. For existing `MeshLog`, `MultiSkewLog`, and `TestLog` poses or saved transforms, apply a local -90° rotation about Z to preserve the former longitudinal direction and check the resulting shape orientation. Legacy pile files are not automatically rotated. Review endpoint-dependent code: the previous endpoint calculation used local X even for some Y-aligned shapes.
+    - Support seeded pile generation and individually configured logs with fixed pile-relative poses through `LogPileCfg`.
+    - Preserve each log's material name and expose all configured materials for contact-material lookup.
+    - Breaking change: Remove `LogPile.apply_material`.
+    - Save pile files in a versioned format that preserves geometry settings. The new loader also supports the original format; older AGXCave versions cannot read the new format.
+    - Breaking change: Replace `set_properties` with `set_pose`; add `Log.from_properties` to reconstruct logs from saved properties.
+  - Replace singleton scene targets with named FrameCfg / Frame entities, including configurable pose, optional visualization, typed access, reset and cleanup. Reset events and stone goal consumers use live configured frames; command goals retain private markers. Existing target_position task configs and saved env.yaml files require migration; see docs/scene_frames.md (issue #133).
+  - Support observation group selection, image policies and dictionary policies in SB3 PPO and SAC, including observation clipping and RGB and depth processing.
+  - Add configurable velocity and effort command deadbands as inclusive (lower, upper) intervals to implicit joint controllers, including delayed controllers and their mimics.
+  - Breaking changes:
+    - Implicit joint controllers now preserve requested targets when computing outputs. Previously, velocity limiting overwrote the stored target velocity; clipping and deadband filtering now affect only the computed output, leaving targets and delayed command history unchanged, even when deadbands are disabled.
+    - Replace implicit controller `velocity_limit` with a `velocity_limits=(lower, upper)` interval. Each bound is independently optional, with nonpositive lower and nonnegative upper bounds.
+  - Add configurable CSV lookup mappings for joint position and velocity commands, with named columns, output scaling and offsets, and explicit out-of-range handling.
+  - Add per-term observation history configured with num_steps and flatten_history, using bounded deque buffers, oldest-to-newest outputs, and first-sample filling on reset. Update observation spaces, policy wrappers, and LeRobot collection for history outputs.
+  - `agxcave play sb3`, `random-agent` and `zero-agent` work without extras: plain `stable-baselines3` is now a core dependency, and importing the SB3 wrappers no longer loads SB3 training code.
+    - Split the `learn` extra into `sb3`, `lerobot` and `saferl`; `learn` still installs all of them.
+    - `train`, `play lerobot` and `play-async lerobot` exit with an install hint when their extra is missing.
+    - Move `pdbpp` from the runtime dependencies to the `dev` group, so installing `agxcave` no longer replaces the standard `pdb` debugger.
+  - Breaking change: Replace delayed joint controller `min_delay` and `max_delay` with a fixed `delay` in simulation steps. Excavator defaults use the mean of the former delay ranges, rounded to whole steps with halves rounded up.
+  - Fix trenching bucket curl limits: `get_bucket_curl()` returns the hinge angle (rad), but the full and partially filled bucket terminations and the bucket curling reward compared it with cylinder extension limits (m). The limits are now angles (`bucket_curl_angle_threshold` on the terminations), so a curled bucket ends the episode again.
+  - Add `soil_particle_size_scaling` to `DeformableTerrainCfg` (default 1.0); Trenching uses 0.5. Policies trained before this change are not directly comparable.
+  - Add a `zero-agent` CLI command that runs episodes with zero-valued actions.
+  - Fix reset leaving stale angle state in articulations, which could make the forwarder's grapple fail reset relaxation after a wild episode.
+    - `reset_hinge_angle_history` clears the turn count of every rotational 1-DOF constraint, not only of hinges. This covers the ranges and actuators that OpenPLX creates as separate constraints.
+    - `reset_powerline` can restore shaft transforms recorded with the new `powerline_shaft_transforms`.
+    - Add `Articulation._reset_internal_state()`, called by `reset()` before the joint controllers are reset. `Forwarder895` uses it to restore its powerline shafts' rotation and zero their velocity, which its reset did not do before.
+  - Require artificial-terrains 0.20.1 or newer to prevent preset discovery from advancing NumPy's global random state on first use.
+  - Add the abstract property `raw_actions` to `ActionTerm` since the `last_action()` assumes concreate classes implement it.
+  - Require each MR to add a unique branch-based Markdown file under `changes/` instead of editing `releaselog.md` directly, preserving the exact releaselog formatting and leading indentation.
+  - Update the random agent:
+    - Breaking change: Remove `scripts/random_agent.py`; use `agxcave random-agent <task>` instead.
+    - Remove the SB3 episode statistics wrapper from the CLI, so random-agent tasks no longer require a `policy` observation group.
+  - Reuse registered rigid-body materials by name so contact-material settings apply consistently across assets.
+  - Bugfix: SB3 environments were silently ignoring the seed: `create_sb3_env` now seeds the unwrapped `ManagerBasedEnv` with `seed + rank` and raises a `TypeError` for other environment types.
+  - Match the WARA gripper mounting and visual materials to the physical workcell.
+  - Tune WARA friction for gripping boxes while allowing parts to slide inside them.
+  - Respect both values of implicit-controller zero-speed motor locking at construction and reset, overriding native model settings while preserving position-actuator support.
+  - Add scaled `--realtime` pacing to play, random, teleoperation, and LeRobot dataset collection; visible collection defaults to real time and headless collection to unpaced.
+    - Breaking change: Import `RealtimeWrapper` and `optional_realtime_wrapper` from `agxcave.agxenvs.realtime_wrapper` instead of `agxcave.agxrl.sb3.wrappers`.
+  - Add typed scene asset registries and optional target positioning.
+  - Breaking change: Scene registries are read-only; terrain and target frame use getter properties. Register entities through scene configs.
+  - Breaking change: Rename `InteractiveScene.update()` to `update_overlay()`.
+  - Enable parallel pytest workers to speed up pytest
+  - Improve scene configuration errors and support custom scene decorators. Scenes now manage viewer creation and cleanup.
+  - Store new SB3 and LeRobot training runs under `agxcave_outputs/{sb3,lerobot}/`, grouping SB3 runs by task then experiment, and LeRobot runs by policy then task, with Hydra metadata alongside models and training metrics. SB3 resumes write TensorBoard events into the selected new run. Explicit model paths remain supported.
+    - Check occupied destinations before Hydra writes run or sweep metadata, preserving existing files when a run is rejected. LeRobot still permits explicit overwrite and resume.
+    - LeRobot supplies task lookup and Hydra output defaults automatically; recipes can omit `run_dir`, `sweep_dir`, and the `hydra` output block. Explicit YAML and command-line overrides retain precedence. The output-default helper is independent of AGX simulation imports.
+    - LeRobot's default output paths require a versioned task ID in local dataset metadata (`robot_type`); set `task=<task-id>` explicitly for imported datasets or unavailable metadata. Existing explicit output/model paths remain supported.
+  - Breaking change: Update IMU.
+    - Replace the asset-level `InertialMeasurementUnit` with `IdealIMU`, a scene
+      sensor for pose and motion measurements with configurable sampling. Configure
+      it with `IdealIMUCfg` and access it through `scene.sensors` using its
+      configured key. Saved excavator and forwarder `env.yaml` files need the
+      sensor and observer frame configured; forwarders also need a roll adjustment
+      of -pi/2. Observer-frame transform helpers are available in `agx_math`.
+    - Rename `robot_ypr`, `robot_pitch_from_ypr`, and `robot_yaw_from_ypr`
+      observations to `imu_ypr`, `imu_pitch_from_ypr`, and `imu_yaw_from_ypr`.
+      These observations and `chassis_stability_penalty` take `imu_cfg` instead
+      of `robot_cfg`, for example `SceneEntityCfg("imu")`.
+  - Added SAC support for SB3.
+  - Breaking change: SB3 PPO agent entry point has been renamed from `sb3_cfg_entry_point` to `sb3_ppo_cfg_entry_point`.
+  - Require artificial_terrains >= 0.20, which installs Numba to enable OpenSimplex's accelerated terrain generation.
+  - Reduce pytest scheduling batches to distribute expensive tests across the default five workers.
+  - Use SDL's dummy audio driver in mocked gamepad tests to avoid repeated audio hardware initialization attempts.
+  - Remove redundant test parameter combinations and a duplicate CLI validation case while retaining backend, target-latching, and invalid-input checks.
+  - Breaking change: Remove `ContactMaterialCfg.mode`. Contact materials now always reuse an existing material pair or create it if missing, then apply configured settings. Remove `mode` from existing configurations.
+
 0.1.26 (2026-10-30):
   - Avoid constructing terrain visuals when AGX has no render context, preventing a bus error during headless resets.
   - Measure evaluation durations with a high-resolution monotonic clock and handle zero elapsed time without dividing by zero. Make SB3 normalization-path tests portable across operating systems.

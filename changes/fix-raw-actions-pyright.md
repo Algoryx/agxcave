@@ -1,2 +1,0 @@
-  - Add the abstract property `raw_actions` to `ActionTerm` since the `last_action()` assumes concreate classes implement it.
-  - Require each MR to add a unique branch-based Markdown file under `changes/` instead of editing `releaselog.md` directly, preserving the exact releaselog formatting and leading indentation.
