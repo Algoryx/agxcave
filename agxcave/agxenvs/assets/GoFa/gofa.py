@@ -63,6 +63,12 @@ _GOFA_12_joint_velocity_limits = (
 )
 
 
+# Arm joints' controller damping (N m s/rad), stiffness 1e6: time constant damping / stiffness = 0.026 s.
+# Fitted to the real GoFa's joint angles (WARA test_pallet episode 0; real-to-sim example_10_014:
+# 8e5 x 0.033). With 8e5 (T = 0.8 s) the arm lagged the real one by up to ~1 s in fast motions.
+GOFA_ARM_DAMPING = 2.6e4
+
+
 def make_gofa_with_gripper_cfg(
     model_name: GoFaWithGripperControlModels,
     gofa_variant: int,
@@ -97,7 +103,7 @@ def make_gofa_with_gripper_cfg(
         controllers={
             "joint_1": ImplicitJointControllerCfg(
                 stiffness=1e6,
-                damping=8e5,
+                damping=GOFA_ARM_DAMPING,
                 velocity_limits=(
                     -joint_velocity_limits[0] if joint_velocity_limits[0] is not None else None,
                     joint_velocity_limits[0],
@@ -105,7 +111,7 @@ def make_gofa_with_gripper_cfg(
             ),
             "joint_2": ImplicitJointControllerCfg(
                 stiffness=1e6,
-                damping=8e5,
+                damping=GOFA_ARM_DAMPING,
                 velocity_limits=(
                     -joint_velocity_limits[1] if joint_velocity_limits[1] is not None else None,
                     joint_velocity_limits[1],
@@ -113,7 +119,7 @@ def make_gofa_with_gripper_cfg(
             ),
             "joint_3": ImplicitJointControllerCfg(
                 stiffness=1e6,
-                damping=8e5,
+                damping=GOFA_ARM_DAMPING,
                 velocity_limits=(
                     -joint_velocity_limits[2] if joint_velocity_limits[2] is not None else None,
                     joint_velocity_limits[2],
@@ -121,7 +127,7 @@ def make_gofa_with_gripper_cfg(
             ),
             "joint_4": ImplicitJointControllerCfg(
                 stiffness=1e6,
-                damping=8e5,
+                damping=GOFA_ARM_DAMPING,
                 velocity_limits=(
                     -joint_velocity_limits[3] if joint_velocity_limits[3] is not None else None,
                     joint_velocity_limits[3],
@@ -129,7 +135,7 @@ def make_gofa_with_gripper_cfg(
             ),
             "joint_5": ImplicitJointControllerCfg(
                 stiffness=1e6,
-                damping=8e5,
+                damping=GOFA_ARM_DAMPING,
                 velocity_limits=(
                     -joint_velocity_limits[4] if joint_velocity_limits[4] is not None else None,
                     joint_velocity_limits[4],
@@ -137,7 +143,7 @@ def make_gofa_with_gripper_cfg(
             ),
             "joint_6": ImplicitJointControllerCfg(
                 stiffness=1e6,
-                damping=8e5,
+                damping=GOFA_ARM_DAMPING,
                 velocity_limits=(
                     -joint_velocity_limits[5] if joint_velocity_limits[5] is not None else None,
                     joint_velocity_limits[5],
