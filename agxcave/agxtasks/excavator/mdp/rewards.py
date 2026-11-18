@@ -14,6 +14,10 @@ from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 from agxcave.agxenvs.utils.openplx import get_agx_name
 
 
+# Equivalent to the historical bucket cylinder extension threshold of 0.0 m.
+BUCKET_CURL_ANGLE_AT_ZERO_EXTENSION_RAD = 0.0079612
+
+
 def rotate_vector_by_quat_xyzw(q_xyzw, v, inverse=False):
     # TODO: Make AGX style instead
     q = torch.empty_like(q_xyzw)
@@ -565,11 +569,11 @@ def bucket_curling_velocity_reward(
     # Full enough
     condition_5 = shovel_fraction > fill_ratio_bucket_closing
 
-    bucket_curl = robot.get_bucket_curl()
+    bucket_curl_angle = robot.get_bucket_curl()
     # Closed enough
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
-    condition_4 = bucket_curl > 0
+    condition_4 = bucket_curl_angle < BUCKET_CURL_ANGLE_AT_ZERO_EXTENSION_RAD
 
     curling_velocity = robot.get_bucket_curl_velocity()
 

@@ -167,6 +167,7 @@ class DeformableTerrain(TerrainBase):
             cfg.element_size,
             cfg.max_depth,
         )
+        self.terrain.getProperties().setSoilParticleSizeScaling(cfg.soil_particle_size_scaling)
         self.terrain.setName(cfg.name)
         self.sim.add(self.terrain)
 
