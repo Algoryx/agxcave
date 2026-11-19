@@ -43,10 +43,13 @@ def reset_asset_state_uniform(
     position_range: dict[str, tuple[float, float]] | None = None,
     orientation_range: dict[str, tuple[float, float]] | None = None,
     limit_range: dict[str, tuple[float, float]] | None = None,
+    position_is_center_of_mass: bool = False,
 ) -> None:
     """
     Reset the asset's position and orientation by sampling uniformly from given ranges.
     Now integrates with curriculum manager to use curriculum-determined position ranges.
+
+    Positions refer to the body/root frame unless `position_is_center_of_mass` is True.
 
     Args:
         env:
@@ -61,9 +64,15 @@ def reset_asset_state_uniform(
             A dict mapping 'roll','pitch','yaw' → (min, max), in radians.  If a key is missing, that angle is 0.0.
             Example:
                 {"roll": (0, 0), "pitch": (0, 0), "yaw": (-math.pi, math.pi)}
+        position_is_center_of_mass:
+            Place a single RigidBody's center of mass at the sampled world position.
+            Orientation still specifies the body-frame rotation.
     """
     # 1) Look up the AGX body for the asset by name
     asset = env.scene.assets[asset_cfg.name]
+
+    if position_is_center_of_mass and not isinstance(asset, RigidBody):
+        raise TypeError(f"Asset {asset_cfg.name!r} must be a RigidBody for center-of-mass resets")
 
     # Use the provided position_range directly
     curriculum_position_range = position_range
@@ -92,7 +101,10 @@ def reset_asset_state_uniform(
     quat = quat_from(roll_val, pitch_val, yaw_val)
     rot = (quat.x(), quat.y(), quat.z(), quat.w())
     if isinstance(asset, (RigidBody, Articulation)):
-        asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
+        if position_is_center_of_mass and isinstance(asset, RigidBody):
+            asset.set_center_of_mass_pose(pos=(x_val, y_val, z_val), rot=rot)
+        else:
+            asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
         asset.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
     else:
         raise TypeError(f"Asset '{asset_cfg.name}' does not support root-pose resets: {type(asset)}")

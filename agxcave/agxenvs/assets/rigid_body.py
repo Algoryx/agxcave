@@ -122,11 +122,24 @@ class RigidBody(AssetBase, ABC):
         pos: tuple[float, float, float],
         rot: tuple[float, float, float, float],
     ) -> None:
-
+        """Set the body-frame pose in world coordinates."""
         agx_pos = agx.Vec3(*pos)
         agx_rot = agx.Quat(*rot)
         self._body.setRotation(agx_rot)
         self._body.setPosition(agx_pos)
+
+    def set_center_of_mass_pose(
+        self,
+        pos: tuple[float, float, float],
+        rot: tuple[float, float, float, float],
+    ) -> None:
+        """Set the world center-of-mass position and body orientation."""
+        agx_pos = agx.Vec3(*pos)
+        agx_rot = agx.Quat(*rot)
+        self._body.setRotation(agx_rot)
+        # Important that offset is calculated after rotating since rotation will move center of mass.
+        center_of_mass_offset = self._body.getCmPosition() - self._body.getPosition()
+        self._body.setPosition(agx_pos - center_of_mass_offset)
 
     def set_root_velocity(
         self,

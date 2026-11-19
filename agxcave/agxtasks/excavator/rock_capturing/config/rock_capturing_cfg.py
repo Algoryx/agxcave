@@ -241,6 +241,7 @@ class EventsCfg(ConfigBase):
                 "pitch": (0.0, 0.0),  # no pitch variation
                 "yaw": (0, 0),  # full yaw variation
             },
+            "position_is_center_of_mass": True,
         },
     )
 
