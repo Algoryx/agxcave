@@ -66,7 +66,6 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     cube_table_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
         entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
             friction_coefficient=1.0,

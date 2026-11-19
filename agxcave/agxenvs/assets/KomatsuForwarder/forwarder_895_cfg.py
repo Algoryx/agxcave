@@ -17,6 +17,8 @@ ForwarderControlModels = Literal["PrismaticVelocityForwarder"]
 class KomatsuForwarderCfg(ArticulationCfg):
     class_type: ClassVar[type[Forwarder895]] = Forwarder895
 
+    lock_motors_during_relaxation: bool = True
+
     # Related to the OpenPLX model.
     ee_frame_name: str = "Gripper.ee_frame"
     reference_body_name: str = "FrontFrame"
@@ -56,7 +58,6 @@ FORWARDER_TIRE_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
             (1.0, cm_cfg.ParamDirection.SECONDARY_DIRECTION),
         ),
     ),
-    mode="create",
     friction_model=cm_cfg.FrictionModelCfg(),
 )
 
@@ -64,7 +65,6 @@ FORWARDER_TIRE_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
 FORWARDER_GRAPPLE_LOG_CFG = cm_cfg.ContactMaterialCfg(
     entity1=cm_cfg.AssetMaterialRef(asset_name="robot", material_name="ForwarderGripperMaterial"),
     entity2=cm_cfg.AssetMaterialRef(asset_name="log_pile", material_name="LogMaterial"),
-    mode="create",
     parameters=cm_cfg.ContactMaterialParametersCfg(
         youngs_modulus=10e9,
         restitution=0.0,

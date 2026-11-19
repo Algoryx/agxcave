@@ -11,5 +11,3 @@ class InteractiveSceneCfg(ConfigBase):
     scene_decorator: SceneDecoratorCfg = SCENE_DECORATOR_CFG
     gravity: GravityFieldCfg = UniformGravityFieldCfg()
     reset_relaxation: ResetRelaxationCfg = ResetRelaxationCfg()
-    target_position: tuple[float, float, float] | None = None
-    """Optional world-space position of the scene target frame."""

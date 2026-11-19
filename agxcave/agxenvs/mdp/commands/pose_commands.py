@@ -9,6 +9,8 @@ import agx
 from agxPythonModules.utils.environment import simulation
 
 from agxcave.agxenvs.managers.command_manager import CommandTerm
+from agxcave.agxenvs.scene.frame import Frame
+from agxcave.agxenvs.scene.frame_cfg import FrameCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -34,7 +36,7 @@ class UniformPositionCommand(CommandTerm):
         self.frame: agx.ObserverFrame = frame
 
         self._time_left: float = 0.0
-        self._marker_frame = None
+        self._marker_frame: Frame | None = None
         self._num_reached: int = 0
         self._cos_yaw: float | None = None
         self._sin_yaw: float | None = None
@@ -88,28 +90,14 @@ class UniformPositionCommand(CommandTerm):
     # ------------------------------------------------------------------
 
     def set_debug_vis(self, debug_vis: bool) -> None:
-        try:
-            import agxOSG
-
-            if self._marker_frame is None:
-                self._marker_frame = agx.ObserverFrame("reach_target_frame")
-                self._env.scene.sim.add(self._marker_frame)
-                root = self._env.scene.root
-                if root is not None:
-                    agxOSG.createVisual(self._marker_frame, root, 0.8)
-
-            if self._command is not None:
-                self._move_marker()
-        except Exception:
-            pass
+        if debug_vis and self._marker_frame is None:
+            # Private visualization only: commands remain authoritative in the tensor.
+            self._marker_frame = Frame(FrameCfg(name=f"command_goal_{id(self):x}"))
+            self._move_marker()
+        if self._marker_frame is not None:
+            self._marker_frame.set_debug_vis(debug_vis)
 
     def _move_marker(self) -> None:
-        try:
-            if self._marker_frame is None or self._command is None:
-                return
-            pos = self._command.tolist()
-            transform = agx.AffineMatrix4x4()
-            transform.setTranslate(agx.Vec3(*pos))
-            self._marker_frame.setTransform(transform)
-        except Exception:
-            pass
+        if self._marker_frame is not None and self._command is not None:
+            x, y, z = self._command.tolist()
+            self._marker_frame.set_position((x, y, z))

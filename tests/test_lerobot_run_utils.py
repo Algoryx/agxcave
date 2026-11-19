@@ -1,6 +1,74 @@
+import json
+
 import pytest
 
-from agxcave.agxrl.lerobot.run_utils import resolve_hydra_config_path, resolve_pretrained_path
+from agxcave.agxrl.lerobot.run_utils import resolve_dataset_task, resolve_hydra_config_path, resolve_pretrained_path
+from agxcave.agxrl.training_paths import task_output_path
+
+
+@pytest.mark.parametrize(
+    ("task", "expected"),
+    [
+        ("agxcave/Trenching-v1", "agxcave/Trenching-v1"),
+        ("custom/Trenching-v1", "custom/Trenching-v1"),
+        ("custom.registration:agxcave/Trenching-v1", "agxcave/Trenching-v1"),
+    ],
+)
+def test_resolve_dataset_task_reads_collected_task_without_loading_dataset(monkeypatch, tmp_path, task, expected):
+    monkeypatch.chdir(tmp_path)
+    info_path = tmp_path / "datasets" / "agx" / "demo" / "meta" / "info.json"
+    info_path.parent.mkdir(parents=True)
+    info_path.write_text(json.dumps({"robot_type": task}), encoding="utf-8")
+
+    assert resolve_dataset_task("datasets", "agx/demo") == expected
+
+
+@pytest.mark.parametrize("info", [{}, {"robot_type": None}, {"robot_type": "franka"}, {"robot_type": 4}, []])
+def test_resolve_dataset_task_explains_explicit_task_for_external_metadata(tmp_path, info):
+    info_path = tmp_path / "demo" / "meta" / "info.json"
+    info_path.parent.mkdir(parents=True)
+    info_path.write_text(json.dumps(info), encoding="utf-8")
+    with pytest.raises(ValueError, match="Set task=<task-id>"):
+        resolve_dataset_task(str(tmp_path), "demo")
+
+
+def test_resolve_dataset_task_explains_missing_metadata(tmp_path):
+    with pytest.raises(ValueError, match="Set task=<task-id>"):
+        resolve_dataset_task(str(tmp_path), "missing")
+
+
+@pytest.mark.parametrize(
+    "task",
+    [
+        "../Task-v0",
+        "/agxcave/Task-v0",
+        "agxcave/../Task-v0",
+        "agxcave\\Task-v0",
+        "C:/Task-v0",
+        "agxcave/..",
+        "agxcave/Task-v0.",
+        "",
+    ],
+)
+def test_task_output_path_rejects_invalid_or_escaping_paths(task):
+    with pytest.raises(ValueError, match="Invalid task ID"):
+        task_output_path(task)
+
+
+@pytest.mark.parametrize(
+    ("task", "expected"),
+    [
+        ("agxcave/Task-v0", "Task-v0"),
+        ("agxcave/Task-v1", "Task-v1"),
+        ("Task-v0", "Task-v0"),
+        ("custom/Task-v0", "custom/Task-v0"),
+        ("agxcave_custom/Task-v0", "agxcave_custom/Task-v0"),
+        ("custom.registration:agxcave/Task-v2", "Task-v2"),
+        ("custom.registration:custom/Task-v2", "custom/Task-v2"),
+    ],
+)
+def test_task_output_path_omits_only_default_namespace_and_import_prefix(task, expected):
+    assert task_output_path(task) == expected
 
 
 def test_resolve_pretrained_path_from_run_dir_defaults_to_last(tmp_path):

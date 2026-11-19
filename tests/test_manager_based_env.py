@@ -9,6 +9,7 @@ import torch
 
 try:
     from agxCollide import Geometry
+    from agxOSG import GeometryNode
     from agxcave.agxenvs import ManagerBasedEnv
     from agxcave.agxenvs.managers.manager_base import ManagerTermBase
     from agxcave.agxenvs.ui import Viewer
@@ -55,9 +56,10 @@ def test_manager_based_env_close_continues_close_callchain():
     ):
         setattr(env, attr, object())
 
+    env.command_manager = SimpleNamespace(set_debug_vis=lambda enabled: calls.append(f"command.debug_vis:{enabled}"))
     ManagerBasedEnv.close(env)
 
-    assert calls == ["viewer.close", "scene.close", "sim_ctx.close"]
+    assert calls == ["command.debug_vis:False", "viewer.close", "scene.close", "sim_ctx.close"]
 
 
 def test_manager_based_env_exposes_current_simulation_context_objects(sim_ctx, monkeypatch):
@@ -174,7 +176,7 @@ def test_environment_always_constructs_managers_and_preserves_cost_info(cost_con
 def test_viewer_close_releases_orbit_target_references():
     viewer = Viewer.__new__(Viewer)
     viewer._orbit_marker = cast(Geometry, object())
-    viewer._orbit_marker_node = object()
+    viewer._orbit_marker_node = GeometryNode()
 
     Viewer.close(viewer)
 
@@ -191,7 +193,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
         scene_decorator = None
         sensors = {}
 
-        def update(self, context):
+        def update_overlay(self, context):
             pass
 
         def reset(self):
@@ -218,9 +220,9 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
             calls.append("curriculum.compute")
 
     class Observation(Manager):
-        def compute(self):
-            calls.append("observation.compute")
-            return {"policy": torch.zeros(1)}
+        def reset(self):
+            self.observations = {"policy": torch.zeros(1)}
+            return super().reset()
 
     class ScalarCompute(Manager):
         def compute(self, dt: float):
@@ -252,7 +254,6 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
         "scene.reset",
         "event.apply",
         "scene.post_reset_relaxation",
-        "observation.reset",
         "action.reset",
         "reward.reset",
         "cost.reset",
@@ -260,7 +261,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
         "command.reset",
         "event.reset",
         "termination.reset",
-        "observation.compute",
+        "observation.reset",
         "reward.compute:0.0",
         "cost.compute:0.0",
     ]
@@ -304,6 +305,7 @@ def test_stateful_term_reset_uses_post_relaxation_state(reset_env, application, 
     scene._rigid_bodies = {"box": asset}
     scene._terrain = None
     scene._sensors = {}
+    scene._frames = {}
     scene.scene_decorator = None
     reset_env.scene = scene
     reset_env.raw_progress = []
@@ -354,6 +356,7 @@ def test_reset_events_run_after_asset_reset_and_before_reward_reset(reset_env, a
     scene._rigid_bodies = {"box": asset}
     scene._terrain = None
     scene._sensors = {}
+    scene._frames = {}
     scene.scene_decorator = None
     scene.post_reset_relaxation = lambda: ResetRelaxationResult(steps=0, stable=True)
     reset_env.scene = scene
@@ -488,11 +491,9 @@ def test_reset_initial_consumers_see_zero_episode_counters(reset_env, with_event
     class Observation:
         def reset(self):
             record("observation.reset")
-            return {}
-
-        def compute(self):
             record("observation.compute")
-            return {"policy": torch.zeros(1)}
+            self.observations = {"policy": torch.zeros(1)}
+            return {}
 
     class Event(ManagerTermBase):
         def __call__(self, env):
@@ -514,10 +515,16 @@ def test_reset_initial_consumers_see_zero_episode_counters(reset_env, with_event
         )
     reset_env.reset()
     assert seen
-    reset_callbacks = [(stage, step, length) for stage, step, length in seen if not stage.endswith(".compute")]
+    reset_callbacks = [
+        (stage, step, length)
+        for stage, step, length in seen
+        if not stage.endswith(".compute") and stage != "observation.reset"
+    ]
     initial_computations = [(stage, step, length) for stage, step, length in seen if stage.endswith(".compute")]
     assert reset_callbacks
     assert all((step, length) == (37, 37) for _, step, length in reset_callbacks), seen
+    # Observation reset now also computes the initial history sample.
+    assert ("observation.reset", 0, 0) in seen
     assert [stage for stage, _, _ in initial_computations] == ["observation.compute", "reward.compute", "cost.compute"]
     assert all((step, length) == (0, 0) for _, step, length in initial_computations), seen
     assert reset_env.step_count == reset_env.episode_length_buf.item() == 0

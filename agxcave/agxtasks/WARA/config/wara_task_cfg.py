@@ -299,7 +299,6 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     hard_plastic_table_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
         entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
             restitution=0.0,
@@ -310,27 +309,25 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     rubber_table_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="pile_part_d_rack_middle", material_name="RubberMaterial"),
         entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
             friction_coefficient=0.5,
         ),
         friction_model=FrictionModelCfg(),
     )
+    # Boxes grip the rough pallet timber; the part slides on the boxes' smooth plastic.
     container_table_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="box_table_right", material_name="ContainerMaterial"),
         entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
-            friction_coefficient=0.5,
+            friction_coefficient=0.8,
         ),
         friction_model=FrictionModelCfg(),
     )
     container_container_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="box_table_right", material_name="ContainerMaterial"),
         entity2=AssetMaterialRef(asset_name="box_table_left", material_name="ContainerMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
             friction_coefficient=0.5,
@@ -340,18 +337,16 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     container_hard_plastic_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="box_table_left", material_name="ContainerMaterial"),
         entity2=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
             restitution=0.0,
-            friction_coefficient=1.0,
+            friction_coefficient=0.3,
         ),
         friction_model=FrictionModelCfg(),
     )
     container_rubber_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="box_table_right", material_name="ContainerMaterial"),
         entity2=AssetMaterialRef(asset_name="pile_part_d_rack_middle", material_name="RubberMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
             friction_coefficient=1.0,
@@ -361,7 +356,6 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     hard_plastic_hard_plastic_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
         entity2=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
             restitution=0.0,
@@ -372,7 +366,6 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     hard_plastic_rack_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
         entity2=AssetMaterialRef(asset_name="rack", material_name="RackMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
             restitution=0.0,
@@ -383,7 +376,6 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     box_rack_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="box_rack_middle_center", material_name="BoxMaterial"),
         entity2=AssetMaterialRef(asset_name="rack", material_name="RackMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
             restitution=0.0,
@@ -394,7 +386,6 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     rubber_rubber_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="pile_part_d_rack_middle", material_name="RubberMaterial"),
         entity2=AssetMaterialRef(asset_name="pile_part_d_rack_middle", material_name="RubberMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
             friction_coefficient=1.0,
@@ -404,28 +395,24 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     finger_container_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
         entity2=AssetMaterialRef(asset_name="box_table_right", material_name="ContainerMaterial"),
-        mode="create",
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
     )
     finger_hard_plastic_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
         entity2=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
-        mode="create",
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
     )
     finger_rack_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
         entity2=AssetMaterialRef(asset_name="rack", material_name="RackMaterial"),
-        mode="create",
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
     )
     finger_rubber_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
         entity2=AssetMaterialRef(asset_name="pile_part_d_rack_middle", material_name="RubberMaterial"),
-        mode="create",
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
     )

@@ -1,0 +1,1 @@
+  - Always construct environment managers, using empty managers when configuration is absent. Reset and step call their lifecycle methods directly; cost info remains conditional on cost configuration.

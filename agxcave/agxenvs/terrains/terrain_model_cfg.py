@@ -42,6 +42,12 @@ class DeformableTerrainCfg(TerrainBaseCfg):
 
     # ------- terrain model -----
     terrain_material: TerrainMaterialLib = "dirt_1"
+    soil_particle_size_scaling: float = 1.0
+    """Positive finite multiplier of AGX's target soil-particle radius.
+
+    Values below 1.0 target smaller particles without changing terrain grid
+    spacing. The default preserves AGX's unscaled particle sizing.
+    """
 
     # ----- rendering -----
     visual_roughness: float = 1.0

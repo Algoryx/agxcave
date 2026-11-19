@@ -1,5 +1,3 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 # INTERNAL DEBUG SCRIPT — NOT A PUBLIC ENTRY POINT.
 # Autostepping sandbox to sanity-check lidar sensor with asset integration.
 
@@ -33,11 +31,10 @@ def build_scene():
     """
 
     # Read and set up forwarder from OpenPLX-file
-    _ = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG)
+    robot = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG)
 
     # visualize the body frame. Helps to find the camera settings
-    of = simulation().getObserverFrame(base_observer_name(KOMATSU_EXCAVATOR_CFG))
-    agxOSG.createVisual(of, root(), 2)
+    agxOSG.createVisual(robot.cabin_frame, root(), 2)
 
     terrain_cfg = DeformableTerrainCfg(heightfield=HeightfieldGeneratorCfg(recipe=MountansInHorizonCfg()))
     terrain = DeformableTerrain(terrain_cfg)

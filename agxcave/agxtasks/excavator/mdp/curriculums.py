@@ -143,52 +143,6 @@ class RockPositionCurriculum(ManagerTermBase):
         pass
 
 
-class RockReachDifficultyCurriculum(ManagerTermBase):
-    """Curriculum that makes rock reaching progressively harder based on success."""
-
-    def __init__(self, cfg: CurriculumTermCfg, env: ManagerBasedEnv):
-        super().__init__(cfg, env)
-        self.reach_difficulty = cast(float, cfg.params.get("reach_difficulty", 0.6))
-        self.episode_count = 0
-        self.success_count = 0
-        self.evaluation_interval = cast(int, cfg.params.get("evaluation_interval", 100))
-
-    def __call__(self, env: ManagerBasedEnv, **kwargs) -> Dict[str, float]:
-        """Update difficulty based on success rate."""
-
-        # Track episode completion
-        if env.step_count == 0 and env.total_step_count > 0:
-            self.episode_count += 1
-
-            if env.extras.get("phase", 1) >= 2:
-                self.success_count += 1
-
-        # Update difficulty every N episodes based on success rate
-        if self.episode_count > 0 and self.episode_count % self.evaluation_interval == 0:
-            success_rate = self.success_count / self.evaluation_interval
-
-            if success_rate > 0.7:  # If succeeding >70% of time, make harder
-                self.reach_difficulty = max(0.3, self.reach_difficulty - 0.05)
-            elif success_rate < 0.3:  # If succeeding <30% of time, make easier
-                self.reach_difficulty = min(0.6, self.reach_difficulty + 0.05)
-
-            # Reset counters
-            self.success_count = 0
-
-        # Set the difficulty on the environment for the reward function to use
-        env.reach_difficulty = self.reach_difficulty
-
-        return {
-            "reach_difficulty": self.reach_difficulty,
-        }
-
-    def reset(self):
-        """Reset curriculum state and phase tracking."""
-        # Reset phase state at the beginning of each episode
-        if hasattr(self._env, "extras"):
-            self._env.extras["phase"] = 1
-
-
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # Utility Functions for Curriculum
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

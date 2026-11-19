@@ -48,6 +48,12 @@ class ActionTerm(ManagerTermBase):
         raise NotImplementedError
 
     @property
+    @abstractmethod
+    def raw_actions(self) -> torch.Tensor:
+        """Return this term's unprocessed actions."""
+        raise NotImplementedError
+
+    @property
     def action_names(self) -> Sequence[str] | None:
         """Optional names for each action-space dimension."""
         return None

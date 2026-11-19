@@ -64,7 +64,7 @@ def test_use_shaders_argument_takes_precedence(monkeypatch, initial_state, confi
     assert scene_decorator.shader_state_calls == expected_calls
 
 
-def test_scene_constructs_configured_decorator_and_forwards_updates(sim_ctx):
+def test_scene_constructs_configured_decorator_and_forwards_overlay_updates(sim_ctx):
     class CustomDecorator(SceneDecorator):
         def __init__(self, cfg):
             super().__init__(cfg)
@@ -81,7 +81,7 @@ def test_scene_constructs_configured_decorator_and_forwards_updates(sim_ctx):
         assert decorator.cfg is scene.cfg.scene_decorator
         context = StepContext(info=["custom decorator"])
 
-        scene.update(context)
+        scene.update_overlay(context)
 
         assert decorator.contexts == [context]
     finally:

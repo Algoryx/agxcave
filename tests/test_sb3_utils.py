@@ -15,16 +15,18 @@ def sb3_utils_module():
     return module
 
 
-def test_expected_vec_normalize_path_for_final_model(sb3_utils_module):
-    model_path = "/tmp/run/final_model.zip"
+def test_expected_vec_normalize_path_for_final_model(sb3_utils_module, tmp_path):
+    model_path = tmp_path / "final_model.zip"
 
-    assert sb3_utils_module.expected_vec_normalize_path(model_path) == "/tmp/run/vec_normalize.pkl"
+    assert sb3_utils_module.expected_vec_normalize_path(str(model_path)) == str(tmp_path / "vec_normalize.pkl")
 
 
-def test_expected_vec_normalize_path_for_checkpoint(sb3_utils_module):
-    model_path = "/tmp/run/model_checkpoint_1120000_steps.zip"
+def test_expected_vec_normalize_path_for_checkpoint(sb3_utils_module, tmp_path):
+    model_path = tmp_path / "model_checkpoint_1120000_steps.zip"
 
-    assert sb3_utils_module.expected_vec_normalize_path(model_path) == "/tmp/run/vec_normalize_1120000_steps.pkl"
+    assert sb3_utils_module.expected_vec_normalize_path(str(model_path)) == str(
+        tmp_path / "vec_normalize_1120000_steps.pkl"
+    )
 
 
 @pytest.mark.parametrize(

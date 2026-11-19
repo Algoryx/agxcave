@@ -315,6 +315,8 @@ def _validate(obj: object, prefix: str = "") -> list[str]:
     if type(obj) is type(_DATACLASS_MISSING):
         missing_fields.append(prefix)
         return missing_fields
+    elif callable(obj):
+        return missing_fields
     elif isinstance(obj, (list, tuple)):
         for index, item in enumerate(obj):
             current_path = f"{prefix}[{index}]"

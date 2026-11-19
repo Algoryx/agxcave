@@ -205,7 +205,7 @@ def test_camera_observations_preserve_configured_shape_and_validate_mode(monkeyp
     entity = SceneEntityCfg(name="camera")
 
     observation = camera_depth(env, entity) if depth else camera_rgb(env, entity)
-    assert observation.shape == (1 if depth else 3, 3, 5)
+    assert observation.shape == (1, 1 if depth else 3, 3, 5)
     assert observation.dtype == torch.float32
     torch.testing.assert_close(
         observation, torch.full_like(observation, (128 if depth else 128 / 255) if has_image else 0)
@@ -234,12 +234,18 @@ def test_reset_discards_samples_read_before_relaxation(reset_env):
         return SimpleNamespace(steps=1, stable=True)
 
     manager_baselines = []
+
+    def reset_observations():
+        manager_baselines.append(sensor.data)
+        reset_env.observation_manager.observations = {"policy": sensor.data}
+        return {}
+
     reset_env.scene = SimpleNamespace(
         sensors={"sensor": sensor}, scene_decorator=None, reset=sensor.reset, post_reset_relaxation=relax
     )
     reset_env.event_manager = SimpleNamespace(apply=setup, reset=lambda: {})
     reset_env.observation_manager = SimpleNamespace(
-        reset=lambda: manager_baselines.append(sensor.data) or {}, compute=lambda: {"policy": sensor.data}
+        reset=reset_observations,
     )
     obs, _ = reset_env.reset()
     assert manager_baselines == [2]
@@ -262,7 +268,7 @@ def test_environment_advances_sensor_clock_after_each_physics_step(render_interv
     # The context timestep can differ from the task config when wrapping an existing simulation.
     env.cfg = SimpleNamespace(sim=SimpleNamespace(dt=0.01, render_interval=render_interval), decimation=5, costs=None)
     env._sim_ctx = SimpleNamespace(step=step_simulation, dt=0.02, device=torch.device("cpu"))
-    env.scene = SimpleNamespace(sensors={"sensor": sensor}, update=scene_updates.append)
+    env.scene = SimpleNamespace(sensors={"sensor": sensor}, update_overlay=scene_updates.append)
     env.action_manager = SimpleNamespace(
         process_action=lambda action: None, apply_action=lambda: None, get_active_iterable_terms=lambda: []
     )

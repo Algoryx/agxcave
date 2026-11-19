@@ -45,6 +45,26 @@ def test_play_command_device_is_optional(arguments, command_device):
     assert args.command_device == command_device
 
 
+@pytest.mark.parametrize(
+    ("algorithm", "entry_point"), [("PPO", "sb3_ppo_cfg_entry_point"), ("SAC", "sb3_sac_cfg_entry_point")]
+)
+def test_play_uses_algorithm_specific_agent_config(monkeypatch, tmp_path, algorithm, entry_point):
+    model_path = tmp_path / "model.zip"
+    model_path.touch()
+    registered_entry_points = []
+
+    def register_task(_task, agent_entry_point):
+        registered_entry_points.append(agent_entry_point)
+        return lambda _function: lambda: None
+
+    monkeypatch.setattr(play_sb3_impl, "build_hydra_argv", lambda _args: [])
+    monkeypatch.setattr(play_sb3_impl, "hydra_task_config", register_task)
+
+    play_sb3_impl.run(argparse.Namespace(task="agxcave/Task-v0", model_path=str(model_path), algorithm=algorithm))
+
+    assert registered_entry_points == [entry_point]
+
+
 @pytest.mark.parametrize("command_device", ["keyboard", "joystick"])
 def test_missing_command_device_config_reports_task_and_device(monkeypatch, command_device):
     monkeypatch.setattr(play_sb3_impl, "load_cfg_from_registry", lambda _task, _key: SimpleNamespace())
@@ -98,6 +118,7 @@ def test_joystick_camera_configuration_is_checked_before_environment_creation(
     env_cfg = SimpleNamespace(
         sim=SimulationCfg(headless=False),
         scene=SimpleNamespace(viewer=viewer_cfg, scene_decorator=SimpleNamespace(font_size=0.0)),
+        play_mode=lambda: None,
     )
     args_cli = SimpleNamespace(
         task="agxcave/Task-v0",
@@ -156,7 +177,7 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
         "JoystickCommandControlWrapper",
         lambda wrapped, cfg: joystick_command_wrappers.append(cfg) or wrapped,
     )
-    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped: wrapped)
+    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped, **kwargs: wrapped)
     monkeypatch.setattr(play_sb3_impl, "KeyBoardListenerWrapper", lambda wrapped: wrapped)
     monkeypatch.setattr(
         play_sb3_impl, "JoystickPlayControlWrapper", lambda wrapped, cfg: joystick_play_wrappers.append(cfg) or wrapped
@@ -169,6 +190,7 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
     env_cfg = SimpleNamespace(
         sim=SimulationCfg(headless=False),
         scene=SimpleNamespace(scene_decorator=SimpleNamespace(font_size=0.0)),
+        play_mode=lambda: None,
     )
     args_cli = SimpleNamespace(
         task="agxcave/Task-v0",
@@ -183,6 +205,7 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
         hydra_overrides=[],
         headless=False,
         render_interval=None,
+        realtime_factor=1.0,
     )
 
     play_sb3_impl._run_play(env_cfg, {"normalize_obs": False}, args_cli)
@@ -489,6 +512,7 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
                 "headless": True,
                 "render_interval": 5,
                 "agx_args": [],
+                "apply_play_mode": True,
             },
         )
     ]
@@ -660,6 +684,9 @@ class _RestorableEnvCfg:
         self.sim = SimulationCfg(headless=headless)
         self.scene = SimpleNamespace(scene_decorator=SimpleNamespace(font_size=0.02))
 
+    def play_mode(self):
+        pass
+
     def from_dict(self, data):
         if "marker" in data:
             self.marker = data["marker"]
@@ -805,13 +832,13 @@ def test_play_hydra_overrides_take_precedence_over_saved_environment_config(tmp_
     _load_play_env_cfg(str(model_path), env_cfg, "agxcave/Task-v0")
     _, agent_cfg = _apply_play_hydra_overrides(
         env_cfg,
-        {"normalize_obs": True},
-        ["env.sim.headless=false", "agent.normalize_obs=false"],
+        {"normalize_obs": True, "clip_obs": 10.0},
+        ["env.sim.headless=false", "agent.normalize_obs=false", "agent.clip_reward=${.clip_obs}"],
     )
 
     assert env_cfg.marker == "saved"
     assert not env_cfg.sim.headless
-    assert agent_cfg == {"normalize_obs": False}
+    assert agent_cfg == {"normalize_obs": False, "clip_obs": 10.0, "clip_reward": 10.0}
 
 
 def test_play_rejects_hydra_overrides_outside_supported_namespaces():
@@ -855,7 +882,7 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
     monkeypatch.setattr(play_sb3_impl, "_resolve_model_path", lambda _path: str(model_path))
     monkeypatch.setattr(play_sb3_impl, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": normalize_obs})
     monkeypatch.setattr(play_sb3_impl.gym, "make", lambda *_args, **_kwargs: object())
-    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped_env: wrapped_env)
+    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped_env, **kwargs: wrapped_env)
     monkeypatch.setattr(play_sb3_impl, "KeyBoardListenerWrapper", lambda wrapped_env: wrapped_env)
     monkeypatch.setattr(play_sb3_impl, "optional_realtime_wrapper", lambda wrapped_env, **_kwargs: wrapped_env)
     monkeypatch.setattr(play_sb3_impl, "realtime_from_args", lambda _args: False)
@@ -878,7 +905,7 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
             lambda _path: pytest.fail("VecNormalize must not load when normalize_obs is false."),
         )
 
-    env_cfg = SimpleNamespace(sim=SimulationCfg(headless=True))
+    env_cfg = SimpleNamespace(sim=SimulationCfg(headless=True), play_mode=lambda: None)
     args_cli = SimpleNamespace(
         task="agxcave/Task-v0",
         command_device=None,
@@ -892,6 +919,7 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
         hydra_overrides=[],
         headless=False,
         render_interval=None,
+        realtime_factor=1.0,
     )
 
     play_sb3_impl._run_play(env_cfg, {"normalize_obs": normalize_obs}, args_cli)
@@ -958,14 +986,14 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
         return SimpleNamespace(get_wrapper_attr=lambda _name: app)
 
     monkeypatch.setattr(play_sb3_impl.gym, "make", make_env)
-    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped_env: wrapped_env)
+    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped_env, **kwargs: wrapped_env)
     monkeypatch.setattr(
         play_sb3_impl, "KeyBoardListenerWrapper", lambda wrapped_env: keyboard_calls.append(True) or wrapped_env
     )
     monkeypatch.setattr(
         play_sb3_impl,
         "optional_realtime_wrapper",
-        lambda wrapped_env, *, real_time: realtime_calls.append(real_time) or wrapped_env,
+        lambda wrapped_env, *, real_time, real_time_factor: realtime_calls.append(real_time) or wrapped_env,
     )
     monkeypatch.setattr(play_sb3_impl, "DummyVecEnv", lambda _env_fns: env)
     monkeypatch.setattr(play_sb3_impl.PPO, "load", lambda _path, **_kwargs: _FinishedPolicy())

@@ -47,6 +47,7 @@ class LeRobotCollector:
         control: ControlMode = "human",
         policy: Callable[[Any], Any] | None = None,
         keep_infeasible_actions: bool = False,
+        policy_reset: Callable[[], None] | None = None,
     ) -> None:
         self.env = env
         self.dataset = dataset
@@ -55,6 +56,7 @@ class LeRobotCollector:
         self.control = control
         self.policy = policy
         self.keep_infeasible_actions = keep_infeasible_actions
+        self.policy_reset = policy_reset
         self._acceptance_annotation_enabled = ACTION_ACCEPTANCE_ANNOTATION in features
         self._evaluated_task_space_actions = 0
         self._rejected_task_space_actions = 0
@@ -86,6 +88,8 @@ class LeRobotCollector:
         Returns the number of frames recorded.
         """
         obs, info = self.env.reset()
+        if self.policy_reset is not None:
+            self.policy_reset()
         done = truncated = False
         env_steps = 0
         recorded_frames = 0
@@ -97,7 +101,7 @@ class LeRobotCollector:
             obs_new, _, done, truncated, info = self.env.step(action_cmd)
 
             # Since no observations are being updated in ManagerBasedEnv when action is None, do it manually
-            if action_cmd is None and info.get("teleop_override") == 0:
+            if info.get("action_source") == "none":
                 obs_new = self._man_env.observation_manager.compute()
 
             # The manager retains the requested policy-space action even if a controller rejects it.

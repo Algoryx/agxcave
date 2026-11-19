@@ -4,8 +4,10 @@ import sys
 import types
 import weakref
 from pathlib import Path
+from typing import cast
 
 import gymnasium as gym
+import numpy as np
 import pytest
 import torch
 
@@ -69,6 +71,166 @@ class DummyEnv(gym.Env):
         if self.advances:
             self.sim.timestamp += self.sim.dt
         return self.step_count, 1.0, False, False, {}
+
+
+def test_selected_observation_groups(wrappers_module):
+    class SelectedEnv(gym.Env):
+        action_space = gym.spaces.Discrete(1)
+        observation_space = gym.spaces.Dict(
+            {
+                "state": gym.spaces.Box(-1, 1, (2,), dtype=np.float32),
+                "images": gym.spaces.Dict({"front": gym.spaces.Box(0, 1, (3, 40, 40), dtype=np.float32)}),
+            }
+        )
+
+        def reset(self, *, seed=None, options=None):
+            return {"state": torch.zeros(1, 2), "images": {"front": torch.ones(3, 40, 40)}}, {}
+
+        def step(self, action):
+            return self.reset()[0], 0.0, False, True, {}
+
+    from stable_baselines3.common.vec_env import DummyVecEnv
+
+    vec = DummyVecEnv(
+        [lambda: wrappers_module.module.EpisodeStatsWrapper(SelectedEnv(), obs_groups={"policy": ["state", "images"]})]
+    )
+    obs = cast(dict[str, np.ndarray], vec.reset())
+    assert set(obs) == {"state", "images__front"}
+    assert vec.observation_space.contains({k: v[0] for k, v in obs.items()})
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.torch_layers import CombinedExtractor, NatureCNN
+
+    model = PPO("MultiInputPolicy", vec, n_steps=2, batch_size=2, policy_kwargs={"normalize_images": False})
+    extractor = cast(CombinedExtractor, model.policy.features_extractor)
+    assert isinstance(extractor.extractors["images__front"], NatureCNN)
+    model.predict(obs)
+    _, _, _, info = vec.step(np.array([0]))
+    assert vec.observation_space.contains(info[0]["terminal_observation"])
+    vec.close()
+    env = wrappers_module.module.EpisodeStatsWrapper(SelectedEnv(), obs_groups={"policy": ["state"]})
+    assert isinstance(env.observation_space, gym.spaces.Box)
+    assert env.observation_space.contains(env.reset()[0])
+    env.close()
+
+
+def test_batched_term_spaces_are_unbatched_without_squeezing_images(wrappers_module):
+    class TermEnv(gym.Env):
+        action_space = gym.spaces.Discrete(1)
+        observation_space = gym.spaces.Dict(
+            {
+                "policy": gym.spaces.Dict(
+                    {
+                        "pair": gym.spaces.Box(
+                            np.array([[-2, -1]], dtype=np.float32), np.array([[2, 3]], dtype=np.float32)
+                        ),
+                        "single": gym.spaces.Box(-1, 1, (1, 1), dtype=np.float32),
+                        "depth": gym.spaces.Box(0, 1, (1, 40, 40), dtype=np.float32),
+                    }
+                ),
+                "critic": gym.spaces.Box(-1, 1, (1,), dtype=np.float32),
+            }
+        )
+
+        def reset(self, *, seed=None, options=None):
+            return {
+                "policy": {
+                    "pair": torch.tensor([[1.0, 2.0]]),
+                    "single": torch.tensor([[0.5]]),
+                    "depth": torch.ones(1, 40, 40),
+                },
+                "critic": torch.tensor([0.0]),
+            }, {}
+
+    env = wrappers_module.module.EpisodeStatsWrapper(TermEnv())
+    obs, _ = env.reset()
+    assert env.observation_space["policy__pair"].shape == (2,)
+    np.testing.assert_array_equal(env.observation_space["policy__pair"].low, [-2, -1])
+    assert env.observation_space["policy__single"].shape == (1,)
+    assert env.observation_space["policy__depth"].shape == (1, 40, 40)
+    assert set(obs) == {"policy__pair", "policy__single", "policy__depth"}
+    assert env.observation_space.contains(obs)
+    env.close()
+
+
+@pytest.mark.parametrize("mapping", [{}, {"policy": []}, {"policy": ["x", "x"]}, {"policy": "x"}])
+def test_invalid_observation_mapping(wrappers_module, mapping):
+    with pytest.raises(ValueError):
+        wrappers_module.module.resolve_obs_groups(mapping)
+
+
+def test_observation_group_key_collision_and_missing_group(wrappers_module):
+    class CollisionEnv(gym.Env):
+        action_space = gym.spaces.Discrete(1)
+        observation_space = gym.spaces.Dict(
+            {
+                "images": gym.spaces.Dict({"front": gym.spaces.Box(0, 1, (3, 40, 40))}),
+                "images__front": gym.spaces.Box(-1, 1, (2,)),
+            }
+        )
+
+    with pytest.raises(ValueError, match="colliding"):
+        wrappers_module.module.EpisodeStatsWrapper(CollisionEnv(), obs_groups={"policy": ["images", "images__front"]})
+    with pytest.raises(ValueError, match="not found"):
+        wrappers_module.module.EpisodeStatsWrapper(CollisionEnv(), obs_groups={"policy": ["missing"]})
+
+
+@pytest.mark.parametrize("algorithm", ["PPO", "SAC"])
+def test_multi_input_policy_trains_with_image_and_vector(wrappers_module, algorithm):
+    from stable_baselines3 import PPO, SAC
+    from stable_baselines3.common.monitor import Monitor
+    from stable_baselines3.common.torch_layers import CombinedExtractor, NatureCNN
+    from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+
+    class PolicyEnv(gym.Env):
+        action_space = gym.spaces.Box(-1, 1, (1,), dtype=np.float32)
+        observation_space = gym.spaces.Dict(
+            {
+                "policy": gym.spaces.Dict(
+                    {
+                        "state": gym.spaces.Box(-np.inf, np.inf, (2,), dtype=np.float32),
+                        "camera": gym.spaces.Box(0, 1, (3, 40, 40), dtype=np.float32),
+                    }
+                )
+            }
+        )
+
+        def reset(self, *, seed=None, options=None):
+            super().reset(seed=seed)
+            return {"policy": {"state": torch.zeros(1, 2), "camera": torch.ones(3, 40, 40)}}, {}
+
+        def step(self, action):
+            obs, _ = self.reset()
+            return obs, 0.0, False, True, {}
+
+    vec = DummyVecEnv([lambda: wrappers_module.module.EpisodeStatsWrapper(Monitor(PolicyEnv()))])
+    vec = VecNormalize(vec, norm_obs_keys=["policy__state"], norm_reward=False)
+    if algorithm == "PPO":
+        model = PPO(
+            "MultiInputPolicy",
+            vec,
+            policy_kwargs={"normalize_images": False},
+            device="cpu",
+            n_steps=2,
+            batch_size=2,
+            n_epochs=1,
+        )
+        extractor = cast(CombinedExtractor, model.policy.features_extractor)
+        model.learn(total_timesteps=2)
+    else:
+        sac = SAC(
+            "MultiInputPolicy",
+            vec,
+            policy_kwargs={"normalize_images": False},
+            device="cpu",
+            learning_starts=0,
+            buffer_size=10,
+            batch_size=2,
+        )
+        extractor = cast(CombinedExtractor, sac.policy.actor.features_extractor)
+        sac.learn(total_timesteps=2)
+    assert isinstance(extractor.extractors["policy__camera"], NatureCNN)
+    assert cast(dict[str, np.ndarray], vec.reset())["policy__camera"].max() == 1.0
+    vec.close()
 
 
 class CommandDummyEnv(DummyEnv):
@@ -239,35 +401,76 @@ def wrappers_module(monkeypatch):
     monkeypatch.setitem(sys.modules, module_name, module)
     spec.loader.exec_module(module)
 
-    return types.SimpleNamespace(module=module, sim=sim, app=app, binds=binds, joystick=FakeJoystick, events=events)
+    realtime_path = Path(__file__).resolve().parents[1] / "agxcave" / "agxenvs" / "realtime_wrapper.py"
+    realtime_spec = importlib.util.spec_from_file_location("_agxcave_test_realtime", realtime_path)
+    assert realtime_spec is not None and realtime_spec.loader is not None
+    realtime_module = importlib.util.module_from_spec(realtime_spec)
+    realtime_spec.loader.exec_module(realtime_module)
+
+    return types.SimpleNamespace(
+        module=module, realtime=realtime_module, sim=sim, app=app, binds=binds, joystick=FakeJoystick, events=events
+    )
 
 
-def install_clock(monkeypatch, wrappers, monotonic_values):
-    values = iter(monotonic_values)
+def install_clock(monkeypatch, wrappers, clock_values):
+    values = iter(clock_values)
     sleeps = []
 
-    def monotonic():
+    def perf_counter():
         return next(values)
 
-    monkeypatch.setattr(wrappers, "time", types.SimpleNamespace(monotonic=monotonic, sleep=sleeps.append))
+    monkeypatch.setattr(
+        wrappers, "time", types.SimpleNamespace(perf_counter=perf_counter, monotonic=perf_counter, sleep=sleeps.append)
+    )
     return sleeps
 
 
 def test_realtime_wrapper_sleeps_until_wall_clock_matches_simulation_time(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.module
-    sleeps = install_clock(monkeypatch, wrappers, [99.0, 100.0, 100.0, 100.02, 100.1])
+    wrappers = wrappers_module.realtime
+    sleeps = install_clock(monkeypatch, wrappers, [99.0, 100.0, 100.0, 100.02, 100.02, 100.099, 100.1])
 
     env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim))
     env.reset()
     env.step(0)
     env.step(0)
 
-    assert sleeps == pytest.approx([0.055])
+    assert sleeps == pytest.approx([0.079])
+
+
+@pytest.mark.parametrize(("factor", "expected_sleep"), [(0.5, 0.179), (2.0, 0.029)])
+def test_realtime_wrapper_scales_simulation_time(wrappers_module, monkeypatch, factor, expected_sleep):
+    wrappers = wrappers_module.realtime
+    target = 100.0 + 0.1 / factor
+    sleeps = install_clock(monkeypatch, wrappers, [99.0, 100.0, 100.0, 100.02, 100.02, target - 0.001, target])
+    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=factor)
+    env.reset()
+    env.step(0)
+    env.step(0)
+    assert sleeps == pytest.approx([expected_sleep])
+
+
+def test_realtime_wrapper_limits_spin_wait_at_slow_speeds(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.realtime
+    sleeps = install_clock(monkeypatch, wrappers, [0.0, 0.0, 0.0, 0.0, 0.0, 99.99, 99.9995, 100.0])
+    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=0.001)
+    env._sleep_overshoots.append(0.1)
+
+    env.reset()
+    env.step(0)
+    env.step(0)
+
+    assert sleeps == pytest.approx([99.99])
+
+
+@pytest.mark.parametrize("factor", [0, -1, float("nan"), float("inf")])
+def test_realtime_wrapper_rejects_invalid_factor(wrappers_module, factor):
+    with pytest.raises(ValueError, match="real_time_factor"):
+        wrappers_module.realtime.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=factor)
 
 
 def test_realtime_wrapper_resets_reference_when_simulation_does_not_advance(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.module
-    sleeps = install_clock(monkeypatch, wrappers, [10.0, 20.0, 20.0, 50.0, 50.0, 50.02, 50.1])
+    wrappers = wrappers_module.realtime
+    sleeps = install_clock(monkeypatch, wrappers, [10.0, 20.0, 20.0, 50.0, 50.0, 50.02, 50.02, 50.099, 50.1])
 
     base_env = DummyEnv(wrappers_module.sim, advances=False)
     env = wrappers.RealtimeWrapper(base_env)
@@ -278,7 +481,48 @@ def test_realtime_wrapper_resets_reference_when_simulation_does_not_advance(wrap
     env.step(0)
     env.step(0)
 
-    assert sleeps == pytest.approx([0.055])
+    assert sleeps == pytest.approx([0.079])
+
+
+def test_realtime_guard_adapts_and_bounds_overshoot(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.realtime
+    install_clock(monkeypatch, wrappers, [0.0])
+    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim))
+
+    assert env._spin_guard() == pytest.approx(0.001)
+    env._sleep_overshoots.extend([0.00002] * 19 + [0.002])
+    assert env._spin_guard() == pytest.approx(0.0001)
+    env._sleep_overshoots.append(0.003)
+    assert env._spin_guard() == pytest.approx(0.002)
+    env._sleep_overshoots.clear()
+    env._sleep_overshoots.append(0.1)
+    assert env._spin_guard() == pytest.approx(0.01)
+    env.real_time_factor = 1000
+    assert env._spin_guard() == pytest.approx(0.1 / 1000 / 4)
+
+
+def test_realtime_guard_records_oversleep_but_not_spin_only_wait(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.realtime
+    sleeps = install_clock(monkeypatch, wrappers, [0.0, 0.0, 0.0, 0.092, 0.1, 0.9995, 1.0])
+    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim))
+
+    env._wait_until(0.1, 0.01)
+    assert sleeps == pytest.approx([0.09])
+    assert list(env._sleep_overshoots) == pytest.approx([0.002])
+    env._wait_until(1.0, 0.01)
+    assert len(env._sleep_overshoots) == 1
+
+
+def test_realtime_guard_preserves_recent_samples_on_reset(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.realtime
+    install_clock(monkeypatch, wrappers, [0.0, 0.0])
+    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim))
+    env._sleep_overshoots.extend(range(130))
+
+    env.reset()
+
+    assert len(env._sleep_overshoots) == 128
+    assert env._sleep_overshoots[0] == 2
 
 
 def test_keyboard_listener_wrapper_does_not_use_wall_clock(wrappers_module, monkeypatch):
@@ -320,7 +564,7 @@ def test_keyboard_listener_wrapper_can_pause_before_the_first_step(wrappers_modu
 
 
 def test_optional_realtime_wrapper_uses_realtime_by_default(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.module
+    wrappers = wrappers_module.realtime
     install_clock(monkeypatch, wrappers, [1.0])
 
     base_env = DummyEnv(wrappers_module.sim)
@@ -331,12 +575,12 @@ def test_optional_realtime_wrapper_uses_realtime_by_default(wrappers_module, mon
 
 
 def test_optional_realtime_wrapper_can_disable_realtime(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.module
+    wrappers = wrappers_module.realtime
 
-    def fail_monotonic():
+    def fail_perf_counter():
         raise AssertionError("RealtimeWrapper should not be created when real_time is disabled")
 
-    monkeypatch.setattr(wrappers, "time", types.SimpleNamespace(monotonic=fail_monotonic, sleep=lambda _: None))
+    monkeypatch.setattr(wrappers, "time", types.SimpleNamespace(perf_counter=fail_perf_counter, sleep=lambda _: None))
 
     base_env = DummyEnv(wrappers_module.sim)
     env = wrappers.optional_realtime_wrapper(base_env, real_time=False)
@@ -657,3 +901,144 @@ def test_joystick_camera_listener_updates_on_every_jittered_60hz_frame(wrappers_
 
     # Frames slightly under 1/60 s apart are applied; a back-to-back redraw is skipped.
     assert [update["dt"] for update in camera_updates] == pytest.approx([0.0165, 0.017, 0.0165])
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.uint8])
+def test_raw_image_space_and_values_preserve_dtype(wrappers_module, dtype):
+    value = 127.5 if dtype == np.float32 else 127
+
+    class ImageEnv(gym.Env):
+        action_space = gym.spaces.Discrete(1)
+        observation_space = gym.spaces.Dict(
+            {"policy": gym.spaces.Dict({"rgb": gym.spaces.Box(0, 255, (3, 40, 40), dtype=dtype)})}
+        )
+
+        def reset(self, *, seed=None, options=None):
+            return {"policy": {"rgb": np.full((3, 40, 40), value, dtype=dtype)}}, {}
+
+        def step(self, action):
+            return self.reset()[0], 0.0, False, False, {}
+
+    env = wrappers_module.module.EpisodeStatsWrapper(ImageEnv())
+    for obs in (env.reset()[0], env.step(0)[0]):
+        assert env.observation_space.contains(obs)
+        assert env.observation_space["policy__rgb"].dtype == dtype
+        assert obs["policy__rgb"].dtype == dtype
+        assert np.all(obs["policy__rgb"] == value)
+    env.close()
+
+
+def test_rejects_unbounded_and_mixed_images():
+    from agxcave.cli.train_impl import _configure_observation_policy
+
+    float_rgb = gym.spaces.Dict({"policy__rgb": gym.spaces.Box(0, 255, (3, 40, 40), dtype=np.float32)})
+    with pytest.raises(ValueError, match=r"uint8 bounds \[0, 255\]"):
+        _configure_observation_policy(
+            {"policy": "MultiInputPolicy"}, types.SimpleNamespace(observation_space=float_rgb)
+        )
+
+    spaces: dict[str, gym.Space] = {"depth": gym.spaces.Box(-np.inf, np.inf, (1, 40, 40), dtype=np.float32)}
+    with pytest.raises(ValueError, match="Image observation 'depth'.*float bounds"):
+        _configure_observation_policy(
+            {"policy": "MultiInputPolicy"}, types.SimpleNamespace(observation_space=gym.spaces.Dict(spaces))
+        )
+    spaces = {
+        "rgb": gym.spaces.Box(0, 255, (3, 40, 40), dtype=np.uint8),
+        "depth": gym.spaces.Box(-1, 1, (1, 40, 40), dtype=np.float32),
+    }
+    with pytest.raises(ValueError, match="both uint8 and float"):
+        _configure_observation_policy(
+            {"policy": "MultiInputPolicy"}, types.SimpleNamespace(observation_space=gym.spaces.Dict(spaces))
+        )
+
+
+@pytest.mark.parametrize("dtype,channels", [(np.float32, 1), (np.float32, 3), (np.uint8, 3)])
+def test_single_image_policy_train_save_load(wrappers_module, tmp_path, dtype, channels):
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.monitor import Monitor
+    from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+
+    high = 255 if dtype == np.uint8 else 1
+
+    class ImageEnv(gym.Env):
+        action_space = gym.spaces.Discrete(2)
+        observation_space = gym.spaces.Dict(
+            {"images": gym.spaces.Dict({"camera": gym.spaces.Box(0, high, (channels, 40, 40), dtype=dtype)})}
+        )
+
+        def reset(self, *, seed=None, options=None):
+            super().reset(seed=seed)
+            return {"images": {"camera": np.full((channels, 40, 40), high, dtype=dtype)}}, {}
+
+        def step(self, action):
+            return self.reset()[0], 0.0, False, True, {}
+
+    vec = DummyVecEnv(
+        [
+            lambda: wrappers_module.module.EpisodeStatsWrapper(
+                Monitor(ImageEnv()), obs_groups={"policy": ["images"]}, policy="CnnPolicy"
+            )
+        ]
+    )
+    vec = VecNormalize(vec, norm_obs=False, norm_reward=False)
+    obs = cast(np.ndarray, vec.reset())
+    assert vec.observation_space.contains(obs[0])
+    assert obs.dtype == dtype and np.all(obs == high)
+    model = PPO(
+        "CnnPolicy",
+        env=vec,
+        n_steps=2,
+        batch_size=2,
+        n_epochs=1,
+        device="cpu",
+        policy_kwargs={"normalize_images": dtype == np.uint8},
+    )
+    model.learn(total_timesteps=2)
+    path = tmp_path / "model"
+    model.save(path)
+    loaded = PPO.load(path, env=vec, device="cpu")
+    loaded.predict(vec.reset())
+    loaded.learn(total_timesteps=2)
+    _, _, _, info = vec.step(np.array([0]))
+    assert vec.observation_space.contains(info[0]["terminal_observation"])
+    assert np.all(info[0]["terminal_observation"] == high)
+    vec.close()
+
+
+def test_single_input_group_contract(wrappers_module):
+    class Env(gym.Env):
+        action_space = gym.spaces.Discrete(1)
+        observation_space = gym.spaces.Dict(
+            {
+                "state": gym.spaces.Dict({"position": gym.spaces.Box(-1, 1, (1, 2), dtype=np.float32)}),
+                "images": gym.spaces.Dict(
+                    {"front": gym.spaces.Box(0, 1, (3, 40, 40)), "back": gym.spaces.Box(0, 1, (3, 40, 40))}
+                ),
+            }
+        )
+
+        def reset(self, *, seed=None, options=None):
+            return {"state": {"position": np.array([[0.2, 0.3]], dtype=np.float32)}}, {}
+
+    env = wrappers_module.module.EpisodeStatsWrapper(Env(), obs_groups={"policy": ["state"]}, policy="MlpPolicy")
+    assert env.observation_space.shape == (2,)
+    assert env.observation_space.contains(env.reset()[0])
+    multi = wrappers_module.module.EpisodeStatsWrapper(
+        Env(), obs_groups={"policy": ["state"]}, policy="MultiInputPolicy"
+    )
+    assert isinstance(multi.observation_space, gym.spaces.Dict)
+    assert multi.observation_space.contains(multi.reset()[0])
+    with pytest.raises(ValueError, match="exactly one term"):
+        wrappers_module.module.EpisodeStatsWrapper(Env(), obs_groups={"policy": ["images"]}, policy="CnnPolicy")
+    with pytest.raises(ValueError, match="exactly one observation group"):
+        wrappers_module.module.EpisodeStatsWrapper(
+            Env(), obs_groups={"policy": ["state", "images"]}, policy="MlpPolicy"
+        )
+
+
+def test_cnn_rejects_incompatible_spaces():
+    from agxcave.cli.train_impl import _configure_observation_policy
+
+    for space in (gym.spaces.Box(-1, 1, (4,)), gym.spaces.Box(0, 255, (3, 40, 40), dtype=np.float32)):
+        with pytest.raises(ValueError):
+            _configure_observation_policy({"policy": "CnnPolicy"}, types.SimpleNamespace(observation_space=space))

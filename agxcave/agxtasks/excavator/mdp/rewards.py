@@ -1,19 +1,21 @@
-# Karam Daaboul | daaboul@fzi.de
-
 from __future__ import annotations
 
-import torch
 from typing import Sequence, cast
-import torch.nn.functional as F
+
 import numpy as np
-
-
+import torch
+import torch.nn.functional as F
 from agxPythonModules.utils.environment import simulation
 
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.sensors import IdealIMU
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 from agxcave.agxenvs.utils.openplx import get_agx_name
+
+
+# Equivalent to the historical bucket cylinder extension threshold of 0.0 m.
+BUCKET_CURL_ANGLE_AT_ZERO_EXTENSION_RAD = 0.0079612
 
 
 def rotate_vector_by_quat_xyzw(q_xyzw, v, inverse=False):
@@ -236,12 +238,12 @@ def too_deep_penalty(env, robot_cfg: SceneEntityCfg, depth_threshold: float = -1
     return torch.tensor(0.0, device=env.device)
 
 
-def chassis_stability_penalty(env, robot_cfg: SceneEntityCfg, min_threshold: float = 0.087) -> torch.Tensor:
+def chassis_stability_penalty(env, imu_cfg: SceneEntityCfg, min_threshold: float = 0.087) -> torch.Tensor:
     """
     Chassis stability with smooth penalty.
     """
-    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
-    _, pitch, _ = robot.imu.get_ypr()
+    imu = cast(IdealIMU, env.scene.sensors[imu_cfg.name])
+    _, pitch, _ = imu.data.ypr
     pitch = abs(pitch)
 
     if pitch > min_threshold:
@@ -489,7 +491,7 @@ def move_down_reward(
     dt = simulation().getTimeStep()
 
     # Close enough
-    base_position = robot.imu.get_position()
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -558,7 +560,7 @@ def bucket_curling_velocity_reward(
     shovel_fraction = shovel.getDeadLoadFraction()
 
     # Close enough
-    base_position = robot.imu.get_position()
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
 
     PD = 3  # lite mer än minsta avståndet
@@ -567,11 +569,11 @@ def bucket_curling_velocity_reward(
     # Full enough
     condition_5 = shovel_fraction > fill_ratio_bucket_closing
 
-    bucket_curl = robot.get_bucket_curl()
+    bucket_curl_angle = robot.get_bucket_curl()
     # Closed enough
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
-    condition_4 = bucket_curl > 0
+    condition_4 = bucket_curl_angle < BUCKET_CURL_ANGLE_AT_ZERO_EXTENSION_RAD
 
     curling_velocity = robot.get_bucket_curl_velocity()
 
@@ -617,7 +619,7 @@ def power_reward(
 
     condition_1 = shovel_fraction > fill_threshold
 
-    base_position = robot.imu.get_position()
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -665,7 +667,7 @@ def max_depth_tracking_reward(
 
     condition_1 = shovel_fraction > fill_threshold
 
-    base_position = robot.imu.get_position()
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -802,15 +804,16 @@ def stone_goal_tracking(
     robot_cfg: SceneEntityCfg,
     std: float = 0.3,
     min_height: float = 1.0,
+    target_cfg: SceneEntityCfg = SceneEntityCfg(name="target"),
 ) -> torch.Tensor:
     """Gated goal-tracking: ``(stone_z > min_height) * (1 - tanh(d / std))``.
 
-    The target position is read from ``env.scene.cfg.target_position``.
+    The target position is read from the live configured scene frame.
     """
     stone = env.scene.mesh_objects[stone_cfg.name]
     stone_pos = vec3_to_tensor(stone.get_position(), env.device)
 
-    target = torch.tensor(env.scene.cfg.target_position, device=env.device, dtype=torch.float32)
+    target = vec3_to_tensor(env.scene.frames[target_cfg.name].get_position(), env.device)
     dist = torch.norm(stone_pos - target)
     tracking = 1.0 - torch.tanh(dist / std)
 
@@ -894,7 +897,7 @@ def bucket_curl_reward(
 def digging_direction_reward(
     env,
     robot_cfg: SceneEntityCfg,
-    frame_name: str | None = None,
+    frame_name: str = "Bucket.G_ObserverBucketEdge",
 ) -> torch.Tensor:
     """
     Reward digging in teeth direction.
@@ -914,7 +917,7 @@ def digging_direction_reward(
     bucket_velocity_w = robot.get_bucket_velocity()
 
     # Get bucket observer frame
-    obs_frame = env.sim.getObserverFrame(frame_name)
+    obs_frame = robot.get_observer_frame(frame_name)
     # Get velocity in bucket-frame
     v_local = obs_frame.transformVectorToLocal(bucket_velocity_w)
 

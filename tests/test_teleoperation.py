@@ -76,6 +76,7 @@ from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg imp
 )
 
 
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_pygame_is_imported_only_when_joystick_is_constructed():
     """Asserts that pygame is lazily loaded."""
 
@@ -527,6 +528,12 @@ def mock_manager_based_env_with_absolute_task_space_action():
 
 @pytest.fixture(autouse=True, params=(True, False))
 def mock_controller(monkeypatch, request):
+    # Backend-independent tests override this parameter; joystick tests retain both.
+    # See _plan/pytest-runtime-test-cleanup.md for the coverage audit.
+    # These mocked gamepad tests do not exercise audio. Avoid retrying unavailable
+    # host audio hardware on every pygame.init() call.
+    monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
+
     class MockController:
         def get_axis(self, _) -> float:
             return 0.0
@@ -665,6 +672,7 @@ def test_can_create_joystick_mapping_with_joystick_connected():
     mappping_cfg.class_type(mappping_cfg, "placeholder_name", create_mapping_context_with_fallback())
 
 
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_cannot_create_control_base_class(env_cfg):
     """Ensures base control class cannot be created."""
 
@@ -677,6 +685,7 @@ def test_cannot_create_control_base_class(env_cfg):
         env.close()
 
 
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_cannot_create_keyboard_control_with_missing_mappings(env_cfg):
     """Ensures keyboard control with missing mappings cannot be created."""
 
@@ -703,6 +712,7 @@ def test_cannot_create_joystick_control_with_missing_mappings(env_cfg):
         env.close()
 
 
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_can_create_keyboard_control_with_correct_mappings(env_cfg):
     """Ensures keyboard control with correct mappings can be created."""
 
@@ -735,6 +745,7 @@ def test_can_create_joystick_control_with_correct_mappings(env_cfg):
         env.close()
 
 
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_keyboard_mappings_ordered_by_action(env_cfg):
     """Ensures the teleoperation mappings are ordered by action.
 
@@ -851,6 +862,7 @@ def test_joystick_mappings_ordered_by_action(env_cfg):
         env.close()
 
 
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_multiple_task_space_mappings_map_to_different_actions(multi_arm_env_cfg):
     """Ensures multiple task-space mappings map to different actions.
 
@@ -877,6 +889,7 @@ def test_multiple_task_space_mappings_map_to_different_actions(multi_arm_env_cfg
 
 
 @pytest.mark.parametrize("TeleoperationCfg", [ArmFirstKeyboardTeleoperationCfg, ArmLastKeyboardTeleoperationCfg])
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_mix_of_mapping_types_ordered_by_action(task_space_env_cfg, TeleoperationCfg):
     """Ensures different mapping types are ordered by action."""
 
@@ -900,6 +913,7 @@ def test_mix_of_mapping_types_ordered_by_action(task_space_env_cfg, Teleoperatio
 
 
 @pytest.mark.parametrize("reserved_key", RESERVED_KEYS)
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_cannot_map_reserved_keys(reserved_key):
     """Ensures reserved keys cannot be mapped."""
 
@@ -953,6 +967,7 @@ def test_cannot_map_reserved_button_synonyms_with_controller(reserved_button):
         context.joystick.reserve_button(reserved_button, context.naming_convention)
 
 
+@pytest.mark.parametrize("mock_controller", [False], indirect=True)
 def test_fallback_input_map_is_used_for_mapping_reservations(monkeypatch):
     """Ensures the fallback map determines the reserved inputs."""
 
@@ -971,6 +986,7 @@ def test_fallback_input_map_is_used_for_mapping_reservations(monkeypatch):
     assert context.joystick._terminate_episode_button_index == 43
 
 
+@pytest.mark.parametrize("mock_controller", [False], indirect=True)
 def test_fallback_input_map_is_used_for_reads(monkeypatch):
     """Ensures unsupported-device reads use configured axes and buttons."""
 
@@ -1002,6 +1018,7 @@ def test_controller_dpad_is_read_as_hat_axis(mock_controller, monkeypatch):
     assert joystick.read_hat("y") == 1.0
 
 
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_fallback_input_map_rejects_reused_analog_axis():
     """Ensures thumbsticks and triggers cannot use the same joystick axis."""
 
@@ -1009,6 +1026,7 @@ def test_fallback_input_map_rejects_reused_analog_axis():
         JoystickControlCfg.FallbackInputMapCfg(thumbstick_left_x=2)
 
 
+@pytest.mark.parametrize("mock_controller", [False], indirect=True)
 def test_fallback_reserved_events_and_help_use_resolved_indices(
     mock_manager_based_env_without_actions,
     monkeypatch,
@@ -1044,6 +1062,7 @@ def test_fallback_reserved_events_and_help_use_resolved_indices(
     ]
 
 
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_cannot_map_key_twice():
     """Ensures keys are only mapped once."""
 
@@ -1503,6 +1522,7 @@ def test_hold_both_buttons_in_toggle_mode_results_in_no_output(mock_manager_base
     assert control.get_action() == (0.0,)
 
 
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_toggle_modifier_is_latching(mock_manager_based_env_without_actions):
     """Ensures modifier in toggle mode is latched after key release."""
 
@@ -1542,6 +1562,7 @@ def test_toggle_modifier_is_latching(mock_manager_based_env_without_actions):
     assert control._context.scaling == pytest.approx(0.33)
 
 
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_hold_modifier_is_not_latching(mock_manager_based_env_without_actions):
     """Ensures modifier in hold mode is not latched after key release."""
 
@@ -1585,6 +1606,7 @@ def test_hold_modifier_is_not_latching(mock_manager_based_env_without_actions):
     assert control._context.scaling == 1.0
 
 
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_scale_is_product_of_multiple_modifiers(mock_manager_based_env_without_actions):
     """Ensures multiple modifiers contribute to the total scaling."""
 
@@ -1620,6 +1642,7 @@ def test_scale_is_product_of_multiple_modifiers(mock_manager_based_env_without_a
     assert control._context.scaling == pytest.approx(0.75)
 
 
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_keyboard_scaling_is_applied_before_mappings_are_read(mock_manager_based_env_with_single_action):
     """Ensures the keyboard scaling is up-to-date before being used."""
 
@@ -2049,7 +2072,15 @@ def test_absolute_task_space_pose_has_correct_output(
     )
 
 
-@pytest.mark.parametrize("device", ["keyboard", "joystick"])
+@pytest.mark.parametrize(
+    "device,mock_controller",
+    [
+        pytest.param("keyboard", True, id="keyboard"),
+        pytest.param("joystick", True, id="controller"),
+        pytest.param("joystick", False, id="joystick"),
+    ],
+    indirect=["mock_controller"],
+)
 @pytest.mark.parametrize("command", ["absolute_position", "relative_position", "velocity"])
 @pytest.mark.parametrize("scale", [2.0, (2.0, 0.5, 4.0)])
 def test_cylindrical_mapping_handles_position_and_velocity(panda_action_env, monkeypatch, device, command, scale):
@@ -2148,6 +2179,7 @@ def test_cylindrical_mapping_handles_position_and_velocity(panda_action_env, mon
     assert mapping.values == pytest.approx(moved_neutral if command == "absolute_position" else (0.0, 0.0, 0.0))
 
 
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_cylindrical_mapping_rejects_cartesian_action(panda_action_env):
     action_cfg = TaskSpacePositionActionCfg(asset_name="robot", chain_name="arm")
     action = action_cfg.class_type(action_cfg, panda_action_env)

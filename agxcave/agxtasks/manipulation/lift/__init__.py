@@ -17,7 +17,7 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{FRANKA_CONFIG}.joint_position_env_cfg:FrankaCubeLiftEnvCfg",
-        "sb3_cfg_entry_point": f"{FRANKA_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "sb3_ppo_cfg_entry_point": f"{FRANKA_CONFIG}.agents:sb3_ppo_cfg.yaml",
         "teleoperation_cfg_entry_point": f"{FRANKA_CONFIG}.teleoperation_cfg",
     },
 )
@@ -29,7 +29,7 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{GOFA_CONFIG}.cube_lift_env_cfg:GoFaJointSpaceCubeLiftEnvCfg",
-        "sb3_cfg_entry_point": f"{GOFA_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "sb3_ppo_cfg_entry_point": f"{GOFA_CONFIG}.agents:sb3_ppo_cfg.yaml",
         "teleoperation_cfg_entry_point": f"{GOFA_CONFIG}.joint_space_teleoperation_cfg",
     },
 )
@@ -41,7 +41,7 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{GOFA_CONFIG}.cube_lift_env_cfg:GoFaTaskSpacePositionCubeLiftEnvCfg",
-        "sb3_cfg_entry_point": f"{GOFA_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "sb3_ppo_cfg_entry_point": f"{GOFA_CONFIG}.agents:sb3_ppo_cfg.yaml",
         "teleoperation_cfg_entry_point": f"{GOFA_CONFIG}.task_space_position_teleoperation_cfg",
     },
 )
@@ -53,7 +53,7 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{GOFA_CONFIG}.cube_lift_env_cfg:GoFaTaskSpacePoseCubeLiftEnvCfg",
-        "sb3_cfg_entry_point": f"{GOFA_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "sb3_ppo_cfg_entry_point": f"{GOFA_CONFIG}.agents:sb3_ppo_cfg.yaml",
         "teleoperation_cfg_entry_point": f"{GOFA_CONFIG}.task_space_pose_teleoperation_cfg",
     },
 )

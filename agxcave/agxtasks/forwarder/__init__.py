@@ -14,7 +14,8 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{NAVIG_CONFIG}.navigation_cfg:NavigationEnvCfg",
-        "sb3_cfg_entry_point": f"{NAVIG_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "sb3_ppo_cfg_entry_point": f"{NAVIG_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "sb3_sac_cfg_entry_point": f"{NAVIG_CONFIG}.agents:sb3_sac_cfg.yaml",
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
     },
 )
@@ -25,7 +26,8 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{NAVIG_CONFIG}.navigation_cfg:RigidTerrainNavigationEnvCfg",
-        "sb3_cfg_entry_point": f"{NAVIG_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "sb3_ppo_cfg_entry_point": f"{NAVIG_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "sb3_sac_cfg_entry_point": f"{NAVIG_CONFIG}.agents:sb3_sac_cfg.yaml",
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
     },
 )
@@ -37,7 +39,8 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{GRASP_CONFIG}.log_grasping_cfg:LogGraspingEnvCfg",
-        "sb3_cfg_entry_point": f"{GRASP_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "sb3_ppo_cfg_entry_point": f"{GRASP_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "sb3_sac_cfg_entry_point": f"{GRASP_CONFIG}.agents:sb3_sac_cfg.yaml",
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
     },
 )

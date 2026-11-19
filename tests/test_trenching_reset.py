@@ -42,8 +42,9 @@ def test_trenching_curriculum_updates_terrain_recipe_before_generation(reset_env
         assert difficulty_in_recipe(recipe) == pytest.approx(expected)
 
 
-def headless_cfg(cfg_type):
+def headless_cfg(cfg_type, tmp_path):
     cfg: Any = cfg_type()
+    cfg.scene.terrain.heightfield.recipe.set_parameter("folder", str(tmp_path / "terrain"))
     cfg.sim.headless = True
     cfg.sim.render_interval = 0
     cfg.scene.reset_relaxation.render_relaxation = False
@@ -57,7 +58,7 @@ def headless_cfg(cfg_type):
 
 
 @pytest.mark.parametrize("cfg_type", DIFFICULTY_VARIANTS, ids=lambda cfg: cfg.__name__)
-def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_type, monkeypatch):
+def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_type, monkeypatch, tmp_path):
     generations = []
     sequence = []
     original_generate = HeightfieldGenerator.generate
@@ -67,7 +68,7 @@ def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_t
         sequence.append("generate")
         return original_generate(source, **kwargs)
 
-    cfg = headless_cfg(cfg_type)
+    cfg = headless_cfg(cfg_type, tmp_path)
     attachment = cfg.events.randomize_attachment
     if attachment is not None:
         original_attachment = attachment.func
@@ -92,6 +93,7 @@ def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_t
             env.reset()
             assert generations[start:] == pytest.approx([expected])
             assert env.difficulty == pytest.approx(expected)
+            assert not hasattr(env.scene.terrain, "_renderer")
             assert sequence == (["generate", "attachment"] if attachment is not None else ["generate"])
     finally:
         if env is not None:
@@ -101,3 +103,15 @@ def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_t
 
             if SimulationContext._singleton is not None:
                 SimulationContext._singleton.close()
+
+
+def test_trenching_reset_skips_renderer_when_agx_disables_render_context(tmp_path):
+    cfg = headless_cfg(TrenchingEnvCfg, tmp_path)
+    cfg.sim.render_interval = 1
+    env = ManagerBasedEnv(cfg, agx_args=["-a"])
+    try:
+        assert not env.app.hasRenderContext()
+        env.reset()
+        assert not hasattr(env.scene.terrain, "_renderer")
+    finally:
+        env.close()

@@ -70,13 +70,22 @@ def create_env(
     clear_screen_text: bool = True,
     keep_only_max_steps: bool = True,
     max_steps: int | None = None,
+    *,
+    apply_play_mode: bool = False,
 ) -> gym.Env:
-    """
-    Create a ManagerBasedEnv with teleoperation enabled (keyboard/joystick).
-    Assumes the task registers a teleoperation config entry point.
+    """Create an environment for collection, replay, or policy playback.
+
+    If ``apply_play_mode`` is true, apply the task's playback settings before
+    creating the environment. Rendering and episode options take precedence
+    over those settings.
     """
     logger.info("Creating environment: %s", task)
     cfg = parse_env_cfg(task, device="cpu", headless=headless, render_interval=render_interval)
+
+    if apply_play_mode:
+        cfg.play_mode()
+        cfg.sim.headless = headless
+        cfg.sim.render_interval = render_interval
 
     if control == "human":
         if teleop_device is None:

@@ -22,7 +22,7 @@ from agxcave.agxenvs.assets.pile import Pile
 from agxcave.agxenvs.assets.pile_cfg import PileCfg
 from agxcave.agxenvs.assets.brick_wall.brick_wall import BrickWall
 from agxcave.agxenvs.assets.brick_wall.brick_wall_cfg import BrickWallCfg
-from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import WoodLogCfg
+from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import MultiSquareLogCfg
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg, RelaxationCfg
 
@@ -192,7 +192,7 @@ def test_rigid_body_collection_creation(application):
     assert collection.get_material("CylinderMaterial") is not None
 
     with pytest.raises(TypeError):
-        collection.get_material()  # type: ignore[call-arg]
+        collection.get_material()  # type: ignore[call-arg] - ignore intentional wrong call
 
 
 def test_pile_spawns_clipped_positions_in_its_rotated_local_frame(application):
@@ -259,8 +259,7 @@ def test_pile_cfg_rejects_invalid_sampling_parameters():
 
 
 def test_log_motion_control_helpers(application):
-    cfg = WoodLogCfg(
-        class_type=MultiSquareLog,
+    cfg = MultiSquareLogCfg(
         diameter=0.2,
         length=1.0,
         num_boxes=3,

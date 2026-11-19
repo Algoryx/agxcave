@@ -1,0 +1,1 @@
+  - Support independent group-level num_steps and flatten_history overrides for observation terms, preserving per-term buffering and caller-owned configurations. Allow optional scalar settings to be restored from saved configurations and CLI overrides.

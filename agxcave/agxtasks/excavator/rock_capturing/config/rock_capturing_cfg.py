@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg
@@ -14,8 +11,9 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg, SceneDecoratorCfg
+from agxcave.agxenvs.scene import FrameCfg, InteractiveSceneCfg, ResetRelaxationCfg, SceneDecoratorCfg
 from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.sensors import IdealIMUCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     BUCKET_PARTICLE_CFG,
     BUCKET_TERRAIN_CFG,
@@ -44,6 +42,7 @@ class SceneCfg(InteractiveSceneCfg):
     # viewer = VIEWER_CABIN_CFG
 
     robot = HINGE_KOMATSU_EXCAVATOR_CFG
+    imu = IdealIMUCfg(attachment_frame_name=robot.plx_cfg.get_full_name("Body.B1_ObserverBase"))
     reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
     terrain = DeformableTerrainCfg(
         terrain_material="sand_1",
@@ -65,8 +64,7 @@ class SceneCfg(InteractiveSceneCfg):
     track_terrain_cm = TRACK_TERRAIN_CFG
     stone_terrain_cm = STONE_TERRAIN_CFG
     stone_particle_cm = STONE_PARTICLE_CFG
-    # Target position
-    target_position = (0.2, 4.0, 2.0)
+    target = FrameCfg(pos=(0.2, 4.0, 2.0), debug_vis=True)
 
 
 @configclass
@@ -154,9 +152,9 @@ class ObservationsCfg(ConfigBase):
             func=mdp.ee_lin_vel_c, params={"robot_cfg": SceneEntityCfg(name="robot")}
         )
         cabin_pitch = ObservationTermCfg(
-            func=mdp.robot_pitch_from_ypr,
+            func=mdp.imu_pitch_from_ypr,
             params={
-                "robot_cfg": SceneEntityCfg(name="robot"),
+                "imu_cfg": SceneEntityCfg("imu"),
             },
         )
         last_action = ObservationTermCfg(func=mdp.last_action)
@@ -268,7 +266,7 @@ class RockRewardsCfg(ConfigBase):
         # Significantly increase penalty for instability
         weight=-20,
         params={
-            "robot_cfg": SceneEntityCfg("robot"),
+            "imu_cfg": SceneEntityCfg("imu"),
             "min_threshold": 0.087,
         },
     )

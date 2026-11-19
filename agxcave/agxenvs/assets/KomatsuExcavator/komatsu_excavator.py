@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import math
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import agx
 import agxOSG
@@ -11,7 +11,6 @@ import agxVehicle
 
 from agxPythonModules.utils.environment import application, root
 from agxcave.agxenvs.assets.articulation import Articulation
-from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
@@ -27,23 +26,17 @@ class KomatsuExcavator(Articulation):
     def __init__(self, cfg: KomatsuExcavatorCfg):
         super().__init__(cfg)
 
-    def _initialize_impl(self):
-        super()._initialize_impl()
-
+    @override
+    def _initialize_model_components(self) -> None:
         self.tracks = self._setup_tracks()
         self.track_width = self._resolve_lateral_track_distance()
         self.steering_info = self._set_steering_info(self.track_width)
 
-        self.imu = InertialMeasurementUnit(self.get_observer_frame("Body.B1_ObserverBase"))
+        self.cabin_frame: agx.ObserverFrame = self.get_observer_frame("Body.B1_ObserverBase")
 
+    @override
     def reset(self):
         super().reset()
-
-    def prepare_reset_relaxation(self) -> None:
-        self._set_locked_at_zero_speed(True)
-
-    def finalize_reset_relaxation(self) -> None:
-        self._set_locked_at_zero_speed(False)
 
     def apply_vehicle_command(self, cmd: dict[str, float]) -> None:
         speed = cmd.get("speed", 0.0)
@@ -215,8 +208,8 @@ class KomatsuExcavator(Articulation):
         """
         Get approximate elevation of the vehicle,
         """
-        approximate_IMU_height = 1.4859372405066245
-        return self.imu.get_position().z() - approximate_IMU_height
+        approximate_cabin_frame_height = 1.4859372405066245
+        return self.cabin_frame.getPosition().z() - approximate_cabin_frame_height
 
 
 def create_track_friction_model(

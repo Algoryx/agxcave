@@ -16,7 +16,7 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": ENV_CFG,
-        "sb3_cfg_entry_point": f"{UNITREE_H1_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "sb3_ppo_cfg_entry_point": f"{UNITREE_H1_CONFIG}.agents:sb3_ppo_cfg.yaml",
         "command_play_cfg_entry_point": COMMAND_PLAY_CFG,
     },
 )

@@ -30,6 +30,11 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 - Create tests for all new features
 - Never remove tests without asking
 
+## Asset authoring
+
+- Before adding an asset, read and follow [Asset authoring](docs/developer_guidelines.md#asset-authoring), which defines the asset authoring policy.
+- If an exception to that policy appears necessary, stop, explain the limitation and alternatives, and wait for direction from the person requesting the work before implementing it. Adding configuration through existing interfaces does not require a pause.
+
 ## Configuration Ownership
 
 - When adding a field to `XXXCfg`, handle the corresponding behavior in `XXX` or a clearly named base class that owns that config contract.
@@ -54,22 +59,31 @@ uv run ruff check
 uv run ruff format
 ```
 
-Run `uv run pytest` but ask user first because they take some time, use -k flag when there is an appropriate test that was changed or created.
+Run `uv run pytest` unless user has opted out - they take about 75 sec in total. Prefer -k flag when there is an appropriate test that was changed or created to limit the time.
 
 ## Code guidelines
 
 Use this both when generating code and reviewing code
 
+- Follow the [file-header policy](docs/developer_guidelines.md#file-headers): remove personal author/contact and optional inspiration blocks when editing files, while preserving required third-party copyright and license notices.
 - using getattr is discouraged, use only when absolutely needed. Specifically do not use for class attributes or instance attributes defined in `__init__`.
 
+
+## Releaselog entries
+
+- Do not edit `releaselog.md` directly for merge requests. Instead add a Markdown file under `changes/`.
+- Use a unique filename based on the branch name, replacing `/` with `-`; for example, `fix/interactive-scene` becomes `changes/fix-interactive-scene.md`. Add a distinguishing suffix if needed to keep the filename unique.
+- Write the entry exactly as it should appear in `releaselog.md`, including the two leading spaces before top-level list bullets and the indentation of any nested bullets or continuation lines. Do not add a heading or wrap the entry in a code fence.
 
 ## Releases
 
 To prepare a release
 
-1. Make sure releaselog contains entry for the next release, it should be x.x.x-SNAPSHOT where x.x.x is a non-existing git tag.
-2. Remove the -SNAPSHOT from releaselog.
+0. Make sure the local branch is up to date with `origin/main` (`git fetch` and `git status`).
+1. Run `uv run python scripts/update_releaselog.py --dry-run` and check the printed entry. The version defaults to the latest x.x.x git tag with the patch number bumped; pass `--version x.x.x` to choose another non-existing tag. If the script reports invalid change files, show them to the user and fix their formatting before continuing.
+2. Run `uv run python scripts/update_releaselog.py` (with the same `--version` if used). It adds a `x.x.x (YYYY-MM-DD):` entry with all `changes/*.md` files, in alphabetical order, at the top of `releaselog.md`, then `git rm`s the change files and stages `releaselog.md`.
 3. Update the ## AGX Compatibility matrix in README.md
 4. Update version in pyproject.toml and run uv sync --extra learn
 5. Commit with message "Prepare release x.x.x" where x.x.x is the actual version.
 6. Tell user to push
+7. Before tagging, check out the final merged `main` and verify that `changes/` contains only `.gitkeep`. MRs merged while the release was in review bring back their change files. If any are present, move their entries into the release's section in `releaselog.md` (the script refuses an existing version), `git rm` the files, and commit with the message "Add late changes to release x.x.x".

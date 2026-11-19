@@ -10,15 +10,16 @@ import gymnasium as gym
 import numpy as np
 import yaml
 from omegaconf import OmegaConf
-from stable_baselines3 import PPO
+from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.vec_env import DummyVecEnv, VecEnvWrapper, VecNormalize
 
 import agxcave.agxtasks  # noqa: F401 - task registration
+from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.viewer import Viewer
 from agxcave.agxenvs.utils.dict import replace_strings_with_slices
-from agxcave.agxenvs.utils.hydra_utils import _rehydrate_enum_values, hydra_task_config
+from agxcave.agxenvs.utils.hydra_utils import _rehydrate_enum_values, hydra_overrides_to_config, hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
 from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
 from agxcave.agxrl.sb3.wrappers import (
@@ -27,7 +28,6 @@ from agxcave.agxrl.sb3.wrappers import (
     JoystickPlayControlWrapper,
     KeyboardCommandControlWrapper,
     KeyBoardListenerWrapper,
-    optional_realtime_wrapper,
 )
 
 from ..argparse_helper import build_agx_args, realtime_from_args
@@ -120,6 +120,8 @@ def _apply_play_hydra_overrides(env_cfg, agent_cfg: dict, hydra_overrides: list[
     unsupported_overrides = []
 
     for override in hydra_overrides:
+        # Hydra has already handled add/force-add; reapply the resulting value.
+        override = override.lstrip("+")
         if override.startswith("env."):
             env_overrides.append(override.removeprefix("env."))
         elif override.startswith("agent."):
@@ -132,13 +134,12 @@ def _apply_play_hydra_overrides(env_cfg, agent_cfg: dict, hydra_overrides: list[
         raise ValueError(f"Playback Hydra overrides must target 'env.', 'agent.', or 'hydra.'; received: {overrides}")
 
     if env_overrides:
-        env_override_cfg = OmegaConf.from_dotlist(env_overrides)
-        # from_dotlist returns a DictConfig, so to_container returns a dict
+        env_override_cfg = hydra_overrides_to_config(env_overrides)
         env_override_dict = cast(dict, OmegaConf.to_container(env_override_cfg, resolve=True))
         env_cfg.from_dict(replace_strings_with_slices(env_override_dict))
 
     if agent_overrides:
-        agent_override_cfg = OmegaConf.from_dotlist(agent_overrides)
+        agent_override_cfg = hydra_overrides_to_config(agent_overrides)
         # merging DictConfigs returns a DictConfig, so to_container returns a dict
         agent_cfg = cast(
             dict,
@@ -166,7 +167,9 @@ def _warn_if_vec_normalize_settings_differ_from_agent_config(venv, vec_normalize
     mismatches = [
         f"{name} is {bool(agent_cfg[name])!s} in agent config but {actual!s} in VecNormalize"
         for name, actual in normalization_settings.items()
-        if name in agent_cfg and bool(agent_cfg[name]) != actual
+        if name in agent_cfg
+        and not (name == "normalize_obs" and agent_cfg.get("policy") == "CnnPolicy" and not actual)
+        and bool(agent_cfg[name]) != actual
     ]
 
     if mismatches:
@@ -273,6 +276,7 @@ def _print_play_results(
 def _run_play(env_cfg, agent_cfg, args_cli):
     checkpoint_path = _resolve_model_path(args_cli.model_path)
     env_cfg = _load_play_env_cfg(checkpoint_path, env_cfg, args_cli.task)
+    env_cfg.play_mode()
     agent_cfg = _load_play_agent_cfg(checkpoint_path, agent_cfg, args_cli.task)
     env_cfg, agent_cfg = _apply_play_hydra_overrides(env_cfg, agent_cfg, args_cli.hydra_overrides)
 
@@ -328,21 +332,30 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     base_env = gym.make(args_cli.task, cfg=env_cfg, agx_args=agx_args)
     policy_env = _wrap_command_control(base_env, command_cfg)
 
-    wrapped_env = EpisodeStatsWrapper(policy_env)
+    wrapped_env = EpisodeStatsWrapper(
+        policy_env, obs_groups=agent_cfg.get("obs_groups"), policy=agent_cfg.get("policy")
+    )
     if not args_cli.headless:
         wrapped_env = KeyBoardListenerWrapper(wrapped_env)
         if args_cli.command_device == "joystick":
             assert isinstance(command_cfg, JoystickCommandControlCfg)
             wrapped_env = JoystickPlayControlWrapper(wrapped_env, command_cfg)
     real_time = realtime_from_args(args_cli)
-    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
+    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=bool(real_time), real_time_factor=real_time or 1.0)
     env = DummyVecEnv([lambda: wrapped_env])
 
     if use_normalize:
         assert vec_normalize_path is not None
         env = _build_vec_normalized_env(env, vec_normalize_path, agent_cfg)
 
-    model = PPO.load(checkpoint_path, env=env, device=args_cli.device)
+    # Load the appropriate model type based on algorithm
+    algorithm = getattr(args_cli, "algorithm", "PPO")
+    if algorithm == "PPO":
+        model = PPO.load(checkpoint_path, env=env, device=args_cli.device)
+    elif algorithm == "SAC":
+        model = SAC.load(checkpoint_path, env=env, device=args_cli.device)
+    else:
+        raise ValueError(f"Unsupported SB3 algorithm: {algorithm}")
 
     episode_rewards: list[float] = []
     episode_lengths: list[int] = []
@@ -413,8 +426,9 @@ def run(args_namespace: argparse.Namespace):
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
     try:
+        agent_cfg_entry_point = f"sb3_{args_namespace.algorithm.lower()}_cfg_entry_point"
 
-        @hydra_task_config(args_namespace.task, "sb3_cfg_entry_point")
+        @hydra_task_config(args_namespace.task, agent_cfg_entry_point)
         def _play(env_cfg, agent_cfg):
             _run_play(env_cfg, agent_cfg, args_namespace)
 

@@ -1,0 +1,41 @@
+# SB3 SAC Configuration - Excavator Reach
+# Action: 5-D  (boom, arm, bucket_curl, bucket_rot, bucket_tilt)
+
+# Environment
+num_envs: 16
+seed: 42
+device: "cpu"
+
+# Policy
+policy: "MlpPolicy"
+learning_rate: 0.0003
+
+# SAC parameters
+batch_size: 256
+buffer_size: 1000000
+learning_starts: 50000
+train_freq: 1
+gradient_steps: 1
+gamma: 0.99
+tau: 0.005
+ent_coef: "auto_0.1"
+target_entropy: "auto"
+use_sde: true
+sde_sample_freq: 4
+
+# Initialize Wider Distribution
+policy_kwargs:
+  log_std_init: -0.5
+
+# Normalization
+normalize_obs: true
+normalize_rewards: true
+clip_obs: 10.0
+clip_rewards: 10.0
+
+# Logging / saving
+experiment_name: "excavator_reach_sb3_sac"
+save_freq: 2000
+log_interval: 5000
+eval_freq: 0
+n_eval_episodes: 10

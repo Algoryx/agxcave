@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+import torch
 from typing import cast
 
 pytest.importorskip("agx")
@@ -17,17 +18,22 @@ class FakeActionTerm(ActionTerm):
     def __init__(self, cfg, env):
         self.cfg = cast(FakeActionCfg, cfg)
         self._env = env
+        self._raw_actions = torch.zeros(self.cfg.dim, device=env.device)
 
     @property
     def action_dim(self) -> int:
         return self.cfg.dim
 
     @property
+    def raw_actions(self) -> torch.Tensor:
+        return self._raw_actions
+
+    @property
     def action_names(self) -> tuple[str, ...] | None:
         return self.cfg.names
 
     def process_actions(self, actions):
-        return None
+        self._raw_actions.copy_(actions)
 
     def apply_actions(self):
         return None

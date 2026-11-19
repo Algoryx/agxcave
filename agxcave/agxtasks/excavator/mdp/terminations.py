@@ -6,14 +6,23 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 
 
-def stone_position_reached(env, object_cfg, threshold: float = 0.5):
+# Equivalent to the historical bucket cylinder extension threshold of 0.30 m.
+BUCKET_CURL_ANGLE_AT_0_30_M_EXTENSION_RAD = -0.6796499
+
+
+def stone_position_reached(
+    env,
+    object_cfg: SceneEntityCfg,
+    threshold: float = 0.5,
+    target_cfg: SceneEntityCfg = SceneEntityCfg(name="target"),
+):
     """Task completion when stone reaches target position."""
     # Get stone (object) position
     stone = env.scene.mesh_objects[object_cfg.name]
     stone_pos_t = vec3_to_tensor(stone.get_position(), env.device)
 
-    target = env.scene.target_frame
-    target_pos_t = vec3_to_tensor(target.getPosition(), env.device)
+    target = env.scene.frames[target_cfg.name]
+    target_pos_t = vec3_to_tensor(target.get_position(), env.device)
 
     # Calculate distance to target
     distance = torch.norm(stone_pos_t[1:] - target_pos_t[1:])
@@ -79,6 +88,7 @@ def full_bucket_termination(
     angle_target=None,
     angle_threshold=None,
     angle_threshold_range=None,
+    bucket_curl_angle_threshold: float = BUCKET_CURL_ANGLE_AT_0_30_M_EXTENSION_RAD,
 ):
     """T1: Full bucket"""
     if terminal_bucket_height_range is not None:
@@ -110,8 +120,8 @@ def full_bucket_termination(
     # IV: Closed enough
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
-    bucket_curl = robot.get_bucket_curl()
-    condition_4 = bucket_curl > 0.30
+    bucket_curl_angle = robot.get_bucket_curl()
+    condition_4 = bucket_curl_angle < bucket_curl_angle_threshold
 
     condition_5 = True
     if speed_target is not None and speed_threshold is not None:
@@ -140,6 +150,7 @@ def partially_filled_bucket_termination(
     terminal_bucket_height_range=(1.4, 2.0),
     terminal_fill_ratio_range=(0.25, 0.5),
     pullup_zone_width=1.0,
+    bucket_curl_angle_threshold: float = BUCKET_CURL_ANGLE_AT_0_30_M_EXTENSION_RAD,
 ):
     """T2: Partially filled bucket"""
     if terminal_bucket_height_range is not None:
@@ -157,7 +168,7 @@ def partially_filled_bucket_termination(
     condition_1 = shovel_fraction > fill_threshold
 
     # II: Close enough
-    base_position = robot.imu.get_position()
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -169,8 +180,8 @@ def partially_filled_bucket_termination(
     # IV: Closed enough
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
-    bucket_curl = robot.get_bucket_curl()
-    condition_4 = bucket_curl > 0.30
+    bucket_curl_angle = robot.get_bucket_curl()
+    condition_4 = bucket_curl_angle < bucket_curl_angle_threshold
 
     # extra condition, any content in shovel
     condition_6 = shovel_fraction > 0.01
@@ -228,8 +239,7 @@ def base_motion_termination(
     # Get robot
     robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
 
-    base_imu = robot.imu
-    velocity = base_imu.get_velocity()
+    velocity = robot.cabin_frame.getVelocity()
     speed = velocity.length()
 
     too_fast = speed > threshold
@@ -288,7 +298,7 @@ def pullup_distance_termination(
     """T7: Pullup distance"""
     robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
 
-    base_position = robot.imu.get_position()
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     too_close_to_base = distance_to_base < PD

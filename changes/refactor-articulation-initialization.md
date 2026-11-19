@@ -1,0 +1,1 @@
+  - Breaking change: Subdivide articulation initialization. Subclasses of Articulation now override `_initialize_model_components` and `_capture_additional_reset_state` instead of `_initialize_impl`. This removes the need to manually refresh the cache if relying on it during initialization, since the cache is refreshed between the two initialization substeps.

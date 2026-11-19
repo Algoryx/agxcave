@@ -143,10 +143,9 @@ class ManagerBasedEnv(gym.Env):
             }
         )
 
-        # Follow IsaacLab's manager order after establishing the settled scene.
+        # Reset manager bookkeeping after establishing the settled scene.
         # Event bookkeeping resets stateful event terms without reapplying events.
         for manager in (
-            self.observation_manager,
             self.action_manager,
             self.reward_manager,
             self.cost_manager,
@@ -157,19 +156,22 @@ class ManagerBasedEnv(gym.Env):
         ):
             self.extras["log"].update(manager.reset())
 
-        # Handle teleoperation separately due to scene update requirement
+        # Refresh the overlay with any key bindings reported by teleoperation.
         teleopt_info = self.teleoperation_manager.reset()
         self.extras["log"].update(teleopt_info)
         if teleopt_info:
-            self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
+            self.scene.update_overlay(StepContext(info=teleopt_info.get("keybind_info")))
 
-        # Reset callbacks retain the completed episode's counters. Initial
-        # observations and dt=0 reward/cost evaluation start at episode step zero.
+        # Bookkeeping resets above retain the completed episode's counters.
+        # Observation history initialization and dt=0 reward/cost evaluation start at step zero.
         self.step_count = 0
         self.episode_length_buf = torch.zeros((), device=self.device, dtype=torch.long)
 
-        # Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
-        self.obs_buf = self.observation_manager.compute()
+        # Fill observation history after other managers and episode counters reset.
+        # Read the initialized result without appending the first sample twice.
+        self.extras["log"].update(self.observation_manager.reset())
+        self.obs_buf = self.observation_manager.observations
+        # dt=0.0 indicates "instantaneous" reset for reward/cost evaluation.
         self.reward = self.reward_manager.compute(dt=0.0)
         self.cost_buf = self.cost_manager.compute(dt=0.0)
 
@@ -202,13 +204,13 @@ class ManagerBasedEnv(gym.Env):
             for sensor in self.scene.sensors.values():
                 sensor.update(self._sim_ctx.dt)
             info["action_source"] = action_source
-            self.scene.update(StepContext(info=info.get("keybind_info")))
+            self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
             return self._last_obs, 0.0, False, False, info
 
         # Process action if provided, from keyboard or from agent
         self.action_manager.process_action(torch.as_tensor(action).to(self.device))
 
-        # "Inner physics loop" = apply + possibly draw + step + scene.update
+        # Apply actions, advance physics, and update the overlay on render steps.
         for _ in range(self.cfg.decimation):
             self._sim_step_count += 1
             self.action_manager.apply_action()
@@ -224,7 +226,7 @@ class ManagerBasedEnv(gym.Env):
 
             # Update HUD only when we actually render
             if do_render:
-                self.scene.update(
+                self.scene.update_overlay(
                     StepContext(
                         actions=self.action_manager.get_active_iterable_terms(),
                         observations=self.observation_manager.get_active_iterable_terms(),
@@ -337,6 +339,7 @@ class ManagerBasedEnv(gym.Env):
         return seed
 
     def close(self) -> None:
+        self.command_manager.set_debug_vis(False)
         self.scene.close()
         self._sim_ctx.close()
         # Delete all managers & scene after scene-owned AGX objects have been closed.

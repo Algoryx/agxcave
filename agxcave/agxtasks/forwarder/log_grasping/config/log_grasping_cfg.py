@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 
 from agxcave.agxenvs import ManagerBasedEnvCfg, mdp
@@ -7,8 +9,8 @@ from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
     FORWARDER_TIRE_TERRAIN_CFG,
     KomatsuForwarderCfg,
 )
-from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LOG_LOG_CM_PARAMS, LogPileCfg, WoodLogCfg
-from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
+from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LOG_LOG_CM_PARAMS, LogPileCfg
+from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import MultiSquareLogCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 from agxcave.agxenvs.managers import (
@@ -18,10 +20,7 @@ from agxcave.agxenvs.managers import (
     TerminationTermCfg,
 )
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import (
-    BoomTipVelocityActionCfg,
-    JointVelocityActionCfg,
-)
+from agxcave.agxenvs.mdp.actions.actions_cfg import BoomTipVelocityActionCfg, JointVelocityActionCfg
 from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
@@ -30,6 +29,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     FrictionModelCfg,
 )
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
+from agxcave.agxenvs.sensors import IdealIMUCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.terrains import DeformableTerrainCfg
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
@@ -76,6 +76,10 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         stable_steps=2,
         log_every_n_steps=30,
     )
+    imu = IdealIMUCfg(
+        attachment_frame_name=robot.plx_cfg.get_full_name("FrontFrame.front_frame_observer"),
+        euler_angle_adjustment=(0.0, 0.0, -math.pi / 2),
+    )
     terrain = DeformableTerrainCfg(
         terrain_material="dirt_1",
         element_size=0.2,
@@ -88,12 +92,11 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         position=(-1, -6, 0),
         sigma_pos=0.1,
         sigma_rot=np.deg2rad(0),
-        wood_log_cfg=WoodLogCfg(class_type=MultiSquareLog, diameter=0.4, length=5.5),
+        wood_log_cfg=MultiSquareLogCfg(diameter=0.4, length=5.5),
     )
     log_log_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="log_pile", material_name="LogMaterial"),
         entity2=AssetMaterialRef(asset_name="log_pile", material_name="LogMaterial"),
-        mode="create",
         parameters=LOG_LOG_CM_PARAMS,
         friction_model=FrictionModelCfg(),
     )

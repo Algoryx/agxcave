@@ -19,6 +19,7 @@ import argparse
 import multiprocessing as mp
 import os
 import sys
+from hydra.utils import to_absolute_path
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import CheckpointCallback
 from stable_baselines3.common.vec_env import VecNormalize
@@ -37,7 +38,8 @@ from agxcave.agxrl.sb3 import (
     add_sb3_args as _add_shared_sb3_args,
     get_task_and_clean_args,
     create_sb3_env,
-    setup_logging_directory,
+    setup_training_directory,
+    training_hydra_output,
     Sb3VecEnvWrapper,
     setup_wandb_logging,
     get_wandb_callback,
@@ -310,12 +312,17 @@ task_name: str = args_cli.task
 # Strip env sweep args from sys.argv so Hydra only sees its own key=value overrides
 _, _remaining_argv = parser.parse_known_args(sys.argv[1:])
 sys.argv[1:] = _remaining_argv
+if args_cli.checkpoint:
+    args_cli.checkpoint = to_absolute_path(args_cli.checkpoint)
 
 
-@hydra_task_config(task_name, "sb3_cfg_entry_point")
+@training_hydra_output(task_name)
+@hydra_task_config(task_name, "sb3_ppo_cfg_entry_point")
 def main(env_cfg, agent_cfg):
     """Train PPO agent with environment configuration sweep support."""
     mp.set_start_method("spawn", force=True)
+    log_dir = setup_training_directory()
+    tensorboard_dir = os.path.join(log_dir, "tensorboard") if args_cli.logger == "tensorboard" else None
 
     # Initialize wandb if available and not already initialized
     if WANDB_AVAILABLE:
@@ -326,7 +333,7 @@ def main(env_cfg, agent_cfg):
             run_id = os.getenv("WANDB_RUN_ID")
             if run_id is None and args_cli.logger == "wandb":
                 # Initialize without config first, we'll update it later
-                wandb.init(project="AgxCave-RewardSweep")
+                wandb.init(project="AgxCave-RewardSweep", dir=log_dir)
 
     # Update environment configuration from wandb sweep (first)
     env_cfg = update_env_config_from_wandb(env_cfg, args_cli)
@@ -353,8 +360,6 @@ def main(env_cfg, agent_cfg):
     seed = args_cli.seed if args_cli.seed is not None else agent_cfg["seed"]
     env_fns = [create_sb3_env(i, args_cli.task, env_cfg, seed) for i in range(num_envs)]
     vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=args_cli.normalize)
-
-    log_dir = setup_logging_directory(agent_cfg["experiment_name"])
 
     wandb_run = None
     if args_cli.logger == "wandb":
@@ -390,10 +395,11 @@ def main(env_cfg, agent_cfg):
             config=wandb_config,
             run_name=f"ppo_{task_clean}_env_sweep",
             tags=["sb3", "ppo", "env_sweep", task_clean],
+            log_dir=log_dir,
         )
 
     if args_cli.checkpoint:
-        model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)
+        model = PPO.load(args_cli.checkpoint, env=vec_env, device=device, tensorboard_log=tensorboard_dir)
     else:
         model = PPO(
             policy=agent_cfg["policy"],
@@ -409,7 +415,7 @@ def main(env_cfg, agent_cfg):
             vf_coef=agent_cfg["vf_coef"],
             max_grad_norm=agent_cfg["max_grad_norm"],
             verbose=1,
-            tensorboard_log=log_dir if args_cli.logger == "tensorboard" else None,
+            tensorboard_log=tensorboard_dir,
             device=device,
         )
 

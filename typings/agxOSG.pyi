@@ -1,7 +1,10 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, overload
 
+import agx
+import agxCollide
+import agxSDK
 import osg
 
 def __getattr__(name: str) -> Any: ...
@@ -26,7 +29,31 @@ class LidarOutputRenderer(osg.MatrixTransform):
     def __init__(self, *args: Any, **kwargs: Any) -> None: ...
     def __getattr__(self, name: str) -> Any: ...
 
-def createVisual(*args: Any, **kwargs: Any) -> Any: ...
+class GeometryNode(osg.MatrixTransform):
+    @overload
+    def __init__(self) -> None: ...
+    @overload
+    def __init__(self, geometry: agxCollide.Geometry, /) -> None: ...
+
+@overload
+def createVisual(frame: agx.ObserverFrame, root: osg.Group, scale: float = 1.0, /) -> osg.MatrixTransform: ...
+@overload
+def createVisual(
+    geometry: agxCollide.Geometry,
+    root: osg.Group,
+    detailRatio: float = 1.0,
+    createAxes: bool = False,
+    evenIfSensor: bool = True,
+    /,
+) -> GeometryNode: ...
+@overload
+def createVisual(
+    rb: agx.RigidBody, root: osg.Group, detailRatio: float = 1.0, createAxes: bool = False, /
+) -> osg.Group: ...
+@overload
+def createVisual(
+    parent: agxSDK.Assembly, root: osg.Group, detailRatio: float = 1.0, createAxes: bool = False, /
+) -> osg.Group: ...
 def setDiffuseColor(*args: Any, **kwargs: Any) -> None: ...
 def setTexture(*args: Any, **kwargs: Any) -> bool: ...
 def createAxes(*args: Any, **kwargs: Any) -> bool: ...

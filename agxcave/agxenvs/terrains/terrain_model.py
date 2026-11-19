@@ -94,7 +94,8 @@ class RigidTerrain(TerrainBase):
 
         self.sim.add(self._geometry)
         self._set_material()
-        self._set_visual()
+        if application().hasRenderContext():
+            self._set_visual()
         self._regenerate()
 
     def reset(self) -> None:
@@ -166,6 +167,7 @@ class DeformableTerrain(TerrainBase):
             cfg.element_size,
             cfg.max_depth,
         )
+        self.terrain.getProperties().setSoilParticleSizeScaling(cfg.soil_particle_size_scaling)
         self.terrain.setName(cfg.name)
         self.sim.add(self.terrain)
 
@@ -254,7 +256,8 @@ class DeformableTerrain(TerrainBase):
             assert self._initial_heights is not None
             self._set_heights(self._initial_heights)
 
-        self.renderer.last(self.sim.getTimeStamp())
+        if application().hasRenderContext():
+            self.renderer.last(self.sim.getTimeStamp())
 
         self.terrain.triggerForceAvalancheAll()
 

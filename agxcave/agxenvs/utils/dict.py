@@ -34,14 +34,19 @@ def class_to_dict(obj: object) -> dict[str, Any]:
         obj: An instance of a class to convert.
 
     Raises:
-        ValueError: When input argument is not an object.
+        ValueError: When conversion fails to produce a dictionary.
 
     Returns:
         Converted dictionary mapping.
     """
-    # check that input data is class instance
-    if not hasattr(obj, "__class__"):
-        raise ValueError(f"Expected a class instance. Received: {type(obj)}.")
+    data = _class_to_dict_value(obj)
+    if not isinstance(data, dict):
+        raise ValueError(f"Converting {type(obj).__name__} could not produce a dictionary.")
+    return data
+
+
+def _class_to_dict_value(obj: object) -> object:
+    """Convert nested values while retaining tensors and scalar values."""
     # convert object to dictionary
     if isinstance(obj, dict):
         obj_dict = obj
@@ -66,10 +71,10 @@ def class_to_dict(obj: object) -> dict[str, Any]:
             data[key] = callable_to_string(value)
         # check if attribute is a dictionary
         elif hasattr(value, "__dict__") or isinstance(value, dict):
-            data[key] = class_to_dict(value)
+            data[key] = _class_to_dict_value(value)
         # check if attribute is a list or tuple
         elif isinstance(value, (list, tuple)):
-            data[key] = type(value)([class_to_dict(v) for v in value])
+            data[key] = type(value)([_class_to_dict_value(v) for v in value])
         else:
             data[key] = value
     return data
@@ -151,6 +156,8 @@ def update_class_from_dict(obj: object, data: Mapping[str, Any], _ns: str = "") 
             value = string_to_callable(value)
         elif isinstance(value, type(obj_mem)) or value is None:
             pass
+        elif obj_mem is None and _field_allows_optional_scalar_value(obj, key, value):
+            pass
         else:
             raise ValueError(
                 f"[Config]: Incorrect type under namespace: {key_ns}."
@@ -164,6 +171,22 @@ def update_class_from_dict(obj: object, data: Mapping[str, Any], _ns: str = "") 
 
 
 _UNRESOLVED_ANNOTATION = object()
+
+
+def _field_allows_optional_scalar_value(obj: object, key: str, value: object) -> bool:
+    """Allow scalar values declared by optional annotations when the current value is None."""
+    if type(value) not in (bool, int, float, str):
+        return False
+    for cls in obj.__class__.__mro__:
+        annotations = inspect.get_annotations(cls, eval_str=False)
+        if key not in annotations:
+            continue
+        annotation = _resolve_field_annotation(cls, annotations[key])
+        if annotation is _UNRESOLVED_ANNOTATION:
+            continue
+        members = get_args(annotation)
+        return type(None) in members and type(value) in members
+    return False
 
 
 def _field_allows_mapping_value(obj: object, key: str) -> bool:

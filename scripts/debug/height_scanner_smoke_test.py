@@ -1,5 +1,3 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 # INTERNAL DEBUG SCRIPT — NOT A PUBLIC ENTRY POINT.
 # Autostepping sandbox to sanity-check heightscanner sensor with asset integration.
 
@@ -12,7 +10,6 @@ from agxPythonModules.utils.callbacks import StepEventCallback as sec
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
-    base_observer_name,
     bucket_edge_frame_name,
 )
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
@@ -32,11 +29,10 @@ def build_scene():
     """
 
     # Read and set up forwarder from OpenPLX-file
-    _ = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG)
+    robot = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG)
 
     # visualize the body frame. Helps to find the camera settings
-    of = simulation().getObserverFrame(base_observer_name(KOMATSU_EXCAVATOR_CFG))
-    agxOSG.createVisual(of, root(), 2)
+    agxOSG.createVisual(robot.cabin_frame, root(), 2)
 
     terrain_cfg = DeformableTerrainCfg(
         name="TerrainGeometry", heightfield=HeightfieldGeneratorCfg(recipe=MountansInHorizonCfg())
