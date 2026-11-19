@@ -1,11 +1,11 @@
-"""Compare full/guarded reset work and shared convergence on actual terrain grids.
+"""Measure forced reset evaluation and native avalanche readiness on actual grids.
 
-Run after sourcing AGX, for example:
+Requires the AGX Python avalanche activity/queue APIs from AGX MR 4873.
+Run after sourcing a compatible AGX build, for example:
     NUMBA_NUM_THREADS=1 uv run python scripts/debug/benchmark_terrain_reset.py --suite --output /tmp/terrain-reset-review.json
 
-Each case runs in a fresh process. Timings exclude state hashing and deliberate
-cache hardening; they include terrain reset and scene-owned relaxation. This is
-a terrain-only benchmark, not an estimate of complete training throughput.
+Each case runs in a fresh process. Timings include terrain reset and shared
+relaxation, excluding diagnostics. This is not a training-throughput benchmark.
 """
 
 import argparse
@@ -21,9 +21,9 @@ import time
 
 def run_case(args: argparse.Namespace) -> dict:
     import agx
-    import numpy as np
 
     from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
+    from agxcave.agxenvs.sensors import HeightScanner
     from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
     from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
     from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndSetDifficulty, CombinedHeightfieldRecipeCfg
@@ -47,7 +47,6 @@ def run_case(args: argparse.Namespace) -> dict:
             initial_compaction_depth=0.10,
             seed=123,
             regenerate_each_episode=True,
-            reset_avalanche_mode=args.mode,
             relaxation=TerrainRelaxationCfg(enabled=True),
             heightfield=HeightfieldGeneratorCfg(
                 recipe=CombinedHeightfieldRecipeCfg(
@@ -95,27 +94,15 @@ def run_case(args: argparse.Namespace) -> dict:
             relaxation = scene.post_reset_relaxation()
             total_s = time.perf_counter() - start
             assert relaxation.stable
-            assert terrain.last_reset_avalanche is not None
             state_start = time.perf_counter()
-            heights = terrain._surface_heights().copy()
-            cache = np.fromiter(
-                (
-                    terrain.terrain.getTanReposeAngle(agx.Vec2i64(x, y))
-                    for x in range(args.grid)
-                    for y in range(args.grid)
-                ),
-                dtype=np.float64,
-                count=args.grid**2,
-            )
+            heights = HeightScanner._height_field_heights(terrain.height_field)
             resets.append(
                 dict(
                     label=("first", "repeated", "after_hardening")[iteration],
                     reset_s=queued_s,
                     total_s=total_s,
                     relaxation=asdict(relaxation),
-                    queue=asdict(terrain.last_reset_avalanche),
                     heights_sha256=hashlib.sha256(heights.tobytes()).hexdigest(),
-                    repose_sha256=hashlib.sha256(cache.tobytes()).hexdigest(),
                     solid_mass=terrain.terrain.calculateTotalSolidMass(),
                     particles=terrain.terrain.getNumSoilParticles(),
                     diagnostic_s=time.perf_counter() - state_start,
@@ -123,7 +110,6 @@ def run_case(args: argparse.Namespace) -> dict:
             )
         return dict(
             agx_version=agx.agxGetVersion(),
-            mode=args.mode,
             grid=args.grid,
             spacing=args.spacing,
             particle_scale=args.particle_scale,
@@ -140,7 +126,6 @@ def run_case(args: argparse.Namespace) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="store_true")
-    parser.add_argument("--mode", choices=("full", "guarded"), default="full")
     parser.add_argument("--grid", type=int, default=751)
     parser.add_argument("--spacing", type=float, default=0.08)
     parser.add_argument("--particle-scale", type=float, default=1.0)
@@ -154,33 +139,25 @@ def main() -> None:
         cases = []
         for grid, spacing, scale in ((751, 0.08, 1.0), (801, 0.02, 0.5)):
             for difficulty in (0.0, 5.0):
-                paired = []
-                for mode in ("full", "guarded"):
-                    path = args.output.with_name(f"{args.output.stem}_{grid}_d{difficulty}_{mode}.json")
-                    command = [
-                        sys.executable,
-                        str(Path(__file__).resolve()),
-                        "--mode",
-                        mode,
-                        "--grid",
-                        str(grid),
-                        "--spacing",
-                        str(spacing),
-                        "--particle-scale",
-                        str(scale),
-                        "--difficulty",
-                        str(difficulty),
-                        "--output",
-                        str(path),
-                    ]
-                    subprocess.run(command, check=True, env=os.environ.copy())
-                    paired.append(json.loads(path.read_text()))
-                for full, guarded in zip(paired[0]["resets"], paired[1]["resets"], strict=True):
-                    for key in ("heights_sha256", "repose_sha256", "solid_mass", "particles"):
-                        assert full[key] == guarded[key], (grid, difficulty, full["label"], key)
-                cases.extend(paired)
-                print(f"Matched full/guarded native state: grid={grid}, difficulty={difficulty}", flush=True)
-        result = dict(cases=cases, paired_native_states_equal=True)
+                path = args.output.with_name(f"{args.output.stem}_{grid}_d{difficulty}.json")
+                command = [
+                    sys.executable,
+                    str(Path(__file__).resolve()),
+                    "--grid",
+                    str(grid),
+                    "--spacing",
+                    str(spacing),
+                    "--particle-scale",
+                    str(scale),
+                    "--difficulty",
+                    str(difficulty),
+                    "--output",
+                    str(path),
+                ]
+                subprocess.run(command, check=True, env=os.environ.copy())
+                cases.append(json.loads(path.read_text()))
+                print(f"Completed native reset case: grid={grid}, difficulty={difficulty}", flush=True)
+        result = dict(cases=cases)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
 

@@ -250,9 +250,10 @@ without taking over process ownership.
 
 Terrain can also participate through `TerrainBaseCfg.relaxation`, which defaults
 to disabled. Its explicit lifecycle hooks follow the same shared contract as
-assets. `DeformableTerrain` owns avalanche queueing and native surface/particle
-readiness; the scene only registers the configured terrain participant and runs
-the shared convergence policy. Queue diagnostics do not establish settlement.
+assets. `DeformableTerrain` always queues a full native avalanche evaluation on
+reset. Its status uses the native last-step activity and pending-work APIs; the
+scene only registers the configured terrain participant and runs the shared
+convergence policy. Enabling this feature requires the API from AGX MR 4873.
 See [terrain readiness](terrains.md#terrain-readiness-during-reset).
 
 The asset hooks should separate mechanics from convergence:

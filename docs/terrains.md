@@ -61,9 +61,7 @@ Deformable terrain exposes the following optional physical settings:
 | `initial_compaction_depth` | `None` | Apply compaction through the whole soil depth, or specify a positive surface-layer depth in metres. |
 | `soil_particle_size_scaling` | `1.0` | Scale AGX's target particle radius independently of terrain grid spacing. |
 
-The defaults preserve nominal compaction and unscaled particles. The guarded
-reset policy supports loose or nominal initial compaction, subject to the native
-material conditions below; it does not require a task-specific preset.
+The defaults preserve nominal compaction and unscaled particles.
 
 Initial compaction is applied at construction and after each height reset;
 compaction then evolves normally during the episode. Surface-layer depth is
@@ -79,75 +77,57 @@ size or initial solid mass. Both compaction and particle scaling must be positiv
 and finite; an explicit layer depth must be positive, finite and no greater
 than `max_depth`. The terrain validates these values before native construction.
 
-### Guarded avalanche resets
+### Avalanche evaluation on reset
 
-`reset_avalanche_mode="full"` retains the original native whole-terrain scan.
-`"guarded"` is an explicit optimization for stable homogeneous soil. It does
-not disable runtime avalanching and no existing task enables it by default.
-
-The supported conditions are physical properties, not material names:
-
-- Initial compaction at most `1.0`; any valid initial-compaction layer depth.
-- A single terrain material with swell factor `1.0`, a finite non-negative
-  angle-of-repose compaction rate, and an effective repose angle between zero
-  and pi/2. The native properties are inspected after height/compaction reset.
-- Enabled native avalanching with a finite non-negative avalanche error
-  threshold, no authored slope overrides, and all eight-neighbor
-  surface slopes below 95% of the base material repose tangent.
-
-Other conditions, including compacted initial soil, swelling materials, mixed
-materials and unstable slopes, retain the full native scan. Material names and
-H1's sand/compaction/depth preset are not embedded in the policy.
-
-AGX computes the base tangent from friction plus delta repose and scales it by
-compaction, with a multiplier of at least one. In the supported loose/nominal
-reset state that multiplier is one. Height/compaction reset can leave previously
-hardened cached thresholds behind: guarding inspects every eligible column and
-queues stale thresholds through AGX's own avalanche API. It never writes the cache
-itself. Locked borders retain native full-scan treatment. The first reset can
-queue every column and be slower; the benefit targets repeated resets. These
-native assumptions must be revalidated when upgrading AGX.
-
-`terrain.last_reset_avalanche` records mode, fallback reason and queued columns
-(`None` for full scans). **It reports queued work, not physical convergence.**
+`DeformableTerrain.reset()` always calls AGX's `triggerForceAvalancheAll()` after
+restoring heights and initial compaction. It queues the full native evaluation;
+AGX processes it during simulation stepping. Runtime avalanching is unchanged.
+There is no guarded mode or setting to skip the forced reset evaluation.
 
 ### Terrain readiness during reset
 
 `TerrainBaseCfg.relaxation` is a `TerrainRelaxationCfg`, disabled by default.
-Enabled terrain joins assets in the existing scene-owned relaxation lifecycle;
-the scene steps AGX, collects each participant's status, applies consecutive
-stable-step requirements, and enforces the shared maximum-step/failure policy.
-Native queue operations remain in `DeformableTerrain`. A zero-column queue
-result does not bypass the first physical step or these readiness checks.
+Enabled terrain joins assets in the existing scene-owned relaxation lifecycle.
+The scene steps AGX before collecting statuses, requires consecutive stable
+steps, and applies its shared maximum-step and failure policy. Rigid terrain
+reports ready; deformable terrain queries two native booleans:
 
-The terrain's status requires an actual simulation step after preparation,
-surface-height changes within the configured tolerance, no native modified
-surface vertices, and free-soil particles below configured linear/angular speed
-limits. Defaults are `max_height_change=1e-6` metres,
-`max_particle_speed=0.05` m/s and `max_particle_angular_speed=0.05` rad/s.
-These are convergence criteria, not a claim that a fixed number of steps settles
-all scenes. An unstable cliff can need a larger scene-level budget; hitting it
-with required terrain raises normally unless `fail_on_unstable=False`.
+- `isAvalanching()`: soil actually moved through avalanching during the last step.
+- `hasQueuedAvalancheVertices()`: candidates remain queued for evaluation.
 
-Selecting `"guarded"` requires enabled terrain participation. Full-scan terrain
-can also opt in independently. For example:
+A deformable terrain reports ready only when both are false. A quiet previous
+step is not sufficient when work is still queued. The check does not inspect
+height arrays, cached repose thresholds, timestamps or free-particle velocities.
+It establishes avalanche readiness, not that every particle or asset has settled.
+
+**AGX dependency:** deformable-terrain participation requires the C++ and Python
+APIs from [AGX MR 4873](https://git.algoryx.se/algoryx/agx/-/merge_requests/4873),
+reviewed at commit `421714b3c4`. The older patched AGX 2.42.3.1 build used for
+H1 training lacks them. Keep this MR blocked until a compatible AGX build is
+available and native integration tests pass. There is no old-API fallback.
+Existing tasks leave terrain participation disabled and retain their behavior.
 
 ```python
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainRelaxationCfg
 
-terrain_cfg.reset_avalanche_mode = "guarded"
 terrain_cfg.relaxation = TerrainRelaxationCfg(enabled=True, required=True)
 ```
 
-The material and soil parameters remain task configuration. Setting
-`required=False` reports terrain status without gating scene success; explicitly
-disabling scene relaxation skips all participants and performs no steps. Those
-settings deliberately weaken the readiness guarantee. The default full policy
-and disabled terrain participation preserve existing task behavior.
+Disabled native avalanching or blocked vertices can leave candidates queued.
+Required terrain then stays unready and reaches the scene's shared step budget;
+AGXCave does not clear the queue or silently declare it settled. Choose disabled
+or optional terrain participation explicitly if waiting for those candidates is
+not intended. `required=False` reports status without gating scene success;
+disabling scene relaxation skips all participants and performs no physics steps.
 
-### Benchmarking reset work
+The scene's default five-step budget is not a guarantee that arbitrary terrain
+or robot poses settle in five steps. Verify that budget and the resulting H1
+starting state on the new AGX build before enabling terrain participation in a
+task. See the [native readiness review](terrain_reset_review.md).
 
-After sourcing AGX, run the terrain-only paired benchmark:
+### Measuring reset work
+
+On an AGX build containing the new status APIs, run the terrain-only benchmark:
 
 ```bash
 NUMBA_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
@@ -155,14 +135,12 @@ NUMBA_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   --suite --output /tmp/terrain-reset-review.json
 ```
 
-Fresh-process full/guarded pairs cover 751x751/.08m/particle1 and
-801x801/.02m/particle.5 at difficulties 0 and 5. Each records the first reset,
-a repeated regenerated reset, and reset after deliberately hardening a native
-column. Measurements include the queue decision and shared relaxation;
-height/repose-cache hashes, solid mass and particle counts are compared outside
-the timed region. Construction and diagnostic costs are recorded separately.
-This measures terrain reset work, not robot interaction or training throughput.
-See the [review and measured results](terrain_reset_review.md) for the current native evidence and limitations.
+Fresh-process cases cover 751x751/.08m/particle1 and 801x801/.02m/particle.5 at
+difficulties 0 and 5. They measure the first reset, a repeated regenerated reset,
+and a reset after deliberately hardening a native column. Times include the
+forced evaluation and shared relaxation; height hashing, mass and particle
+counts are collected outside the timed region. This is not a training benchmark
+or a comparison with the removed guarded optimization.
 
 ### Installation and use
 The package is included in the requirements file (`agxcave/pyproject.toml`).

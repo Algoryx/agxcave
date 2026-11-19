@@ -1,89 +1,66 @@
-# Guarded avalanche reset review
+# Native terrain reset readiness
 
-## Changes and ownership
+## Scope
 
-This branch replaces the H1-specific guarded_sand policy with an opt-in guarded
-policy based on native material properties. The full native scan remains the
-default. No current task enables guarding or terrain relaxation by default.
+Terrain participates in the existing scene-owned relaxation lifecycle only when
+explicitly enabled. Deformable reset always triggers the full native avalanche
+evaluation. The guarded optimization, queue diagnostics, height snapshots,
+per-column cache checks, timestamp tracking and free-particle checks have been
+removed. This revision makes no claim to preserve the old guard's speedup.
 
-DeformableTerrain owns reset queueing, fallback decisions and native soil-state
-inspection. TerrainBase owns height convergence and lifecycle hooks. The scene
-registers enabled terrain alongside assets and uses the existing shared
-ResetRelaxation implementation for stepping, consecutive stability, optional
-participants, failure reporting and finalization. A typed lifecycle protocol
-expresses the shared contract; terrain is not disguised as a robot asset.
+## Native dependency and readiness
 
-ResetAvalancheResult remains a queue diagnostic. Readiness checks require an
-actual physics step, stable heights, no native modified surface vertices and
-bounded free-particle linear/angular motion. Enabling guarded resets requires
-enabled terrain relaxation. Explicit scene-wide disabling or required=False can
-still bypass gating, consistent with existing shared lifecycle semantics.
+The implementation requires `Terrain.isAvalanching()` and
+`Terrain.hasQueuedAvalancheVertices()` from AGX MR 4873, reviewed at
+`421714b3c4140603a683451b7897bf450209afb4`. Both methods are exposed in Python by
+that commit. The installed patched AGX-2.42.3.1-67c3295a4a binary lacks them.
+Keep the merge blocked until a compatible AGX build passes native validation.
 
-## Guard justification and scope
+The scene steps before collecting status. Readiness requires no actual last-step
+avalanche movement and no queued candidates. These are different native signals:
+queueing a forced evaluation alone does not mean soil moved. Queued work can
+remain when native avalanching is disabled or candidates are blocked. Required
+terrain stays unready in that case and uses the existing shared failure budget;
+optional or disabled participation provides an explicit escape from that policy.
 
-For the inspected AGX build, the native repose tangent is the tangent of friction
-plus delta repose multiplied by max(2**(rate*max(0, compaction-1)), 1). Our height
-reset clears old compaction before applying the configured initial state. With
-initial compaction <=1, the multiplier is one independently of task, material
-name or layer depth. The implementation retains conservative single-material,
-swell-factor-one, nonnegative finite rate/error-threshold and valid-angle guards.
-Authored slopes, unstable eight-neighbor geometry and unsupported states retain
-the full scan. All stale eligible cached tangents are queued through AGX rather
-than overwritten; locked-border treatment matches the native full-scan policy.
+The check does not promise free-particle settlement or whole-scene convergence.
+The shared lifecycle continues to handle robot/asset status, consecutive stable
+steps, maximum steps and cleanup. Terrain preparation/finalization need no
+additional state, and rigid terrain is always ready.
 
-The swell-factor restriction is intentionally retained instead of claiming
-support for all materials. Native cache/scaling semantics still require review
-and release-specific revalidation. This is not a substitute for a future native
-bulk cache-refresh API.
+## Why modified vertices were removed
 
-## Native benchmark, 18 November 2026
+A forced scan on flat terrain can report modified vertices even when heights
+and total solid mass did not change. In the installed build, a 21x21 flat sand
+probe reported 441 modified vertices on step 1, then zero on steps 2 and 3,
+with zero height and mass changes throughout. Waiting for those broad update
+records can delay the earliest jointly stable step and change robot settling.
+The new activity flag records actual soil transfers instead.
 
-Terrain-only, headless, one AGX/Numba/BLAS thread. Each full/guarded case ran in a
-fresh process, with seed 123, sand_1, compaction .85 in the top .10m, depth 1m,
-regenerated terrain and the H1 noise recipe. The table entries are seconds for
-reset plus shared relaxation. Each phase has one observation per case, not a
-statistical performance estimate. Construction and diagnostic snapshots are
-excluded from these reset timings and recorded separately in JSON.
+Earlier H1 checks found that enabling terrain participation with modified-vertex
+readiness could exhaust the default five-step budget or require 157 steps under
+an enlarged budget. Verify the actual new-API behavior and H1 initial state;
+do not treat the native API as a guarantee that every scene settles quickly.
 
-| Grid / spacing / particle scale | Difficulty | Policy | First reset | Repeated reset | After hardening |
-| --- | ---: | --- | ---: | ---: | ---: |
-| 751 / 0.08 / 1.0 | 0 | full | 5.666 | 5.883 | 5.791 |
-| 751 / 0.08 / 1.0 | 0 | guarded | 6.604 | 1.415 | 1.470 |
-| 751 / 0.08 / 1.0 | 5 | full | 4.163 | 4.085 | 4.130 |
-| 751 / 0.08 / 1.0 | 5 | guarded | 5.108 | 1.560 | 1.582 |
-| 801 / 0.02 / 0.5 | 0 | full | 6.762 | 6.216 | 6.029 |
-| 801 / 0.02 / 0.5 | 0 | guarded | 7.098 | 2.615 | 2.654 |
-| 801 / 0.02 / 0.5 | 5 | full | 5.340 | 5.338 | 5.074 |
-| 801 / 0.02 / 0.5 | 5 | guarded | 6.742 | 2.676 | 2.660 |
+## Validation status
 
-All four paired cases match exactly across all three phases for height hashes,
-every cached repose tangent, total solid mass and particle counts. Before the
-third reset a central column is hardened to 1.2 and native processing updates its
-cache. Guarding queues the stale column when restoring the authored loose state.
-Every phase completes shared relaxation successfully in two or three simulation
-steps, including two consecutive stable statuses. Warm zero-column queues still step
-physics and do not bypass convergence.
+- New status-contract tests exercise the two independent booleans explicitly.
+- Existing installed-build regressions verify forced processing of unstable
+  surfaces, restored compaction and clearing of soil particles.
+- Real native readiness/lifecycle tests require the new API and are skipped
+  explicitly when it is absent; contract mocks are not native validation.
+- Installed-build verification: **1,915 passed, six skipped** in 122.96 s,
+  including five explicit new-API skips and one existing device skip. Ruff and
+  scoped type checks pass. All 27 registered task configs retain disabled terrain
+  participation (18 terrain configs).
+- The full new-API H1 reset-budget and initial-state checks remain a merge blocker.
+- Initial-compaction checks are retained where AGX setters warn/ignore invalid
+  input instead of raising. The layer-depth bound is an AGXCave constraint.
 
-The first guarded reset queues the full grid and can be slower. Warm gains do
-not imply an initial-load improvement or a complete training speedup. These tests
-contain no robot, tool contact or policy update. Smaller native regressions cover
-actual unstable-surface fallback, mixed materials, authored slopes, locked borders,
-invalid native parameters, optional/disabled/error lifecycle and moving particles.
+Historical experiment evidence remains outside the repository under notes/
+framework/guarded_avalanche_review_20261118, avalanche_skip_scan_validation_20261118
+and avalanche_api_review_20261118. Those measurements describe earlier policies,
+not the performance of this revised native-status implementation.
 
-AGX build: AGX-2.42.3.1-67c3295a4a (patched). Hardware/packages: {"cpu": "AMD Ryzen Threadripper PRO 7995WX 96-Cores", "python": "3.12.3", "artificial_terrains": "0.20.1", "numba": "0.68.1", "numpy": "2.2.6", "agx_threads": 1, "numba_threads": 1, "blas_threads": 1}.
-Repeat native correctness and performance checks against the official AGX release
-selected for this MR; no official-release validation is claimed here.
-
-Reproduce with the script and command in [terrain documentation](terrains.md#benchmarking-reset-work).
-Local raw JSON/log evidence is preserved in the new notes/framework/
-guarded_avalanche_review_20261118 directory; original experiment records are unchanged.
-
-
-## Regression and default validation
-
-The complete avalanche-branch suite passes: **1,864 passed, one skipped**, with
-one existing Gym deprecation warning (143.82 s). Whole-repository Ruff check and
-format check pass; scoped Pyright reports zero errors and warnings for the
-changed runtime, tests and benchmark. Every one of 27 registered task configs
-was inspected: 18 configure terrain, all retain disabled terrain relaxation and
-full native scans. The deformable-locomotion MR/worktree is unchanged by this work.
+See [terrain configuration](terrains.md#terrain-readiness-during-reset) for usage
+and [the reset lifecycle](reset.md) for scene orchestration.

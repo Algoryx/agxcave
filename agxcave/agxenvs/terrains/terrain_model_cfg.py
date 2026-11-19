@@ -25,25 +25,14 @@ TerrainMaterialLib = Literal[
 
 @configclass
 class TerrainRelaxationCfg(ConfigBase):
-    """Optional terrain convergence criteria for scene-owned reset relaxation."""
+    """Opt into native avalanche readiness during scene-owned reset relaxation.
+
+    Requires AGX terrain avalanche activity/queue APIs (AGX MR 4873). Readiness
+    covers avalanche work, not free-particle motion or whole-scene convergence.
+    """
 
     enabled: bool = False
     required: bool = True
-    max_height_change: float = 1e-6
-    """Maximum surface-height change in metres over the last simulation step."""
-    max_particle_speed: float = 0.05
-    """Maximum free-soil-particle linear speed in metres per second."""
-    max_particle_angular_speed: float = 0.05
-    """Maximum free-soil-particle angular speed in radians per second."""
-
-    def validate(self) -> None:
-        for name, value in (
-            ("max_height_change", self.max_height_change),
-            ("max_particle_speed", self.max_particle_speed),
-            ("max_particle_angular_speed", self.max_particle_angular_speed),
-        ):
-            if not isfinite(value) or value < 0.0:
-                raise ValueError(f"TerrainRelaxationCfg.{name} must be non-negative and finite.")
 
 
 @configclass
@@ -86,16 +75,9 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     initial_compaction_depth: float | None = None
     """Depth in metres below the surface to initialize, at voxel resolution.
 
-    None applies the compaction through the whole terrain depth. A positive
-    depth applies it only to a surface layer, leaving deeper soil nominal.
-    """
-
-    reset_avalanche_mode: Literal["full", "guarded"] = "full"
-    """Queue the full native scan, or guard stable homogeneous loose/nominal soil.
-
-    Guarding requires enabled terrain relaxation. Unsupported material/state or
-    unstable slopes fall back to full native processing; runtime avalanching is
-    never disabled. This policy does not report physical convergence.
+    None applies the compaction through the whole terrain depth. Otherwise the
+    depth must be finite, positive and no greater than max_depth. It applies
+    compaction only to a surface layer, leaving deeper soil nominal.
     """
 
     # ----- rendering -----
@@ -108,11 +90,8 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     debug_render_particles: bool = False
 
     def validate(self) -> None:
-        self.relaxation.validate()
-        if self.reset_avalanche_mode not in ("full", "guarded"):
-            raise ValueError("DeformableTerrainCfg.reset_avalanche_mode must be 'full' or 'guarded'.")
-        if self.reset_avalanche_mode == "guarded" and not self.relaxation.enabled:
-            raise ValueError("Guarded avalanche resets require terrain relaxation.enabled=True.")
+        # These setters can warn and ignore invalid values instead of raising
+        # in AGX; fail clearly before authoring a different initial soil state.
         if not isfinite(self.initial_compaction) or self.initial_compaction <= 0.0:
             raise ValueError("DeformableTerrainCfg.initial_compaction must be positive and finite.")
         if self.initial_compaction_depth is not None and (

@@ -1,3 +1,64 @@
+# Native avalanche reset readiness — 19 November 2026
+
+## Goal
+
+Replace the guarded optimization with a small terrain participant using AGX's
+native avalanche activity and pending-work APIs. Always queue the forced scan.
+This revision supersedes the historical guard design retained below.
+
+## Implementation steps
+
+- [x] Review AGX MR 4873 at 421714b3c4 and its Python binding contracts.
+- [x] Remove guarded queueing, diagnostics, snapshots, timestamps and particle checks.
+- [x] Query isAvalanching() and hasQueuedAvalancheVertices() after each scene step.
+- [x] Replace obsolete guard tests with reset/native-status/lifecycle coverage.
+- [x] Update benchmark, docs and release fragment for the new dependency.
+- [x] Run available checks; record native cases blocked by the installed AGX API.
+
+## Decisions
+
+- No opt-out from the forced reset scan and no changes to runtime avalanching.
+- Readiness requires no last-step avalanche movement and no queued candidates.
+  Disabled/blocked processing with pending work stays unready and uses the shared
+  required/optional/step-budget policy. No special polling or fallback algorithm.
+- Terrain participation remains disabled by default; rigid terrain is always ready.
+- No compatibility shim for the old native API. New native integration coverage
+  must run on a build containing AGX MR 4873 before this MR can merge.
+- Keep initial-soil checks where native setters warn/ignore invalid input, plus
+  the AGXCave layer-depth constraint. Remove duplicate relaxation validation.
+- Do not modify the deformer branch, install/rebuild AGX, commit or push.
+
+## Verification
+
+Completed on 19 November 2026:
+
+- Focused reset/compaction/scene tests: 64 passed, 5 skipped in 15.83 s.
+- Full suite: 1,915 passed, 6 skipped, one existing Gym warning in 122.96 s.
+  Five skips explicitly require the new native APIs; one existing device skip.
+- Whole-repository Ruff check/format pass; scoped Pyright reports zero errors
+  and warnings using the project interpreter and sourced AGX environment.
+- All 27 registered task configs audited: 18 terrains, none enables terrain
+  participation. Existing defaults remain unchanged on the installed old build.
+- Superseded guarded-specific tests are replaced with native-status contract,
+  forced-reset and future native lifecycle coverage; their previous source is
+  preserved in notes/framework/avalanche_native_api_implementation_20261119.
+- Raw logs and audit are preserved in that notes directory. No commit, push,
+  deformer-branch edit, native rebuild or installation was performed.
+
+### Required before merge
+
+The installed patched AGX-2.42.3.1-67c3295a4a lacks isAvalanching() and
+hasQueuedAvalancheVertices(). Contract mocks verify Python status mapping only;
+they are not new-API runtime evidence. Keep the MR blocked until a compatible
+native build runs the five integration cases and the H1 five-step-budget /
+initial-state checks. Also exercise blocked candidates and enabled/disabled
+avalanching against that build. No scan-cost or bulk-compaction optimization
+is included in this revision.
+
+---
+
+## Historical extraction and guard review (superseded)
+
 # Guarded avalanche reset extraction and review
 
 ## Goal
