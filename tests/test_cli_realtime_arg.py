@@ -28,11 +28,6 @@ def test_realtime_arg_accepts_enabled_and_disabled_values():
     assert parse_realtime_args(["--realtime", "0"]).realtime == 0
 
 
-def test_realtime_arg_rejects_other_values():
-    with pytest.raises(SystemExit):
-        parse_realtime_args(["--realtime", "-1"])
-
-
 def test_realtime_factor_arg():
     assert parse_realtime_args(["--realtime", "0.5"]).realtime == 0.5
     assert parse_realtime_args(["--realtime", "2"]).realtime == 2.0

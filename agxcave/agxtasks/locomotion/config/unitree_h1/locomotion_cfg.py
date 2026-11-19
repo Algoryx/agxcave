@@ -378,7 +378,7 @@ class CurriculumCfg:
     """Velocity progression: How the difficulty scales up over time."""
 
     # Short key keeps TensorBoard stdout logging from truncating curriculum names.
-    vel_prog = CurriculumTermCfg(func=curriculums.WalkingCurriculum)
+    vel_prog = CurriculumTermCfg(func=curriculums.WalkingCurriculum, params={"initial_cycle_time": 0.64})
 
 
 @configclass
@@ -398,3 +398,11 @@ class LocomotionEnvCfg(ManagerBasedEnvCfg):
     terminations: TerminationsCfg = TerminationsCfg()
     curriculums: CurriculumCfg = CurriculumCfg()
     commands: CommandsCfg = CommandsCfg()
+
+    def play_mode(self) -> None:
+        """Evaluate at the final gait period and full forward-command range."""
+        super().play_mode()
+        self.commands.base_velocity.curriculum = False
+        self.commands.base_velocity.ranges.lin_vel_x = (-1.0, 2.0)
+        # Retain vel_prog: observations and rewards still need its gait phase.
+        self.curriculums.vel_prog.params["initial_cycle_time"] = 0.54872

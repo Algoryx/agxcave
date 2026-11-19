@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxtasks.excavator.scene_cfg import ExcavatorSceneCfg
 from agxcave.agxenvs import ManagerBasedEnvCfg
@@ -17,7 +14,7 @@ from agxcave.agxenvs.assets import MeshObjectCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.terrains import DeformableTerrainCfg, HeightfieldGeneratorCfg
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg, AndMountainsInHorizonCfg
-from agxcave.agxenvs.scene import ResetRelaxationCfg
+from agxcave.agxenvs.scene import FrameCfg, ResetRelaxationCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.sensors import IdealIMUCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
@@ -70,8 +67,7 @@ class SceneCfg(ExcavatorSceneCfg):
     track_terrain_cm = TRACK_TERRAIN_CFG
     stone_terrain_cm = STONE_TERRAIN_CFG
     stone_particle_cm = STONE_PARTICLE_CFG
-    # Target position
-    target_position = (0.2, 4.0, 2.0)
+    target = FrameCfg(pos=(0.2, 4.0, 2.0), debug_vis=True)
 
 
 @configclass

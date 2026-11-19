@@ -46,7 +46,10 @@ instance from that config.
 
 The task config selects which scene, assets, managers, and MDP terms are active.
 Scenes assemble AGX-backed scene objects such as articulations, rigid bodies,
-rigid-body collections, mesh objects, contact materials, sensors, and terrain.
+rigid-body collections, mesh objects, contact materials, sensors, frames, and terrain.
+Independent world-space frames use `FrameCfg` / `Frame` and the typed
+`scene.frames` registry. See [scene frames](scene_frames.md) for pose conventions,
+lifecycle and migration from `target_position`.
 
 Articulations are reusable articulated objects such as robots, vehicles, or tools.
 
@@ -140,9 +143,11 @@ AGXCave therefore uses a close callchain on teardown with entrypoints at Manager
 
 ```
 ManagerBasedEnv.close()
+  command_manager.set_debug_vis(False)
   scene.close()
     viewer.close()
     sensor.close()
+    frame.set_debug_vis(False)
     asset.close()
       Forwarder895.close()
         EngineControl.close()
@@ -215,7 +220,7 @@ only expands it after a qualifying completed episode. The reset replaces
 `extras["log"]` before curriculum computation; curricula should read completed
 reward sums from the reward manager and episode metadata from the environment.
 
-`scene.reset()` resets terrain, assets, and sensors, then
+`scene.reset()` resets terrain, assets, configured frame poses, and sensors, then
 `event_manager.apply("reset")` establishes randomized physical state. Only the
 `reset` event mode is supported; these events run after scene reset so default
 asset resets do not overwrite their poses or joint states.

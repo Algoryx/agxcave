@@ -6,15 +6,15 @@ from collections import deque
 from dataclasses import dataclass
 from math import prod
 from typing import TYPE_CHECKING
-import torch
-import numpy as np
+
 import gymnasium as gym
+import numpy as np
+import torch
 from prettytable import PrettyTable
 
-
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
-from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.managers.manager_term_cfg import ObservationGroupCfg, ObservationTermCfg
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -85,6 +85,8 @@ class _ObservationTerm:
         obs = cfg.func(env, **cfg.params).clone()
         if cfg.noise is not None:
             obs = cfg.noise.func(obs, cfg.noise)
+        if cfg.clip is not None:
+            obs = torch.clamp(obs, *cfg.clip)
         return obs
 
     def reset_state(self) -> None:
@@ -236,7 +238,7 @@ class ObservationManager(ManagerBase):
 
             for term_name, term_cfg in term_items:
                 # Skip group settings, disabled terms, and configuration methods.
-                if term_name in {"enable_corruption", "concatenate_terms"}:
+                if term_name in {"enable_corruption", "concatenate_terms", "num_steps", "flatten_history"}:
                     continue
                 if term_cfg is None or callable(term_cfg):
                     continue
@@ -244,6 +246,17 @@ class ObservationManager(ManagerBase):
                     raise TypeError(
                         f"Term '{group_name}/{term_name}' is not ObservationTermCfg (got {type(term_cfg)})."
                     )
+
+                # Group overrides resolve on the manager's copied config before validation.
+                if group_cfg.num_steps is not None:
+                    term_cfg.num_steps = group_cfg.num_steps
+                if group_cfg.flatten_history is not None:
+                    term_cfg.flatten_history = group_cfg.flatten_history
+
+                try:
+                    term_cfg.validate()
+                except ValueError as exc:
+                    raise ValueError(f"Invalid observation term '{group_name}/{term_name}': {exc}") from exc
 
                 for value in term_cfg.params.values():
                     if isinstance(value, SceneEntityCfg):
@@ -274,14 +287,21 @@ class ObservationManager(ManagerBase):
                 obs_space[group_name] = self._make_space(group_shape, dtype)
             else:
                 obs_space[group_name] = gym.spaces.Dict(
-                    {term_name: self._make_space(term.shape[1:], term.dtype) for term_name, term in terms.items()}
+                    {
+                        term_name: self._make_space(term.shape[1:], term.dtype, term.cfg.clip)
+                        for term_name, term in terms.items()
+                    }
                 )
         return obs_space
 
     @staticmethod
-    def _make_space(shape: tuple[int, ...], dtype: torch.dtype) -> gym.spaces.Box:
+    def _make_space(
+        shape: tuple[int, ...], dtype: torch.dtype, clip: tuple[float, float] | None = None
+    ) -> gym.spaces.Box:
         numpy_dtype = torch.empty((), dtype=dtype).numpy().dtype
-        if np.issubdtype(numpy_dtype, np.floating):
+        if clip is not None:
+            low, high = clip
+        elif np.issubdtype(numpy_dtype, np.floating):
             low, high = -np.inf, np.inf
         elif np.issubdtype(numpy_dtype, np.bool_):
             low, high = 0, 1

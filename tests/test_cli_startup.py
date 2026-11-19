@@ -17,6 +17,7 @@ import pytest
         ("cli", ["--help"], "list-tasks"),
         ("cli", ["train", "--help"], "--num-envs"),
         ("cli", ["random-agent", "--help"], "--num-episodes"),
+        ("cli", ["zero-agent", "--help"], "--num-episodes"),
         ("cli", ["play", "sb3", "--help"], "--deterministic"),
         ("cli", ["play", "lerobot", "--help"], "--task-prompt"),
         ("cli", ["play-async", "--help"], "lerobot"),
@@ -48,7 +49,7 @@ def test_playback_help_does_not_import_lerobot(entry_point: str, arguments: list
                     or fullname == "agxcave.cli.play_async.play_lerobot_async_impl"
                     or fullname == "agxcave.cli.play_async.serve_lerobot_async_impl"
                     or fullname == "agxcave.cli.train_impl"
-                    or fullname == "agxcave.cli.random_agent_impl"
+                    or fullname == "agxcave.cli.agent_impl"
                     or fullname == "agxcave.cli.play.play_sb3_impl"
                 ):
                     raise ImportError(f"Unexpected LeRobot startup import: {fullname}")
@@ -102,7 +103,7 @@ def test_playback_help_does_not_import_lerobot(entry_point: str, arguments: list
     assert help_option in result.stdout
 
 
-def test_async_policy_server_starts_without_agx():
+def test_async_policy_server_starts_without_agx(tmp_path):
     script = dedent(
         """
         import importlib.abc
@@ -163,7 +164,7 @@ def test_async_policy_server_starts_without_agx():
     environment.pop("LD_LIBRARY_PATH", None)
     result = subprocess.run(
         [sys.executable, "-B", "-c", script],
-        cwd=Path(__file__).resolve().parents[1],
+        cwd=tmp_path,
         env=environment,
         capture_output=True,
         text=True,
@@ -172,13 +173,15 @@ def test_async_policy_server_starts_without_agx():
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Server started without AGX" in result.stdout
+    assert list((tmp_path / "logs").glob("policy_server_*.log"))
 
 
 @pytest.mark.parametrize(
     "arguments, module_name, entry_point",
     [
         (["train", "agxcave/task"], "agxcave.cli.train_impl", "main"),
-        (["random-agent", "agxcave/task"], "agxcave.cli.random_agent_impl", "main"),
+        (["random-agent", "agxcave/task"], "agxcave.cli.agent_impl", "run_agent"),
+        (["zero-agent", "agxcave/task"], "agxcave.cli.agent_impl", "run_agent"),
         (["play", "sb3", "agxcave/task", "model.zip"], "agxcave.cli.play.play_sb3_impl", "run"),
     ],
 )

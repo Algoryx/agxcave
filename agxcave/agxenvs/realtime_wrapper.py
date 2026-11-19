@@ -6,7 +6,7 @@ from collections import deque
 from typing import Any, Dict, Optional
 
 import gymnasium as gym
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 
 class RealtimeWrapper(gym.Wrapper):

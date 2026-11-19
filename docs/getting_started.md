@@ -61,6 +61,19 @@ source .venv/bin/activate
 python -m pip install -e ".[learn]" --group dev
 ```
 
+### Optional extras
+
+Running tasks, `random-agent`, `zero-agent` and `agxcave play sb3` (including the pretrained policies) work with a plain install (`uv sync` or `pip install -e .`). Training and LeRobot need extras:
+
+Extra     | Needed for
+----------|-----------------------------------------------------------------------
+`sb3`     | `agxcave train` (TensorBoard/W&B logging, progress bar)
+`lerobot` | LeRobot datasets, training (optional W&B logging), `agxcave play lerobot` and `play-async`
+`saferl`  | Safe RL scripts (TensorBoard/W&B logging)
+`learn`   | All of the above; use this for development and running the tests
+
+Combine extras with `uv sync --extra sb3 --extra lerobot` or `pip install -e ".[sb3,lerobot]"`.
+
  ### Troubleshooting conda (GLIBCXX\_3.4.30)
 
  If you hit a `GLIBCXX_3.4.30` error on Linux with conda, try:
@@ -123,6 +136,7 @@ This CLI is installed with the package and provides a single entry point for lis
 ```bash
 agxcave list-tasks
 agxcave random-agent <task>
+agxcave zero-agent <task>
 agxcave train <task> ...
 agxcave play {sb3|lerobot} <task> <model-path> ...
 ```
@@ -135,7 +149,7 @@ To print all AGXCave tasks registered with Gymnasium:
 agxcave list-tasks
 ```
 
-### Run a random agent
+### Run a simple agent
 
 Use the `random-agent` subcommand to sample random actions in an environment:
 
@@ -148,6 +162,12 @@ Run headless:
 ```bash
 agxcave random-agent agxcave/Rock-Capturing-v0 --num-episodes 3 --headless
 ```
+
+To run an agent that sends an all-zero action:
+```bash
+agxcave zero-agent agxcave/Rock-Capturing-v0
+```
+
 
 ### Play pretrained policies
 
@@ -276,9 +296,17 @@ policy's configuration. During play, the CLI restores both model-directory files
 playback-only settings such as opening a viewer unless `--headless` is supplied. Visible playback and video enable
 frame rendering when the saved render interval is zero. Positive configured intervals are preserved unless
 `--render-interval` overrides them. Command-device control preserves the resolved task configuration.
-This keeps saved observation, action, scene, and physics settings
-intact even if task defaults later change. For legacy runs without either file, play reports the fallback and uses the
-registered task configuration instead.
+Saved observation, action, scene, and physics settings remain the baseline even
+if task defaults later change; a task's playback profile and explicit overrides
+can adjust selected fields. For legacy runs without either file, play reports the
+fallback and uses the registered task configuration instead.
+
+Task configurations can define playback-specific settings through `play_mode()`.
+Playback applies this profile after restoring `env.yaml` and before explicit Hydra
+overrides. The base profile is a no-op; task owners can adjust any environment
+configuration fields, including terrain, observations, curricula and randomization.
+See [Task-owned playback settings](playback_settings.md)
+for the contract, caller scope, and checkpoint-state limitations.
 
 Asset paths bundled with AGXCave are stored in `env.yaml` as portable `agxcave://` paths and resolve against the
 installed package when playing. Paths to external user assets remain absolute.
@@ -352,12 +380,6 @@ To list all tasks registered under AGXCave run:
 python scripts/list_tasks.py
 ```
 
-AGXCave tasks can be launched in two ways:
-
-1. Teleoperation (interactive): control the agent with keyboard/gamepad.
-2. Random agent (baseline): run episodes with a random policy.
-
-
 ### Examples
 Run teleoperation while capturing video:
 
@@ -369,21 +391,14 @@ python scripts/teleoperation_agent.py \
     --video
 ```
 
-Run the random agent headless:
-```bash
-agxcave random-agent agxcave/Rock-Capturing-v0 \
-    --num-episodes 3 \
-    --headless
-```
-
 #### Special flag
 - `--`: Everything after this is forwarded to AGX arguments. See `agxViewer --help` for available options.
 
-### Reinforcement Learning
+## Reinforcement Learning
 
 We've integrated `stable-baselines3` support into our package, enabling you to train RL agents using popular algorithms like PPO, SAC, and DQN.
 
-#### Training a Model
+### Training a Model
 
 Train an RL agent on the Rock-Capturing environment:
 
@@ -397,10 +412,7 @@ python scripts/reinforcement_learning/sb3/train.py \
   --save-freq 1000
 ```
 
-
-**Configuration Parameters**
-
-**Basic Settings**
+#### Basic Settings
 
 - `--task`: Task name (e.g., `agxcave/Rock-Capturing-v0`)
 - `--headless`: Run without graphics for faster training
@@ -408,20 +420,94 @@ python scripts/reinforcement_learning/sb3/train.py \
 - `--device`: Compute device (`cpu`, `cuda`, or `auto`)
 - `--save-freq`: Save checkpoints every N × num_envs steps
 
-**Logging Options**
+#### Logging Options
 
 - `--logger`: Choose your logging backend:
     - `wandb`: Weights \& Biases (**recommended** for experiment tracking)
     - `tensorboard`: TensorBoard logging
     - `none`: Disable logging
 
-**Advanced Options**
+### Advanced options
 
-- Configure `normalize_obs` in the SB3 agent config to control `VecNormalize`.
+#### Choose observations and a policy
 
-> **Note**: Video logging during training is not currently supported.
+In the task’s SB3 agent YAML, set `policy` to the desired policy and `obs_groups.policy` to the observation groups it should use. If `obs_groups` is omitted, the policy uses the `policy` observation group.
 
-#### Evaluating a Trained Model
+Choose a policy that matches the selected observations:
+
+| Policy | Required observations |
+|---|---|
+| `MlpPolicy` | A single vector `Box` observation, from either a concatenated group or a non-concatenated group containing one vector term. |
+| `CnnPolicy` | A single image `Box` observation from a non-concatenated group containing one image term. |
+| `MultiInputPolicy` | A dictionary of observations assembled from one or more groups. |
+
+For dictionary observations, terms in non-concatenated groups become keys such as `images__rgb`, even when the group contains only one term.
+
+For example, to use `CnnPolicy`, configure a dedicated `images` group with `concatenate_terms=False` and a single camera term, then select it in the agent config:
+
+```yaml
+policy: CnnPolicy
+obs_groups:
+  policy: [images]
+```
+
+If the desired term shares a non-concatenated group with other terms, place it in a dedicated group before using it with `MlpPolicy` or `CnnPolicy`.
+
+#### Configure the policy network
+
+Use the optional `policy_kwargs` mapping to pass additional settings to SB3. For example, to configure an MLP with two hidden layers of 256 units and Tanh activation:
+
+```yaml
+policy_kwargs:
+  net_arch: [256, 256]
+  activation_fn: nn.Tanh
+```
+
+#### Configure image observations
+
+Images must be at least **36 × 36 pixels**. Supported formats are:
+
+| Format | Bounds | Scaling |
+|---|---|---|
+| Channel-first float images | `[0, 1]` or `[-1, 1]` | The adapter disables SB3 image scaling. |
+| Raw `uint8` images | `[0, 255]` | SB3 scales the images. |
+
+Mixing float and `uint8` images in the same dictionary policy is not currently supported.
+
+With SB3's default feature extractor, float images cannot be combined with non-image 3D observation tensors: SB3 treats every 3D tensor as an image. Vector observations can be combined with float images.
+
+**RGB images**
+
+Float camera terms must declare their bounds using `clip`. For example, `camera_rgb` returns values in `[0, 1]`, but its observation space remains unbounded unless you set `clip=(0.0, 1.0)`:
+
+```python
+rgb = ObservationTermCfg(
+    func=mdp.camera_rgb,
+    params={"camera_cfg": SceneEntityCfg(name="camera")},
+    clip=(0.0, 1.0),
+)
+```
+
+Raw `camera_rgb_raw` terms do not need `clip`: their bounds are inferred from the `uint8` dtype.
+
+**Depth images**
+
+For depth observations, configure `max_depth` and an appropriate `invalid_value` before clipping. These settings normalize metric depths and handle non-finite values.
+
+**Observation and reward normalization**
+
+Set `normalize_obs` in the SB3 agent config to enable `VecNormalize`. For a single image observation, it leaves the image unchanged but can still normalize rewards.
+For dictionary observations, image and boolean keys are excluded from observation normalization by default. Set `norm_obs_keys` to explicitly choose which keys to normalize.
+
+> **Note**: Boolean values concatenated into another observation are normalized with that observation.
+
+Training and playback with camera observations require a working rendering environment.
+
+Training-video evaluation uses the task's playback profile on an independent copy
+of the run configuration. See [task-owned playback settings](playback_settings.md)
+for the evaluation behavior and workflow boundaries.
+
+### Evaluating a Trained Model
 
 Evaluate your trained policy:
 
@@ -432,6 +518,12 @@ python scripts/reinforcement_learning/sb3/play.py \
   --checkpoint 1120000 \
   --video
 ```
+
+This script restores `env.yaml` when available, applies the task's `play_mode()`
+settings, then reapplies explicit Hydra overrides before constructing the
+environment. Append overrides as positional arguments, such as
+`env.scene.terrain.num_elements_x=101`; Hydra's `+env...` and `++env...` forms
+retain their precedence too. See [task-owned playback settings](playback_settings.md).
 
 
 **Evaluation Parameters**
@@ -451,7 +543,7 @@ python scripts/reinforcement_learning/sb3/play.py \
 > **Note**: For the `agxcave` CLI, normalization is controlled by `agent.normalize_obs` in the SB3 agent config, and training saves the resolved config in the run directory.
 
 
-### Safe Reinforcement Learning
+## Safe Reinforcement Learning
 
 AGXCave supports Safe RL training using constrained optimization algorithms (PPO-Lagrangian and SAC-Lagrangian). See the dedicated [Safe RL guide](safe_rl.md) for full details on training and evaluation.
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import logging
 import os
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import agx
 import agxRender
@@ -25,23 +25,17 @@ class KomatsuExcavator(Articulation):
     def __init__(self, cfg: KomatsuExcavatorCfg):
         super().__init__(cfg)
 
-    def _initialize_impl(self):
-        super()._initialize_impl()
-
+    @override
+    def _initialize_model_components(self) -> None:
         self.tracks = self._setup_tracks()
         self.track_width = self._resolve_lateral_track_distance()
         self.steering_info = self._set_steering_info(self.track_width)
 
         self.cabin_frame: agx.ObserverFrame = self.get_observer_frame("Body.B1_ObserverBase")
 
+    @override
     def reset(self):
         super().reset()
-
-    def prepare_reset_relaxation(self) -> None:
-        self._set_locked_at_zero_speed(True)
-
-    def finalize_reset_relaxation(self) -> None:
-        self._set_locked_at_zero_speed(False)
 
     def apply_vehicle_command(self, cmd: dict[str, float]) -> None:
         speed = cmd.get("speed", 0.0)

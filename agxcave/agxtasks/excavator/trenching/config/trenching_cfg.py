@@ -71,6 +71,7 @@ class SceneCfg(ExcavatorSceneCfg):
         num_elements_x=150,
         num_elements_y=150,
         element_size=0.2,
+        soil_particle_size_scaling=0.5,
         heightfield=HeightfieldGeneratorCfg(
             recipe=LoadOrGenerateAndSetSlopeCfg(slope_deg=1)
             + AndFlatInCenterCfg(pitch_deg=5)

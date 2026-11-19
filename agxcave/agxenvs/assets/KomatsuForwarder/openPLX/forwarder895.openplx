@@ -28,12 +28,65 @@ Forwarder895 is Forwarder895Basic:
     RearTire_fr.CollisionCylinder.material: TireMaterial
     FrontTire_fl.CollisionCylinder.material: TireMaterial
     RearTire_fl.CollisionCylinder.material: TireMaterial
-    
+
     # Rear tires
     FrontTire_rr.CollisionCylinder.material: TireMaterial
     RearTire_rr.CollisionCylinder.material: TireMaterial
     FrontTire_rl.CollisionCylinder.material: TireMaterial
     RearTire_rl.CollisionCylinder.material: TireMaterial
+
+    rolling_friction_coefficient is Real: 0.03
+    hinge_bogie_front_wheel_fl.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+        coefficient: FrontTire_fl.CollisionCylinder.radius * rolling_friction_coefficient
+    hinge_bogie_rear_wheel_fl.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+        coefficient: RearTire_fl.CollisionCylinder.radius * rolling_friction_coefficient
+    hinge_bogie_front_wheel_fr.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+        coefficient: FrontTire_fr.CollisionCylinder.radius * rolling_friction_coefficient
+    hinge_bogie_rear_wheel_fr.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+        coefficient: RearTire_fr.CollisionCylinder.radius * rolling_friction_coefficient
+    hinge_bogie_front_wheel_rl.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+        coefficient: FrontTire_rl.CollisionCylinder.radius * rolling_friction_coefficient
+    hinge_bogie_rear_wheel_rl.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+        coefficient: RearTire_rl.CollisionCylinder.radius * rolling_friction_coefficient
+    hinge_bogie_front_wheel_rr.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+        coefficient: FrontTire_rr.CollisionCylinder.radius * rolling_friction_coefficient
+    hinge_bogie_rear_wheel_rr.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+        coefficient: RearTire_rr.CollisionCylinder.radius * rolling_friction_coefficient
+
+    # Wheel motors are reserved for deployment and start disabled.
+    wheel_motor_effort_limit is Real: 40000
+    hinge_bogie_front_wheel_fl_motor:
+        enabled: false
+        min_effort: -wheel_motor_effort_limit
+        max_effort: wheel_motor_effort_limit
+    hinge_bogie_rear_wheel_fl_motor:
+        enabled: false
+        min_effort: -wheel_motor_effort_limit
+        max_effort: wheel_motor_effort_limit
+    hinge_bogie_front_wheel_fr_motor:
+        enabled: false
+        min_effort: -wheel_motor_effort_limit
+        max_effort: wheel_motor_effort_limit
+    hinge_bogie_rear_wheel_fr_motor:
+        enabled: false
+        min_effort: -wheel_motor_effort_limit
+        max_effort: wheel_motor_effort_limit
+    hinge_bogie_front_wheel_rl_motor:
+        enabled: false
+        min_effort: -wheel_motor_effort_limit
+        max_effort: wheel_motor_effort_limit
+    hinge_bogie_rear_wheel_rl_motor:
+        enabled: false
+        min_effort: -wheel_motor_effort_limit
+        max_effort: wheel_motor_effort_limit
+    hinge_bogie_front_wheel_rr_motor:
+        enabled: false
+        min_effort: -wheel_motor_effort_limit
+        max_effort: wheel_motor_effort_limit
+    hinge_bogie_rear_wheel_rr_motor:
+        enabled: false
+        min_effort: -wheel_motor_effort_limit
+        max_effort: wheel_motor_effort_limit
 
     FrontFrame:
         # Align the observer with the vehicle axes in the imported body frame.
@@ -51,7 +104,7 @@ Forwarder895 is Forwarder895Basic:
         enabled: true
         min_effort: -1000000
         max_effort: 1000000
-    
+
     hinge_rear_frame_articulate:
         friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
             coefficient: 0.4

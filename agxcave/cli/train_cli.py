@@ -5,6 +5,7 @@ import sys
 
 from .argparse_helper import split_passthrough_args
 from .hydra_cli_utils import add_hydra_args
+from .optional_dependencies import require_extra
 
 
 def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
@@ -57,6 +58,8 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
 
 
 def run(args: argparse.Namespace) -> None:
+    # SB3's progress bar needs tqdm and rich; the logger backend is chosen on the command line.
+    require_extra("sb3", "Training", "tqdm", "rich", args.logger)
     from .train_impl import main
 
     main(args)

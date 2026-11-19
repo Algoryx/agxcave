@@ -2,7 +2,7 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 
-"""Dataset utilities for converting AGX Cave environment data to LeRobot format."""
+"""Dataset utilities for converting AGXCave environment data to LeRobot format."""
 
 from __future__ import annotations
 
@@ -35,12 +35,12 @@ def get_features_from_env(
     *,
     include_action_acceptance_annotation: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """Extract feature definitions from the AGX Cave environment for LeRobot.
+    """Extract feature definitions from the AGXCave environment for LeRobot.
 
     Uses the ObservationManager to infer shapes and types to avoid runtime heuristics.
 
     Args:
-        env: AGX Cave environment with observation_space and action_space
+        env: AGXCave environment with observation_space and action_space
         image_type: LeRobot storage type for image observations.
         include_action_acceptance_annotation: Add the optional controller-acceptance annotation.
 
@@ -80,6 +80,13 @@ def get_features_from_env(
         # Group with terms that should not be concatenated, like different cameras:
         # TODO handle rgbd, depth, and other terms that should not be concaternated?
         else:
+            unsupported = [term for term, shape in zip(terms, term_shapes) if len(shape) != 4]
+            if unsupported:
+                raise ValueError(
+                    f"LeRobot collection does not support non-image terms in non-concatenated observation "
+                    f"group {group!r}: {', '.join(unsupported)}. Use concatenated vector groups and separate "
+                    "image groups."
+                )
             # go through the names of the terms
             for term, shp in zip(terms, term_shapes):
                 # handle the case of rgb image

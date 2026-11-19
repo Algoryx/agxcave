@@ -13,6 +13,7 @@ from agxcave.agxenvs.terrains.heightfield_recipes_cfg import (
     FlatCfg,
     GaussianHillCfg,
     HeightfieldRecipeCfg,
+    LoadOrGenerateAndSetSlopeCfg,
 )
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldGenerator
 from agxcave.agxenvs.terrains.heightfield_source_cfg import (
@@ -21,6 +22,28 @@ from agxcave.agxenvs.terrains.heightfield_source_cfg import (
 )
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain, ParticleMaterialMode, ParticleUpsamplingMode
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
+
+
+def test_terrain_cache_generates_then_loads_in_isolated_directory(tmp_path):
+    cache_dir = tmp_path / "terrain"
+    recipe = LoadOrGenerateAndSetSlopeCfg(folder=str(cache_dir))
+    source = HeightfieldGenerator(HeightfieldGeneratorCfg(recipe=recipe))
+
+    assert not cache_dir.exists()
+    assert ("Save", str(cache_dir)) in recipe.modules
+
+    generated = source.generate(resolution=(17, 17), size=(8.0, 8.0), rng=np.random.default_rng(42))
+
+    assert cache_dir.is_dir()
+    assert any(cache_dir.iterdir())
+    assert ("Load", str(cache_dir)) in recipe.modules
+    assert ("Save", str(cache_dir)) not in recipe.modules
+
+    loaded = source.generate(resolution=(17, 17), size=(8.0, 8.0), rng=np.random.default_rng(42))
+
+    assert generated.heights.shape == loaded.heights.shape == (17, 17)
+    assert np.isfinite(generated.heights).all()
+    assert np.isfinite(loaded.heights).all()
 
 
 def test_heightfield_generator_uses_repeatable_seed_sequence(monkeypatch):
@@ -315,3 +338,13 @@ def test_deformable_terrain_initializes_renderer_once_and_reuses_it_on_reset(mon
         agxRender.clearScene()
         sim.cleanup()
         del init
+
+
+def test_deformable_terrain_applies_soil_particle_size_scaling(sim_ctx):
+    cfg = DeformableTerrainCfg(num_elements_x=11, num_elements_y=11, element_size=0.04, soil_particle_size_scaling=0.5)
+
+    terrain = DeformableTerrain(cfg)
+    try:
+        assert terrain.terrain.getProperties().getSoilParticleSizeScaling() == pytest.approx(0.5)
+    finally:
+        terrain.close()

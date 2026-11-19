@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import operator
 import sys
-from typing import Iterator, Sequence, TYPE_CHECKING, cast
 import random
 import struct
 from copy import deepcopy

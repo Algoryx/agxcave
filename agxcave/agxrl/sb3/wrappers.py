@@ -1,27 +1,28 @@
-# Copyright (c) 2025, AGX Cave Project Developers.
+# Copyright (c) 2025, AGXCave Project Developers.
 # All rights reserved.
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
 """Environment wrappers for SB3 training."""
 
-import time
 import logging
-from typing import Optional, Any, Dict, cast
-import numpy as np
-import torch
-import gymnasium as gym
-
-from agxcave.agxenvs.sim.simulation_context import ExitException
+import time
+from typing import Any, Dict, Literal, Optional, SupportsFloat, cast
 
 import agx
 import agxRender
+import gymnasium as gym
+import numpy as np
+import torch
 from agxPythonModules.utils.callbacks import KeyboardCallback as kc
-from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg, JoystickCommandControlCfg
+
 from agxcave.agxenvs.scene.scene_decorator import StepContext
+from agxcave.agxenvs.sim.simulation_context import ExitException
+from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.teleoperation.joystick.control import Joystick
 from agxcave.agxenvs.ui.viewer import Viewer
 
+PolicyObservation = np.ndarray | dict[str, np.ndarray]
 
 logger = logging.getLogger(__name__)
 
@@ -462,23 +463,53 @@ class JoystickPlayControlWrapper(gym.Wrapper):
         return super().step(action)
 
 
-class EpisodeStatsWrapper(gym.ObservationWrapper):
+class EpisodeStatsWrapper(gym.ObservationWrapper[PolicyObservation, dict[str, Any], Any]):
     """Wrapper that flattens policy observations and tracks episode stats."""
 
-    def __init__(self, env):
+    def __init__(
+        self,
+        env: gym.Env[dict[str, Any], Any],
+        obs_groups: dict[str, list[str] | tuple[str, ...]] | None = None,
+        policy: str | None = None,
+    ) -> None:
         super().__init__(env)
-        policy_space = env.observation_space["policy"]
+        if not isinstance(env.observation_space, gym.spaces.Dict):
+            raise ValueError("SB3 requires a Dict observation space containing a 'policy' group.")
+
+        groups = resolve_obs_groups(obs_groups)["policy"]
+        missing = [name for name in groups if name not in env.observation_space.spaces]
+        if missing:
+            raise ValueError(f"SB3 observation groups not found: {', '.join(missing)}.")
+        selected = [(name, env.observation_space[name]) for name in groups]
+        self._obs_paths = {}
+        first_name, first_space = selected[0]
+        single_input = policy in ("MlpPolicy", "CnnPolicy")
+        if single_input and len(selected) != 1:
+            raise ValueError(f"{policy} requires exactly one observation group.")
+        self._single_term = None
+        if single_input and isinstance(first_space, gym.spaces.Dict):
+            first_space = self._unwrap_single_term_space(first_space, policy)
+        if len(selected) == 1 and isinstance(first_space, gym.spaces.Box) and policy != "MultiInputPolicy":
+            policy_space = first_space
+            self._single_group = True
+            if len(policy_space.shape) > 2 and policy != "CnnPolicy":
+                raise ValueError("A single Box group must be a vector; put images in a dictionary group.")
+            self._single_name = first_name
+        else:
+            self._single_group = False
+            self._dict_observation_space = self._build_dict_space(selected)
+            policy_space = self._dict_observation_space
 
         # Flatten observation space if needed for SB3 compatibility
-        if hasattr(policy_space, "shape") and len(policy_space.shape) > 1:
+        if isinstance(policy_space, gym.spaces.Box) and len(policy_space.shape) > 1 and policy != "CnnPolicy":
             from gymnasium.spaces import Box
 
-            flat_size = np.prod(policy_space.shape)
+            flat_size = int(np.prod(policy_space.shape))
             self.observation_space = Box(
                 low=np.full(flat_size, policy_space.low.min()),
                 high=np.full(flat_size, policy_space.high.max()),
                 shape=(flat_size,),
-                dtype=policy_space.dtype,
+                dtype=policy_space.dtype.type,
             )
         else:
             self.observation_space = policy_space
@@ -487,14 +518,28 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         self._reset_episode_tracking()
         logger.debug(f"EpisodeStatsWrapper created for env {id(self)}")
 
-    def observation(self, observation):
+    def observation(self, observation: dict[str, Any]) -> PolicyObservation:
         """Extract and flatten the policy observation."""
-        policy_obs = observation["policy"]
-        if torch.is_tensor(policy_obs):
-            policy_obs = policy_obs.detach().cpu().numpy().reshape(self.observation_space.shape)
-        return policy_obs
 
-    def step(self, action):
+        if self._single_group:
+            value = observation[self._single_name]
+            if self._single_term is not None:
+                value = value[self._single_term]
+            return self._convert_observation(value, self.observation_space)
+        return {
+            key: self._convert_observation(
+                observation[group] if term is None else observation[group][term], self._dict_observation_space[key]
+            )
+            for key, (group, term) in self._obs_paths.items()
+        }
+
+    def reset(self, **kwargs: Any) -> tuple[PolicyObservation, dict[str, Any]]:
+        """Reset environment and episode tracking."""
+        obs, info = self.env.reset(**kwargs)
+        self._reset_episode_tracking()
+        return self.observation(obs), info
+
+    def step(self, action: Any) -> tuple[PolicyObservation, SupportsFloat, bool, bool, dict[str, Any]]:
         """Track episode statistics and process observations."""
         obs, reward, done, truncated, info = self.env.step(action)
 
@@ -508,7 +553,55 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
 
         return self.observation(obs), reward, done, truncated, info
 
-    def _extract_reward_components(self):
+    @staticmethod
+    def _convert_observation(value: Any, space: gym.Space) -> np.ndarray:
+        # Initialization ensures each observation converted here has a Box space.
+        space = cast(gym.spaces.Box, space)
+        if torch.is_tensor(value):
+            value = value.detach().cpu().numpy()
+        value = np.asarray(value, dtype=space.dtype)
+        if value.shape == (1, *space.shape):
+            value = value[0]
+        if value.size == np.prod(space.shape) and value.shape != space.shape:
+            value = value.reshape(space.shape)
+        return value
+
+    def _unwrap_single_term_space(
+        self, group_space: gym.spaces.Dict, policy: Literal["CnnPolicy", "MlpPolicy"]
+    ) -> gym.spaces.Box:
+        if len(group_space.spaces) != 1:
+            raise ValueError(f"{policy} requires a group containing exactly one term; configure a dedicated group.")
+        self._single_term, space = next(iter(group_space.spaces.items()))
+        if not isinstance(space, gym.spaces.Box):
+            raise ValueError(f"{policy} requires a Box observation term.")
+        if policy == "MlpPolicy" and len(space.shape) == 2 and space.shape[0] == 1:
+            space = gym.spaces.Box(low=space.low[0], high=space.high[0], dtype=space.dtype.type)
+        return space
+
+    def _build_dict_space(self, selected: list[tuple[str, gym.Space]]) -> gym.spaces.Dict:
+        entries = {}
+        for name, group_space in selected:
+            if isinstance(group_space, gym.spaces.Box):
+                children = [(name, None, group_space)]
+            elif isinstance(group_space, gym.spaces.Dict):
+                children = [(f"{name}__{term}", term, space) for term, space in group_space.spaces.items()]
+            else:
+                raise ValueError(f"Unsupported observation group space for {name!r}.")
+            for key, term, space in children:
+                if not isinstance(space, gym.spaces.Box):
+                    raise ValueError(f"Unsupported nested observation space for {name!r}.")
+                if not key or "." in key or key in entries:
+                    raise ValueError(f"Invalid or colliding SB3 observation key {key!r}.")
+                # Non-concatenated vectors include a batch dimension; images retain their channel dimension.
+                if term is not None and len(space.shape) == 2 and space.shape[0] == 1:
+                    space = gym.spaces.Box(low=space.low[0], high=space.high[0], dtype=space.dtype.type)
+                entries[key] = space
+                self._obs_paths[key] = (name, term)
+        if not entries:
+            raise ValueError("Selected observation groups contain no terms.")
+        return gym.spaces.Dict(entries)
+
+    def _extract_reward_components(self) -> None:
         """Extract individual reward component values for detailed logging."""
         try:
             reward_manager = self.get_wrapper_attr("reward_manager")
@@ -524,7 +617,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
             if rewards:
                 self.episode_reward_components[name] += float(rewards[0])
 
-    def _enhance_episode_info(self, info: dict):
+    def _enhance_episode_info(self, info: dict[str, Any]) -> None:
         """Add reward component breakdown to episode info after Monitor has created it."""
         episode_time = time.time() - self.episode_start_time
 
@@ -542,14 +635,22 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         )
         self._reset_episode_tracking()
 
-    def _reset_episode_tracking(self):
+    def _reset_episode_tracking(self) -> None:
         """Reset episode tracking variables."""
         self.episode_reward_sum = 0.0
         self.episode_start_time = time.time()
         self.episode_reward_components = {}
 
-    def reset(self, **kwargs):
-        """Reset environment and episode tracking."""
-        obs, info = self.env.reset(**kwargs)
-        self._reset_episode_tracking()
-        return self.observation(obs), info
+
+def resolve_obs_groups(obs_groups: dict[str, list | tuple] | None = None) -> dict[str, list[str]]:
+    """Validate and resolve the SB3 policy observation selection."""
+    if obs_groups is None:
+        return {"policy": ["policy"]}
+    if not isinstance(obs_groups, dict) or set(obs_groups) != {"policy"}:
+        raise ValueError("SB3 obs_groups must contain only a 'policy' key.")
+    groups = obs_groups["policy"]
+    if not isinstance(groups, (list, tuple)) or not groups or any(not isinstance(g, str) or not g for g in groups):
+        raise ValueError("obs_groups.policy must be a non-empty list of group names.")
+    if len(set(groups)) != len(groups):
+        raise ValueError("obs_groups.policy contains duplicate group names.")
+    return {"policy": list(groups)}

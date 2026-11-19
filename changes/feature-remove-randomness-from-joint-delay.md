@@ -1,1 +1,0 @@
-  - Breaking change: Replace delayed joint controller `min_delay` and `max_delay` with a fixed `delay` in simulation steps. Excavator defaults use the mean of the former delay ranges, rounded to whole steps with halves rounded up.

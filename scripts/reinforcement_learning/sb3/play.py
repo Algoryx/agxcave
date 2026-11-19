@@ -5,6 +5,7 @@ import os
 import time
 from pathlib import Path
 from typing import cast
+from hydra.core.hydra_config import HydraConfig
 from hydra.utils import to_absolute_path
 import numpy as np
 from stable_baselines3 import PPO
@@ -12,13 +13,13 @@ from stable_baselines3.common.vec_env import VecNormalize, DummyVecEnv
 import gymnasium as gym
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
-from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3 import get_task_and_clean_args
 from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.agxrl.training_paths import task_output_path
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.cli.argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args
+from agxcave.cli.play.play_sb3_impl import _apply_play_hydra_overrides, _load_play_env_cfg
 import agxcave.agxtasks  # noqa: F401 - task registration
 
 
@@ -46,7 +47,7 @@ def add_play_args(parser):
 
 
 parser = argparse.ArgumentParser(
-    description="Evaluate trained SB3 agent in AGX Cave environments. If no checkpoint is specified, uses final model."
+    description="Evaluate trained SB3 agent in AGXCave environments. If no checkpoint is specified, uses final model."
 )
 add_play_args(parser)
 _, original_argv = get_task_and_clean_args()
@@ -56,9 +57,6 @@ task_name: str = args_cli.task
 
 @hydra_task_config(task_name, "sb3_ppo_cfg_entry_point")
 def main(env_cfg, agent_cfg):
-    env_cfg.sim.headless = False
-    cfg = parse_env_cfg(task_name, device="cpu", headless=False)
-
     folder_name = agent_cfg["experiment_name"]
     explicit_dir = Path(to_absolute_path(args_cli.load_run))
     run_dir = (
@@ -89,6 +87,12 @@ def main(env_cfg, agent_cfg):
     if not os.path.exists(checkpoint_path):
         raise FileNotFoundError(f"Model file not found: {checkpoint_path}")
 
+    cfg = _load_play_env_cfg(checkpoint_path, env_cfg, task_name)
+    cfg.play_mode()
+    cfg, agent_cfg = _apply_play_hydra_overrides(cfg, agent_cfg, HydraConfig.get().overrides.task)
+    cfg.sim.headless = False
+    cfg.sim.render_interval = max(1, cfg.sim.render_interval)
+
     # Auto-detect if normalization was used during training
     use_normalize = os.path.exists(vec_normalize_path)
     if use_normalize:
@@ -113,7 +117,6 @@ def main(env_cfg, agent_cfg):
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
     real_time = realtime_from_args(args_cli)
     wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=bool(real_time), real_time_factor=real_time or 1.0)
-    # wrapped_env = EpisodeStatsWrapper(base_env)
     env = DummyVecEnv([lambda: wrapped_env])
 
     if use_normalize:

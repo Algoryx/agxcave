@@ -1,5 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-
 from __future__ import annotations
 
 from typing import Sequence, cast
@@ -14,6 +12,10 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sensors import IdealIMU
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 from agxcave.agxenvs.utils.openplx import get_agx_name
+
+
+# Equivalent to the historical bucket cylinder extension threshold of 0.0 m.
+BUCKET_CURL_ANGLE_AT_ZERO_EXTENSION_RAD = 0.0079612
 
 
 def rotate_vector_by_quat_xyzw(q_xyzw, v, inverse=False):
@@ -567,11 +569,11 @@ def bucket_curling_velocity_reward(
     # Full enough
     condition_5 = shovel_fraction > fill_ratio_bucket_closing
 
-    bucket_curl = robot.get_bucket_curl()
+    bucket_curl_angle = robot.get_bucket_curl()
     # Closed enough
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
-    condition_4 = bucket_curl > 0
+    condition_4 = bucket_curl_angle < BUCKET_CURL_ANGLE_AT_ZERO_EXTENSION_RAD
 
     curling_velocity = robot.get_bucket_curl_velocity()
 
@@ -802,15 +804,16 @@ def stone_goal_tracking(
     robot_cfg: SceneEntityCfg,
     std: float = 0.3,
     min_height: float = 1.0,
+    target_cfg: SceneEntityCfg = SceneEntityCfg(name="target"),
 ) -> torch.Tensor:
     """Gated goal-tracking: ``(stone_z > min_height) * (1 - tanh(d / std))``.
 
-    The target position is read from ``env.scene.cfg.target_position``.
+    The target position is read from the live configured scene frame.
     """
     stone = env.scene.mesh_objects[stone_cfg.name]
     stone_pos = vec3_to_tensor(stone.get_position(), env.device)
 
-    target = torch.tensor(env.scene.cfg.target_position, device=env.device, dtype=torch.float32)
+    target = vec3_to_tensor(env.scene.frames[target_cfg.name].get_position(), env.device)
     dist = torch.norm(stone_pos - target)
     tracking = 1.0 - torch.tanh(dist / std)
 

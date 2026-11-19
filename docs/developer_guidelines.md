@@ -1,15 +1,29 @@
 # Developer Guidelines
 
+## File headers
+
+Do not add personal author names, email addresses, or optional "inspired by" comment blocks. Remove these blocks when editing existing files. Use a concise module docstring where it helps explain the module's purpose.
+
+Preserve copyright and license notices belonging to copied or adapted third-party code. If provenance is unclear, investigate before removing those notices.
+
 ## Code Review prerequisites
 
 Before committing to code review, please make sure
 - Tests run with no failures
 - There are no linting and formatting issues from ruff
-- There are fewer pyright errors than on main - see [pyright](###pyright) below
+- There are no pyright errors - see [pyright](###pyright) below
 - No more `# type: ignore` or other ignores are introduced, and if one is then there is a comment explaining the reason - use very rarely!
 - There is a high-level description of what this MR adds in its own Markdown file under `changes/`, following [Releaselog entries](#releaselog-entries) below
 
 We also encourage asking Codex, Claude or other LLM to perform code review before human code review takes place.
+
+## Asset authoring
+
+For all new assets, define as much of the model and behavior as possible in the corresponding `.openplx` files. Reuse existing Python configuration interfaces and introduce as little new Python code as possible.
+
+For robot assets, use the existing `Articulation` configured through `ArticulationCfg`. Only subclass `Articulation` when absolutely necessary because the required behavior cannot be expressed through OpenPLX and the existing configuration interfaces.
+
+The `Articulation` requirement applies only to robot assets. All other assets follow the OpenPLX and minimal Python policy above using their existing configuration interfaces.
 
 ## Releaselog entries
 
@@ -40,12 +54,16 @@ ruff format
 ### Pytest commandline parameters
 
 ```bash
-uv run pytest -n 5 --dist=loadscope
+uv run pytest
 ```
 
-Pytest uses five worker processes by default from `pyproject.toml`. Override this with
-`-n N` for a different worker count, or `-n 0` to run serially.
-`--dist=loadscope` groups test functions by module and test methods by class.
+Pytest uses the default `load` scheduler with five worker processes and
+`--maxschedchunk=1` from `pyproject.toml`, so expensive tests can be distributed
+between workers in smaller batches. Override the worker count with `-n N` for a
+different worker count, or `-n 0` to run serially.
+
+The optional `--dist=loadscope` scheduler groups test functions by module and test
+methods by class; `--maxschedchunk` has no effect with this scheduler.
 
 ### pyright
 ```bash
@@ -53,16 +71,6 @@ Pytest uses five worker processes by default from `pyproject.toml`. Override thi
 uv sync --extra learn
 uv run pyright
 ```
-
-pyright was introduced late in the project and all errors are not yet fixed because of that.
-
-To help developers the current count is in [pyright-status.txt](../pyright-status.txt), we urge developers to fix these as we go along so we can get to 0 over time.
-
-To update the count run `uv run pyright | tail -1 > pyright-status.txt` in project root and **make sure that you are lowering the count**!
-
-To check the count, run `uv run pyright` and compare output with [pyright-status.txt](../pyright-status.txt)
-
-Please make a habit of updating [pyright-status.txt](../pyright-status.txt) in each branch/MR.
 
 When fixing pyright errors you should
 - not introduce Any - that goes againts the purpose of typing
