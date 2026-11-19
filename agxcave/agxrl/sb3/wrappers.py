@@ -16,7 +16,6 @@ import numpy as np
 import torch
 from agxPythonModules.utils.callbacks import KeyboardCallback as kc
 
-from agxcave.agxenvs.scene.scene_decorator import StepContext
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.teleoperation.joystick.control import Joystick
@@ -28,9 +27,10 @@ logger = logging.getLogger(__name__)
 
 
 class KeyBoardListenerWrapper(gym.Wrapper):
-    """
-    Uses agxRender's built-in E (pause) and R (single-step) viewer controls.
-    """
+    """Use the viewer's pause and step controls and handle episode restarts in AGXCave."""
+
+    restart_key = "n"
+    _restart_binding_name = "Restart episode"
 
     def __init__(self, env: gym.Env):
         super().__init__(env)
@@ -44,6 +44,11 @@ class KeyBoardListenerWrapper(gym.Wrapper):
         self.prev_info: dict[str, Any] = {}
 
         self.should_reset = False
+        kc.bind(name=self._restart_binding_name, key=self.restart_key, mode=kc.Mode.NATIVE, callback=self._on_restart)
+
+    def _on_restart(self, data: "kc.Data") -> None:
+        if data.isKeyDown:
+            self.request_reset()
 
     def toggle_stepping(self) -> None:
         """Toggle simulation stepping while retaining an interactive viewer."""
@@ -93,6 +98,10 @@ class KeyBoardListenerWrapper(gym.Wrapper):
         self.should_reset = False
         return self.prev_obs, self.prev_info
 
+    def close(self) -> None:
+        kc.unbind(self._restart_binding_name)
+        super().close()
+
 
 class CommandControlWrapper(gym.Wrapper):
     """Stateful manual control of a command term while a policy provides actions."""
@@ -105,47 +114,31 @@ class CommandControlWrapper(gym.Wrapper):
         initial_command = self._command_manager.get_command(cfg.command_term_name)
 
         self.current_command = initial_command.detach().clone().to(dtype=torch.float32).cpu()
-        self._install_scene_overlay_hook()
+        self._command_hud: agxRender.HudTextHandle | None = None
+        try:
+            scene = self.get_wrapper_attr("scene")
+        except AttributeError:
+            self._scene_decorator = None
+        else:
+            self._scene_decorator = scene.scene_decorator
 
     def _build_info_lines(self) -> list[str]:
         """Return HUD lines supplied by a concrete command-control device."""
         raise NotImplementedError
 
-    def _install_scene_overlay_hook(self):
-        """Inject command-control lines into the normal SceneDecorator HUD pass."""
-        try:
-            scene = self.get_wrapper_attr("scene")
-        except AttributeError:
+    def _update_command_hud(self) -> None:
+        """Show command values in a dedicated label near the left edge."""
+        decorator = self._scene_decorator
+        if decorator is None:
             return
 
-        scene_decorator = scene.scene_decorator
-        if scene_decorator is None or getattr(scene_decorator, "_command_control_hooked", False):
-            return
-
-        # Keep command control readable over bright backgrounds.
-        scene_decorator.c_info = agx.Vec4f(0.0, 0.0, 0.0, 1.0)
-
-        original_on_context = scene_decorator.on_context
-
-        def _wrapped_on_context(ctx):
-            # SceneDecorator only exposes row-based text placement, so indent the
-            # command block to keep the left side free for AGXViewer metrics.
-            info_lines = [f"{' ' * 70}{line}" for line in self._build_info_lines()]
-            merged_info = list(ctx.info) if ctx.info else []
-            if merged_info:
-                merged_info.append("")
-            merged_info.extend(info_lines)
-
-            patched_ctx = StepContext(
-                actions=ctx.actions,
-                observations=ctx.observations,
-                rewards=ctx.rewards,
-                info=merged_info,
+        text = "\n".join(self._build_info_lines()) if decorator.cfg.info_to_screen else ""
+        if self._command_hud is not None:
+            agxRender.setHudText(self._command_hud, text)
+        elif text:
+            self._command_hud = agxRender.createHudText(
+                text, agx.Vec2f(0.006, 0.02), decorator.cfg.font_size, agx.Vec4f(0.0, 0.0, 0.0, 1.0)
             )
-            return original_on_context(patched_ctx)
-
-        scene_decorator.on_context = _wrapped_on_context
-        scene_decorator._command_control_hooked = True
 
     def _bind_command_mapping(
         self,
@@ -200,6 +193,7 @@ class CommandControlWrapper(gym.Wrapper):
     def step(self, action):
         self._before_step()
         self._set_command_override()
+        self._update_command_hud()
 
         obs, reward, done, truncated, info = self.env.step(action)
 
@@ -210,10 +204,17 @@ class CommandControlWrapper(gym.Wrapper):
     def reset(self, **kwargs):
         self.current_command.zero_()
         self._set_command_override()
+        self._update_command_hud()
         obs, info = self.env.reset(**kwargs)
 
         info["command_override"] = self.current_command.clone().numpy()
         return obs, info
+
+    def close(self) -> None:
+        if self._command_hud is not None:
+            agxRender.destroyHudText(self._command_hud)
+            self._command_hud = None
+        super().close()
 
 
 class KeyboardCommandControlWrapper(CommandControlWrapper):
@@ -236,34 +237,29 @@ class KeyboardCommandControlWrapper(CommandControlWrapper):
 
     def _key_to_label(self, key: str | int) -> str:
         special_keys = {
-            kc.KEY_Up: "Up",
-            kc.KEY_Down: "Down",
-            kc.KEY_Left: "Left",
-            kc.KEY_Right: "Right",
+            kc.KEY_Up: "↑",
+            kc.KEY_Down: "↓",
+            kc.KEY_Left: "←",
+            kc.KEY_Right: "→",
             kc.KEY_Page_Up: "PageUp",
             kc.KEY_Page_Down: "PageDown",
         }
         return special_keys.get(key, str(key))
 
     def _build_info_lines(self) -> list[str]:
-        lines = [
-            f"Keyboard command control ({self.cfg.command_term_name})",
-            "-" * 50,
-        ]
+        lines = ["Command targets", ""]
 
         for mapping_name, mapping_cfg in self.cfg.command_mappings.items():
-            value = float(self.current_command[mapping_cfg.index])
+            label = mapping_cfg.label or mapping_name.replace("_", " ").capitalize()
+            value = f"{float(self.current_command[mapping_cfg.index]):+.2f} {mapping_cfg.unit}".rstrip()
             pos_key = self._key_to_label(mapping_cfg.key_positive)
             neg_key = self._key_to_label(mapping_cfg.key_negative)
 
-            lines.append(f"{mapping_name:<12s} | {pos_key}/{neg_key} | {value:+.2f}")
-            lines.append(f"  {mapping_cfg.doc}")
+            lines.append(f"{label}   {value}   ·   {pos_key} / {neg_key}")
 
-        lines.append("-" * 50)
-        lines.append(f"{self._key_to_label(self.cfg.reset_key)}: Reset all commands")
-        lines.append("e: Pause")
-        lines.append("PageUp: Step once while paused")
-        lines.append("n: Reset episode")
+        reset_key = self._key_to_label(self.cfg.reset_key)
+        restart_key = self._key_to_label(KeyBoardListenerWrapper.restart_key)
+        lines.extend(["", f"{reset_key} Zero commands   ·   e Pause / resume   ·   {restart_key} New episode"])
         return lines
 
 
