@@ -150,6 +150,11 @@ def create_env_cfg_with_teleoperation(
         show_transitions=show_transitions,
     )
 
+    # Tilt about the base's axes when teleoperating (teleoperation_agent --tilt-frame overrides); the task's
+    # own action, which policies use, keeps tilting about the end effector's.
+    cfg.actions.arm_action.tilt_frame = "base"
+    cfg.actions.arm_action.__post_init__()
+
     # Override transitions settings.
     cfg.scene.scene_decorator.observations_to_screen = False
     cfg.scene.scene_decorator.rewards_to_screen = False
