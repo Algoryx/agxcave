@@ -1,10 +1,11 @@
 from dataclasses import fields
+from pathlib import Path
 
 import pytest
 
 pytest.importorskip("agx")
 
-from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+from agxcave.agxenvs.utils.configclass import MISSING, ConfigBase, configclass
 
 
 @configclass
@@ -137,3 +138,35 @@ class OptionalScalarCfg(ConfigBase):
 def test_from_dict_rejects_wrong_types_for_optional_scalar_defaults(name, value):
     with pytest.raises(ValueError, match=f"/{name}"):
         OptionalScalarCfg().from_dict({name: value})
+
+
+@configclass
+class PathCfg(ConfigBase):
+    required: Path = MISSING
+    existing: Path = Path("default.obj")
+    optional: Path | None = None
+
+
+@pytest.mark.parametrize("field", ["required", "existing", "optional"])
+@pytest.mark.parametrize("value", ["replacement.obj", Path("replacement.obj")])
+def test_from_dict_normalizes_path_fields(field, value):
+    cfg = PathCfg()
+
+    cfg.from_dict({field: value})
+
+    assert isinstance(vars(cfg)[field], Path)
+    assert vars(cfg)[field] == Path("replacement.obj")
+
+
+def test_from_dict_can_clear_and_restore_optional_path():
+    cfg = PathCfg(optional=Path("visual.obj"))
+    cfg.from_dict({"optional": None})
+    assert cfg.optional is None
+    cfg.from_dict({"optional": "other.obj"})
+    assert cfg.optional == Path("other.obj")
+
+
+@pytest.mark.parametrize("field", ["required", "existing", "optional"])
+def test_from_dict_rejects_invalid_path_scalar(field):
+    with pytest.raises(ValueError, match=f"/{field}"):
+        PathCfg().from_dict({field: 12})

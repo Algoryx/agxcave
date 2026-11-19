@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Any, overload
+from typing import Any, Sequence, overload
+
+import agxCollide
 
 Real = float
 TimeStamp = float
@@ -210,7 +212,7 @@ class RigidBody(_AgxObject):
     def getMotionControl(self) -> int: ...
     def getCmFrame(self) -> Frame: ...
     def getFrame(self) -> Frame: ...
-    def getGeometries(self) -> list[Any]: ...
+    def getGeometries(self) -> Sequence[agxCollide.Geometry]: ...
     def updateMassProperties(self) -> None: ...
 
 class Constraint(_AgxObject):

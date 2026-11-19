@@ -1,0 +1,5 @@
+  - Breaking change: Remove `MeshObject` and `MeshObjectCfg` in favor of using the similar `MeshRigidBody` and `MeshRigidBodyCfg`.
+    - Added `mesh_type` to `MeshRigidBodyCfg` so that previous users of `MeshObjectCfg` can migrate to use `MeshRigidBodyCfg` with `mesh_type="convex"`. The default remains `"trimesh"`.
+    - You can now replace the mesh of a `MeshRigidBody`, previously only supported by `MeshObject`, which also recalculates the mass properties.
+    - Add `RigidBody.set_center_of_mass_pose()` and a `position_is_center_of_mass` option to `reset_asset_state_uniform` for positioning rigid bodies by their center of mass. The rock-capturing task uses this option to preserve its reset placement after migration from `MeshObjectCfg`.
+    - Use `Path` for mesh paths, accepting serialized strings in Hydra overrides and saved configurations, including optional paths.
