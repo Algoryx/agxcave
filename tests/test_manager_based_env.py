@@ -66,6 +66,7 @@ def test_manager_based_env_close_continues_close_callchain():
 def test_viewer_close_releases_orbit_target_references():
     viewer = Viewer.__new__(Viewer)
     viewer._last_orbit_submission = object()
+    viewer._tracked_orbit = None
 
     Viewer.close(viewer)
 

@@ -10,6 +10,8 @@ from agxPythonModules.agxRender.environment import create_or_set_script_context
 
 
 if TYPE_CHECKING:
+    from agxcave.agxenvs.ui.viewer import Viewer
+
     from .simulation_cfg import SimulationCfg
 
 log = logging.getLogger(__name__)
@@ -50,6 +52,7 @@ class SimulationContext:
         self._cfg = cfg
         self._external_agx_env = False
         self._render_interval = cfg.render_interval
+        self.viewer: Viewer | None = None
 
         agx.setNumThreads(cfg.num_threads)
 
@@ -103,6 +106,7 @@ class SimulationContext:
         ctx._dt = sim.getTimeStep()
         ctx._external_agx_env = True
         ctx._render_interval = render_interval
+        ctx.viewer = None
         return ctx
 
     # ------------------------------------------------------------------
@@ -151,8 +155,16 @@ class SimulationContext:
     def step(self, render: bool = False):
         assert self._sim is not None, "step() was called after close()"
         self._sim.stepForward()
-        if render and self._app is not None and not self._app.stepFrame():
-            raise ExitException("agxRender viewer session ended")
+        if render:
+            self.render()
+
+    def render(self) -> None:
+        """Draw the current simulation state without stepping physics."""
+        if self._app is not None:
+            if self.viewer is not None:
+                self.viewer.prepare_render()
+            if not self._app.stepFrame():
+                raise ExitException("agxRender viewer session ended")
 
     def close(self):
         assert self._sim is not None, "close was called twice"

@@ -346,8 +346,9 @@ class ManagerBasedEnv(gym.Env):
 
         return self.obs_buf, float(self.reward), terminated, truncated, info
 
-    def render(self):
-        pass
+    def render(self) -> None:
+        """Draw the current state without advancing physics."""
+        self._sim_ctx.render()
 
     # ────────────────────────────────────────────────────────────────────────────
     #  Misc helpers / properties

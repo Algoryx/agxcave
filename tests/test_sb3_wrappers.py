@@ -60,6 +60,7 @@ class DummyEnv(gym.Env):
         self.sim = sim
         self.advances = advances
         self.step_count = 0
+        self.render_count = 0
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
@@ -71,6 +72,9 @@ class DummyEnv(gym.Env):
         if self.advances:
             self.sim.timestamp += self.sim.dt
         return self.step_count, 1.0, False, False, {}
+
+    def render(self):
+        self.render_count += 1
 
 
 def test_selected_observation_groups(wrappers_module):
@@ -391,7 +395,6 @@ def wrappers_module(monkeypatch):
         _make_module(
             "agxRender",
             viewerSessionShouldStep=lambda: True,
-            stepViewerSessionFrame=lambda: not app.closed,
         ),
     )
     monkeypatch.setitem(sys.modules, "agxOSG", agx_osg_module)
@@ -568,7 +571,8 @@ def test_keyboard_listener_wrapper_does_not_use_wall_clock(wrappers_module, monk
 
 def test_keyboard_listener_wrapper_can_pause_before_the_first_step(wrappers_module):
     wrappers = wrappers_module.module
-    wrapper = wrappers.KeyBoardListenerWrapper(DummyEnv(wrappers_module.sim))
+    env = DummyEnv(wrappers_module.sim)
+    wrapper = wrappers.KeyBoardListenerWrapper(env)
 
     assert wrapper.reset() == (0, {})
     wrapper.toggle_stepping()
@@ -577,6 +581,7 @@ def test_keyboard_listener_wrapper_can_pause_before_the_first_step(wrappers_modu
     # resumes, rather than returning the uninitialized ``None`` cache.
     assert wrapper.step(0) == (0, 0, False, False, {})
     assert wrapper.step(0) == (0, 0, False, False, {})
+    assert env.render_count == 2
 
     wrapper.toggle_stepping()
     assert wrapper.step(0) == (1, 1.0, False, False, {})

@@ -313,6 +313,7 @@ def test_interactive_scene_close_continues_close_callchain():
 
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene._viewer = Closable("viewer")
+    scene._sim_ctx = SimpleNamespace(viewer=scene._viewer)
     scene._assets = {"asset": Closable("asset")}
     scene._sensors = {"sensor": Closable("sensor")}
     scene._terrain = Closable("terrain")
@@ -322,6 +323,7 @@ def test_interactive_scene_close_continues_close_callchain():
 
     scene.close()
 
+    assert scene._sim_ctx.viewer is None
     assert calls == [
         "viewer.close",
         "sensor.close",

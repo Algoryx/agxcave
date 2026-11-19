@@ -91,6 +91,7 @@ class InteractiveScene:
         self._build_scene()
 
         self._viewer: Viewer | None = self._create_viewer()
+        self._sim_ctx.viewer = self._viewer
 
     @property
     def assets(self) -> Mapping[str, AssetBase]:
@@ -294,6 +295,7 @@ class InteractiveScene:
         """
         if self._viewer is not None:
             self._viewer.close()
+            self._sim_ctx.viewer = None
         for sensor in self.sensors.values():
             sensor.close()
 

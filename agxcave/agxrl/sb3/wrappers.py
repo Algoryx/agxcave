@@ -78,8 +78,7 @@ class KeyBoardListenerWrapper(gym.Wrapper):
             self.step_once = False
         # enter here if simulation is paused. This always renders since we want the graphics to stay interactive.
         else:
-            if not agxRender.stepViewerSessionFrame():
-                raise ExitException("*** User has closed the agxRender viewer.")
+            self.env.render()
             self.prev_reward = 0
 
         return (
