@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import List, TYPE_CHECKING, Dict, override
+from typing import TYPE_CHECKING, override
 
 import agx
 import agxIO
@@ -29,10 +29,11 @@ logger = logging.getLogger(__name__)
 class Articulation(AssetBase):
     """
     Base for any multi-body AGX asset (Cart, Robot, …).
-    Subclasses implement:
-      - build(self, sim, cfg)  → should create bodies & joints and call
-           and then populate self._bodies / self._constraints
-      - reset(self)            → put it back to its initial pose
+
+    Subclasses add model-specific components in _initialize_model_components().
+    The base then collects the final assembly members and captures the reset baseline.
+    Override _capture_additional_reset_state() and _reset_internal_state() for
+    state outside the assembly, such as powerline shafts.
     """
 
     cfg: ArticulationCfg
@@ -55,7 +56,7 @@ class Articulation(AssetBase):
         return self.cfg.plx_cfg.model_name
 
     @override
-    def _initialize_impl(self):
+    def _initialize_impl(self) -> None:
         cfg = self.cfg
         self._register_asset_file_paths()  # Let's agx find textures in added path
 
@@ -69,10 +70,6 @@ class Articulation(AssetBase):
         self._kinematic_chains = {
             name: KinematicChain(self, chain_cfg) for name, chain_cfg in cfg.kinematic_chains.items()
         }
-
-        # Cache constraints, bodies and transforms
-        self._bodies = self._collect_bodies()
-        self._constraints = self._collect_constraints()
 
         ref_body = self._assembly.getRigidBody(get_agx_name(self._openplx_result, cfg.reference_body_name))
         if ref_body is None:
@@ -91,10 +88,25 @@ class Articulation(AssetBase):
         # Controllers capture reset targets at construction, so resync them after init joints are applied.
         self.joint_interface.reset()
 
-        self._cache_body_transforms()
-
-        self._materials: dict[str, agx.Material] = self._collect_materials()
         self._merged_body: agx.MergedBody | None = None
+
+        self._initialize_model_components()
+        self._refresh_cached_members()
+        self._capture_additional_reset_state()
+
+    def _initialize_model_components(self) -> None:
+        """Add model-specific components after the configured initial pose is applied.
+
+        The assembly, reference body, joint interface, and kinematic chains are ready.
+        Add reset-relevant bodies and constraints to the assembly. Member, material,
+        and reset-transform caches are collected after this hook returns.
+        """
+
+    def _capture_additional_reset_state(self) -> None:
+        """Capture state outside the assembly after all member and reset caches are ready.
+
+        Pair this with _reset_internal_state() to restore that state on reset.
+        """
 
     def set_joint_position_target(self, target: dict[str, float]) -> None:
         self.joint_interface.set_position_target(target)
@@ -306,14 +318,15 @@ class Articulation(AssetBase):
         self._assembly_transform = self._assembly.getFrame().getMatrix()
 
     def _refresh_cached_members(self) -> None:
-        """Refresh cached bodies, constraints, and reset transforms during initialization."""
+        """Collect final assembly members, materials, and reset transforms during initialization."""
         if not self._is_initializing:
             raise RuntimeError("_refresh_cached_members() may only be called while an asset is being initialized.")
         self._bodies = self._collect_bodies()
         self._constraints = self._collect_constraints()
+        self._materials = self._collect_materials()
         self._cache_body_transforms()
 
-    def _collect_bodies(self) -> List[agx.RigidBody]:
+    def _collect_bodies(self) -> list[agx.RigidBody]:
         """
         Utility method for collecting all the bodies in the self._assembly
         """
@@ -328,7 +341,7 @@ class Articulation(AssetBase):
 
         return bodies
 
-    def _collect_constraints(self) -> List[agx.Constraint]:
+    def _collect_constraints(self) -> list[agx.Constraint]:
         """
         Utility method for collecting all the constraints in the self._assembly
         """
@@ -343,14 +356,14 @@ class Articulation(AssetBase):
 
         return constraints
 
-    def _collect_tracks(self) -> List[agxVehicle.Track]:
+    def _collect_tracks(self) -> list[agxVehicle.Track]:
         """
         Utility method for collecting all tracks in the simulation.
         """
         tracks = agxVehicle.Track.findAll(self.sim)
         return [tracks[i] for i in range(len(tracks))]
 
-    def _collect_materials(self) -> Dict[str, agx.Material]:
+    def _collect_materials(self) -> dict[str, agx.Material]:
         """
         Utility method for collecting all unique materials in the self._assembly
         """
@@ -391,7 +404,7 @@ class Articulation(AssetBase):
         file_paths.addFilePath(str(asset_dir))
 
 
-def reset_bodies(rbs: List[agx.RigidBody], ts: List[agx.AffineMatrix4x4]):
+def reset_bodies(rbs: list[agx.RigidBody], ts: list[agx.AffineMatrix4x4]):
     for rb, t in zip(rbs, ts):
         rb.setLocalTransform(t)
         rb.setVelocity(agx.Vec3())
@@ -399,7 +412,7 @@ def reset_bodies(rbs: List[agx.RigidBody], ts: List[agx.AffineMatrix4x4]):
     return rbs, ts
 
 
-def reset_hinge_angle_history(constraints: List[agx.Constraint]):
+def reset_hinge_angle_history(constraints: list[agx.Constraint]):
     """Clear the rotation history of every rotational 1-DOF constraint.
 
     Covers hinges as well as other 1-DOF constraints with a rotational angle, such as the ranges and actuators that
@@ -444,7 +457,7 @@ def reset_powerline(
 
 
 def powerline_shaft_transforms(
-    powerline: agxPowerLine.PowerLine, exclude: List[agx.RigidBody]
+    powerline: agxPowerLine.PowerLine, exclude: list[agx.RigidBody]
 ) -> dict[str, agx.AffineMatrix4x4]:
     """The current transforms of the powerline's bodies, by body name, except those in exclude.
     Pass the articulation's own bodies as exclude: reset_bodies already restores those.
