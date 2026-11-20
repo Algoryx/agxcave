@@ -90,15 +90,6 @@ class PoseActionMappingCfg(PositionActionMappingCfg):
     rot_y: ScalarActionMappingCfg = MISSING
     rot_z: ScalarActionMappingCfg = MISSING
 
-    invert_rot_x_in_ee_frame: bool = False
-    """Negate rot_x for a ``TaskSpacePoseActionCfg`` with ``tilt_frame`` ``"ee"`` (other actions: no effect).
-
-    For a tool pointing down with its y axis along the base's, the end effector's x axis is opposite the
-    base's, so the same stick direction tilts the other way than in the ``"base"``/``"heading"`` frames.
-    Only for that orientation: with the tool turned 90 deg about its z axis it would be rot_y that differs,
-    which this option does not handle.
-    """
-
 
 @configclass
 class ScaleModifierMappingCfg(MappingCfg):

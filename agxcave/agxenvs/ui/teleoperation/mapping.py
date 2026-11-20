@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Sequence, override
 import agx
 
 from agxcave.agxenvs.managers.action_manager import ActionTerm
-from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg
 from agxcave.agxenvs.mdp.actions.boom_tip_actions import BoomTipPositionAction, BoomTipVelocityAction
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
 from agxcave.agxenvs.utils import agx_math
@@ -223,15 +222,7 @@ class PoseActionMapping(PositionActionMapping):
         targets, the current pose is used to construct an absolute rotation.
         """
 
-        rot_x = self._rot_x.values[0]
-        action_cfg = self._action.cfg
-        if (
-            self.cfg.invert_rot_x_in_ee_frame
-            and isinstance(action_cfg, TaskSpacePoseActionCfg)
-            and action_cfg.tilt_frame == "ee"
-        ):
-            rot_x = -rot_x
-        mapped_rotation = agx.Vec3(rot_x, self._rot_y.values[0], self._rot_z.values[0])
+        mapped_rotation = agx.Vec3(self._rot_x.values[0], self._rot_y.values[0], self._rot_z.values[0])
 
         if self._action.cfg.command_type == "twist":
             return mapped_rotation

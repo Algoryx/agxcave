@@ -29,8 +29,6 @@ class KeyboardTeleoperationCfg(ConfigBase):
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "arm_action": KeyboardControlCfg.PoseActionMappingCfg(
-                # tool down, its y along the base's: its x is opposite, so rot_x is negated in the "ee" tilt frame
-                invert_rot_x_in_ee_frame=True,
                 x=_held(Key.KEY_I, Key.KEY_K, 0.02),
                 y=_held(Key.KEY_J, Key.KEY_L, 0.02),
                 z=_held(Key.KEY_O, Key.KEY_U, 0.02),
@@ -64,8 +62,6 @@ class JoystickTeleoperationCfg(ConfigBase):
             # the measured pose the target is set each action, so it sets the speed (here up to about
             # 0.3 m/s and 45 deg/s at full stick).
             "arm_action": JoystickControlCfg.PoseActionMappingCfg(
-                # tool down, its y along the base's: its x is opposite, so rot_x is negated in the "ee" tilt frame
-                invert_rot_x_in_ee_frame=True,
                 x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
                     axis=ThumbstickAxis.L3_Y,
                     magnitude=0.02,

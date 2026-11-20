@@ -2,4 +2,3 @@
   - Task-space pose action: `tilt_frame` (`"ee"`, the default as before, `"base"` or `"heading"`) sets the axes of the relative rot_x and rot_y; rot_z is about the end effector's own z axis. `teleoperation_agent.py --tilt-frame` overrides it. WARA teleoperation tilts about the base's axes by default.
   - Teleoperation:
     - Keyboard key pairs can move while held (`hold`), and Page Up/Down can be mapped. The WARA keyboard mirrors the gamepad, on keys agxRender does not bind.
-    - Pose mappings can negate rot_x in the `"ee"` tilt frame (`invert_rot_x_in_ee_frame`, for a tool pointing down; set for WARA).
