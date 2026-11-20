@@ -6,6 +6,7 @@ import logging
 import os
 import gymnasium as gym
 import agxcave.agxtasks  # noqa: F401
+from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.cli.argparse_helper import add_realtime_arg, realtime_from_args
@@ -31,6 +32,13 @@ parser.add_argument(
 parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
 parser.add_argument("--video-dir", type=str, default="teleoperation_runs/video", help="Directory to save videos")
 add_realtime_arg(parser)
+parser.add_argument(
+    "--tilt-frame",
+    choices=["ee", "base", "heading"],
+    default=None,
+    help="Axes of a task-space pose action's rot_x/rot_y: the end effector's, the robot base's, or the base's "
+    "turned with the first joint (the way the robot faces). Default: the task's.",
+)
 parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments (e.g., -- --useShadows)")
 
 args = parser.parse_args()
@@ -63,6 +71,13 @@ if not hasattr(teleop_module, "create_env_cfg_with_teleoperation"):
     raise RuntimeError("Teleoperation module missing create_env_cfg_with_teleoperation")
 
 cfg = teleop_module.create_env_cfg_with_teleoperation(cfg, args.device, args.show_transitions)
+if args.tilt_frame is not None:
+    pose_actions = [term for term in vars(cfg.actions).values() if isinstance(term, TaskSpacePoseActionCfg)]
+    if not pose_actions:
+        raise SystemExit(f"--tilt-frame: {args.task} has no task-space pose action")
+    for pose_action in pose_actions:
+        pose_action.tilt_frame = args.tilt_frame
+        pose_action.__post_init__()
 logger.info(f"Teleoperation enabled: {args.device}")
 
 env = gym.make(args.task, cfg=cfg, agx_args=agx_args)
