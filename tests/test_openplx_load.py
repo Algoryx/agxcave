@@ -17,6 +17,7 @@ from agxcave.agxenvs.assets import Articulation, OpenPlxRigidBody, OpenPlxRigidB
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.openplx_load import OpenPLXArticulation, OpenPLXLoad
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
+from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_CFG
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 
@@ -222,3 +223,23 @@ def test_excavator_glass_uses_alpha_blending(application):
         matching = [geometry for geometry in visuals if name in str(geometry.getName())]
         assert matching, name
         assert all(agxRender.getBlendMode(agxRender.findVisual(geometry)) == expected for geometry in matching)
+
+
+def test_unitree_h1_uses_authored_visual_finishes(application):
+    result, _ = OpenPLXArticulation(UNITREE_H1_CFG.plx_cfg).load()
+    visuals = {
+        str(geometry.getRigidBody().getName()).rsplit(".", 1)[-1]: agxRender.findVisual(geometry)
+        for geometry in result.toAgxVisualsMapper().getAddedVisualGeometries()
+    }
+    for link, rgba, roughness, metalness in (
+        ("torso_link", (0.062, 0.069, 0.077, 1.0), 0.44, 0.0),
+        ("left_knee_link", (0.13, 0.145, 0.16, 1.0), 0.32, 0.28),
+        ("right_ankle_link", (0.045, 0.048, 0.051, 1.0), 0.78, 0.0),
+        ("logo_link", (0.90, 0.90, 0.90, 1.0), 0.50, 0.0),
+    ):
+        visual = visuals[link]
+        assert visual.isValid()
+        color = agxRender.getBaseColor(visual)
+        assert (color.x(), color.y(), color.z(), color.w()) == pytest.approx(rgba)
+        assert agxRender.getRoughness(visual) == pytest.approx(roughness)
+        assert agxRender.getMetalness(visual) == pytest.approx(metalness)
