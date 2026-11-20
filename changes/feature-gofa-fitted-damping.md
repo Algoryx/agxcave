@@ -1,0 +1,3 @@
+  - GoFa: lower the arm joints' controller damping from 8e5 to 2.6e4 N m s/rad (time constant 0.8 s -> 0.026 s), fitted to recordings of the real GoFa. The arm no longer lags its targets; policies trained with the old damping may behave differently.
+  - WARA teleoperation: ten times lower gamepad speeds, and a start pose with the gripper's wrist camera facing forward (`joint_6` at 0 rad).
+  - Scene overlay: collect only the action, observation and reward terms the scene decorator shows, which speeds up rendered steps with camera observations.
