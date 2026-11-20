@@ -6,8 +6,12 @@
 ## Before the migration
 
 - Announce a code freeze: nobody pushes to the migrated branches until the migration is done.
-- Open merge requests against migrated branches will show the rewritten history and must be rebased afterwards
-  (see "Unmigrated branches" below).
+- Open merge requests for migrated branches keep working, GitLab follows the branch name, not the commits:
+  - MRs from a migrated branch show the rewritten commits as a new MR version. Line comments on the old version may
+    be marked outdated, and approvals may be reset depending on the project settings.
+  - MRs from an unmigrated branch show a broken diff and cannot be merged until the branch is rebased and force-pushed
+    (see "Unmigrated branches" below).
+  - Merged and closed MRs keep pointing at the old commits, which GitLab keeps reachable.
 
 ## Do the migration - bring all .agx files into LFS
 
@@ -165,8 +169,8 @@ Caveats:
 
 - The branch history is lost: all changes end up in a single commit on a new branch, authored by whoever runs these steps.
   `git blame` and `git log` on the new branch show that commit, not the original ones.
-- An open merge request for `my-feature` must be replaced by a new one for `my-feature-lfs`.
-- Keep `my-feature` (do not delete it) as the reference for the original history.
+- Keep the original history as a backup branch on GitLab (see the push step below), since pushing the result
+  replaces `my-feature` on GitLab.
 
 First merge `oldmain` into the branch, so that conflicts are resolved in the old history and the difference to
 `oldmain` contains only the changes of the branch:
@@ -199,6 +203,14 @@ git commit -m "Changes from my-feature, copied onto LFS-migrated main"
 ```
 
 Review the result with `git diff origin/main my-feature-lfs` before pushing it.
+
+Push the result to the original branch name, so that an open merge request for `my-feature` is kept together with
+its discussions. Push the original history to a backup branch first:
+
+```bash
+git push origin my-feature:refs/heads/backup/my-feature
+git push --force-with-lease origin my-feature-lfs:my-feature
+```
 
 ### Verify (all options)
 
