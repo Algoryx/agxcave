@@ -54,7 +54,7 @@ done
 # Upload LFS objects, then publish exactly the rewritten branches.
 git lfs push --all origin "${BRANCHES[@]}"
 for b in "${BRANCHES[@]}"; do
-  git push --force-with-lease origin "$b:refs/heads/$b"
+  git push --force-with-lease origin "${b}:refs/heads/${b}"   # braces needed: in zsh "$b:r..." is a modifier
 done
 ```
 
