@@ -36,11 +36,6 @@ const H1SatinHousing is Visuals.Materials.Material:
     roughness: 0.44
     metallic: 0.0
 
-const H1JointFinish is H1SatinHousing:
-    base_color_tint: {0.13, 0.145, 0.16, 1.0}
-    roughness: 0.32
-    metallic: 0.28
-
 const H1FootFinish is H1SatinHousing:
     base_color_tint: {0.045, 0.048, 0.051, 1.0}
     roughness: 0.78
@@ -76,17 +71,17 @@ trait H1VisualFinishes:
         material_override: H1SatinHousing
 
     left_hip_roll_link.visual_geometry becomes humanoid.UnitreeH1Visuals.left_hip_roll_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
-        material_override: H1JointFinish
+        material_override: H1SatinHousing
     left_knee_link.visual_geometry becomes humanoid.UnitreeH1Visuals.left_knee_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
-        material_override: H1JointFinish
+        material_override: H1SatinHousing
     left_shoulder_roll_link.visual_geometry becomes humanoid.UnitreeH1Visuals.left_shoulder_roll_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
-        material_override: H1JointFinish
+        material_override: H1SatinHousing
     right_hip_roll_link.visual_geometry becomes humanoid.UnitreeH1Visuals.right_hip_roll_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
-        material_override: H1JointFinish
+        material_override: H1SatinHousing
     right_knee_link.visual_geometry becomes humanoid.UnitreeH1Visuals.right_knee_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
-        material_override: H1JointFinish
+        material_override: H1SatinHousing
     right_shoulder_roll_link.visual_geometry becomes humanoid.UnitreeH1Visuals.right_shoulder_roll_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
-        material_override: H1JointFinish
+        material_override: H1SatinHousing
 
     left_ankle_link.visual_geometry becomes humanoid.UnitreeH1Visuals.left_ankle_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
         material_override: H1FootFinish

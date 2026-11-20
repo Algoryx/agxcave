@@ -231,15 +231,18 @@ def test_unitree_h1_uses_authored_visual_finishes(application):
         str(geometry.getRigidBody().getName()).rsplit(".", 1)[-1]: agxRender.findVisual(geometry)
         for geometry in result.toAgxVisualsMapper().getAddedVisualGeometries()
     }
-    for link, rgba, roughness, metalness in (
-        ("torso_link", (0.062, 0.069, 0.077, 1.0), 0.44, 0.0),
-        ("left_knee_link", (0.13, 0.145, 0.16, 1.0), 0.32, 0.28),
-        ("right_ankle_link", (0.045, 0.048, 0.051, 1.0), 0.78, 0.0),
-        ("logo_link", (0.90, 0.90, 0.90, 1.0), 0.50, 0.0),
-    ):
-        visual = visuals[link]
+    assert len(visuals) == 21
+    expected = {
+        "left_ankle_link": ((0.045, 0.048, 0.051, 1.0), 0.78),
+        "right_ankle_link": ((0.045, 0.048, 0.051, 1.0), 0.78),
+        "logo_link": ((0.90, 0.90, 0.90, 1.0), 0.50),
+    }
+    assert expected.keys() <= visuals.keys()
+    satin_housing = ((0.062, 0.069, 0.077, 1.0), 0.44)
+    for link, visual in visuals.items():
+        rgba, roughness = expected.get(link, satin_housing)
         assert visual.isValid()
         color = agxRender.getBaseColor(visual)
         assert (color.x(), color.y(), color.z(), color.w()) == pytest.approx(rgba)
         assert agxRender.getRoughness(visual) == pytest.approx(roughness)
-        assert agxRender.getMetalness(visual) == pytest.approx(metalness)
+        assert agxRender.getMetalness(visual) == pytest.approx(0.0)
