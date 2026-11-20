@@ -82,9 +82,9 @@ class KeyboardTeleoperationCfg(ConfigBase):
 class JoystickTeleoperationCfg(ConfigBase):
     joystick_control = JoystickControlCfg(
         action_mappings={
-            # Magnitudes: how far ahead of the measured pose the target is set each action (x the task's
-            # scale 0.5), which sets the speed. 10x lower than before: with the fitted arm damping the arm
-            # follows the target within a few steps, so the old values (0.2, 0.5) were far too fast.
+            # The action uses relative targets: a magnitude (x the action's scale 0.5) is how far ahead of
+            # the measured pose the target is set each action, so it sets the speed (here up to about
+            # 0.3 m/s and 45 deg/s at full stick).
             "arm_action": JoystickControlCfg.PoseActionMappingCfg(
                 x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
                     axis=ThumbstickAxis.L3_Y,

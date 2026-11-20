@@ -268,17 +268,15 @@ class ManagerBasedEnv(gym.Env):
             for sensor in self.scene.sensors.values():
                 sensor.update(self._sim_ctx.dt)
 
-            # Update HUD only when we actually render. Collect only the terms the decorator shows: the
-            # observation terms include camera images (tolist() of them took ~8 ms per rendered step).
+            # Update HUD only when we actually render, and collect only the terms the decorator shows:
+            # collecting all terms is costly when they are large, e.g. camera image observations.
             if do_render and self.scene.scene_decorator is not None:
                 shown = self.scene.scene_decorator.cfg
                 self.scene.update_overlay(
                     StepContext(
                         actions=self.action_manager.get_active_iterable_terms() if shown.actions_to_screen else [],
                         observations=(
-                            self.observation_manager.get_active_iterable_terms()
-                            if shown.observations_to_screen
-                            else []
+                            self.observation_manager.get_active_iterable_terms() if shown.observations_to_screen else []
                         ),
                         rewards=self.reward_manager.get_active_iterable_terms() if shown.rewards_to_screen else [],
                         info=info.get("keybind_info"),

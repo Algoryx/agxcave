@@ -38,8 +38,8 @@ GOFA_DEFAULT_JOINT_POSITIONS = {
     "joint_6": 1.5707963267948966,
 }
 GOFA_ARM_JOINTS = tuple(GOFA_DEFAULT_JOINT_POSITIONS.keys())
-# The WARA gripper is mounted turned 90 deg about the flange: joint_6 0 (not pi/2) keeps its wrist camera
-# on the side facing forward (+x, towards the WARA boxes), as before the gripper was turned.
+# The WARA gripper is mounted turned 90 deg about the flange: joint_6 at 0 rad (not pi/2) keeps its wrist
+# camera on the side facing forward (+x, towards the WARA boxes).
 GOFA_WARA_DEFAULT_JOINT_POSITIONS = {**GOFA_DEFAULT_JOINT_POSITIONS, "joint_6": 0.0}
 
 GOFA_BUNDLE_DEPENDENCY_PATHS = (
@@ -66,9 +66,11 @@ _GOFA_12_joint_velocity_limits = (
 )
 
 
-# Arm joints' controller damping (N m s/rad), stiffness 1e6: time constant damping / stiffness = 0.026 s.
-# Fitted to the real GoFa's joint angles (WARA test_pallet episode 0; real-to-sim example_10_014:
-# 8e5 x 0.033). With 8e5 (T = 0.8 s) the arm lagged the real one by up to ~1 s in fast motions.
+# Arm joints' controller damping (N m s/rad). With the stiffness 1e6 the time constant (damping /
+# stiffness) is 0.026 s: the arm follows its position targets within a few steps. Fitted to recordings of
+# the real GoFa (joint angles replayed as targets). The previous 8e5 (0.8 s) made the arm lag the real one
+# by up to about 1 s in fast motions; on held-out recordings 2.6e4 lowers the joint angle RMS error in two
+# of three (0.051 -> 0.033 and 0.048 -> 0.032 rad) and raises it in one (0.083 -> 0.106 rad).
 GOFA_ARM_DAMPING = 2.6e4
 
 
