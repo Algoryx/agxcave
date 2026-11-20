@@ -6,6 +6,7 @@ import logging
 import os
 import gymnasium as gym
 import agxcave.agxtasks  # noqa: F401
+from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.cli.argparse_helper import add_realtime_arg, realtime_from_args
@@ -71,11 +72,12 @@ if not hasattr(teleop_module, "create_env_cfg_with_teleoperation"):
 
 cfg = teleop_module.create_env_cfg_with_teleoperation(cfg, args.device, args.show_transitions)
 if args.tilt_frame is not None:
-    arm_action = getattr(cfg.actions, "arm_action", None)
-    if arm_action is None or not hasattr(arm_action, "tilt_frame"):
-        raise SystemExit(f"--tilt-frame: {args.task} has no task-space pose arm_action")
-    arm_action.tilt_frame = args.tilt_frame
-    arm_action.__post_init__()
+    pose_actions = [term for term in vars(cfg.actions).values() if isinstance(term, TaskSpacePoseActionCfg)]
+    if not pose_actions:
+        raise SystemExit(f"--tilt-frame: {args.task} has no task-space pose action")
+    for pose_action in pose_actions:
+        pose_action.tilt_frame = args.tilt_frame
+        pose_action.__post_init__()
 logger.info(f"Teleoperation enabled: {args.device}")
 
 env = gym.make(args.task, cfg=cfg, agx_args=agx_args)

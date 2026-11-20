@@ -110,10 +110,13 @@ class TaskSpacePoseActionCfg(TaskSpaceActionCfg[AgxPose]):
     to use differential inverse kinematics.
     """
     tilt_frame: Literal["ee", "base", "heading"] = "ee"
-    """Axes of the relative rot_x and rot_y (rot_z is always about the end effector's own z axis):
-    "ee": the end effector's x and y; "base": the chain base frame's x and y; "heading": the base
-    frame's x and y turned about z by the chain's first joint (the way the robot faces).
-    The rotation is about the end effector's origin. "base" and "heading" need use_relative_targets."""
+    """Axes of the relative rot_x and rot_y: "ee": the end effector's x and y; "base": the chain base
+    frame's x and y; "heading": the base frame's x and y turned about z by the chain's first joint (the
+    way the robot faces). rot_z is always about the end effector's own z axis. The rotations are about
+    the end effector's origin, and the inverse kinematics moves whichever joints they need: no joint has
+    to lie along an end effector axis (on the GoFa the last joint lies along z, so rot_z turns only the
+    wrist). "base" and "heading" need use_relative_targets.
+    """
 
     def __post_init__(self) -> None:
         self.method.validate_objective(self.class_type.IK_OBJECTIVE)
@@ -147,7 +150,8 @@ class TaskSpaceLinearVelocityActionCfg(TaskSpaceActionCfg[AgxTwist]):
 class TaskSpaceTwistActionCfg(TaskSpaceActionCfg[AgxTwist]):
     """Configuration for task-space twist action.
 
-    Target end-effector twist is translated to joint-wise target velocities."""
+    Target end-effector twist is translated to joint-wise target velocities.
+    """
 
     class_type: type[task_space_actions.TaskSpaceTwistAction] = task_space_actions.TaskSpaceTwistAction
     command_type = "twist"

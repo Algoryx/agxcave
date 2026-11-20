@@ -219,7 +219,7 @@ class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
         if self.cfg.tilt_frame == "ee":
             target_rotation = self._resolve_rotation_target_b(rotation)
         else:
-            target_rotation = self._tilt_and_turn(agx.Quat(*rotation), q)
+            target_rotation = self._tilt_and_turn(rotation, q)
         self._target = (target_rotation, self._resolve_position_target_b(position))
 
     def _tilt_and_turn(self, rotation: agx.Quat, q: list[float]) -> agx.Quat:
