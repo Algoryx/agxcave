@@ -5,6 +5,7 @@ This may need to be reconfigured for your specific controller and system."""
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_12_WARA_SCHUNK_EGU_60_CFG
+from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg
 from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg, ThumbstickAxis
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
@@ -124,8 +125,11 @@ def create_env_cfg_with_teleoperation(
 
     # Tilt about the base's axes when teleoperating (teleoperation_agent --tilt-frame overrides); the task's
     # own action, which policies use, keeps tilting about the end effector's.
-    cfg.actions.arm_action.tilt_frame = "base"
-    cfg.actions.arm_action.__post_init__()
+    # (By type, as teleoperation_agent's --tilt-frame: the cfg types actions as object.)
+    for action in vars(cfg.actions).values():
+        if isinstance(action, TaskSpacePoseActionCfg):
+            action.tilt_frame = "base"
+            action.__post_init__()
 
     # Override transitions settings.
     cfg.scene.scene_decorator.observations_to_screen = False
