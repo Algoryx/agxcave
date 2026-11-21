@@ -7,7 +7,7 @@ from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg
 from agxcave.agxenvs.assets.GoFa.gofa import (
     GOFA_12_WARA_SCHUNK_EGU_60_CFG,
     GOFA_ARM_JOINTS,
-    GOFA_DEFAULT_JOINT_POSITIONS,
+    GOFA_WARA_DEFAULT_JOINT_POSITIONS,
 )
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
@@ -50,7 +50,7 @@ GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
 WARA_ASSETS_DIR = Path(__file__).resolve().parents[3] / "agxenvs/assets/wara_assets"
 SKYBOX_DIR = Path(__file__).resolve().parents[1] / "volvo_workshop"
 
-GOFA_ARM_DEFAULTS = {joint_name: GOFA_DEFAULT_JOINT_POSITIONS[joint_name] for joint_name in GOFA_ARM_JOINTS}
+GOFA_ARM_DEFAULTS = {joint_name: GOFA_WARA_DEFAULT_JOINT_POSITIONS[joint_name] for joint_name in GOFA_ARM_JOINTS}
 
 FINGER_MATERIAL_NAME = "SchunkEGU60.GripperMaterial"
 FINGER_JOINT_NAME = "tool.finger_joint_1"
