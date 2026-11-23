@@ -18,7 +18,7 @@ def get_gait_phase(env: ManagerBasedEnv) -> float:
     curriculum = env.curriculum_manager.get_term("vel_prog")
     assert isinstance(curriculum, WalkingCurriculum)
 
-    step = getattr(env, "step_count", 0)
+    step = env.step_count
 
     phase = curriculum.gait_phase_offset + (float(step) * env.step_dt) / curriculum.cycle_time
     return float(phase - np.floor(phase))

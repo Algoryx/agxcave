@@ -15,7 +15,13 @@ try:
     from agxcave.agxenvs import ManagerBasedEnv
     import agxcave.agxenvs.manager_based_env as environment_module
     from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg, TerminationsCfg
-    from agxcave.agxenvs.managers import CommandManager, ObservationManager, TerminationTermCfg
+    from agxcave.agxenvs.managers import (
+        CommandManager,
+        ObservationGroupCfg,
+        ObservationManager,
+        ObservationTermCfg,
+        TerminationTermCfg,
+    )
     from agxcave.agxenvs.managers.manager_base import ManagerTermBase
     from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
     from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
@@ -52,6 +58,47 @@ def _empty_env_cfg() -> ManagerBasedEnvCfg:
         rewards=SimpleNamespace(),
         terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda env: torch.tensor(False))),
     )
+
+
+@pytest.mark.parametrize("class_based", [False, True])
+def test_manager_terms_see_initialized_buffers_during_construction(class_based: bool):
+    """Verifies that buffers are initialized before managers."""
+    calls: list[str] = []
+
+    def check_initial_state(env: ManagerBasedEnv) -> None:
+        assert env.step_count == 0
+        assert env.total_step_count == 0
+        assert env.episode_length_buf.item() == 0
+        assert env.extras == {}
+
+    def observe(env: ManagerBasedEnv) -> torch.Tensor:
+        check_initial_state(env)
+        calls.append("observe")
+        return torch.tensor([[float(env.step_count)]], device=env.device)
+
+    class InitialStateObservation(ManagerTermBase):
+        def __init__(self, cfg: ObservationTermCfg, env: ManagerBasedEnv):
+            super().__init__(cfg, env)
+            check_initial_state(env)
+            calls.append("construct")
+
+        def __call__(self, env: ManagerBasedEnv) -> torch.Tensor:
+            return observe(env)
+
+    class InitialStateGroup(ObservationGroupCfg):
+        # The manager resolves class-based terms to callable instances.
+        state = ObservationTermCfg(
+            func=cast(Callable[..., torch.Tensor], InitialStateObservation) if class_based else observe
+        )
+
+    cfg = _empty_env_cfg()
+    cfg.observations = SimpleNamespace(policy=InitialStateGroup())
+    env = ManagerBasedEnv(cfg)
+    try:
+        assert calls == (["construct", "observe"] if class_based else ["observe"])
+        assert env.observation_manager.space["policy"].shape == (1,)
+    finally:
+        env.close()
 
 
 def test_manager_based_env_close_continues_close_callchain(monkeypatch):

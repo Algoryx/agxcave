@@ -64,8 +64,9 @@ class ManagerBasedEnv(gym.Env):
             reference_cleanup.callback(delattr, self, "scene")
             cleanup.callback(self.scene.close)
 
-            self._initialize_managers(resource_cleanup=cleanup, reference_cleanup=reference_cleanup)
+            # Initialize buffers before managers so environment state is available to them.
             self._initialize_buffers()
+            self._initialize_managers(resource_cleanup=cleanup, reference_cleanup=reference_cleanup)
             self._configure_gym_spaces()
             logger.info("ManagerBasedEnv initialized.")
             # Transfer cleanup callbacks to a new stack so that they don't automatically run at the end of this block.

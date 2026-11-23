@@ -7,17 +7,21 @@ import torch
 import yaml
 
 from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg, TerminationsCfg
 from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg, TerminationTermCfg
 from agxcave.agxenvs.managers.command_manager import CommandManager
 from agxcave.agxenvs.managers.curriculum_manager import CurriculumManager
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import CurriculumTermCfg, RewardTermCfg
 from agxcave.agxenvs.managers.reward_manager import RewardManager
+from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxtasks.locomotion.config.unitree_h1.locomotion_cfg import LocomotionEnvCfg
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command import UniformVelocityCommand
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
 from agxcave.agxtasks.locomotion.mdp.curriculums import WalkingCurriculum
-from agxcave.agxtasks.locomotion.mdp.observations import gait_phase
+from agxcave.agxtasks.locomotion.mdp.observations import gait_phase, stance_mask
 from agxcave.cli.play.play_sb3_impl import _apply_play_hydra_overrides, _load_play_env_cfg
 
 
@@ -35,6 +39,31 @@ class RecordingCurriculum(ManagerTermBase):
 
     def reset(self) -> None:
         self.reset_count += 1
+
+
+def test_h1_gait_observations_initialize_with_zero_step_count():
+    class GaitObservations(ObservationGroupCfg):
+        phase = ObservationTermCfg(func=gait_phase)
+        stance = ObservationTermCfg(func=stance_mask)
+
+    cfg = ManagerBasedEnvCfg(
+        sim=SimulationCfg(headless=True, render_interval=0),
+        decimation=1,
+        scene=InteractiveSceneCfg(),
+        actions=SimpleNamespace(),
+        rewards=SimpleNamespace(),
+        observations=SimpleNamespace(policy=GaitObservations()),
+        curriculums={"vel_prog": CurriculumTermCfg(func=WalkingCurriculum)},
+        terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda env: torch.tensor(False))),
+    )
+    env = ManagerBasedEnv(cfg)
+    try:
+        assert env.step_count == 0
+        observations = env.observation_manager.compute()["policy"]
+        assert isinstance(observations, torch.Tensor)
+        torch.testing.assert_close(observations, torch.tensor([[0.0, 1.0, 1.0, 1.0]]))
+    finally:
+        env.close()
 
 
 def test_curriculum_manager_lookup_returns_the_lifecycle_term():

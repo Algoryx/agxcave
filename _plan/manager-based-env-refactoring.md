@@ -6,7 +6,7 @@ Address the six suggestions from the `ManagerBasedEnv` branch review as six sepa
 
 This plan records the findings and acceptance criteria from the review of `refactor/manager-based-env` at `b6d3c3ba`.
 
-Status: task 1 is implemented and verified. Task 2 is next; tasks 2–6 have not started. Checkboxes track implementation and verification, independent of Git commit status. Update the checkboxes and any changed decisions before committing each completed task, together with its code, regression tests, relevant documentation, and change-fragment updates.
+Status: tasks 1–2 are implemented and verified. Task 3 is next; tasks 3–6 have not started. Checkboxes track implementation and verification, independent of Git commit status. Update the checkboxes and any changed decisions before committing each completed task, together with its code, regression tests, relevant documentation, and change-fragment updates.
 
 ## Implementation Steps
 
@@ -59,9 +59,17 @@ A scene or manager construction failure leaves the process-global simulation con
 
 ### 2. Initialize environment buffers before manager terms
 
-- [ ] Implement and verify fix.
+- [x] Implement and verify fix.
 
 **Commit:** `Initialize environment buffers before manager construction`
+
+**Commit body:**
+
+```text
+Initialize environment state before constructing managers so term constructors and observation shape inference can read zeroed counters and logging state. Preserve manager dependency order and let H1 gait observations read step_count directly.
+
+Add real-environment regression coverage for function and class-based observations and H1 gait initialization. Verify with 84 targeted tests, repository Ruff checks, and targeted Pyright checks.
+```
 
 **Review finding:** medium1. **Dependencies:** commit 1 provides reliable cleanup for failing-constructor regression tests.
 
@@ -73,7 +81,6 @@ Observation construction executes terms to infer their shapes before environment
 
 - Run `_initialize_buffers()` before `_initialize_managers()` so term constructors and observation shape inference can read counters and `extras`.
 - Retain the explicit manager dependency order, including reward before curriculum and command/action/curriculum before observation.
-- Document which environment state is available during term construction.
 - Replace the H1 gait helper's `getattr(env, "step_count", 0)` with a direct read of the now-guaranteed attribute.
 
 **Acceptance tests:**
@@ -247,6 +254,14 @@ Record results and any unrelated pre-existing failures in this plan. Update `cha
 - Failure tests inject errors before any real native cleanup and run in isolated subprocesses. They verify error propagation and retained ownership without claiming recovery from failed native teardown. Successful cleanup still releases ownership and allows a new context.
 - After reverting the guards, `uv run pytest tests/test_simulation_context.py tests/test_manager_based_env.py tests/test_cleanup.py --tb=short` reported **62 passed** in 11.86 seconds. Repository-wide Ruff check/format and targeted Pyright checks passed.
 - Added parametrized singleton regression coverage for base/subclass ownership, subclass-local singleton shadowing, and context recreation after subclass closure. `uv run pytest tests/test_simulation_context.py --tb=short`: **30 passed**. Repository-wide Ruff check/format and Pyright on the updated test module passed.
+
+### Task 2 results (2026-11-23)
+
+- Moved buffer initialization before manager construction without changing manager dependency order. H1 gait phase now reads `env.step_count` directly.
+- Added real-environment regression tests for observation shape inference and class-based observation term construction reading zero `step_count`, `total_step_count`, and `episode_length_buf` plus empty `extras`. Added real-environment construction coverage for the H1 gait phase and stance observations with the walking curriculum.
+- `uv run pytest tests/test_manager_based_env.py tests/test_manager_based_env_seed.py tests/test_manager_based_env_cfg.py tests/test_locomotion_gait_curriculum.py tests/test_init_and_close_env.py --tb=short`: **84 passed** in 30.76 seconds. One existing Gymnasium deprecation warning for `agxcave/Rock-Capturing-Easy-v0`.
+- Repository-wide `uv run ruff check` and `uv run ruff format`: passed; all 484 Python files already formatted. `uv run pyright agxcave/agxenvs/manager_based_env.py agxcave/agxtasks/locomotion/mdp/observations.py tests/test_manager_based_env.py tests/test_locomotion_gait_curriculum.py`: **0 errors, 0 warnings**.
+- The full suite remains scheduled after all six fixes.
 
 ## Decisions
 
