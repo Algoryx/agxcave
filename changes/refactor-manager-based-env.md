@@ -6,6 +6,7 @@
     - Use side-effect-free manager metric snapshots instead of inspecting private members.
     - Return step info by copy instead, preventing mutation of internal state.
     - Reduce code duplication using shared methods for physics stepping and scene-owned sensor update/reset.
+    - Honor teleoperation termination when no action is provided.
   - Improve exception-safety.
     - Make environment and scene construction/desctruction exception-safe.
     - Make AGX test and fixture cleanup exception-safe.

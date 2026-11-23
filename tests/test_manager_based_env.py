@@ -932,6 +932,30 @@ def test_step_uses_public_metric_snapshots(monkeypatch: pytest.MonkeyPatch, tele
         assert info["extras"]["log"]["Episode_Reward/score"] == pytest.approx(12.0 * env.step_dt)
 
 
+@pytest.mark.parametrize("teleop_termination", [False, True])
+def test_idle_step_honors_teleoperation_termination(monkeypatch: pytest.MonkeyPatch, teleop_termination: bool):
+    cfg = _empty_env_cfg()
+    cfg.decimation = 4
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
+        initial_obs, _ = env.reset()
+        monkeypatch.setattr(
+            env.teleoperation_manager,
+            "compute",
+            lambda: (None, {"teleop_terminate_episode": teleop_termination}),
+        )
+
+        obs, reward, terminated, truncated, info = env.step(None)
+
+        assert obs is initial_obs
+        assert reward == 0.0
+        assert terminated is teleop_termination
+        assert truncated is False
+        assert info == {"teleop_terminate_episode": teleop_termination, "action_source": "none"}
+        assert (env.step_count, env.total_step_count, env._sim_step_count) == (0, 0, 1)
+
+
 @pytest.mark.parametrize("with_log", [False, True])
 def test_step_reporting_merge_precedence(monkeypatch: pytest.MonkeyPatch, with_log: bool):
     with CleanupStack() as cleanup:

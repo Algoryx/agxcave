@@ -240,13 +240,15 @@ class ManagerBasedEnv(gym.Env):
         if action_override is not None:
             action = action_override
             action_source = "teleop"
+        terminated = bool(info.get("teleop_terminate_episode", False))
+        truncated = False
 
         # If no action is provided, we don't need to compute observations, rewards, costs, events
         if action is None:
             self._advance_physics()
             info["action_source"] = action_source
             self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
-            return self._last_obs, 0.0, False, False, deepcopy(info)
+            return self._last_obs, 0.0, terminated, truncated, deepcopy(info)
 
         # Process action if provided, from keyboard or from agent
         self.action_manager.process_action(torch.as_tensor(action).to(self.device))
@@ -264,20 +266,17 @@ class ManagerBasedEnv(gym.Env):
         # Post‐step: recompute observations, rewards, costs, events
         self.obs_buf = self.observation_manager.compute()
 
-        # Termination check
+        # Task termination check
         self.termination_manager.compute()
-        terminated = self.termination_manager.terminated
-        truncated = self.termination_manager.time_outs
-
-        if terminated or truncated:
+        task_terminated = self.termination_manager.terminated
+        task_truncated = self.termination_manager.time_outs
+        if task_terminated or task_truncated:
             termination_metrics = self.termination_manager.get_step_metrics()
             self.extras.update(termination_metrics)
             if "log" in self.extras:
                 self.extras["log"].update(termination_metrics)
-
-        # Check for teleoperation episode termination
-        if info.get("teleop_terminate_episode", False):
-            terminated = True
+        terminated |= task_terminated
+        truncated |= task_truncated
 
         # Reward/cost computations
         self.reward = self.reward_manager.compute(dt=self.step_dt)
