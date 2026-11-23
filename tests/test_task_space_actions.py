@@ -41,6 +41,7 @@ from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.utils import agx_math
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 
 
@@ -113,50 +114,95 @@ _TEST_VIEWER_CFG = ViewerCfg(
 
 @pytest.fixture()
 def multi_chain_panda_action_env(sim_ctx) -> Generator[ManagerBasedEnv, None, None]:
-    scene = InteractiveScene(cfg=_MultiChainSceneCfg(), sim_ctx=sim_ctx)
-    scene.reset()
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(cfg=_MultiChainSceneCfg(), sim_ctx=sim_ctx)
+        cleanup.callback(scene.close)
+        scene.reset()
         yield cast(ManagerBasedEnv, _Env(scene=scene))
-    finally:
-        scene.close()
 
 
 @pytest.fixture()
 def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
     render = request.config.getoption("--view-agx")
-    sim_ctx = SimulationContext(
-        SimulationCfg(headless=not render, render_interval=1 if render else 0),
-        agx_args=None,
-    )
-    scene_cfg = _SceneCfg()
-    scene_cfg.viewer = _TEST_VIEWER_CFG
-    scene = InteractiveScene(cfg=scene_cfg, sim_ctx=sim_ctx)
-    scene.reset()
-    viewer = scene.viewer
-    try:
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(
+            SimulationCfg(headless=not render, render_interval=1 if render else 0),
+            agx_args=None,
+        )
+        cleanup.callback(sim_ctx.close)
+        scene_cfg = _SceneCfg()
+        scene_cfg.viewer = _TEST_VIEWER_CFG
+        scene = InteractiveScene(cfg=scene_cfg, sim_ctx=sim_ctx)
+        cleanup.callback(scene.close)
+        scene.reset()
+        viewer = scene.viewer
         yield cast(ManagerBasedEnv, _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer))
-    finally:
-        scene.close()
-        sim_ctx.close()
 
 
 @pytest.fixture()
 def gofa_velocity_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
     render = request.config.getoption("--view-agx")
-    sim_ctx = SimulationContext(
-        SimulationCfg(headless=not render, render_interval=1 if render else 0),
-        agx_args=None,
-    )
-    scene_cfg = _GoFaVelocitySceneCfg()
-    scene_cfg.viewer = _TEST_VIEWER_CFG
-    scene = InteractiveScene(cfg=scene_cfg, sim_ctx=sim_ctx)
-    scene.reset()
-    viewer = scene.viewer
-    try:
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(
+            SimulationCfg(headless=not render, render_interval=1 if render else 0),
+            agx_args=None,
+        )
+        cleanup.callback(sim_ctx.close)
+        scene_cfg = _GoFaVelocitySceneCfg()
+        scene_cfg.viewer = _TEST_VIEWER_CFG
+        scene = InteractiveScene(cfg=scene_cfg, sim_ctx=sim_ctx)
+        cleanup.callback(scene.close)
+        scene.reset()
+        viewer = scene.viewer
         yield cast(ManagerBasedEnv, _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer))
+
+
+@pytest.mark.parametrize("fixture_name", ["panda_action_runtime_env", "gofa_velocity_action_runtime_env"])
+@pytest.mark.parametrize("stage", ["construction", "reset", "cleanup"])
+def test_runtime_action_fixture_releases_context_after_failed_setup(request, monkeypatch, fixture_name, stage):
+    calls: list[str] = []
+    scene_close = InteractiveScene.close
+    context_close = SimulationContext.close
+    setup_error = RuntimeError("fixture setup failed")
+    cleanup_error = ValueError("fixture cleanup failed")
+
+    def fail_construction(scene, cfg, sim_ctx):
+        raise setup_error
+
+    def fail_reset(scene):
+        raise setup_error
+
+    def close_scene(scene):
+        calls.append("scene")
+        scene_close(scene)
+        if stage == "cleanup":
+            raise cleanup_error
+
+    def close_context(context):
+        calls.append("context")
+        context_close(context)
+
+    monkeypatch.setattr(InteractiveScene, "close", close_scene)
+    monkeypatch.setattr(SimulationContext, "close", close_context)
+    if stage == "construction":
+        monkeypatch.setattr(InteractiveScene, "__init__", fail_construction)
+    else:
+        monkeypatch.setattr(InteractiveScene, "reset", fail_reset)
+
+    try:
+        expected_error = cleanup_error if stage == "cleanup" else setup_error
+        with pytest.raises(type(expected_error)) as error:
+            request.getfixturevalue(fixture_name)
+
+        assert error.value is expected_error
+        if stage == "cleanup":
+            assert cleanup_error.__context__ is setup_error
+        assert calls == (["context"] if stage == "construction" else ["scene", "context"])
+        assert SimulationContext._singleton is None
     finally:
-        scene.close()
-        sim_ctx.close()
+        # Recover from a regression that skips context cleanup, without retrying an attempted native cleanup.
+        if "context" not in calls and SimulationContext._singleton is not None:
+            context_close(SimulationContext._singleton)
 
 
 def _quat_is_close(actual: agx.Quat, expected: agx.Quat, tol: float) -> bool:

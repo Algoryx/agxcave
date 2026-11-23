@@ -48,6 +48,12 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 - Avoid defensive adapters for unsupported input forms unless the public API explicitly needs them.
 - For AGX vectors, use `Vec3.length()`, `x()`, `y()`, and `z()` directly as appropriate.
 
+## Pytest resource cleanup
+
+- When creating or modifying pytest tests and fixtures, use `CleanupStack` from `agxcave.agxenvs.utils.cleanup` to register cleanup immediately after successfully constructing each owned AGX resource, before reset or other setup that can fail. See [Close Callchain in pytest](docs/architecture.md#close-callchain-in-pytest).
+- Register callbacks in acquisition order so dependent objects close before their simulation context. `CleanupStack` attempts all callbacks even when cleanup raises and preserves earlier failures in exception chains.
+- Register cleanup for the highest-level owner: use `env.close()` for an environment and let it close its scene and assets. Fixture-provided resources remain the fixture's responsibility; tests close only resources they own.
+
 ## Checks
 
 If there is not an AGX_DIR environment variable set then AGX has not been source:d and pytest will fail, tell user to source the local AGX Dynamics environment.

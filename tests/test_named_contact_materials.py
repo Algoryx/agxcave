@@ -25,6 +25,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 )
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 
 
@@ -215,27 +216,24 @@ class _PandaContactSceneCfg(InteractiveSceneCfg):
 
 
 def test_named_asset_material_refs_create_scene_contact_materials():
-    sim_ctx = SimulationContext(
-        SimulationCfg(headless=True, render_interval=0),
-        agx_args=None,
-    )
-    scene = None
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(
+            SimulationCfg(headless=True, render_interval=0),
+            agx_args=None,
+        )
+        cleanup.callback(sim_ctx.close)
 
-    try:
         scene = InteractiveScene(
             cfg=_PandaContactSceneCfg(),
             sim_ctx=sim_ctx,
         )
+        cleanup.callback(scene.close)
 
         assert scene.articulations["robot"].get_material("PandaFingerMaterial").getName() == "PandaFingerMaterial"
         assert scene.rigid_bodies["cube"].get_material("BoxMaterial").getName() == "BoxMaterial"
         assert scene.rigid_bodies["table"].get_material("TableMaterial").getName() == "TableMaterial"
         assert scene.contact_materials["cube_table_cm"].contact_material is not None
         assert scene.contact_materials["finger_cube_cm"].contact_material is not None
-    finally:
-        if scene is not None:
-            scene.close()
-        sim_ctx.close()
 
 
 @pytest.mark.parametrize(
@@ -248,19 +246,16 @@ def test_named_asset_material_refs_create_scene_contact_materials():
     ),
 )
 def test_openplx_robot_material_names_are_collected(cfg, material_names):
-    sim_ctx = SimulationContext(
-        SimulationCfg(headless=True, render_interval=0),
-        agx_args=None,
-    )
-    robot = None
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(
+            SimulationCfg(headless=True, render_interval=0),
+            agx_args=None,
+        )
+        cleanup.callback(sim_ctx.close)
 
-    try:
         robot_cfg = cfg.copy()
         robot = robot_cfg.class_type(robot_cfg)
+        cleanup.callback(robot.close)
 
         for material_name in material_names:
             assert robot.get_material(material_name).getName() == material_name
-    finally:
-        if robot is not None:
-            robot.close()
-        sim_ctx.close()

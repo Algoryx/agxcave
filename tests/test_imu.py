@@ -14,6 +14,7 @@ from agxcave.agxenvs.utils.agx_math import (
     transform_vector_to_local,
     transform_vector_to_world,
 )
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 @pytest.fixture
@@ -70,15 +71,18 @@ def test_imu_transforms_with_rotation(imu_setup):
 
 def test_imu_adjustment_and_relative_orientation(imu_setup, simulation):
     imu, body, _ = imu_setup
-    adjusted = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=(0.2, 0.1, -0.3)))
-    roll_adjusted = IdealIMU(
-        IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=(0, 0, -math.pi / 2))
-    )
-    other_frame = agx.ObserverFrame("other_imu_frame")
-    other_frame.setLocalTransform(agx.AffineMatrix4x4(agx.Quat(0.5, agx.Vec3.Z_AXIS()), agx.Vec3()))
-    simulation.add(other_frame)
-    other = IdealIMU(IdealIMUCfg(attachment_frame_name="other_imu_frame"))
-    try:
+    with CleanupStack() as cleanup:
+        adjusted = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=(0.2, 0.1, -0.3)))
+        cleanup.callback(adjusted.close)
+        roll_adjusted = IdealIMU(
+            IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=(0, 0, -math.pi / 2))
+        )
+        cleanup.callback(roll_adjusted.close)
+        other_frame = agx.ObserverFrame("other_imu_frame")
+        other_frame.setLocalTransform(agx.AffineMatrix4x4(agx.Quat(0.5, agx.Vec3.Z_AXIS()), agx.Vec3()))
+        simulation.add(other_frame)
+        other = IdealIMU(IdealIMUCfg(attachment_frame_name="other_imu_frame"))
+        cleanup.callback(other.close)
         assert adjusted.data.ypr == pytest.approx((0.2, 0.1, -0.3))
         assert adjusted.data.rpy == pytest.approx((-0.3, 0.1, 0.2))
         assert roll_adjusted.data.ypr == pytest.approx((0, 0, -math.pi / 2))
@@ -87,10 +91,6 @@ def test_imu_adjustment_and_relative_orientation(imu_setup, simulation):
         assert relative_yaw_pitch_roll(imu.attachment_frame, other.attachment_frame) == pytest.approx(
             (0.3, 0, 0), abs=1e-12
         )
-    finally:
-        adjusted.close()
-        roll_adjusted.close()
-        other.close()
 
 
 @pytest.mark.parametrize(

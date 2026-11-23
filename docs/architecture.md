@@ -27,12 +27,12 @@ uses AGX Dynamics and OpenPLX, so scenes, assets, sensors, terrains, reset
 behavior, and teardown are implemented around AGX objects and AGX lifecycle
 requirements rather than Omniverse/USD objects.
 
-The main similarities are
+The main similarities are:
 
 - the `ManagerBasedEnv` runtime environment pattern
 - declarative `XXXCfg` config classes
 - separate managers for actions, observations, rewards, commands, events, terminations, curricula, etc.
-- *TermCfg objects that point to functions/classes with parameters.
+- `*TermCfg` objects that point to functions/classes with parameters.
 - Reusable MDP functions used by configs instead of putting all task behavior in one env class.
 - Gymnasium task registration pointing to an env class plus config.
 - Hydra/config parsing utilities and some SB3/RL wrapper patterns.
@@ -160,17 +160,35 @@ ManagerBasedEnv.close()
     call agxSDK.Simulation.cleanup(...)
 ```
 
+Environment construction registers cleanup as resources are acquired. If later
+construction fails, completed scene resources are closed and simulation teardown
+is attempted. `InteractiveScene` also closes successfully constructed entities
+if its own construction fails.
+
+Environment and scene cleanup attempt every registered stage even when an earlier
+stage raises. Failures propagate, with earlier failures retained in exception
+chains. Repeated `ManagerBasedEnv.close()` calls are harmless, including after a
+close attempt raises; they do not retry cleanup. Native simulation cleanup errors
+propagate without clearing the simulation reference or singleton reservation.
+Successful native cleanup releases that reservation.
+
 ### Close Callchain in pytest
 
-During normal execution the close callchain is invoked from `ManagerBasedEnv.close()`, but tests may allocate entities further down in the call chain and therefore need to make sure those entities are closed properly, see example below or existing tests
+Tests may allocate entities directly instead of constructing an environment.
+Register cleanup immediately after each successful construction using
+`CleanupStack`. Callbacks run in reverse order, so the articulation closes
+before the simulation context. If articulation construction or cleanup raises,
+simulation cleanup is still attempted.
 
-```
-try:
+```python
+from agxcave.agxenvs.utils.cleanup import CleanupStack
+
+with CleanupStack() as cleanup:
     sim_ctx = SimulationContext(...)
+    cleanup.callback(sim_ctx.close)
     robot = Articulation(FRANKA_PANDA_CFG.copy())
-finally:
-    robot.close()
-    sim_ctx.close()
+    cleanup.callback(robot.close)
+    # Exercise the robot here.
 ```
 
 ### pytest memory report

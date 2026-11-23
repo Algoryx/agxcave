@@ -1,0 +1,6 @@
+  - Refactor `ManagerBasedEnv`.
+    - Expose simulation context through read-only properties instead.
+    - Always construct managers, using empty managers when configuration is absent.
+  - Improve exception-safety.
+    - Make environment and scene construction/desctruction exception-safe.
+    - Make AGX test and fixture cleanup exception-safe.

@@ -18,6 +18,7 @@ from agxcave.agxenvs.assets.openplx_load import OpenPLXArticulation, OpenPLXLoad
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 OPENPLX_TEST_DATA = Path(__file__).parent / "data/openplx"
@@ -150,15 +151,17 @@ def test_articulation_uses_configured_openplx_load_class():
             self.load_calls += 1
             return super().load()
 
-    sim_ctx = SimulationContext(
-        SimulationCfg(headless=True, render_interval=0),
-        agx_args=None,
-    )
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(
+            SimulationCfg(headless=True, render_interval=0),
+            agx_args=None,
+        )
+        cleanup.callback(sim_ctx.close)
 
-    try:
         cfg = FRANKA_PANDA_CFG.copy()
         cfg.plx_cfg.class_type = RecordingOpenPLXArticulation
         robot = Articulation(cfg)
+        cleanup.callback(robot.close)
 
         assert len(loads) == 1
         assert loads[0].cfg is robot.cfg.plx_cfg
@@ -166,5 +169,3 @@ def test_articulation_uses_configured_openplx_load_class():
         assert robot.get_rigid_body(cfg.reference_body_name).getName() == cfg.plx_cfg.get_full_name(
             cfg.reference_body_name
         )
-    finally:
-        sim_ctx.close()

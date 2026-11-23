@@ -43,7 +43,7 @@ class SimulationContext:
         Create and own an AGX Dynamics simulation, and optionally an OSG viewer.
         """
         # Make sure object is singleton
-        if type(self)._singleton is not None:
+        if SimulationContext._singleton is not None:
             raise ExitException(
                 "A SimulationContext already exists in this process. Close it before creating a new one."
             )
@@ -200,9 +200,6 @@ class SimulationContext:
         self._timer = None
         self._root = None
 
-        # Tear down sim (consider CLEANUP_ALL if you want a full teardown)
-        # if available in your build
         self._sim.cleanup(agxSDK.Simulation.CLEANUP_ALL, False)
         self._sim = None
-
-        type(self)._singleton = None
+        SimulationContext._singleton = None

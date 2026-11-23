@@ -12,6 +12,7 @@ from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.scene.scene_decorator import StepContext
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.managers import (
     ActionManager,
     ObservationManager,
@@ -49,37 +50,75 @@ class ManagerBasedEnv(gym.Env):
         if cfg.seed is not None:
             ManagerBasedEnv.seed(cfg.seed)
 
-        self._sim_ctx = SimulationContext(cfg.sim, agx_args=agx_args)
-        self.scene = InteractiveScene(cfg.scene, sim_ctx=self._sim_ctx)
+        self._is_closed = True
+        """Ensures `close()` is idempotent."""
+        # Ensure resources are cleaned up in reverse order on initialization failure.
+        with CleanupStack() as cleanup:
+            # Use a nested stack for member references, added to the main stack first so that it is released last.
+            reference_cleanup = cleanup.enter_context(CleanupStack())
 
-        self._initialize_managers()
-        self._initialize_buffers()
-        self._configure_gym_spaces()
-        logger.info("ManagerBasedEnv initialized.")
+            self._sim_ctx = SimulationContext(cfg.sim, agx_args=agx_args)
+            cleanup.callback(self._sim_ctx.close)
 
-    def _initialize_managers(self) -> None:
-        """Construct managers in dependency order; absent configuration creates empty managers."""
+            self.scene = InteractiveScene(cfg.scene, sim_ctx=self._sim_ctx)
+            reference_cleanup.callback(delattr, self, "scene")
+            cleanup.callback(self.scene.close)
+
+            self._initialize_managers(resource_cleanup=cleanup, reference_cleanup=reference_cleanup)
+            self._initialize_buffers()
+            self._configure_gym_spaces()
+            logger.info("ManagerBasedEnv initialized.")
+            # Transfer cleanup callbacks to a new stack so that they don't automatically run at the end of this block.
+            self._cleanup = cleanup.pop_all()
+            """Call `close` on this to release all reasources and references."""
+        self._is_closed = False
+
+    def _initialize_managers(self, *, resource_cleanup: CleanupStack, reference_cleanup: CleanupStack) -> None:
+        """Construct managers in dependency order and register their cleanup.
+
+        Absent configuration creates empty managers.
+
+        Cleanup runs even when initialization fails partway, in reverse order.
+        """
         cfg = self.cfg
 
         self.command_manager = CommandManager(cfg.commands, self)
+        reference_cleanup.callback(delattr, self, "command_manager")
+        resource_cleanup.callback(self.command_manager.set_debug_vis, False)
         logger.info(self.command_manager)
+
         self.action_manager = ActionManager(cfg.actions, self)
+        reference_cleanup.callback(delattr, self, "action_manager")
         logger.info(self.action_manager)
+
         self.reward_manager = RewardManager(cfg.rewards, self)
+        reference_cleanup.callback(delattr, self, "reward_manager")
         logger.info(self.reward_manager)
+
         # Curriculum terms may access reward terms during initialization.
         self.curriculum_manager = CurriculumManager(cfg.curriculums, self)
+        reference_cleanup.callback(delattr, self, "curriculum_manager")
         logger.info(self.curriculum_manager)
+
         # Observation terms may read command, action, and curriculum state during initialization.
         self.observation_manager = ObservationManager(cfg.observations, self)
+        reference_cleanup.callback(delattr, self, "observation_manager")
         logger.info(self.observation_manager)
+
         self.cost_manager = CostManager(cfg.costs, self)
+        reference_cleanup.callback(delattr, self, "cost_manager")
         logger.info(self.cost_manager)
+
         self.event_manager = EventManager(cfg.events, self)
+        reference_cleanup.callback(delattr, self, "event_manager")
         logger.info(self.event_manager)
+
         self.termination_manager = TerminationManager(cfg.terminations, self)
+        reference_cleanup.callback(delattr, self, "termination_manager")
         logger.info(self.termination_manager)
+
         self.teleoperation_manager = TeleoperationManager(cfg.teleoperation, self)
+        reference_cleanup.callback(delattr, self, "teleoperation_manager")
         logger.info(self.teleoperation_manager)
 
     def _initialize_buffers(self) -> None:
@@ -339,20 +378,10 @@ class ManagerBasedEnv(gym.Env):
         return seed
 
     def close(self) -> None:
-        self.command_manager.set_debug_vis(False)
-        self.scene.close()
-        self._sim_ctx.close()
-        # Delete all managers & scene after scene-owned AGX objects have been closed.
-        del self.action_manager
-        del self.observation_manager
-        del self.reward_manager
-        del self.cost_manager
-        del self.command_manager
-        del self.curriculum_manager
-        del self.event_manager
-        del self.termination_manager
-        del self.scene
-        del self.teleoperation_manager
+        if self._is_closed:
+            return
+        self._is_closed = True
+        self._cleanup.close()
 
     def _configure_gym_spaces(self) -> None:
         self.observation_space = self.observation_manager.space

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import sys
+import subprocess
+from textwrap import dedent
 from types import SimpleNamespace
 from typing import cast
 
@@ -90,6 +92,112 @@ def test_wrapped_simulation_context_preserves_render_interval(sim_ctx, render_in
         sim_ctx.sim, sim_ctx.app, sim_ctx.root, render_interval=render_interval
     )
     assert context.render_interval == render_interval
+
+
+def test_wrapped_simulation_context_rejects_cleanup_without_releasing_owner(sim_ctx):
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, sim_ctx.app, sim_ctx.root)
+
+    with pytest.raises(RuntimeError, match="does not own the AGX process"):
+        context.close()
+
+    assert context.sim is sim_ctx.sim
+    assert SimulationContext._singleton is sim_ctx
+    sim_ctx.step()
+
+
+@pytest.mark.parametrize("failure_type", ["RuntimeError", "KeyboardInterrupt"])
+def test_context_propagates_native_cleanup_errors(failure_type):
+    # Isolate the failure so this test need not retry unconfirmed native cleanup.
+    script = dedent("""
+        import sys
+        import agxSDK
+        import pytest
+        from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
+        from agxcave.agxenvs.sim.simulation_context import ExitException
+
+        cfg = SimulationCfg(headless=True, render_interval=0)
+        context = SimulationContext(cfg, agx_args=None)
+        simulation = context.sim
+        failure_type = {"RuntimeError": RuntimeError, "KeyboardInterrupt": KeyboardInterrupt}[sys.argv[1]]
+        failure = failure_type("native cleanup failed")
+        calls = []
+
+        def fail_cleanup(sim, flags, remove_all):
+            calls.append(sim)
+            # Fail before running any real cleanup; recovery is not established.
+            raise failure
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(agxSDK.Simulation, "cleanup", fail_cleanup)
+            with pytest.raises(failure_type) as result:
+                context.close()
+            assert result.value is failure
+            assert context._sim is simulation
+            assert SimulationContext._singleton is context
+            assert context.sim is simulation
+            with pytest.raises(ExitException, match="already exists"):
+                SimulationContext(cfg, agx_args=None)
+            assert calls == [simulation]
+            assert context._sim is simulation
+            assert SimulationContext._singleton is context
+    """)
+    result = subprocess.run([sys.executable, "-c", script, failure_type], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("owner_kind", ["base", "subclass"])
+def test_base_and_subclass_contexts_share_singleton_lifecycle(monkeypatch, owner_kind):
+    class DerivedContext(SimulationContext):
+        pass
+
+    class ShadowingContext(DerivedContext):
+        # A subclass-local attribute must not bypass process-wide ownership.
+        _singleton = None
+
+    def reject_native_initialization(num_threads):
+        pytest.fail("A second context reached native initialization")
+
+    assert SimulationContext._singleton is None
+    # Restore the marker even if a regression leaves a closed subclass registered.
+    monkeypatch.setattr(SimulationContext, "_singleton", None)
+    cfg = SimulationCfg(headless=True, render_interval=0)
+    owner_type = SimulationContext if owner_kind == "base" else DerivedContext
+    context = owner_type(cfg, agx_args=None)
+    try:
+        assert SimulationContext._singleton is context
+        with monkeypatch.context() as patch:
+            # Catch a broken singleton check before it creates overlapping AGX contexts.
+            patch.setattr(agx, "setNumThreads", reject_native_initialization)
+            for candidate in (SimulationContext, DerivedContext, ShadowingContext):
+                with pytest.raises(simulation_context_module.ExitException, match="already exists"):
+                    candidate(cfg, agx_args=None)
+    finally:
+        context.close()
+
+    assert SimulationContext._singleton is None
+    replacement = SimulationContext(cfg, agx_args=None)
+    try:
+        replacement.step()
+    finally:
+        replacement.close()
+
+
+def test_context_releases_simulation_and_singleton_after_successful_cleanup():
+    context = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
+    try:
+        context.close()
+        assert SimulationContext._singleton is None
+        assert context._sim is None
+        assert context.app is None
+        assert context.root is None
+        with pytest.raises(RuntimeError, match="Simulation Context has been closed"):
+            _ = context.sim
+
+        replacement = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
+        replacement.close()
+    finally:
+        if SimulationContext._singleton is not None:
+            SimulationContext._singleton.close()
 
 
 @pytest.fixture

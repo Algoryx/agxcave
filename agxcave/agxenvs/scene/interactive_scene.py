@@ -28,6 +28,7 @@ from agxcave.agxenvs.scene.frame import Frame
 from agxcave.agxenvs.scene.frame_cfg import FrameCfg
 from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationResult
 from agxcave.agxenvs.sim import SimulationContext
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -84,13 +85,19 @@ class InteractiveScene:
 
         self._sensors: dict[str, Sensor] = {}
         self._contact_materials: dict[str, ContactMaterial] = {}
+        self._viewer: Viewer | None = None
 
-        self.scene_decorator: SceneDecorator = cfg.scene_decorator.class_type(cfg.scene_decorator)
+        # Clean up partially constructed scene resources on failure. The exception then propagates to the caller.
+        with CleanupStack() as rollback:
+            rollback.callback(self.close)
+            self.scene_decorator: SceneDecorator = cfg.scene_decorator.class_type(cfg.scene_decorator)
 
-        logger.debug("Initializing InteractiveScene...")
-        self._build_scene()
+            logger.debug("Initializing InteractiveScene...")
+            self._build_scene()
 
-        self._viewer: Viewer | None = self._create_viewer()
+            self._viewer = self._create_viewer()
+            # Remove cleanup callbacks from the stack so that they don't automatically run at the end of this block.
+            rollback.pop_all()
 
     @property
     def assets(self) -> Mapping[str, AssetBase]:
@@ -289,22 +296,21 @@ class InteractiveScene:
     def close(self) -> None:
         """Close the camera controller and sensors, hide frames, then close assets and terrain.
 
-        Simulation teardown handles remaining AGX objects. If a close() call
-        raises, subsequent objects are not closed.
+        Every cleanup is attempted, even when one raises. Simulation teardown
+        handles remaining AGX objects.
         """
-        if self._viewer is not None:
-            self._viewer.close()
-        for sensor in self.sensors.values():
-            sensor.close()
-
-        for frame in self.frames.values():
-            frame.set_debug_vis(False)
-
-        for asset in self.assets.values():
-            asset.close()
-
-        if self.terrain is not None:
-            self.terrain.close()
+        # Callbacks run in reverse registration order when the block exits, even if one raises.
+        with CleanupStack() as cleanup:
+            if self._terrain is not None:
+                cleanup.callback(self._terrain.close)
+            for asset in reversed(self._assets.values()):
+                cleanup.callback(asset.close)
+            for frame in reversed(self._frames.values()):
+                cleanup.callback(frame.set_debug_vis, False)
+            for sensor in reversed(self._sensors.values()):
+                cleanup.callback(sensor.close)
+            if self._viewer is not None:
+                cleanup.callback(self._viewer.close)
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
         """Step the simulation to settle participating assets after reset events.

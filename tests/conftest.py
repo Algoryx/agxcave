@@ -72,18 +72,18 @@ def _articulation_action_env(sim_ctx, robot_cfg) -> Generator["ManagerBasedEnv",
     from agxcave.agxenvs import ManagerBasedEnv
     from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
     from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+    from agxcave.agxenvs.utils.cleanup import CleanupStack
     from agxcave.agxenvs.utils.configclass import configclass
 
     @configclass
     class ActionSceneCfg(InteractiveSceneCfg):
         robot: AssetBaseCfg = robot_cfg
 
-    scene = InteractiveScene(cfg=ActionSceneCfg(), sim_ctx=sim_ctx)
-    scene.reset()
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(cfg=ActionSceneCfg(), sim_ctx=sim_ctx)
+        cleanup.callback(scene.close)
+        scene.reset()
         yield cast(ManagerBasedEnv, SimpleNamespace(scene=scene, device="cpu"))
-    finally:
-        scene.close()
 
 
 @pytest.fixture()

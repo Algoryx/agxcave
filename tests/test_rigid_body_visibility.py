@@ -12,6 +12,7 @@ from agxcave.agxenvs.assets.openplx_load import OpenPLXLoad
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 @pytest.mark.parametrize("visible", [False, True])
@@ -104,13 +105,15 @@ def test_hidden_openplx_preserves_debug_renderer_with_graphics(tmp_path, authore
         model.write_text(model_text, encoding="utf-8")
 
     # Initialize graphics without opening a window; render_interval=0 would miss the fallback.
-    ctx = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        ctx = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=None)
+        cleanup.callback(ctx.close)
         root = ctx.root
         assert root is not None, "Graphics initialization must create a scene root."
         # Existing scene visuals must not affect the hidden import's behavior.
         other_cfg = BoxRigidBodyCfg()
         other = other_cfg.class_type(other_cfg)
+        cleanup.callback(other.close)
         ctx.app.setEnableDebugRenderer(debug_enabled)
         ctx.step(render=True)
         assert ctx.app.getEnableDebugRenderer() == debug_enabled
@@ -124,24 +127,19 @@ def test_hidden_openplx_preserves_debug_renderer_with_graphics(tmp_path, authore
             visible=False,
         )
         asset = cfg.class_type(cfg)
-        try:
-            assert ctx.app.getEnableDebugRenderer() == debug_enabled
-            assert asset.body.getGeometries()[0].getEnable()
-            assert any(body == asset.body for body in ctx.sim.getRigidBodies())
-            ctx.step(render=True)
-            assert ctx.app.getEnableDebugRenderer() == debug_enabled
-            assert root.getNumChildren() == children
-            for geometry in asset.body.getGeometries():
-                assert agxOSG.findGeometryNode(geometry, root) is None
-                if not debug_enabled:
-                    for shape in geometry.getShapes():
-                        proxy = ctx.sim.getRenderManager().findShapeProxy(shape)
-                        assert proxy is None or not proxy.getEnable()
-        finally:
-            asset.close()
-            other.close()
-    finally:
-        ctx.close()
+        cleanup.callback(asset.close)
+        assert ctx.app.getEnableDebugRenderer() == debug_enabled
+        assert asset.body.getGeometries()[0].getEnable()
+        assert any(body == asset.body for body in ctx.sim.getRigidBodies())
+        ctx.step(render=True)
+        assert ctx.app.getEnableDebugRenderer() == debug_enabled
+        assert root.getNumChildren() == children
+        for geometry in asset.body.getGeometries():
+            assert agxOSG.findGeometryNode(geometry, root) is None
+            if not debug_enabled:
+                for shape in geometry.getShapes():
+                    proxy = ctx.sim.getRenderManager().findShapeProxy(shape)
+                    assert proxy is None or not proxy.getEnable()
 
 
 @pytest.mark.parametrize("loader_visible", [False, True])

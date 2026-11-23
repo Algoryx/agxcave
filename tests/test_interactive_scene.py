@@ -298,7 +298,8 @@ def test_interactive_scene_rejects_second_terrain(sim_ctx):
         scene.close()
 
 
-def test_interactive_scene_close_continues_close_callchain():
+@pytest.mark.parametrize("failure", [None, "viewer", "sensor", "frame", "asset_1", "asset_2", "terrain"])
+def test_interactive_scene_close_continues_close_callchain(failure):
     calls: list[str] = []
 
     class Sim:
@@ -311,28 +312,99 @@ def test_interactive_scene_close_continues_close_callchain():
 
         def close(self):
             calls.append(f"{self.name}.close")
+            if self.name == failure:
+                raise RuntimeError(f"{self.name} cleanup failed")
 
         def set_debug_vis(self, enabled):
             calls.append(f"{self.name}.debug_vis:{enabled}")
+            if self.name == failure:
+                raise RuntimeError(f"{self.name} cleanup failed")
 
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene._viewer = Closable("viewer")
     scene._sim_ctx = SimpleNamespace(sim=Sim())
-    scene._assets = {"asset": Closable("asset")}
+    scene._assets = {"asset_1": Closable("asset_1"), "asset_2": Closable("asset_2")}
     scene._sensors = {"sensor": Closable("sensor")}
     scene._terrain = Closable("terrain")
     scene._contact_materials = {"contact": object()}
     scene._frames = {"frame": Closable("frame")}
 
-    scene.close()
+    if failure is None:
+        scene.close()
+    else:
+        with pytest.raises(RuntimeError, match=f"{failure} cleanup failed"):
+            scene.close()
 
     assert calls == [
         "viewer.close",
         "sensor.close",
         "frame.debug_vis:False",
-        "asset.close",
+        "asset_1.close",
+        "asset_2.close",
         "terrain.close",
     ]
+
+
+@pytest.mark.parametrize("stage", ["asset", "sensor", "viewer"])
+@pytest.mark.parametrize("cleanup_fails", [False, True])
+def test_failed_scene_construction_closes_completed_entities(sim_ctx, monkeypatch, stage, cleanup_fails):
+    calls: list[str] = []
+
+    class RecordingBody(BoxRigidBody):
+        def close(self):
+            calls.append("asset.close")
+            super().close()
+            if cleanup_fails:
+                raise ValueError("asset cleanup failed")
+
+    class FailedBody(BoxRigidBody):
+        def __init__(self, cfg):
+            raise RuntimeError("asset initialization failed")
+
+    class RecordingSensor(Sensor):
+        def _initialize_impl(self):
+            pass
+
+        def _update_buffers_impl(self):
+            pass
+
+        @property
+        def data(self):
+            return None
+
+        def close(self):
+            calls.append("sensor.close")
+            super().close()
+
+    class FailedSensor(RecordingSensor):
+        def _initialize_impl(self):
+            raise RuntimeError("sensor initialization failed")
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        box: BoxRigidBodyCfg = BoxRigidBodyCfg(class_type=RecordingBody)
+        broken_box: BoxRigidBodyCfg | None = BoxRigidBodyCfg(class_type=FailedBody) if stage == "asset" else None
+        sensor: SensorCfg = SensorCfg(class_type=RecordingSensor)
+        broken_sensor: SensorCfg | None = SensorCfg(class_type=FailedSensor) if stage == "sensor" else None
+
+    def fail_viewer(scene):
+        raise RuntimeError("viewer initialization failed")
+
+    if stage == "viewer":
+        monkeypatch.setattr(InteractiveScene, "_create_viewer", fail_viewer)
+
+    error_type = ValueError if cleanup_fails else RuntimeError
+    message = "asset cleanup failed" if cleanup_fails else f"{stage} initialization failed"
+    with pytest.raises(error_type, match=message) as error:
+        InteractiveScene(SceneCfg(), sim_ctx)
+
+    expected = ["asset.close"] if stage == "asset" else ["sensor.close", "asset.close"]
+    assert calls == expected
+    if cleanup_fails:
+        assert isinstance(error.value.__context__, RuntimeError)
+        assert str(error.value.__context__) == f"{stage} initialization failed"
+    # A scene never closes the caller's context, including during rollback.
+    sim_ctx.step()
 
 
 def test_interactive_scene_post_reset_relaxation_steps_until_stable():

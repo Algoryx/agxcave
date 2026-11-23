@@ -7,11 +7,19 @@ from typing import Any, cast
 import pytest
 import torch
 
+from agxcave.agxenvs.utils.cleanup import CleanupStack
+
 try:
     from agxCollide import Geometry
     from agxOSG import GeometryNode
     from agxcave.agxenvs import ManagerBasedEnv
+    import agxcave.agxenvs.manager_based_env as environment_module
+    from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg, TerminationsCfg
+    from agxcave.agxenvs.managers import CommandManager, ObservationManager, TerminationTermCfg
     from agxcave.agxenvs.managers.manager_base import ManagerTermBase
+    from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+    from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
+    from agxcave.agxenvs.sim.simulation_context import ExitException
     from agxcave.agxenvs.ui import Viewer
 except Exception:
     pytest.skip(
@@ -20,7 +28,33 @@ except Exception:
     )
 
 
-def test_manager_based_env_close_continues_close_callchain():
+_OWNED_ATTRIBUTES = (
+    "scene",
+    "command_manager",
+    "action_manager",
+    "reward_manager",
+    "curriculum_manager",
+    "observation_manager",
+    "cost_manager",
+    "event_manager",
+    "termination_manager",
+    "teleoperation_manager",
+)
+
+
+def _empty_env_cfg() -> ManagerBasedEnvCfg:
+    return ManagerBasedEnvCfg(
+        sim=SimulationCfg(headless=True, render_interval=0),
+        decimation=1,
+        scene=InteractiveSceneCfg(),
+        observations=SimpleNamespace(),
+        actions=SimpleNamespace(),
+        rewards=SimpleNamespace(),
+        terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda env: torch.tensor(False))),
+    )
+
+
+def test_manager_based_env_close_continues_close_callchain(monkeypatch):
     calls: list[str] = []
 
     class Viewer:
@@ -30,36 +64,167 @@ def test_manager_based_env_close_continues_close_callchain():
     class Scene:
         viewer = Viewer()
 
+        def __init__(self, cfg, sim_ctx):
+            pass
+
         def close(self):
+            assert all(name in vars(env) for name in _OWNED_ATTRIBUTES)
             self.viewer.close()
             calls.append("scene.close")
 
     class SimCtx:
+        def __init__(self, cfg, agx_args):
+            pass
+
         def close(self):
+            assert all(name in vars(env) for name in _OWNED_ATTRIBUTES)
             calls.append("sim_ctx.close")
 
-    env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
-    env._closed = False
-    env.scene = Scene()
+    monkeypatch.setattr(environment_module, "SimulationContext", SimCtx)
+    monkeypatch.setattr(environment_module, "InteractiveScene", Scene)
+    monkeypatch.setattr(
+        CommandManager, "set_debug_vis", lambda self, enabled: calls.append(f"command.debug_vis:{enabled}")
+    )
+    env = ManagerBasedEnv(_empty_env_cfg())
     assert env.viewer is env.scene.viewer
-    env._sim_ctx = SimCtx()
-    for attr in (
-        "action_manager",
-        "observation_manager",
-        "reward_manager",
-        "cost_manager",
-        "command_manager",
-        "curriculum_manager",
-        "event_manager",
-        "termination_manager",
-        "teleoperation_manager",
-    ):
-        setattr(env, attr, object())
-
-    env.command_manager = SimpleNamespace(set_debug_vis=lambda enabled: calls.append(f"command.debug_vis:{enabled}"))
     ManagerBasedEnv.close(env)
+    env.close()
 
     assert calls == ["command.debug_vis:False", "viewer.close", "scene.close", "sim_ctx.close"]
+    assert not set(_OWNED_ATTRIBUTES).intersection(vars(env))
+
+
+@pytest.mark.parametrize("stage", ["scene", "command", "observation", "spaces"])
+def test_failed_environment_construction_releases_context_and_completed_managers(monkeypatch, stage):
+    calls: list[str] = []
+    scene_close = InteractiveScene.close
+    context_close = SimulationContext.close
+
+    def close_scene(scene):
+        calls.append("scene.close")
+        scene_close(scene)
+
+    def close_context(context):
+        calls.append("context.close")
+        context_close(context)
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("initialization failed")
+
+    env = ManagerBasedEnv.__new__(ManagerBasedEnv)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(InteractiveScene, "close", close_scene)
+            patch.setattr(SimulationContext, "close", close_context)
+            patch.setattr(CommandManager, "set_debug_vis", lambda self, enabled: calls.append("command.debug_vis"))
+            if stage == "scene":
+                patch.setattr(InteractiveScene, "_create_viewer", fail)
+            elif stage == "command":
+                patch.setattr(CommandManager, "__init__", fail)
+            elif stage == "observation":
+                patch.setattr(ObservationManager, "__init__", fail)
+            else:
+                patch.setattr(ManagerBasedEnv, "_configure_gym_spaces", fail)
+
+            with pytest.raises(RuntimeError, match="initialization failed"):
+                env.__init__(_empty_env_cfg())
+
+        expected = ["scene.close", "context.close"]
+        if stage in ("observation", "spaces"):
+            expected.insert(0, "command.debug_vis")
+        assert calls == expected
+        assert not set(_OWNED_ATTRIBUTES).intersection(vars(env))
+        assert SimulationContext._singleton is None
+        # Closing again does nothing.
+        env.close()
+        # Context is safe to reuse.
+        replacement = ManagerBasedEnv(_empty_env_cfg())
+        replacement.close()
+    finally:
+        # Also clean up when a regression leaves a context behind.
+        if SimulationContext._singleton is not None:
+            SimulationContext._singleton.close()
+
+
+@pytest.mark.parametrize(
+    "failures", [("command",), ("scene",), ("context",), ("command", "scene"), ("command", "scene", "context")]
+)
+def test_environment_close_attempts_all_stages_and_is_idempotent_after_failure(monkeypatch, failures):
+    calls: list[str] = []
+    scene_close = InteractiveScene.close
+    context_close = SimulationContext.close
+
+    def hide_commands(manager, enabled):
+        calls.append("command")
+        if "command" in failures:
+            raise RuntimeError("command cleanup failed")
+
+    def close_scene(scene):
+        calls.append("scene")
+        scene_close(scene)
+        if "scene" in failures:
+            raise RuntimeError("scene cleanup failed")
+
+    def close_context(context):
+        calls.append("context")
+        context_close(context)
+        if "context" in failures:
+            raise RuntimeError("context cleanup failed")
+
+    monkeypatch.setattr(CommandManager, "set_debug_vis", hide_commands)
+    monkeypatch.setattr(InteractiveScene, "close", close_scene)
+    monkeypatch.setattr(SimulationContext, "close", close_context)
+    env = ManagerBasedEnv(_empty_env_cfg())
+    try:
+        with pytest.raises(RuntimeError, match=f"{failures[-1]} cleanup failed") as error:
+            env.close()
+        current_error: BaseException | None = error.value
+        for stage in reversed(failures):
+            assert isinstance(current_error, RuntimeError)
+            assert str(current_error) == f"{stage} cleanup failed"
+            current_error = current_error.__context__
+        assert current_error is None
+        # Closing again does nothing.
+        env.close()
+        assert calls == ["command", "scene", "context"]
+        assert not set(_OWNED_ATTRIBUTES).intersection(vars(env))
+        assert SimulationContext._singleton is None
+    finally:
+        # Also clean up when a regression leaves a context behind.
+        if SimulationContext._singleton is not None:
+            context_close(SimulationContext._singleton)
+
+
+def test_failed_construction_keeps_original_error_when_rollback_raises(monkeypatch):
+    def fail(*args, **kwargs):
+        raise ValueError("observation initialization failed")
+
+    def hide_commands(manager, enabled):
+        raise RuntimeError("command cleanup failed")
+
+    monkeypatch.setattr(ObservationManager, "__init__", fail)
+    monkeypatch.setattr(CommandManager, "set_debug_vis", hide_commands)
+    env = ManagerBasedEnv.__new__(ManagerBasedEnv)
+    try:
+        with pytest.raises(RuntimeError, match="command cleanup failed") as error:
+            env.__init__(_empty_env_cfg())
+        assert isinstance(error.value.__context__, ValueError)
+        assert str(error.value.__context__) == "observation initialization failed"
+        assert not set(_OWNED_ATTRIBUTES).intersection(vars(env))
+        assert SimulationContext._singleton is None
+        env.close()
+    finally:
+        # Also clean up when a regression leaves a context behind.
+        if SimulationContext._singleton is not None:
+            SimulationContext._singleton.close()
+
+
+def test_failed_environment_construction_preserves_existing_context(sim_ctx):
+    with pytest.raises(ExitException, match="already exists"):
+        ManagerBasedEnv(_empty_env_cfg())
+
+    assert SimulationContext._singleton is sim_ctx
+    sim_ctx.step()
 
 
 def test_manager_based_env_exposes_current_simulation_context_objects(sim_ctx, monkeypatch):
@@ -299,48 +464,51 @@ def test_stateful_term_reset_uses_post_relaxation_state(reset_env, application, 
     from agxcave.agxenvs.relaxation import ResetRelaxationResult
     from agxcave.agxenvs.scene import InteractiveScene
 
-    asset = BoxRigidBody(BoxRigidBodyCfg(name="box", size=(0.1, 0.1, 0.1)))
-    scene: Any = InteractiveScene.__new__(InteractiveScene)
-    scene._assets = {"box": asset}
-    scene._rigid_bodies = {"box": asset}
-    scene._terrain = None
-    scene._sensors = {}
-    scene._frames = {}
-    scene.scene_decorator = None
-    reset_env.scene = scene
-    reset_env.raw_progress = []
-    event_calls = []
+    with CleanupStack() as cleanup:
+        asset = BoxRigidBody(BoxRigidBodyCfg(name="box", size=(0.1, 0.1, 0.1)))
+        cleanup.callback(asset.close)
+        scene: Any = InteractiveScene.__new__(InteractiveScene)
+        scene._assets = {"box": asset}
+        scene._rigid_bodies = {"box": asset}
+        scene._terrain = None
+        scene._sensors = {}
+        scene._frames = {}
+        scene.scene_decorator = None
+        reset_env.scene = scene
+        reset_env.raw_progress = []
+        event_calls = []
 
-    def randomize(env):
-        event_calls.append("event")
-        env.scene.rigid_bodies["box"].body.setPosition(agx.Vec3(2.0, 0.0, 0.0))
+        def randomize(env):
+            event_calls.append("event")
+            env.scene.rigid_bodies["box"].body.setPosition(agx.Vec3(2.0, 0.0, 0.0))
 
-    def relax():
-        assert asset.body.getPosition().x() == 2.0
-        asset.body.setPosition(agx.Vec3(3.0, 0.0, 0.0))
-        return ResetRelaxationResult(steps=1, stable=True)
+        def relax():
+            assert asset.body.getPosition().x() == 2.0
+            asset.body.setPosition(agx.Vec3(3.0, 0.0, 0.0))
+            return ResetRelaxationResult(steps=1, stable=True)
 
-    scene.post_reset_relaxation = relax
-    reset_env.event_manager = EventManager(
-        SimpleNamespace(randomize=EventTermCfg(func=randomize, mode="reset")), reset_env
-    )
-    if manager_kind == "reward":
-        manager = RewardManager(SimpleNamespace(progress=RewardTermCfg(func=PositionBaseline, weight=1.0)), reset_env)
-        reset_env.reward_manager = manager
-    else:
-        manager = CostManager(
-            SimpleNamespace(progress=CostTermCfg(func=cast(Callable[..., torch.Tensor], PositionBaseline), weight=1.0)),
-            reset_env,
+        scene.post_reset_relaxation = relax
+        reset_env.event_manager = EventManager(
+            SimpleNamespace(randomize=EventTermCfg(func=randomize, mode="reset")), reset_env
         )
-        reset_env.cost_manager = manager
-    try:
+        if manager_kind == "reward":
+            manager = RewardManager(
+                SimpleNamespace(progress=RewardTermCfg(func=PositionBaseline, weight=1.0)), reset_env
+            )
+            reset_env.reward_manager = manager
+        else:
+            manager = CostManager(
+                SimpleNamespace(
+                    progress=CostTermCfg(func=cast(Callable[..., torch.Tensor], PositionBaseline), weight=1.0)
+                ),
+                reset_env,
+            )
+            reset_env.cost_manager = manager
         reset_env.reset()
         assert asset.body.getPosition().x() == 3.0
         assert cast(PositionBaseline, manager.get_term_cfg("progress").func).baseline == 3.0
         assert reset_env.raw_progress == [0.0]
         assert event_calls == ["event"]
-    finally:
-        asset.close()
 
 
 def test_reset_events_run_after_asset_reset_and_before_reward_reset(reset_env, application):
@@ -350,39 +518,38 @@ def test_reset_events_run_after_asset_reset_and_before_reward_reset(reset_env, a
     from agxcave.agxenvs.relaxation import ResetRelaxationResult
     from agxcave.agxenvs.scene import InteractiveScene
 
-    asset = BoxRigidBody(BoxRigidBodyCfg(name="box", size=(0.1, 0.1, 0.1)))
-    scene: Any = InteractiveScene.__new__(InteractiveScene)
-    scene._assets = {"box": asset}
-    scene._rigid_bodies = {"box": asset}
-    scene._terrain = None
-    scene._sensors = {}
-    scene._frames = {}
-    scene.scene_decorator = None
-    scene.post_reset_relaxation = lambda: ResetRelaxationResult(steps=0, stable=True)
-    reset_env.scene = scene
-    reset_env.raw_progress = []
-    event_calls = []
+    with CleanupStack() as cleanup:
+        asset = BoxRigidBody(BoxRigidBodyCfg(name="box", size=(0.1, 0.1, 0.1)))
+        cleanup.callback(asset.close)
+        scene: Any = InteractiveScene.__new__(InteractiveScene)
+        scene._assets = {"box": asset}
+        scene._rigid_bodies = {"box": asset}
+        scene._terrain = None
+        scene._sensors = {}
+        scene._frames = {}
+        scene.scene_decorator = None
+        scene.post_reset_relaxation = lambda: ResetRelaxationResult(steps=0, stable=True)
+        reset_env.scene = scene
+        reset_env.raw_progress = []
+        event_calls = []
 
-    def randomize(env):
-        assert asset.body.getPosition().x() == 0.0
-        event_calls.append("event")
-        asset.body.setPosition(agx.Vec3(2.0, 0.0, 0.0))
+        def randomize(env):
+            assert asset.body.getPosition().x() == 0.0
+            event_calls.append("event")
+            asset.body.setPosition(agx.Vec3(2.0, 0.0, 0.0))
 
-    reset_env.event_manager = EventManager(
-        SimpleNamespace(randomize=EventTermCfg(func=randomize, mode="reset")), reset_env
-    )
-    reset_env.reward_manager = RewardManager(
-        SimpleNamespace(progress=RewardTermCfg(func=PositionBaseline, weight=1.0)), reset_env
-    )
-    try:
+        reset_env.event_manager = EventManager(
+            SimpleNamespace(randomize=EventTermCfg(func=randomize, mode="reset")), reset_env
+        )
+        reset_env.reward_manager = RewardManager(
+            SimpleNamespace(progress=RewardTermCfg(func=PositionBaseline, weight=1.0)), reset_env
+        )
         asset.body.setPosition(agx.Vec3(9.0, 0.0, 0.0))
         reset_env.reset()
         assert asset.body.getPosition().x() == 2.0
         assert cast(PositionBaseline, reset_env.reward_manager.get_term_cfg("progress").func).baseline == 2.0
         assert reset_env.raw_progress == [0.0]
         assert event_calls == ["event"]
-    finally:
-        asset.close()
 
 
 def test_event_cleanup_follows_dependent_managers_without_reapplying_events(reset_env):
