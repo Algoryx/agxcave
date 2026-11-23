@@ -904,6 +904,31 @@ def test_step_uses_public_metric_snapshots(monkeypatch: pytest.MonkeyPatch, tele
         assert info["extras"]["log"]["Episode_Reward/score"] == pytest.approx(12.0 * env.step_dt)
 
 
+@pytest.mark.parametrize("with_log", [False, True])
+def test_step_reporting_merge_precedence(monkeypatch: pytest.MonkeyPatch, with_log: bool):
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(_empty_env_cfg())
+        cleanup.callback(env.close)
+        env.reset()
+        env.extras = {"retained": "completed episode"}
+        if with_log:
+            env.extras["log"] = {"shared": "log", "episode_length": 99}
+        monkeypatch.setattr(env.reward_manager, "get_step_metrics", lambda: {"shared": "reward", "episode_length": -1})
+        monkeypatch.setattr(env.curriculum_manager, "get_step_metrics", lambda: {"shared": "curriculum"})
+
+        _, _, terminated, truncated, info = env.step(torch.empty(0))
+
+        extras = info["extras"]
+        assert extras["retained"] == "completed episode"
+        assert extras["shared"] == ("log" if with_log else "curriculum")
+        assert extras["episode_length"] == (99 if with_log else 1)
+        assert ("log" in extras) == with_log
+        assert extras["sim_step_count"] == env.cfg.decimation
+        assert extras["total_step_count"] == 1
+        assert extras["terminated"] is terminated is False
+        assert extras["truncated"] is truncated is False
+
+
 def test_info_snapshots_survive_steps_and_automatic_reset():
     from agxcave.agxenvs.managers import CurriculumTermCfg, RewardTermCfg
 

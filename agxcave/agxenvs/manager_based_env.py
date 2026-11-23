@@ -286,20 +286,7 @@ class ManagerBasedEnv(gym.Env):
         self._last_obs = self.obs_buf
         info["action_source"] = action_source
 
-        # Managers own metric names and units; the environment chooses when to log them.
-        self.extras.update(self.reward_manager.get_step_metrics())
-        self.extras.update(self.curriculum_manager.get_step_metrics())
-
-        # Update extras with step-level internal state
-        self.extras["episode_length"] = self.step_count
-        self.extras["sim_step_count"] = self._sim_step_count
-        self.extras["total_step_count"] = self.total_step_count
-        self.extras["terminated"] = terminated
-        self.extras["truncated"] = truncated
-
-        # Merge log data (including Episode_Termination data) into main extras for wandb
-        if "log" in self.extras:
-            self.extras.update(self.extras["log"])
+        self._update_step_extras(terminated, truncated)
 
         # Add extras to info for external access
         info["extras"] = self.extras
@@ -325,6 +312,23 @@ class ManagerBasedEnv(gym.Env):
     def _reset_episode_counters(self) -> None:
         """Clear episode progress after callbacks consume the completed episode."""
         self.step_count = 0
+
+    def _update_step_extras(self, terminated: bool, truncated: bool) -> None:
+        """Update step reporting in place, merging retained episode logs last."""
+        # Managers own metric names and units; the environment chooses when to log them.
+        self.extras.update(self.reward_manager.get_step_metrics())
+        self.extras.update(self.curriculum_manager.get_step_metrics())
+
+        # Update extras with step-level internal state
+        self.extras["episode_length"] = self.step_count
+        self.extras["sim_step_count"] = self._sim_step_count
+        self.extras["total_step_count"] = self.total_step_count
+        self.extras["terminated"] = terminated
+        self.extras["truncated"] = truncated
+
+        # Merge log data (including Episode_Termination data) into main extras for wandb
+        if "log" in self.extras:
+            self.extras.update(self.extras["log"])
 
     def render(self):
         pass
