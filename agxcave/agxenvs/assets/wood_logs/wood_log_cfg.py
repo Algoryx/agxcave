@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Self, cast
 
 import agx
@@ -60,6 +61,11 @@ class WoodLogCfg(RigidBodyCfg):
     diameter: float = 0.4
     length: float = 5.5
     color = (0.4, 0.2, 0.2)
+    """Color of the log. A non-empty ``texture_file`` overrides this."""
+    texture_file: str = str(Path(__file__).parent / "textures" / "pine_bark_diff_2k.jpg")
+    """Texture path. An empty string uses ``color`` instead."""
+    use_mesh_visual: bool = True
+    """Render cylindrical bark and cut-end meshes; False renders the collision geometry. Requires visible=True."""
     material_name = "LogMaterial"
     segmented_geometry: SegmentedGeometryCfg = SegmentedGeometryCfg()
     """Geometry settings; num_segments=1 creates a straight log. MeshLogCfg requires one segment."""

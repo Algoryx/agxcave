@@ -1,0 +1,1 @@
+  - Render `Log` instances as matte cylinders with configurable bark textures and cut ends with growth rings. Set `use_mesh_visual=False` in `WoodLogCfg` to display collision geometry instead.

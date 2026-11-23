@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, Tuple
 import agx
 import agxCollide
 import agxIO
+import agxRender
 import numpy as np
 
 from agxcave.agxenvs.assets.rigid_body import RigidBody
@@ -34,6 +35,7 @@ class Log(RigidBody):
 
     def __init__(self, cfg: WoodLogCfg, *, rng: np.random.Generator | None = None, **_):
         self._rng = rng
+        self._visual_segments = []
         cfg.validate()
         self.diameter = cfg.diameter
         self.length = cfg.length
@@ -106,6 +108,7 @@ class Log(RigidBody):
         axis = self._longitudinal_axis()
         segmented_geometry = self.cfg.segmented_geometry
         if segmented_geometry.num_segments < 2:
+            self._visual_segments.append((agx.Vec3(), agx.Quat(), self.length, self.diameter))
             self._add_segment(
                 geometry, center=agx.Vec3(), orientation=agx.Quat(), length=self.length, diameter=self.diameter
             )
@@ -135,13 +138,15 @@ class Log(RigidBody):
             bend = agx.Quat(agx.EulerAngles(bend_x, 0.0, bend_z, agx.EulerConvention.XYZs))
             orientation = orientation * bend
             center = endpoint + orientation * (axis * (segment_length / 2))
+            diameter = float((diameters[index] + diameters[index + 1]) / 2)
+            self._visual_segments.append((center, orientation, segment_length, diameter))
             self._add_segment(
                 geometry,
                 center=center,
                 orientation=orientation,
                 length=segment_length,
                 # Taper is stepped: each segment has a constant cross-section.
-                diameter=float((diameters[index] + diameters[index + 1]) / 2),
+                diameter=diameter,
             )
             endpoint = endpoint + orientation * (axis * segment_length)
         self._local_endpoints = (base_endpoint, endpoint)
@@ -162,6 +167,48 @@ class Log(RigidBody):
     def get_endpoints(self) -> Tuple[agx.Vec3, agx.Vec3]:
         transform = self.body.getTransform()
         return transform.transformPoint(self._local_endpoints[0]), transform.transformPoint(self._local_endpoints[1])
+
+    def _create_visual(self) -> None:
+        """Render log meshes or the configured collision geometry."""
+        if not self.cfg.use_mesh_visual or not self.cfg.visible:
+            super()._create_visual()
+            return
+        segments = self._visual_segments or [(agx.Vec3(), agx.Quat(), self.length, self.diameter)]
+        for segment_index, (center, orientation, length, diameter) in enumerate(segments):
+            transform = agx.AffineMatrix4x4(orientation, center)
+            self._create_bark_visual(transform, length, diameter)
+            if segment_index == 0:
+                self._create_cut_end_visual(transform, length, diameter, sign=-1)
+            if segment_index == len(segments) - 1:
+                self._create_cut_end_visual(transform, length, diameter, sign=1)
+        if self.cfg.cm_frame_visual:
+            agxRender.createAxes(self.body.getFrame(), self.body.getCmFrame().getLocalMatrix(), 1)
+
+    def _create_bark_visual(self, transform: agx.AffineMatrix4x4, length: float, diameter: float) -> None:
+        """Create a segment's cylinder side with bark texture or configured color."""
+        visual = agxRender.createMeshVisual(
+            _build_cylinder_visual_mesh(length, diameter), self.body.getFrame(), transform
+        )
+        agxRender.setRoughness(visual, 0.95)
+        agxRender.setMetalness(visual, 0.0)
+        texture = self.cfg.texture_file
+        if texture:
+            agxRender.setBaseColor(visual, agx.Vec4f(1, 1, 1, 1))
+            agxRender.setBaseColorTexturePath(visual, texture)
+            agxRender.setTextureScale(visual, *self.cfg.texture_scale)
+        else:
+            agxRender.setBaseColor(visual, agx.Vec4f(*self.cfg.color, 1))
+
+    def _create_cut_end_visual(
+        self, transform: agx.AffineMatrix4x4, length: float, diameter: float, *, sign: int
+    ) -> None:
+        """Create a cut face at the negative or positive end of a segment's Y axis."""
+        visual = agxRender.createMeshVisual(
+            _build_cut_end_mesh(length, diameter, sign), self.body.getFrame(), transform
+        )
+        agxRender.setBaseColor(visual, agx.Vec4f(1, 1, 1, 1))
+        agxRender.setRoughness(visual, 0.95)
+        agxRender.setMetalness(visual, 0.0)
 
 
 class CylinderLog(Log):
@@ -443,3 +490,46 @@ def process_log_properties(properties):
 
     cfg = WoodLogCfg.from_properties(properties)
     return cfg.class_type, cfg, list_to_agx_affine_matrix4x4(properties["transform"])
+
+
+def _build_cylinder_visual_mesh(length: float, diameter: float, sides: int = 32) -> agxRender.MeshData:
+    """Build the UV-mapped side of a Y-axis cylinder."""
+    vertices, normals, uvs, indices = agx.Vec3Vector(), agx.Vec3Vector(), agx.Vec2Vector(), agx.UInt32Vector()
+    radius = diameter / 2
+    for i in range(sides + 1):
+        angle = 2 * np.pi * i / sides
+        x, z = np.cos(angle), np.sin(angle)
+        for y, v in ((-length / 2, 0), (length / 2, 1)):
+            vertices.append(agx.Vec3(radius * x, y, radius * z))
+            normals.append(agx.Vec3(x, 0, z))
+            uvs.append(agx.Vec2(i / sides, v))
+        if i < sides:
+            for index in (2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2):
+                indices.append(index)
+    mesh = agxRender.MeshData()
+    mesh.vertices, mesh.normals, mesh.texCoords, mesh.indices = vertices, normals, uvs, indices
+    return mesh
+
+
+def _build_cut_end_mesh(
+    length: float, diameter: float, sign: int, sides: int = 32, rings: int = 40
+) -> agxRender.MeshData:
+    """Create a pale cut face with subtle concentric growth rings."""
+    vertices, normals, colors, indices = agx.Vec3Vector(), agx.Vec3Vector(), agx.Vec4fVector(), agx.UInt32Vector()
+    for ring in range(rings + 1):
+        radius = diameter / 2 * ring / rings
+        shade = 0.80 if ring % 4 == 0 else 1.0
+        for i in range(sides + 1):
+            angle = 2 * np.pi * i / sides
+            vertices.append(agx.Vec3(radius * np.cos(angle), sign * length / 2, radius * np.sin(angle)))
+            normals.append(agx.Vec3(0, sign, 0))
+            colors.append(agx.Vec4f(0.72 * shade, 0.55 * shade, 0.34 * shade, 1))
+            if ring < rings and i < sides:
+                a = ring * (sides + 1) + i
+                b = a + sides + 1
+                triangles = (a, b, a + 1, a + 1, b, b + 1)
+                for index in triangles if sign < 0 else reversed(triangles):
+                    indices.append(index)
+    mesh = agxRender.MeshData()
+    mesh.vertices, mesh.normals, mesh.colors, mesh.indices = vertices, normals, colors, indices
+    return mesh
