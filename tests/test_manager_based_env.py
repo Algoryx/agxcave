@@ -68,7 +68,7 @@ def test_manager_terms_see_initialized_buffers_during_construction(class_based: 
     def check_initial_state(env: ManagerBasedEnv) -> None:
         assert env.step_count == 0
         assert env.total_step_count == 0
-        assert env.episode_length_buf.item() == 0
+        assert env._sim_step_count == 0
         assert env.extras == {}
 
     def observe(env: ManagerBasedEnv) -> torch.Tensor:
@@ -97,6 +97,109 @@ def test_manager_terms_see_initialized_buffers_during_construction(class_based: 
     try:
         assert calls == (["construct", "observe"] if class_based else ["observe"])
         assert env.observation_manager.space["policy"].shape == (1,)
+    finally:
+        env.close()
+
+
+@pytest.mark.parametrize("decimation", [1, 4])
+def test_episode_counter_lifecycle_with_real_steps(decimation: int, monkeypatch: pytest.MonkeyPatch):
+    from agxcave.agxenvs.managers import CurriculumTermCfg, RewardTermCfg
+    from agxcave.agxenvs.relaxation import ResetRelaxationResult
+
+    observations: list[tuple[int, int]] = []
+    callbacks: list[tuple[str, int, int]] = []
+    evaluations: list[tuple[str, int, int]] = []
+    relaxation_counts: list[tuple[int, int, int]] = []
+
+    def observe(env: ManagerBasedEnv) -> torch.Tensor:
+        observations.append((env.step_count, env.total_step_count))
+        return torch.tensor([[float(env.step_count)]])
+
+    class CounterHistory(ObservationGroupCfg):
+        counter = ObservationTermCfg(func=observe, num_steps=3)
+
+    class Curriculum(ManagerTermBase):
+        def __call__(self, env: ManagerBasedEnv):
+            callbacks.append(("curriculum.compute", env.step_count, env.total_step_count))
+            return {}
+
+        def reset(self):
+            callbacks.append(("curriculum.reset", self._env.step_count, self._env.total_step_count))
+
+    class Reward(ManagerTermBase):
+        def __call__(self, env: ManagerBasedEnv):
+            evaluations.append(("reward", env.step_count, env.total_step_count))
+            return 0.0
+
+        def reset(self):
+            callbacks.append(("reward.reset", self._env.step_count, self._env.total_step_count))
+
+    def terminate(env: ManagerBasedEnv):
+        evaluations.append(("termination", env.step_count, env.total_step_count))
+        return torch.tensor(env.step_count >= 3)
+
+    cfg = _empty_env_cfg()
+    cfg.decimation = decimation
+    cfg.observations = SimpleNamespace(policy=CounterHistory())
+    cfg.curriculums = {"counter": CurriculumTermCfg(func=Curriculum)}
+    cfg.rewards = SimpleNamespace(counter=RewardTermCfg(func=Reward, weight=1.0))
+    cfg.terminations = TerminationsCfg(max_steps=TerminationTermCfg(func=terminate, time_out=True))
+    env = ManagerBasedEnv(cfg)
+    try:
+        # Exercise real physics during the scene-owned relaxation phase without a task asset.
+        def relax():
+            for _ in range(2):
+                env._sim_ctx.step(render=False)
+            relaxation_counts.append((env.step_count, env.total_step_count, env._sim_step_count))
+            return ResetRelaxationResult(steps=2, stable=True)
+
+        monkeypatch.setattr(env.scene, "post_reset_relaxation", relax)
+        observations.clear()  # Exclude construction-time shape inference.
+        obs, _ = env.reset()
+        assert observations == [(0, 0)]  # Exactly one initial history sample.
+        torch.testing.assert_close(obs["policy"], torch.tensor([[0.0, 0.0, 0.0]]))
+        assert (env.step_count, env.total_step_count, env._sim_step_count) == (0, 0, 0)
+        callbacks.clear()
+        evaluations.clear()
+
+        for step in range(1, 4):
+            idle_ticks = int(step > 1)
+            obs, _, terminated, truncated, info = env.step(torch.empty(0))
+            assert not terminated
+            assert truncated == (step == 3)
+            assert (env.step_count, env.total_step_count, env._sim_step_count) == (
+                step,
+                step,
+                step * decimation + idle_ticks,
+            )
+            assert observations[-1] == (step, step)
+            assert evaluations[-2:] == [("termination", step, step), ("reward", step, step)]
+            assert info["extras"]["episode_length"] == step
+            assert info["extras"]["total_step_count"] == step
+            assert info["extras"]["sim_step_count"] == step * decimation + idle_ticks
+
+            if step == 1:
+                observation_count = len(observations)
+                evaluation_count = len(evaluations)
+                idle_obs, _, _, _, _ = env.step(None)
+                assert idle_obs is obs
+                assert len(observations) == observation_count
+                assert len(evaluations) == evaluation_count
+                assert (env.step_count, env.total_step_count, env._sim_step_count) == (1, 1, decimation + 1)
+
+        assert obs is not None  # Action steps return observations; only pre-reset idle calls may return None.
+        torch.testing.assert_close(obs["policy"], torch.tensor([[1.0, 2.0, 3.0]]))
+
+        observations.clear()
+        obs, _ = env.reset()
+        assert callbacks == [("curriculum.compute", 3, 3), ("reward.reset", 3, 3), ("curriculum.reset", 3, 3)]
+        assert observations == [(0, 3)]
+        assert relaxation_counts == [(0, 0, 0), (3, 3, 3 * decimation + 1)]
+        assert (env.step_count, env.total_step_count, env._sim_step_count) == (0, 3, 3 * decimation + 1)
+        torch.testing.assert_close(obs["policy"], torch.tensor([[0.0, 0.0, 0.0]]))
+        env.step(torch.empty(0))
+        assert observations[-1] == (1, 4)
+        assert (env.step_count, env.total_step_count, env._sim_step_count) == (1, 4, 4 * decimation + 1)
     finally:
         env.close()
 
@@ -656,7 +759,6 @@ def test_curriculum_computes_before_scene_reset_and_episode_cleanup(reset_env):
                 (
                     "curriculum",
                     env.step_count,
-                    env.episode_length_buf.item(),
                     env.reward_manager._episode_sums["reward"],
                 )
             )
@@ -664,10 +766,10 @@ def test_curriculum_computes_before_scene_reset_and_episode_cleanup(reset_env):
             return {"difficulty": env.difficulty}
 
     def scene_reset():
-        calls.append(("scene", reset_env.step_count, reset_env.episode_length_buf.item(), reset_env.difficulty))
+        calls.append(("scene", reset_env.step_count, reset_env.difficulty))
 
     def event(env):
-        calls.append(("event", env.step_count, env.episode_length_buf.item(), env.difficulty))
+        calls.append(("event", env.step_count, env.difficulty))
 
     reset_env.reward_manager = RewardManager(SimpleNamespace(reward=RewardTermCfg(func=reward, weight=1.0)), reset_env)
     reset_env.reward_manager._episode_sums["reward"] = 12.0
@@ -676,7 +778,7 @@ def test_curriculum_computes_before_scene_reset_and_episode_cleanup(reset_env):
     reset_env.scene.reset = scene_reset
     reset_env.difficulty = -1.0
     reset_env.reset()
-    assert calls == [("curriculum", 37, 37, 12.0), ("scene", 37, 37, 0.4), ("event", 37, 37, 0.4)]
+    assert calls == [("curriculum", 37, 12.0), ("scene", 37, 0.4), ("event", 37, 0.4)]
     assert reset_env.extras["log"]["Episode_Reward/reward"] == 12.0
 
 
@@ -688,7 +790,7 @@ def test_reset_initial_consumers_see_zero_episode_counters(reset_env, with_event
     seen = []
 
     def record(stage):
-        seen.append((stage, reset_env.step_count, reset_env.episode_length_buf.item()))
+        seen.append((stage, reset_env.step_count))
 
     class Manager:
         def __init__(self, name):
@@ -730,17 +832,15 @@ def test_reset_initial_consumers_see_zero_episode_counters(reset_env, with_event
     reset_env.reset()
     assert seen
     reset_callbacks = [
-        (stage, step, length)
-        for stage, step, length in seen
-        if not stage.endswith(".compute") and stage != "observation.reset"
+        (stage, step) for stage, step in seen if not stage.endswith(".compute") and stage != "observation.reset"
     ]
-    initial_computations = [(stage, step, length) for stage, step, length in seen if stage.endswith(".compute")]
+    initial_computations = [(stage, step) for stage, step in seen if stage.endswith(".compute")]
     assert reset_callbacks
-    assert all((step, length) == (37, 37) for _, step, length in reset_callbacks), seen
+    assert all(step == 37 for _, step in reset_callbacks), seen
     # Observation reset now also computes the initial history sample.
-    assert ("observation.reset", 0, 0) in seen
-    assert [stage for stage, _, _ in initial_computations] == ["observation.compute", "reward.compute", "cost.compute"]
-    assert all((step, length) == (0, 0) for _, step, length in initial_computations), seen
-    assert reset_env.step_count == reset_env.episode_length_buf.item() == 0
+    assert ("observation.reset", 0) in seen
+    assert [stage for stage, _ in initial_computations] == ["observation.compute", "reward.compute", "cost.compute"]
+    assert all(step == 0 for _, step in initial_computations), seen
+    assert reset_env.step_count == 0
     assert reset_env.total_step_count == 137
     assert reset_env._sim_step_count == 274

@@ -127,14 +127,13 @@ class ManagerBasedEnv(gym.Env):
         self.obs_buf: dict[str, torch.Tensor | dict[str, torch.Tensor]] = {}
         self.reward: float = 0.0
         self.cost_buf: float = 0.0
-        self._sim_step_count: int = 0
-        self.step_count: int = 0
+        self._sim_step_count: int = 0  # Lifetime ordinary physics ticks.
+        self.step_count: int = 0  # Action-bearing policy steps in the current episode.
         self._last_obs: dict[str, torch.Tensor | dict[str, torch.Tensor]] | None = None  # Cache for idle frames
-        self.episode_length_buf: torch.Tensor = torch.zeros(1, device=self.device, dtype=torch.long)
 
         # Initialize extras dictionary for logging internal state
         self.extras: dict = {}
-        self.total_step_count: int = 0  # For curriculum learning
+        self.total_step_count: int = 0  # Lifetime action-bearing policy steps for curriculum learning.
 
     def get_manager_summaries(self) -> list[str]:
         """Return printable summaries of available managers.
@@ -204,8 +203,7 @@ class ManagerBasedEnv(gym.Env):
 
         # Bookkeeping resets above retain the completed episode's counters.
         # Observation history initialization and dt=0 reward/cost evaluation start at step zero.
-        self.step_count = 0
-        self.episode_length_buf = torch.zeros((), device=self.device, dtype=torch.long)
+        self._reset_episode_counters()
 
         # Fill observation history after other managers and episode counters reset.
         # Read the initialized result without appending the first sample twice.
@@ -275,7 +273,7 @@ class ManagerBasedEnv(gym.Env):
                     )
                 )
 
-        self.step_count += 1
+        self._advance_episode_counters()
         # Post‐step: recompute observations, rewards, costs, events
         self.obs_buf = self.observation_manager.compute()
 
@@ -316,9 +314,6 @@ class ManagerBasedEnv(gym.Env):
             for key, value in term_state.items():
                 self.extras[f"Curriculum/{term_name}/{key}"] = value
 
-        # Update total step count for curriculum learning
-        self.total_step_count += 1
-
         # Update extras with step-level internal state
         self.extras["episode_length"] = self.step_count
         self.extras["sim_step_count"] = self._sim_step_count
@@ -334,6 +329,15 @@ class ManagerBasedEnv(gym.Env):
         info["extras"] = self.extras
 
         return self.obs_buf, float(self.reward), terminated, truncated, info
+
+    def _advance_episode_counters(self) -> None:
+        """Count a completed action step before post-step manager evaluation."""
+        self.step_count += 1
+        self.total_step_count += 1
+
+    def _reset_episode_counters(self) -> None:
+        """Clear episode progress after callbacks consume the completed episode."""
+        self.step_count = 0
 
     def render(self):
         pass

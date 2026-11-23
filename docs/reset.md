@@ -33,8 +33,9 @@ perform only their local part of the reset and do not run the full manager stack
    terrain recipe difficulty here.
 3. Calls `self.scene.reset()` to reset terrain, assets, asset controllers, and sensors.
 4. Calls `EventManager.apply("reset")` to establish randomized episode state.
-5. Calls `self.scene.post_reset_relaxation()` to settle the reset state.
-6. Resets managers in IsaacLab order: `ObservationManager`, `ActionManager`,
+5. Calls `self.scene.post_reset_relaxation()` to settle the reset state, then
+   invalidates sensor caches so initial consumers sample the settled state.
+6. Resets managers in order: `ActionManager`,
    `RewardManager`, `CostManager`, `CurriculumManager`, `CommandManager`,
    `EventManager`, then `TerminationManager`. Stateful reward/cost terms capture
    the settled scene before event-term bookkeeping resets. `EventManager.reset()`
@@ -42,7 +43,8 @@ perform only their local part of the reset and do not run the full manager stack
 7. Resets teleoperation devices, if configured, and updates the scene decorator.
 8. Clears episode counters while preserving lifetime counters. Events and manager
    reset callbacks can still read the completed episode's counters.
-9. Computes initial observations and evaluates reward/cost terms at `dt=0.0`,
+9. Resets `ObservationManager`, initializing history with one sample, and
+   evaluates reward/cost terms at `dt=0.0`,
    then returns `(obs, info)`. These computations see episode step zero;
    zero dt does not suppress term execution.
 
@@ -60,12 +62,14 @@ flowchart TD
     C --> D[InteractiveScene.reset: terrain, assets, sensors]
     D --> E[EventManager.apply reset: physical randomization]
     E --> F[InteractiveScene.post_reset_relaxation]
-    F --> G[Reset observation, action, reward, cost managers]
+    F --> S[Invalidate sensor caches]
+    S --> G[Reset action, reward, cost managers]
     G --> H[Reset curriculum and command managers]
     H --> I[EventManager.reset: metrics and stateful event terms]
     I --> J[Reset termination and teleoperation]
     J --> K[Clear episode counters]
-    K --> L[Compute initial observations and dt=0 reward/cost]
+    K --> O[Reset observations and initialize history once]
+    O --> L[Evaluate dt=0 reward/cost]
     L --> M[Return obs and info]
 ```
 
@@ -340,10 +344,12 @@ The intended environment reset order is therefore:
 self.scene.reset()
 self.event_manager.apply("reset")
 self.scene.post_reset_relaxation()
-# Reset observation, action, reward/cost, curriculum, and command managers.
+# Invalidate sensor caches.
+# Reset action, reward/cost, curriculum, and command managers.
 self.event_manager.reset()  # collect metrics and reset stateful event terms
 # Reset termination and teleoperation, then clear episode counters.
-# Compute initial observations and dt=0 reward/cost at episode step zero.
+# Reset observations and initialize history once at episode step zero.
+# Evaluate reward/cost at dt=0.
 ```
 
 That ordering keeps baseline restoration deterministic, keeps episodic

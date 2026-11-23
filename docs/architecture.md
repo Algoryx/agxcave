@@ -232,13 +232,23 @@ reward sums from the reward manager and episode metadata from the environment.
 `reset` event mode is supported; these events run after scene reset so default
 asset resets do not overwrite their poses or joint states.
 
-Scene relaxation runs before managers reset in IsaacLab order: observation,
-action, reward/cost, curriculum, command, event, and termination. Event bookkeeping
-collects/clears metrics and resets stateful event terms after dependent reward/cost
-terms have captured the settled scene. Teleoperation resets next. Episode counters
-clear after these callbacks while lifetime counters are preserved, so initial
-observations and the existing reward/cost evaluation at `dt=0` see episode step
-zero. That evaluation still calls terms and can update their internal state.
+Scene relaxation runs before sensor-cache invalidation and manager reset.
+Manager bookkeeping resets in the following order before teleoperation and
+observation reset:
+
+1. action
+2. reward/cost
+3. curriculum
+4. command
+5. event
+6. termination
+
+Event bookkeeping collects/clears metrics and resets stateful event terms after
+dependent reward/cost terms have captured the settled scene. Teleoperation
+resets next. Episode counters clear after these callbacks while lifetime
+counters are preserved. Observation reset then initializes history with exactly
+one sample at episode step zero, followed by reward/cost evaluation at `dt=0`.
+That evaluation still calls terms and can update their internal state.
 
 Curriculum computation precedes command reset, so updated ranges on the live
 command term are used when commands are resampled for the next episode. Command

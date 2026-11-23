@@ -6,7 +6,7 @@ Address the six suggestions from the `ManagerBasedEnv` branch review as six sepa
 
 This plan records the findings and acceptance criteria from the review of `refactor/manager-based-env` at `b6d3c3ba`.
 
-Status: tasks 1–2 are implemented and verified. Task 3 is next; tasks 3–6 have not started. Checkboxes track implementation and verification, independent of Git commit status. Update the checkboxes and any changed decisions before committing each completed task, together with its code, regression tests, relevant documentation, and change-fragment updates.
+Status: tasks 1–3 are implemented and verified. Task 4 is next; tasks 4–6 have not started. Checkboxes track implementation and verification, independent of Git commit status. Update the checkboxes and any changed decisions before committing each completed task, together with its code, regression tests, relevant documentation, and change-fragment updates.
 
 ## Implementation Steps
 
@@ -85,38 +85,53 @@ Observation construction executes terms to infer their shapes before environment
 
 **Acceptance tests:**
 
-- Construct a real environment whose observation reads `step_count`, `total_step_count`, `episode_length_buf`, and `extras` during shape inference. It sees zero counters and initialized logging state.
+- Construct a real environment whose observation reads `step_count`, `total_step_count`, `_sim_step_count`, and `extras` during shape inference. It sees zero counters and initialized logging state.
 - A class-based term constructor can read the same initial state.
 - H1 gait observations still initialize correctly; existing seeding and manager dependency tests pass.
 
 **Primary files:** `agxcave/agxenvs/manager_based_env.py`, `agxcave/agxtasks/locomotion/mdp/observations.py`, `tests/test_manager_based_env.py`, and `tests/test_locomotion_gait_curriculum.py`.
 
-### 3. Keep episode length consistent through stepping and reset
+### 3. Remove redundant episode buffer and clarify counter lifecycle
 
-- [ ] Implement and verify fix.
+- [x] Implement and verify fix.
 
 **Commit:** `Keep environment episode counters consistent`
+
+**Commit body:**
+
+```text
+Remove the unused ManagerBasedEnv episode_length_buf and use step_count as the sole episode-length counter. Preserve the Safe-RL wrapper's independent vector buffer.
+
+Centralize counter updates so episode and lifetime policy counts advance before post-step manager evaluation. Clear episode progress after completed-episode callbacks and before observation history initialization; preserve lifetime counters across resets.
+
+Add real-environment regression coverage for decimation, idle ticks, reset-time physics, callback counter visibility, terminal steps, and observation history. Correct reset lifecycle documentation and verify with 92 focused tests, repository Ruff checks, and targeted Pyright checks.
+```
 
 **Review finding:** medium3. **Dependencies:** commit 2 establishes initialized counter state before all manager consumers.
 
 **Motivation:**
 
-`step_count` advances during action steps, but `episode_length_buf` stays zero. The tensor also changes shape from `(1,)` at construction to `()` after reset. Consumers can consequently observe conflicting episode lengths and inconsistent shapes. Keeping the tensor synchronized with the authoritative counter makes episode state reliable throughout stepping and reset.
+`episode_length_buf` duplicates `step_count`, stays zero during stepping, and changes shape on reset. Repository history shows its last production readers migrated to `step_count` in `5eb31066` (2026-04-29). The user requested removing it rather than maintaining a compatibility mirror.
 
 **Changes:**
 
-- Keep `step_count` as the authoritative episode length. Retain `episode_length_buf` as a compatibility tensor and update it from that counter at the same lifecycle points.
-- Initialize the tensor as a scalar CPU `torch.long`, matching its current post-reset shape. Update/reset it in place rather than replacing it.
-- Centralize episode-counter advancement and reset in small explicit methods. Advance before post-step observations; reset after completed-episode manager callbacks and before observation-history initialization.
-- Preserve `_sim_step_count` as lifetime physics ticks and `total_step_count` as lifetime action-bearing policy steps. Reset relaxation does not contribute to those counters; idle steps advance only the physics counter.
-- Correct `docs/reset.md` and `docs/architecture.md`, including their reset-order descriptions/diagram: observation reset and history initialization follow the other manager resets and episode-counter clearing.
+- Remove `ManagerBasedEnv.episode_length_buf` and its fixture assignments/assertions. Keep `step_count` as the sole episode-length counter; the Safe-RL wrapper owns a separate vector buffer and retains it.
+- Centralize policy-counter advancement and episode reset in small explicit methods. Advance `step_count` and `total_step_count` before post-step manager evaluation; clear episode progress after completed-episode callbacks and before observation-history initialization.
+- Preserve `_sim_step_count` as lifetime ordinary physics ticks and `total_step_count` as lifetime action-bearing policy steps. Reset relaxation contributes to neither; idle calls advance only the physics counter.
+- Correct `docs/reset.md` and `docs/architecture.md`, including the reset diagram: observation reset/history initialization follow other manager resets and episode-counter clearing. Document the removed attribute and migration to `step_count`.
+
+**Counter timing behavior change:**
+
+Previously, `total_step_count` advanced after post-step manager evaluation. It now advances alongside `step_count`, after physics completes and before observations, termination, rewards, costs, and command updates. Terms reading it therefore see the current completed step rather than the previous count, potentially crossing scheduling thresholds one step earlier. Returned counts and reset-time curriculum behavior are unchanged after successful steps. If post-step evaluation raises, both counters remain advanced because physics has already completed; previously only `step_count` had advanced.
+
+Existing regression tests verify the new counter visibility during observations, termination, and reward evaluation. The exception-path consequence follows from the update ordering but has no dedicated regression test; add a focused test if this is later formalized as an exception-recovery contract.
 
 **Acceptance tests:**
 
-- Use real environment steps rather than manually synchronizing fixture counters. After several action steps, both episode-length representations agree.
-- Check shape, dtype, device, and tensor identity before/after reset and stepping.
-- Cover decimation, idle steps, and a second reset. Lifetime counters survive reset; completed-episode callbacks see old episode counts, and initial observations see zero.
-- Keep existing curriculum, settled-baseline, and observation-history ordering tests, including the single initial history sample.
+- Use real environment action steps to verify episode and lifetime policy counts, logged metadata, and counter visibility during observations, termination, and reward evaluation.
+- Cover multiple decimations, idle calls, and a second reset. Lifetime counters survive reset; completed-episode callbacks see old episode counts, and initial observations see zero.
+- Exercise physics stepping during scene-owned reset relaxation without advancing environment counters.
+- Keep existing curriculum, settled-baseline, and observation-history ordering tests, including exactly one initial history sample. Update existing tests to use the sole episode counter without removing tests.
 
 **Primary files:** `agxcave/agxenvs/manager_based_env.py`, `tests/test_manager_based_env.py`, `tests/test_locomotion_gait_curriculum.py`, `tests/test_observation_manager.py`, and relevant fixtures in `conftest.py`.
 
@@ -263,13 +278,24 @@ Record results and any unrelated pre-existing failures in this plan. Update `cha
 - Repository-wide `uv run ruff check` and `uv run ruff format`: passed; all 484 Python files already formatted. `uv run pyright agxcave/agxenvs/manager_based_env.py agxcave/agxtasks/locomotion/mdp/observations.py tests/test_manager_based_env.py tests/test_locomotion_gait_curriculum.py`: **0 errors, 0 warnings**.
 - The full suite remains scheduled after all six fixes.
 
+### Task 3 results (2026-11-23)
+
+- Removed `ManagerBasedEnv.episode_length_buf`, its fixture assignments, and duplicate-counter assertions. Existing tests remain and verify `step_count`; the Safe-RL wrapper's independent buffer remains intact.
+- Added explicit advancement/reset methods. Both action counters advance before post-step manager evaluation; completed-episode callbacks retain the old episode count until initial observation/history setup.
+- Real-environment regression coverage uses decimation 1 and 4, a terminal action step, an idle tick, two resets, and real physics ticks injected into the scene-owned relaxation phase. It verifies counter/log values, lifetime preservation, zero initial episode progress, and exactly one initial observation sample with history refreshed on reset.
+- `uv run pytest tests/test_manager_based_env.py tests/test_locomotion_gait_curriculum.py tests/test_observation_manager.py tests/test_sensor_timing.py tests/test_reset_relaxation.py --tb=short`: **92 passed** in 9.29 seconds.
+- Repository-wide `uv run ruff check` and `uv run ruff format`: passed; 484 files formatted. `git diff --check`: passed.
+- `uv run pyright --pythonpath .venv/bin/python agxcave/agxenvs/manager_based_env.py tests/test_manager_based_env.py tests/test_locomotion_gait_curriculum.py conftest.py`: **0 errors, 0 warnings**. Explicit interpreter selection resolved an environment-discovery failure in a default Pyright invocation.
+- Updated `docs/reset.md`, `docs/architecture.md`, and the branch change fragment. Full-suite verification remains scheduled after all six fixes.
+
 ## Decisions
 
 - Six fixes produce six implementation commits, in the order above. Tests, necessary documentation, release notes, and plan progress belong with each fix.
 - Native cleanup errors propagate without additional failed-state guards. Keep `_sim` and the singleton until cleanup succeeds; do not release them unconditionally in a `finally` block. The raised error is sufficient for the intended caller contract.
 - Recommend both a commit title and body based on the actual changes being committed. The body should explain the problem, resulting behavior, and relevant verification.
 - Preserve explicit manager construction/reset order and the existing always-present manager design. Do not introduce a generic manager registry or replace dependencies with dynamic attribute discovery.
-- Keep `step_count` authoritative and retain a stable scalar compatibility tensor. Removing the public tensor or changing it to a read-only property is outside these fixes.
+- User decision (2026-11-23): remove the redundant environment `episode_length_buf`; `step_count` is the sole episode counter. Its last production readers migrated in April 2026. Preserve the Safe-RL wrapper’s independent vector buffer.
+- Implementation choice for task 3: advance both policy counters after physics completes and before post-step manager evaluation, giving terms a consistent completed-step count. This timing change was introduced during implementation, separately from the user’s explicit buffer-removal decision. Its compatibility and exception-path implications are documented in task 3.
 - Keep the current reset contract: curriculum first consumes completed-episode state; scene reset, events, and relaxation establish settled state; sensors invalidate caches; manager bookkeeping captures baselines before event state clears; episode counters reset; observation reset fills history once; reward and cost evaluate at `dt=0`. Zero dt still executes terms.
 - Keep logging snapshots separate from environment state without migrating task curricula to a new episode-state API. Metric key/units and reporting frequency remain compatible.
 - Leave `_last_obs` consolidation, a larger reset-phase extraction, seeding API changes, timestep-property changes, and asset behavior changes outside this sequence. They are not required to complete the six fixes.

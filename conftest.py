@@ -222,7 +222,6 @@ def reset_env():
     env.teleoperation_manager = TeleoperationManager(None, env)
     env.cost_buf = 0.0
     env.step_count = 37
-    env.episode_length_buf = torch.tensor(37)
     env.total_step_count = 137
     env._sim_step_count = 274
     return env

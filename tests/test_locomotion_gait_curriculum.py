@@ -176,7 +176,6 @@ def walking_reset_env(reset_env: ManagerBasedEnv, monkeypatch: pytest.MonkeyPatc
     # Resampling only retains the robot reference; heading control is disabled.
     monkeypatch.setattr(reset_env.scene, "articulations", {"robot": cast(Articulation, object())}, raising=False)
     reset_env.step_count = 0
-    reset_env.episode_length_buf = torch.zeros((), dtype=torch.long)
     reset_env.total_step_count = 0
     reset_env._sim_step_count = 0
     reset_env.command_manager = CommandManager(
@@ -211,7 +210,6 @@ def test_walking_curriculum_changes_ranges_before_command_resampling(walking_res
     episode_steps = 2000
     episode_duration = episode_steps * env.step_dt
     env.step_count = episode_steps
-    env.episode_length_buf = torch.tensor(episode_steps)
     env.total_step_count = episode_steps
     env.extras.update({"episode_length": episode_steps, "truncated": True, "terminated": False})
     # Accumulate a qualifying episode score without stepping physics or training.
@@ -226,7 +224,7 @@ def test_walking_curriculum_changes_ranges_before_command_resampling(walking_res
     assert logs["Episode_Reward/tracking_lin_vel_x"] == episode_duration
     assert logs["Curriculum/vel_prog/expanded"] == 1.0
     assert logs["Curriculum/vel_prog/vel_fwd"] == 0.75
-    assert env.step_count == env.episode_length_buf.item() == 0
+    assert env.step_count == 0
     assert env.total_step_count == episode_steps
 
 
@@ -249,7 +247,7 @@ def test_walking_curriculum_initial_reset_has_no_completed_episode(walking_reset
     assert logs["Episode_Reward/tracking_lin_vel_x"] == 0.0
     assert logs["Curriculum/vel_prog/expanded"] == 0.0
     assert logs["Curriculum/vel_prog/vel_fwd"] == 0.5
-    assert env.step_count == env.episode_length_buf.item() == env.total_step_count == 0
+    assert env.step_count == env.total_step_count == 0
 
 
 @pytest.mark.parametrize("period_override", [None, 0.6])
@@ -289,7 +287,6 @@ def test_h1_playback_freezes_progression_but_keeps_phase_and_command_sampling(
 
     for _ in range(3):
         env.step_count = 2000
-        env.episode_length_buf = torch.tensor(2000)
         env.extras.update({"episode_length": 2000, "truncated": True, "terminated": False})
         env.reward_manager.compute(dt=2000 * env.step_dt)
         env.reset()
