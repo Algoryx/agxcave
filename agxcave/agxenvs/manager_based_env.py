@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from copy import deepcopy
 from typing import Optional
 import logging
@@ -248,14 +249,7 @@ class ManagerBasedEnv(gym.Env):
 
             # Update HUD only when we actually render
             if should_render:
-                self.scene.update_overlay(
-                    StepContext(
-                        actions=self.action_manager.get_active_iterable_terms(),
-                        observations=self.observation_manager.get_active_iterable_terms(),
-                        rewards=self.reward_manager.get_active_iterable_terms(),
-                        info=info.get("keybind_info"),
-                    )
-                )
+                self._update_step_overlay(info.get("keybind_info"))
 
         self._advance_episode_counters()
         # Post‐step: recompute observations, rewards, costs, events
@@ -293,6 +287,17 @@ class ManagerBasedEnv(gym.Env):
 
         # Snapshot metadata only; observations retain their existing buffer semantics.
         return self.obs_buf, float(self.reward), terminated, truncated, deepcopy(info)
+
+    def _update_step_overlay(self, keybind_info: Sequence[str] | None) -> None:
+        """Update the scene overlay with active manager terms and keybinding info."""
+        self.scene.update_overlay(
+            StepContext(
+                actions=self.action_manager.get_active_iterable_terms(),
+                observations=self.observation_manager.get_active_iterable_terms(),
+                rewards=self.reward_manager.get_active_iterable_terms(),
+                info=keybind_info,
+            )
+        )
 
     def _advance_physics(self) -> bool:
         """Advance one physics step and update sensors, optionally rendering.

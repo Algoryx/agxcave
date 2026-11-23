@@ -16,6 +16,7 @@ from agxcave.agxenvs.managers import (
 )
 from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, Lidar, LidarCfg, Sensor, SensorCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.scene.scene_decorator import StepContext
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 
@@ -281,7 +282,16 @@ def test_environment_advances_sensor_clock_after_each_physics_step(
     assert sensor.data == 1
     physics_steps = []
     scene_updates = []
+    term_reads = []
     calls = []
+    keybind_info = ("Space: pause",)
+
+    def active_terms(name):
+        # Overlays consume the previous policy state, after physics and sensor updates.
+        assert calls[-1] == "step"
+        assert sensor.data == 1 + len(physics_steps) // 5
+        term_reads.append((name, len(physics_steps), env.step_count))
+        return [(name, [float(len(physics_steps)), float(env.step_count)])]
 
     def step_simulation(*, render):
         calls.append("step")
@@ -299,15 +309,18 @@ def test_environment_advances_sensor_clock_after_each_physics_step(
     env.action_manager = SimpleNamespace(
         process_action=lambda action: calls.append("process"),
         apply_action=lambda: calls.append("apply"),
-        get_active_iterable_terms=lambda: [],
+        get_active_iterable_terms=lambda: active_terms("action"),
     )
     env.observation_manager = SimpleNamespace(
-        compute=lambda: calls.append("observe") or {"policy": sensor.data}, get_active_iterable_terms=lambda: []
+        compute=lambda: calls.append("observe") or {"policy": sensor.data},
+        get_active_iterable_terms=lambda: active_terms("observation"),
     )
     env.command_manager = CommandManager({}, env)
     env.reward_manager = RewardManager({}, env)
+    monkeypatch.setattr(env.reward_manager, "get_active_iterable_terms", lambda: active_terms("reward"))
     env.termination_manager = TerminationManager({}, env)
     env.teleoperation_manager = TeleoperationManager(None, env)
+    monkeypatch.setattr(env.teleoperation_manager, "compute", lambda: (None, {"keybind_info": keybind_info}))
     env.cost_manager = CostManager(None, env)
     env.curriculum_manager = CurriculumManager(None, env)
     env._sim_step_count = env.step_count = env.total_step_count = 0
@@ -318,15 +331,35 @@ def test_environment_advances_sensor_clock_after_each_physics_step(
     obs = env._last_obs
     policy_steps = 2 if with_action else 0
     tick_count = policy_steps * decimation + 1 if with_action else 10
+    expected_overlays = []
+    expected_reads = []
     for index in range(policy_steps if with_action else tick_count):
+        first_tick = len(physics_steps) + 1
         obs, *_ = env.step(torch.zeros(1) if with_action else None)
+        if with_action:
+            for tick in range(first_tick, len(physics_steps) + 1):
+                if physics_steps[tick - 1]:
+                    expected_reads.extend((name, tick, index) for name in ("action", "observation", "reward"))
+                    expected_overlays.append(
+                        StepContext(
+                            actions=[("action", [float(tick), float(index)])],
+                            observations=[("observation", [float(tick), float(index)])],
+                            rewards=[("reward", [float(tick), float(index)])],
+                            info=keybind_info,
+                        )
+                    )
+        else:
+            expected_overlays.append(StepContext(info=keybind_info))
         if with_action and index == 0:
             cached_obs = obs
             idle_obs, reward, terminated, truncated, info = env.step(None)
             assert idle_obs is cached_obs
             assert (reward, terminated, truncated) == (0.0, False, False)
-            assert info == {"action_source": "none"}
+            assert info == {"action_source": "none", "keybind_info": keybind_info}
+            expected_overlays.append(StepContext(info=keybind_info))
 
+    assert scene_updates == expected_overlays
+    assert term_reads == expected_reads
     assert physics_steps == [render_interval > 0 and tick % render_interval == 0 for tick in range(1, tick_count + 1)]
     assert env._sim_step_count == tick_count
     assert env.step_count == env.total_step_count == policy_steps

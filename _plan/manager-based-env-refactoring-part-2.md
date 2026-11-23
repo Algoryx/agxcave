@@ -46,11 +46,27 @@ mutation isolation, and terminal-step metadata surviving a subsequent reset.
 Extend behavior-level coverage only where it does not already establish these
 contracts; avoid tests that merely assert that the new helper was called.
 
-### 2. Extract action overlay construction
+### 2. Extract step overlay construction
 
-**Status:** Pending.
+**Status:** Complete.
 
-- Add `_update_action_overlay(keybind_info: Sequence[str] | None) -> None`, using
+Implemented `_update_step_overlay()` and retained its render-only call inside
+the decimation loop. Action processing/application and idle/reset overlays keep
+their existing lifecycle positions and conditions. Updated the branch change
+fragment.
+
+Extended the sensor/physics timing matrix to verify complete overlay payloads,
+keybinding info, active-term read order and tick/counter state, and sensor
+freshness at those reads. It also checks that idle calls omit active terms and
+ticks without a render request do not read them. Existing action call counts,
+render flags, counters, and cached idle observations remain covered.
+
+Verification passed: `uv run pytest tests/test_sensor_timing.py
+tests/test_manager_based_env.py` (82 tests), `uv run ruff check`,
+`uv run ruff format` (484 files unchanged), `uv run pyright` (zero errors), and
+`git diff --check`.
+
+- Add `_update_step_overlay(keybind_info: Sequence[str] | None) -> None`, using
   the appropriate `Sequence` import.
 - Move construction and delivery of the action-path `StepContext` into it,
   including active action, observation, and reward terms and keybinding info.
