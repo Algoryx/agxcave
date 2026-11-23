@@ -21,6 +21,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
 )
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.terrains import RigidTerrain, RigidTerrainCfg
 
 try:
@@ -277,6 +278,43 @@ def test_interactive_scene_reset_orders_assets_frames_and_sensors():
     scene.reset()
 
     assert reset_calls == ["asset", "frame", "sensor"]
+
+
+@pytest.mark.parametrize("sensor_count", [0, 2])
+def test_interactive_scene_sensor_lifecycle_preserves_lazy_sampling(sim_ctx, sensor_count):
+    class CountingSensor(Sensor):
+        def _initialize_impl(self):
+            self.samples = 0
+
+        def _update_buffers_impl(self):
+            self.samples += 1
+
+        @property
+        def data(self):
+            self._update_outdated_buffers()
+            return self.samples
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        first: SensorCfg | None = SensorCfg(class_type=CountingSensor, update_period=0.1) if sensor_count else None
+        second: SensorCfg | None = SensorCfg(class_type=CountingSensor, update_period=0.2) if sensor_count else None
+
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
+        assert len(scene.sensors) == sensor_count
+        sensors = list(scene.sensors.values())
+        assert [sensor.data for sensor in sensors] == [1] * sensor_count
+        scene.update_sensors(0.1)
+        assert [sensor.data for sensor in sensors] == ([2, 1] if sensor_count else [])
+        scene.update_sensors(0.1)
+        assert [sensor.data for sensor in sensors] == ([3, 2] if sensor_count else [])
+        for reset in (scene.reset_sensors, scene.reset):
+            scene.update_sensors(0.05)
+            reset()
+            before = [sensor.data for sensor in sensors]
+            scene.update_sensors(0.05)
+            assert [sensor.data for sensor in sensors] == before
 
 
 def test_interactive_scene_rejects_second_terrain(sim_ctx):

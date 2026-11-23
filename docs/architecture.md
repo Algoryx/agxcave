@@ -232,9 +232,10 @@ reward sums from the reward manager and episode metadata from the environment.
 `reset` event mode is supported; these events run after scene reset so default
 asset resets do not overwrite their poses or joint states.
 
-Scene relaxation runs before sensor-cache invalidation and manager reset.
-Manager bookkeeping resets in the following order before teleoperation and
-observation reset:
+Scene relaxation runs before `scene.reset_sensors()` invalidates sensor caches
+and resets their clocks, ensuring initial observations and manager baselines
+sample the settled state. Manager bookkeeping then resets in the following order
+before teleoperation and observation reset:
 
 1. action
 2. reward/cost

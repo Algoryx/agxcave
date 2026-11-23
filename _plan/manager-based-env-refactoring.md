@@ -2,11 +2,11 @@
 
 ## Goal
 
-Address the six suggestions from the `ManagerBasedEnv` branch review as six separate, independently verifiable commits. Fix initialization, cleanup, episode counters, and returned metadata, then simplify the boundaries between the environment, managers, and scene.
+Address the six suggestions from the `ManagerBasedEnv` branch review as six separate, independently verifiable implementation steps. Fix initialization, cleanup, episode counters, and returned metadata, then simplify the boundaries between the environment, managers, and scene.
 
 This plan records the findings and acceptance criteria from the review of `refactor/manager-based-env` at `b6d3c3ba`.
 
-Status: tasks 1–5 are implemented and verified. Task 6 is next and has not started. Checkboxes track implementation and verification, independent of Git commit status. Update the checkboxes and any changed decisions before committing each completed task, together with its code, regression tests, relevant documentation, and change-fragment updates.
+Status: tasks 1–6 are implemented and verified. Final full-suite verification passed: 1983 tests passed, one skipped; project-wide Pyright and Ruff checks pass. Checkboxes track implementation and verification, independent of Git commit status. Update the checkboxes and any changed decisions before committing each completed task, together with its code, regression tests, relevant documentation, and change-fragment updates.
 
 ## Implementation Steps
 
@@ -217,9 +217,21 @@ Every returned `info["extras"]` references the same mutable environment dictiona
 
 ### 6. Share physics stepping and scene sensor lifecycle methods
 
-- [ ] Implement and verify fix.
+- [x] Implement and verify fix.
 
 **Commit:** `Share environment physics stepping and scene sensor updates`
+
+**Commit body:**
+
+```text
+Share idle and action physics ticks through _advance_physics(), retaining context-timestep sensor updates, render cadence, and caller-owned overlay updates. Keep action processing once per policy step and action application before each decimated tick.
+
+Move sensor updates and cache invalidation behind InteractiveScene lifecycle methods. Reuse sensor reset during scene reset and after scene-owned reset relaxation without advancing lifetime environment counters.
+
+Extend regression coverage for mixed idle/action timing, multiple decimations, rendering, lazy sensor sampling, reset clocks, and idle observation-history preservation. Update reset fixtures, architecture documentation, and the branch change fragment.
+
+Verify with 157 focused tests and the full suite (1983 passed, one skipped), project-wide Pyright, and repository Ruff checks.
+```
 
 **Review finding:** low1. **Dependencies:** commit 3's counter behavior and the preceding lifecycle/logging tests provide a baseline for this structural change.
 
@@ -230,7 +242,7 @@ Idle and action paths duplicate physics-counter advancement, render scheduling, 
 **Changes:**
 
 - Add explicit `InteractiveScene.update_sensors(dt)` and `reset_sensors()` methods. Use them for ordinary physics ticks and post-relaxation sensor-cache invalidation, and reuse the reset method within scene reset.
-- Extract `_advance_physics() -> bool` to advance the lifetime physics counter, calculate render cadence, step the context, and update sensors with the actual context `dt`. Return whether that tick rendered.
+- Extract `_advance_physics() -> bool` to advance the lifetime physics counter, calculate render cadence, step the context, and update sensors with the actual context `dt`. Return whether rendering was requested for that tick; retain `should_render` as the local flag name.
 - Keep action application before simulation stepping, outside the shared helper. Keep action processing once per policy step and action application once per decimated tick.
 - Preserve one physics tick for idle calls and `decimation` ticks for action calls. Keep overlay policy with the caller: idle calls refresh it every tick; action calls refresh it only on rendered ticks.
 - Keep reset relaxation under scene ownership; routing it through the ordinary environment tick would change lifetime counters and sensor behavior.
@@ -241,7 +253,7 @@ Idle and action paths duplicate physics-counter advancement, render scheduling, 
 - Assert action process/apply counts, physics-step counts, render flags, and overlay-update counts.
 - Idle calls preserve cached observations and do not append history, evaluate rewards/costs, or advance policy counters. Relaxation still resets sensor caches before initial observations and manager baselines are collected.
 
-**Primary files:** `agxcave/agxenvs/manager_based_env.py`, `agxcave/agxenvs/scene/interactive_scene.py`, `tests/test_sensor_timing.py`, `tests/test_interactive_scene.py`, and `tests/test_manager_based_env.py`.
+**Primary files:** `agxcave/agxenvs/manager_based_env.py`, `agxcave/agxenvs/scene/interactive_scene.py`, `tests/test_sensor_timing.py`, `tests/test_interactive_scene.py`, `tests/test_manager_based_env.py`, and the reset fixture in `conftest.py`.
 
 ## Verification
 
@@ -266,7 +278,7 @@ uv run pytest tests/test_sensor_timing.py tests/test_reset_relaxation.py tests/t
 uv run pytest tests/test_sb3_callbacks.py tests/test_sb3_wrappers.py tests/test_lerobot_environment.py
 ```
 
-After all six commits, run the full suite and project typing checks once:
+After implementing all six steps, run the full suite and project typing checks once:
 
 ```bash
 uv run pytest
@@ -274,6 +286,8 @@ uv run pyright
 ```
 
 Record results and any unrelated pre-existing failures in this plan. Update `changes/refactor-manager-based-env-from-interactive-scene.md` alongside relevant fixes, following change-fragment formatting; do not edit `releaselog.md`.
+
+The dated results below are historical records. Earlier references to pending full-suite checks were resolved by the final verification recorded under task 6.
 
 ### Task 1 results (2026-11-19)
 
@@ -337,9 +351,22 @@ Record results and any unrelated pre-existing failures in this plan. Update `cha
 - `uv run pytest tests/test_manager_based_env.py tests/test_sb3_wrappers.py tests/test_sb3_callbacks.py tests/test_locomotion_gait_curriculum.py tests/test_lerobot_environment.py --tb=short`: **112 passed** in 16.71 seconds.
 - Repository-wide `uv run ruff check` and `uv run ruff format`: passed; all 484 files already formatted. `uv run pyright --pythonpath .venv/bin/python agxcave/agxenvs/manager_based_env.py tests/test_manager_based_env.py`: **0 errors, 0 warnings**. `git diff --check`: passed. Full-suite verification remains scheduled after task 6.
 
+### Task 6 results (2026-11-23)
+
+- Added `InteractiveScene.update_sensors(dt)` and `reset_sensors()`. Scene reset and environment post-relaxation cache invalidation reuse the reset method; ordinary physics ticks use the update method with the context timestep.
+- Extracted `_advance_physics() -> bool` for lifetime physics counting, render scheduling, context stepping, and sensor updates. It returns the `should_render` flag passed to the context, indicating a render request. Action processing/application and idle/action overlay policies remain with the caller. Reset relaxation remains scene-owned.
+- Expanded timing regression coverage across decimations 1, 4, and 5 and render intervals 0, 1, and 3, including idle ticks between action steps, differing context/config timesteps, action process/apply ordering, exact render flags, overlay counts, and policy/physics counters.
+- Added real-scene empty/multiple-sensor coverage for independent sampling periods and clock resets through both scene reset and sensor-only reset. Extended real-environment idle checks to preserve observation history and skip cost evaluation as well as observations, rewards, and terminations. Updated reset orchestration fakes to implement the explicit scene contract.
+- Registered newly owned scenes and the modified real-environment test with `CleanupStack` immediately after construction. Fixture-owned contexts remain fixture-owned.
+- `uv run pytest tests/test_sensor_timing.py tests/test_interactive_scene.py tests/test_manager_based_env.py tests/test_reset_relaxation.py tests/test_scene_registries.py --tb=short`: **157 passed** in 10.36 seconds.
+- Repository-wide `uv run ruff check` and `uv run ruff format`: passed; one test file reformatted, 483 files unchanged. Targeted Pyright on both production modules, all three changed test modules, and `conftest.py`: **0 errors, 0 warnings**. `git diff --check`: passed.
+- Final project-wide `uv run pyright`: **0 errors, 0 warnings**.
+- Final full `uv run pytest`: **1983 passed, 1 skipped, 1 warning** in 97.65 seconds. The skip applies only to pygame Controller devices; the warning is the existing Gymnasium deprecation for `agxcave/Rock-Capturing-Easy-v0`. No test failures.
+- Updated `docs/architecture.md` and the branch change fragment.
+
 ## Decisions
 
-- Six fixes produce six implementation commits, in the order above. Tests, necessary documentation, release notes, and plan progress belong with each fix.
+- Keep the six fixes in separate implementation commits, in the order above. Task 1 also includes the companion `Make AGX test resource cleanup exception-safe` commit (`167dfcdb`). Tests, necessary documentation, release notes, and plan progress belong with each fix.
 - Native cleanup errors propagate without additional failed-state guards. Keep `_sim` and the singleton until cleanup succeeds; do not release them unconditionally in a `finally` block. The raised error is sufficient for the intended caller contract.
 - Recommend both a commit title and body based on the actual changes being committed. The body should explain the problem, resulting behavior, and relevant verification.
 - Preserve explicit manager construction/reset order and the existing always-present manager design. Do not introduce a generic manager registry or replace dependencies with dynamic attribute discovery.

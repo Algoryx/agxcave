@@ -275,6 +275,16 @@ class InteractiveScene:
         """Update the display overlay from the supplied step context."""
         self.scene_decorator.on_context(context)
 
+    def update_sensors(self, dt: float) -> None:
+        """Advance sensor clocks by the elapsed physics timestep."""
+        for sensor in self.sensors.values():
+            sensor.update(dt)
+
+    def reset_sensors(self) -> None:
+        """Invalidate sensor buffers and reset clocks."""
+        for sensor in self.sensors.values():
+            sensor.reset()
+
     def reset(self) -> None:
         """Reset terrain, assets, configured frame poses, then sensor buffers.
 
@@ -290,8 +300,7 @@ class InteractiveScene:
         for frame in self.frames.values():
             frame.reset()
 
-        for sensor in self.sensors.values():
-            sensor.reset()
+        self.reset_sensors()
 
     def close(self) -> None:
         """Close the camera controller and sensors, hide frames, then close assets and terrain.

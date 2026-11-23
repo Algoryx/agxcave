@@ -15,6 +15,9 @@ from agxcave.agxenvs.managers import (
     TerminationManager,
 )
 from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, Lidar, LidarCfg, Sensor, SensorCfg
+from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
+from agxcave.agxenvs.utils.configclass import configclass
 
 
 class RecordingSensor(Sensor):
@@ -241,7 +244,11 @@ def test_reset_discards_samples_read_before_relaxation(reset_env):
         return {}
 
     reset_env.scene = SimpleNamespace(
-        sensors={"sensor": sensor}, scene_decorator=None, reset=sensor.reset, post_reset_relaxation=relax
+        sensors={"sensor": sensor},
+        scene_decorator=None,
+        reset=sensor.reset,
+        reset_sensors=sensor.reset,
+        post_reset_relaxation=relax,
     )
     reset_env.event_manager = SimpleNamespace(apply=setup, reset=lambda: {})
     reset_env.observation_manager = SimpleNamespace(
@@ -252,28 +259,50 @@ def test_reset_discards_samples_read_before_relaxation(reset_env):
     assert obs["policy"] == 2
 
 
-@pytest.mark.parametrize("render_interval", [0, 3])
+@pytest.fixture
+def sensor_scene(sim_ctx):
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        sensor: SensorCfg = SensorCfg(class_type=RecordingSensor, update_period=0.1)
+
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
+        yield scene
+
+
+@pytest.mark.parametrize("render_interval", [0, 1, 3])
+@pytest.mark.parametrize("decimation", [1, 4, 5])
 @pytest.mark.parametrize("with_action", [False, True])
-def test_environment_advances_sensor_clock_after_each_physics_step(render_interval, with_action):
-    sensor = RecordingSensor(SensorCfg(class_type=RecordingSensor, update_period=0.1))
+def test_environment_advances_sensor_clock_after_each_physics_step(
+    render_interval, decimation, with_action, sensor_scene, monkeypatch
+):
+    sensor = sensor_scene.sensors["sensor"]
     assert sensor.data == 1
     physics_steps = []
     scene_updates = []
+    calls = []
 
     def step_simulation(*, render):
+        calls.append("step")
         physics_steps.append(render)
         assert sensor.data == 1 + (len(physics_steps) - 1) // 5
 
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
     # The context timestep can differ from the task config when wrapping an existing simulation.
-    env.cfg = SimpleNamespace(sim=SimpleNamespace(dt=0.01, render_interval=render_interval), decimation=5, costs=None)
+    env.cfg = SimpleNamespace(
+        sim=SimpleNamespace(dt=0.01, render_interval=render_interval), decimation=decimation, costs=None
+    )
     env._sim_ctx = SimpleNamespace(step=step_simulation, dt=0.02, device=torch.device("cpu"))
-    env.scene = SimpleNamespace(sensors={"sensor": sensor}, update_overlay=scene_updates.append)
+    env.scene = sensor_scene
+    monkeypatch.setattr(sensor_scene, "update_overlay", scene_updates.append)
     env.action_manager = SimpleNamespace(
-        process_action=lambda action: None, apply_action=lambda: None, get_active_iterable_terms=lambda: []
+        process_action=lambda action: calls.append("process"),
+        apply_action=lambda: calls.append("apply"),
+        get_active_iterable_terms=lambda: [],
     )
     env.observation_manager = SimpleNamespace(
-        compute=lambda: {"policy": sensor.data}, get_active_iterable_terms=lambda: []
+        compute=lambda: calls.append("observe") or {"policy": sensor.data}, get_active_iterable_terms=lambda: []
     )
     env.command_manager = CommandManager({}, env)
     env.reward_manager = RewardManager({}, env)
@@ -287,11 +316,26 @@ def test_environment_advances_sensor_clock_after_each_physics_step(render_interv
     env._last_obs = {"policy": 0}
 
     obs = env._last_obs
-    for _ in range(2 if with_action else 10):
+    policy_steps = 2 if with_action else 0
+    tick_count = policy_steps * decimation + 1 if with_action else 10
+    for index in range(policy_steps if with_action else tick_count):
         obs, *_ = env.step(torch.zeros(1) if with_action else None)
+        if with_action and index == 0:
+            cached_obs = obs
+            idle_obs, reward, terminated, truncated, info = env.step(None)
+            assert idle_obs is cached_obs
+            assert (reward, terminated, truncated) == (0.0, False, False)
+            assert info == {"action_source": "none"}
 
-    assert len(physics_steps) == 10
-    assert len(scene_updates) == (sum(physics_steps) if with_action else 10)
-    assert sensor.data == 3
+    assert physics_steps == [render_interval > 0 and tick % render_interval == 0 for tick in range(1, tick_count + 1)]
+    assert env._sim_step_count == tick_count
+    assert env.step_count == env.total_step_count == policy_steps
+    assert len(scene_updates) == (sum(physics_steps) - physics_steps[decimation] + 1 if with_action else tick_count)
+    assert sensor.data == 1 + tick_count // 5
     if with_action:
-        assert obs["policy"] == 3
+        policy_calls = ["process"] + ["apply", "step"] * decimation + ["observe"]
+        assert calls == policy_calls + ["step"] + policy_calls
+        assert obs["policy"] == sensor.data
+    else:
+        assert calls == ["step"] * tick_count
+        assert obs is env._last_obs

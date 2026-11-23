@@ -105,7 +105,7 @@ def test_manager_terms_see_initialized_buffers_during_construction(class_based: 
 
 @pytest.mark.parametrize("decimation", [1, 4])
 def test_episode_counter_lifecycle_with_real_steps(decimation: int, monkeypatch: pytest.MonkeyPatch):
-    from agxcave.agxenvs.managers import CurriculumTermCfg, RewardTermCfg
+    from agxcave.agxenvs.managers import CostTermCfg, CurriculumTermCfg, RewardTermCfg
     from agxcave.agxenvs.relaxation import ResetRelaxationResult
 
     observations: list[tuple[int, int]] = []
@@ -140,14 +140,21 @@ def test_episode_counter_lifecycle_with_real_steps(decimation: int, monkeypatch:
         evaluations.append(("termination", env.step_count, env.total_step_count))
         return torch.tensor(env.step_count >= 3)
 
+    def cost(env: ManagerBasedEnv):
+        evaluations.append(("cost", env.step_count, env.total_step_count))
+        return torch.tensor(1.0)
+
     cfg = _empty_env_cfg()
     cfg.decimation = decimation
     cfg.observations = SimpleNamespace(policy=CounterHistory())
     cfg.curriculums = {"counter": CurriculumTermCfg(func=Curriculum)}
     cfg.rewards = SimpleNamespace(counter=RewardTermCfg(func=Reward, weight=1.0))
+    cfg.costs = SimpleNamespace(counter=CostTermCfg(func=cost, weight=1.0))
     cfg.terminations = TerminationsCfg(max_steps=TerminationTermCfg(func=terminate, time_out=True))
-    env = ManagerBasedEnv(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
+
         # Exercise real physics during the scene-owned relaxation phase without a task asset.
         def relax():
             for _ in range(2):
@@ -175,7 +182,7 @@ def test_episode_counter_lifecycle_with_real_steps(decimation: int, monkeypatch:
                 step * decimation + idle_ticks,
             )
             assert observations[-1] == (step, step)
-            assert evaluations[-2:] == [("termination", step, step), ("reward", step, step)]
+            assert evaluations[-3:] == [("termination", step, step), ("reward", step, step), ("cost", step, step)]
             assert info["extras"]["episode_length"] == step
             assert info["extras"]["total_step_count"] == step
             assert info["extras"]["sim_step_count"] == step * decimation + idle_ticks
@@ -183,8 +190,10 @@ def test_episode_counter_lifecycle_with_real_steps(decimation: int, monkeypatch:
             if step == 1:
                 observation_count = len(observations)
                 evaluation_count = len(evaluations)
+                history = deepcopy(obs)
                 idle_obs, _, _, _, _ = env.step(None)
                 assert idle_obs is obs
+                torch.testing.assert_close(idle_obs, history)
                 assert len(observations) == observation_count
                 assert len(evaluations) == evaluation_count
                 assert (env.step_count, env.total_step_count, env._sim_step_count) == (1, 1, decimation + 1)
@@ -202,8 +211,6 @@ def test_episode_counter_lifecycle_with_real_steps(decimation: int, monkeypatch:
         env.step(torch.empty(0))
         assert observations[-1] == (1, 4)
         assert (env.step_count, env.total_step_count, env._sim_step_count) == (1, 4, 4 * decimation + 1)
-    finally:
-        env.close()
 
 
 def test_manager_based_env_close_continues_close_callchain(monkeypatch):
@@ -510,6 +517,9 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
         scene_decorator = None
         sensors = {}
 
+        def reset_sensors(self):
+            calls.append("scene.reset_sensors")
+
         def update_overlay(self, context):
             pass
 
@@ -571,6 +581,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
         "scene.reset",
         "event.apply",
         "scene.post_reset_relaxation",
+        "scene.reset_sensors",
         "action.reset",
         "reward.reset",
         "cost.reset",

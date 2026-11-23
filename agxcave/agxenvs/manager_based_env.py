@@ -174,8 +174,7 @@ class ManagerBasedEnv(gym.Env):
         relaxation_result = self.scene.post_reset_relaxation()
         # Reset setup may have queried sensors before the physical state settled.
         # Initial observations and manager baselines must sample the settled state.
-        for sensor in self.scene.sensors.values():
-            sensor.reset()
+        self.scene.reset_sensors()
         self.extras["log"].update(
             {
                 "ResetRelaxation/steps": relaxation_result.steps,
@@ -234,14 +233,7 @@ class ManagerBasedEnv(gym.Env):
 
         # If no action is provided, we don't need to compute observations, rewards, costs, events
         if action is None:
-            self._sim_step_count += 1
-            do_render = self.cfg.sim.render_interval > 0 and (
-                (self._sim_step_count % self.cfg.sim.render_interval) == 0
-            )
-            # Advance one physics step of the simulation
-            self._sim_ctx.step(render=do_render)
-            for sensor in self.scene.sensors.values():
-                sensor.update(self._sim_ctx.dt)
+            self._advance_physics()
             info["action_source"] = action_source
             self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
             return self._last_obs, 0.0, False, False, deepcopy(info)
@@ -251,20 +243,11 @@ class ManagerBasedEnv(gym.Env):
 
         # Apply actions, advance physics, and update the overlay on render steps.
         for _ in range(self.cfg.decimation):
-            self._sim_step_count += 1
             self.action_manager.apply_action()
-
-            # Decide whether to render this step
-            do_render = self.cfg.sim.render_interval > 0 and (self._sim_step_count % self.cfg.sim.render_interval) == 0
-
-            # Advance one physics step (with optional OSG draw)
-            self._sim_ctx.step(render=do_render)
-
-            for sensor in self.scene.sensors.values():
-                sensor.update(self._sim_ctx.dt)
+            should_render = self._advance_physics()
 
             # Update HUD only when we actually render
-            if do_render:
+            if should_render:
                 self.scene.update_overlay(
                     StepContext(
                         actions=self.action_manager.get_active_iterable_terms(),
@@ -323,6 +306,16 @@ class ManagerBasedEnv(gym.Env):
 
         # Snapshot metadata only; observations retain their existing buffer semantics.
         return self.obs_buf, float(self.reward), terminated, truncated, deepcopy(info)
+
+    def _advance_physics(self) -> bool:
+        """Advance one physics step and update sensors, optionally rendering.
+
+        Returns whether rendering was requested for this step."""
+        self._sim_step_count += 1
+        should_render = self.cfg.sim.render_interval > 0 and (self._sim_step_count % self.cfg.sim.render_interval) == 0
+        self._sim_ctx.step(render=should_render)
+        self.scene.update_sensors(self._sim_ctx.dt)
+        return should_render
 
     def _advance_episode_counters(self) -> None:
         """Count a completed action step before post-step manager evaluation."""
