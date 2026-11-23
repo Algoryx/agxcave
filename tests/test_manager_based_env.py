@@ -844,3 +844,48 @@ def test_reset_initial_consumers_see_zero_episode_counters(reset_env, with_event
     assert reset_env.step_count == 0
     assert reset_env.total_step_count == 137
     assert reset_env._sim_step_count == 274
+
+
+@pytest.mark.parametrize("teleop_termination", [False, True])
+def test_step_uses_public_metric_snapshots(monkeypatch: pytest.MonkeyPatch, teleop_termination: bool):
+    from agxcave.agxenvs.managers import CurriculumTermCfg, RewardTermCfg
+
+    cfg = _empty_env_cfg()
+    cfg.rewards = SimpleNamespace(score=RewardTermCfg(func=lambda env: torch.tensor(3.0), weight=2.0))
+    cfg.curriculums = {"progress": CurriculumTermCfg(func=lambda env: {"level": 0.5})}
+    cfg.terminations = TerminationsCfg(
+        max_steps=TerminationTermCfg(func=lambda env: env.step_count >= 2, time_out=True)
+    )
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
+        env.reset()
+        termination_reads: list[dict[str, float]] = []
+        get_termination_metrics = env.termination_manager.get_step_metrics
+
+        def termination_metrics() -> dict[str, float]:
+            metrics = get_termination_metrics()
+            termination_reads.append(metrics)
+            return metrics
+
+        monkeypatch.setattr(env.termination_manager, "get_step_metrics", termination_metrics)
+        monkeypatch.setattr(
+            env.teleoperation_manager,
+            "compute",
+            lambda: (None, {"teleop_terminate_episode": teleop_termination}),
+        )
+        _, reward, terminated, truncated, info = env.step(torch.empty(0))
+        assert terminated == teleop_termination
+        assert not truncated
+        assert termination_reads == []  # Teleoperation alone does not trigger manager metrics.
+        assert reward == pytest.approx(6.0 * env.step_dt)
+        assert info["extras"]["Step_Reward/score"] == 6.0
+        assert info["extras"]["Curriculum/progress/level"] == 0.5
+
+        _, _, _, truncated, info = env.step(torch.empty(0))
+        assert truncated
+        assert termination_reads == [{"Episode_Termination/max_steps": 1}]
+        assert info["extras"]["Episode_Termination/max_steps"] == 1
+        assert info["extras"]["log"]["Episode_Termination/max_steps"] == 1
+        _, info = env.reset()
+        assert info["extras"]["log"]["Episode_Reward/score"] == pytest.approx(12.0 * env.step_dt)

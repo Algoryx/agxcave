@@ -6,7 +6,7 @@ Address the six suggestions from the `ManagerBasedEnv` branch review as six sepa
 
 This plan records the findings and acceptance criteria from the review of `refactor/manager-based-env` at `b6d3c3ba`.
 
-Status: tasks 1–3 are implemented and verified. Task 4 is next; tasks 4–6 have not started. Checkboxes track implementation and verification, independent of Git commit status. Update the checkboxes and any changed decisions before committing each completed task, together with its code, regression tests, relevant documentation, and change-fragment updates.
+Status: tasks 1–4 are implemented and verified. Task 5 is next; tasks 5–6 have not started. Checkboxes track implementation and verification, independent of Git commit status. Update the checkboxes and any changed decisions before committing each completed task, together with its code, regression tests, relevant documentation, and change-fragment updates.
 
 ## Implementation Steps
 
@@ -137,9 +137,19 @@ Existing regression tests verify the new counter visibility during observations,
 
 ### 4. Expose manager metrics through public APIs
 
-- [ ] Implement and verify fix.
+- [x] Implement and verify fix.
 
 **Commit:** `Expose manager metrics through public snapshot APIs`
+
+**Commit body:**
+
+```text
+Add side-effect-free metric snapshots to the manager API and replace private reward, termination, and curriculum storage reads in environment logging. Managers own metric names and units; the environment retains reporting timing.
+
+Add a private reset-metric hook, keeping reset snapshots separate from public step snapshots. Reward reset snapshots contain episode sums; termination and curriculum reuse their public snapshot formatting. Preserve metric units, cost-info behavior, and teleoperation termination timing.
+
+Cover empty managers, repeated reads, snapshot mutation, term lifecycle state, and environment integration. Verify with 101 focused tests, repository Ruff checks, and targeted Pyright checks.
+```
 
 **Review finding:** medium5. **Dependencies:** none beyond the preceding fixes; this supplies the metric boundary used by commit 5.
 
@@ -149,7 +159,8 @@ Environment logging reads private reward, termination, and curriculum storage an
 
 **Changes:**
 
-- Add a side-effect-free `get_metrics() -> dict[str, float]` contract to `ManagerBase`, with an empty default. Implement it for reward, termination, and curriculum managers.
+- Add a side-effect-free `get_step_metrics() -> dict[str, float]` contract to `ManagerBase`, with an empty default. Implement it for reward, termination, and curriculum managers.
+- Add `_get_reset_metrics() -> dict[str, float]` alongside it, also with an empty default. Base reset returns this snapshot; reward, termination, and curriculum reset implementations capture it before clearing state or resetting terms. Keep reset-specific collection private and use the public `get_step_metrics()` name for step snapshots.
 - Let each manager own metric names, values, and units. Return fresh dictionaries so callers cannot alter internal manager bookkeeping.
 - Replace environment access to `_term_dones`, `_term_names`/`_step_reward`, and `_curriculum_state` with these APIs. The environment still decides when to include terminal metrics and supplies its own counters and episode flags.
 - Preserve existing metric prefixes and units: `Step_Reward/*` remains weighted reward rate, while `Episode_Reward/*` remains the time-integrated episode sum.
@@ -160,6 +171,7 @@ Environment logging reads private reward, termination, and curriculum storage an
 
 - Cover active and empty managers, metric keys, weighted reward-rate units, termination flags, and curriculum values.
 - Repeated metric reads do not evaluate terms, clear sums, reset terms, or alter command/curriculum state. Mutating a returned mapping leaves managers intact.
+- Reset snapshots obey the same independence and side-effect rules; base reset dispatches to the private hook, and reward reset returns episode sums captured before clearing accumulators.
 - Environment metrics still work with SB3 callback consumers and existing cost configuration tests.
 
 **Primary files:** `agxcave/agxenvs/manager_based_env.py`, `agxcave/agxenvs/managers/{manager_base,reward_manager,termination_manager,curriculum_manager}.py`, `tests/test_term_managers.py`, `tests/test_manager_based_env.py`, and `tests/test_sb3_callbacks.py`.
@@ -287,6 +299,24 @@ Record results and any unrelated pre-existing failures in this plan. Update `cha
 - Repository-wide `uv run ruff check` and `uv run ruff format`: passed; 484 files formatted. `git diff --check`: passed.
 - `uv run pyright --pythonpath .venv/bin/python agxcave/agxenvs/manager_based_env.py tests/test_manager_based_env.py tests/test_locomotion_gait_curriculum.py conftest.py`: **0 errors, 0 warnings**. Explicit interpreter selection resolved an environment-discovery failure in a default Pyright invocation.
 - Updated `docs/reset.md`, `docs/architecture.md`, and the branch change fragment. Full-suite verification remains scheduled after all six fixes.
+
+### Task 4 results (2026-11-23)
+
+- Added `ManagerBase.get_step_metrics()` with an empty default and reward, termination, and curriculum implementations returning fresh flat dictionaries. Removed all private manager storage reads from `ManagerBasedEnv`.
+- Termination and curriculum reset methods reuse the pure snapshot formatting. Reward snapshots intentionally include only `Step_Reward/*` weighted rates; reset continues to report integrated `Episode_Reward/*` sums, preserving reporting frequency.
+- Added regression coverage for empty managers, pre-compute values, repeated reads, caller mutation, reward rates at multiple dt values including zero, preserved episode sums and termination flags, and stateful term compute/reset counts. Real-environment tests cover logging values and manager-detected versus teleoperation-only termination using `CleanupStack` for ownership.
+- `uv run pytest tests/test_manager_base.py tests/test_term_managers.py tests/test_manager_based_env.py tests/test_sb3_callbacks.py tests/test_locomotion_gait_curriculum.py --tb=short`: **99 passed** in 15.36 seconds, including existing absent/empty/configured cost-info coverage.
+- Corrected a test reward callback to return a tensor as required by `RewardTermCfg`; reran `uv run pytest tests/test_manager_based_env.py -k step_uses_public_metric_snapshots --tb=short`: **2 passed** in 7.69 seconds.
+- Repository-wide `uv run ruff check` and `uv run ruff format`: passed; all 484 files already formatted. Targeted Pyright with `--pythonpath .venv/bin/python` on all eight changed Python modules: **0 errors, 0 warnings**. `git diff --check`: passed.
+- Updated manager API docstrings and the branch change fragment. Full-suite verification remains scheduled after all six fixes.
+
+### Task 4 reset-metric hook (2026-11-23)
+
+- Added an empty `_get_reset_metrics()` default alongside `get_step_metrics()` in `ManagerBase`; base reset returns the private hook's result. Reward reset captures episode sums through the hook, while termination and curriculum reset hooks delegate to their public snapshots because both reporting contexts use the same values.
+- Clarified public snapshots as step reporting and private snapshots as reset reporting. Documented the distinction and expanded tests for empty defaults, base reset dispatch, mutation independence, preserved accumulators, and capture-before-clear behavior.
+- `uv run pytest tests/test_manager_base.py tests/test_term_managers.py tests/test_manager_based_env.py tests/test_sb3_callbacks.py tests/test_locomotion_gait_curriculum.py --tb=short`: **101 passed** in 15.04 seconds.
+- Repository-wide `uv run ruff check` and `uv run ruff format`: passed; all 484 files already formatted. Targeted Pyright with `--pythonpath .venv/bin/python` on the four updated manager modules and two test modules: **0 errors, 0 warnings**. `git diff --check`: passed. Full-suite verification remains scheduled after all six fixes.
+- Finalized the public method name as `get_step_metrics()` across manager implementations, environment callers, tests, and documentation. Re-ran the same focused suite after the rename: **101 passed** in 11.96 seconds. Repository-wide Ruff check/format, targeted Pyright on all eight changed Python modules, and `git diff --check` passed. No references to the old method name remain in the package, tests, docs, plan, or change fragments.
 
 ## Decisions
 

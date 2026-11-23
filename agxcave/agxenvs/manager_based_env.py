@@ -283,11 +283,10 @@ class ManagerBasedEnv(gym.Env):
         truncated = self.termination_manager.time_outs
 
         if terminated or truncated:
-            for name, flag in self.termination_manager._term_dones.items():
-                value = int(flag)
-                self.extras[f"Episode_Termination/{name}"] = value
-                if "log" in self.extras:
-                    self.extras["log"][f"Episode_Termination/{name}"] = value
+            termination_metrics = self.termination_manager.get_step_metrics()
+            self.extras.update(termination_metrics)
+            if "log" in self.extras:
+                self.extras["log"].update(termination_metrics)
 
         # Check for teleoperation episode termination
         if info.get("teleop_terminate_episode", False):
@@ -303,16 +302,9 @@ class ManagerBasedEnv(gym.Env):
         self._last_obs = self.obs_buf
         info["action_source"] = action_source
 
-        # Individual reward terms are already captured in self.extras["log"] from managers
-        # Add step-level reward terms to extras for immediate monitoring
-        for term_name in self.reward_manager._term_names:
-            step_reward = self.reward_manager._step_reward.get(term_name, 0.0)
-            self.extras[f"Step_Reward/{term_name}"] = step_reward
-
-        # Add curriculum state to extras for monitoring
-        for term_name, term_state in self.curriculum_manager._curriculum_state.items():
-            for key, value in term_state.items():
-                self.extras[f"Curriculum/{term_name}/{key}"] = value
+        # Managers own metric names and units; the environment chooses when to log them.
+        self.extras.update(self.reward_manager.get_step_metrics())
+        self.extras.update(self.curriculum_manager.get_step_metrics())
 
         # Update extras with step-level internal state
         self.extras["episode_length"] = self.step_count
