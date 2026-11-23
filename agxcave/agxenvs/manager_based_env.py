@@ -12,6 +12,7 @@ import numpy as np
 import torch
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.scene import InteractiveScene
+from agxcave.agxenvs.relaxation import ResetRelaxationResult
 from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.scene.scene_decorator import StepContext
 from agxcave.agxenvs.utils.cleanup import CleanupStack
@@ -169,13 +170,7 @@ class ManagerBasedEnv(gym.Env):
         # or manager statistics are cleared, and prepares the next scene reset.
         self.curriculum_manager.compute()
 
-        self.scene.reset()
-        self.event_manager.apply(mode="reset")
-
-        relaxation_result = self.scene.post_reset_relaxation()
-        # Reset setup may have queried sensors before the physical state settled.
-        # Initial observations and manager baselines must sample the settled state.
-        self.scene.reset_sensors()
+        relaxation_result = self._reset_scene_state()
         self.extras["log"].update(
             {
                 "ResetRelaxation/steps": relaxation_result.steps,
@@ -220,6 +215,20 @@ class ManagerBasedEnv(gym.Env):
 
         self._last_obs = self.obs_buf
         return self.obs_buf, deepcopy(info)
+
+    def _reset_scene_state(self) -> ResetRelaxationResult:
+        """Prepare scene state for initial observations and manager baselines.
+
+        On successful return, reset events have been applied, scene-owned
+        relaxation has completed under its configured policy, and sensor caches
+        are invalidated for initial consumers.
+        """
+        self.scene.reset()
+        self.event_manager.apply(mode="reset")
+        relaxation_result = self.scene.post_reset_relaxation()
+        # Reset setup may have queried sensors before relaxation completed.
+        self.scene.reset_sensors()
+        return relaxation_result
 
     def step(self, action: np.ndarray | torch.Tensor | None):
         # Handle keyboard control if enabled

@@ -87,7 +87,26 @@ and idle observation-history behavior.
 
 ### 3. Extract reset scene preparation
 
-**Status:** Pending.
+**Status:** Complete.
+
+Implemented `_reset_scene_state() -> ResetRelaxationResult` with the existing
+scene reset, reset event application, scene-owned relaxation, and sensor-cache
+invalidation order. Its successful-return contract documents that completion
+follows the configured relaxation policy and does not require stability.
+Logging, curriculum computation, explicit manager resets, teleoperation reset,
+counter reset, observation initialization, and dt=0 evaluations retain their
+existing positions in `reset()`. Updated the branch change fragment.
+
+Extended reset ordering coverage to include an unstable relaxation result and
+exceptions from each scene-preparation stage. Failures propagate unchanged and
+prevent subsequent preparation, relaxation logging, and manager resets. Existing
+tests cover sensor invalidation, stateful reward/cost baselines, completed-episode
+curriculum state, counters during relaxation and manager resets, and exactly one
+initial observation-history sample at episode step zero.
+
+Verification passed: the final focused suite below (89 tests),
+`uv run ruff check`, `uv run ruff format` (484 files unchanged),
+`uv run pyright` (zero errors), and `git diff --check`.
 
 - Add `_reset_scene_state() -> ResetRelaxationResult`, importing the existing
   result type.

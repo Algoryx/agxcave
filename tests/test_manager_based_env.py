@@ -508,27 +508,45 @@ def test_viewer_close_releases_orbit_target_references():
     assert viewer._orbit_marker_node is None
 
 
-def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
+@pytest.mark.parametrize(
+    ("stable", "failure_stage"),
+    [
+        (True, None),
+        (False, None),
+        (True, "scene.reset"),
+        (True, "event.apply"),
+        (True, "scene.post_reset_relaxation"),
+        (True, "scene.reset_sensors"),
+    ],
+)
+def test_manager_based_env_reset_relaxes_after_events_before_initial_compute(stable, failure_stage):
     from agxcave.agxenvs.managers import TeleoperationManager
+    from agxcave.agxenvs.relaxation import ResetRelaxationResult
 
     calls: list[str] = []
+    failure = RuntimeError("scene preparation failed")
+
+    def record_preparation(stage):
+        calls.append(stage)
+        if stage == failure_stage:
+            raise failure
 
     class Scene:
         scene_decorator = None
         sensors = {}
 
         def reset_sensors(self):
-            calls.append("scene.reset_sensors")
+            record_preparation("scene.reset_sensors")
 
         def update_overlay(self, context):
             pass
 
         def reset(self):
-            calls.append("scene.reset")
+            record_preparation("scene.reset")
 
         def post_reset_relaxation(self):
-            calls.append("scene.post_reset_relaxation")
-            return SimpleNamespace(steps=2, stable=True)
+            record_preparation("scene.post_reset_relaxation")
+            return ResetRelaxationResult(steps=2, stable=stable)
 
     class Manager:
         def __init__(self, name: str):
@@ -540,7 +558,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
 
         def apply(self, mode):
             assert mode == "reset"
-            calls.append(f"{self.name}.apply")
+            record_preparation(f"{self.name}.apply")
 
     class Curriculum(Manager):
         def compute(self):
@@ -571,12 +589,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
     env.termination_manager = Manager("termination")
     env.teleoperation_manager = TeleoperationManager(None, env)
 
-    obs, info = ManagerBasedEnv.reset(env)
-
-    assert set(obs) == {"policy"}
-    assert torch.equal(cast(torch.Tensor, obs["policy"]), torch.zeros(1))
-    assert cast(dict[str, Any], info)["extras"]["log"]["ResetRelaxation/steps"] == 2
-    assert calls == [
+    expected_calls = [
         "curriculum.compute",
         "scene.reset",
         "event.apply",
@@ -593,6 +606,21 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
         "reward.compute:0.0",
         "cost.compute:0.0",
     ]
+    if failure_stage is not None:
+        with pytest.raises(RuntimeError) as exc_info:
+            ManagerBasedEnv.reset(env)
+        assert exc_info.value is failure
+        assert calls == expected_calls[: expected_calls.index(failure_stage) + 1]
+        assert env.extras["log"] == {}
+        return
+
+    obs, info = ManagerBasedEnv.reset(env)
+
+    assert set(obs) == {"policy"}
+    assert torch.equal(cast(torch.Tensor, obs["policy"]), torch.zeros(1))
+    assert cast(dict[str, Any], info)["extras"]["log"]["ResetRelaxation/steps"] == 2
+    assert cast(dict[str, Any], info)["extras"]["log"]["ResetRelaxation/stable"] == float(stable)
+    assert calls == expected_calls
 
 
 class PositionBaseline(ManagerTermBase):
