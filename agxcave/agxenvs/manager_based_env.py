@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Optional
 import logging
 import random
@@ -218,7 +219,7 @@ class ManagerBasedEnv(gym.Env):
         info["extras"] = self.extras
 
         self._last_obs = self.obs_buf
-        return self.obs_buf, info
+        return self.obs_buf, deepcopy(info)
 
     def step(self, action: np.ndarray | torch.Tensor | None):
         # Handle keyboard control if enabled
@@ -243,7 +244,7 @@ class ManagerBasedEnv(gym.Env):
                 sensor.update(self._sim_ctx.dt)
             info["action_source"] = action_source
             self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
-            return self._last_obs, 0.0, False, False, info
+            return self._last_obs, 0.0, False, False, deepcopy(info)
 
         # Process action if provided, from keyboard or from agent
         self.action_manager.process_action(torch.as_tensor(action).to(self.device))
@@ -320,7 +321,8 @@ class ManagerBasedEnv(gym.Env):
         # Add extras to info for external access
         info["extras"] = self.extras
 
-        return self.obs_buf, float(self.reward), terminated, truncated, info
+        # Snapshot metadata only; observations retain their existing buffer semantics.
+        return self.obs_buf, float(self.reward), terminated, truncated, deepcopy(info)
 
     def _advance_episode_counters(self) -> None:
         """Count a completed action step before post-step manager evaluation."""

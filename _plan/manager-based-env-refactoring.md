@@ -6,7 +6,7 @@ Address the six suggestions from the `ManagerBasedEnv` branch review as six sepa
 
 This plan records the findings and acceptance criteria from the review of `refactor/manager-based-env` at `b6d3c3ba`.
 
-Status: tasks 1–4 are implemented and verified. Task 5 is next; tasks 5–6 have not started. Checkboxes track implementation and verification, independent of Git commit status. Update the checkboxes and any changed decisions before committing each completed task, together with its code, regression tests, relevant documentation, and change-fragment updates.
+Status: tasks 1–5 are implemented and verified. Task 6 is next and has not started. Checkboxes track implementation and verification, independent of Git commit status. Update the checkboxes and any changed decisions before committing each completed task, together with its code, regression tests, relevant documentation, and change-fragment updates.
 
 ## Implementation Steps
 
@@ -178,9 +178,19 @@ Environment logging reads private reward, termination, and curriculum storage an
 
 ### 5. Return independent logging snapshots
 
-- [ ] Implement and verify fix.
+- [x] Implement and verify fix.
 
 **Commit:** `Return independent environment info snapshots`
+
+**Commit body:**
+
+```text
+Snapshot returned reset, action-step, and idle-step metadata so later environment updates and caller mutations cannot alter retained transition info. Copy nested logs and mutable teleoperation metadata while preserving observation buffers and internal curriculum bookkeeping.
+
+Document completed-episode reset metrics and their existing carry-forward behavior. Cover terminal info surviving immediate reset, initial curriculum state, logging mutation, and mutable keybindings and action arrays on all return paths.
+
+Verify with 112 focused tests, repository Ruff checks, and targeted Pyright checks.
+```
 
 **Review finding:** medium4. **Dependencies:** commit 4 supplies fresh manager metrics; commit 3 establishes reliable episode metadata.
 
@@ -317,6 +327,15 @@ Record results and any unrelated pre-existing failures in this plan. Update `cha
 - `uv run pytest tests/test_manager_base.py tests/test_term_managers.py tests/test_manager_based_env.py tests/test_sb3_callbacks.py tests/test_locomotion_gait_curriculum.py --tb=short`: **101 passed** in 15.04 seconds.
 - Repository-wide `uv run ruff check` and `uv run ruff format`: passed; all 484 files already formatted. Targeted Pyright with `--pythonpath .venv/bin/python` on the four updated manager modules and two test modules: **0 errors, 0 warnings**. `git diff --check`: passed. Full-suite verification remains scheduled after all six fixes.
 - Finalized the public method name as `get_step_metrics()` across manager implementations, environment callers, tests, and documentation. Re-ran the same focused suite after the rename: **101 passed** in 11.96 seconds. Repository-wide Ruff check/format, targeted Pyright on all eight changed Python modules, and `git diff --check` passed. No references to the old method name remain in the package, tests, docs, plan, or change fragments.
+
+### Task 5 results (2026-11-23)
+
+- Deep-copy only the assembled `info` at all three return paths: reset, action step, and idle step. Nested logging dictionaries, keybindings, and teleoperation action arrays become independent snapshots; observations/history and internal `env.extras` bookkeeping retain their existing behavior.
+- Added real-environment regression coverage retaining initial-reset, ordinary-step, terminal-step, and subsequent-reset results across later steps and resets. Immediate reset preserves terminal metadata, while curriculum sees completed-episode metadata with a fresh nested log; initial reset has no completed-episode fields.
+- Added caller/device mutation tests for reset, action, and idle metadata. Tests verify independent nested dictionaries and mutable teleoperation lists/arrays, unchanged internal state after caller mutation, independent later results, and omission of extras on idle steps.
+- Documented previous-episode reset metrics and carry forward, including retained top-level episode metadata in reset results. Updated the branch change fragment.
+- `uv run pytest tests/test_manager_based_env.py tests/test_sb3_wrappers.py tests/test_sb3_callbacks.py tests/test_locomotion_gait_curriculum.py tests/test_lerobot_environment.py --tb=short`: **112 passed** in 16.71 seconds.
+- Repository-wide `uv run ruff check` and `uv run ruff format`: passed; all 484 files already formatted. `uv run pyright --pythonpath .venv/bin/python agxcave/agxenvs/manager_based_env.py tests/test_manager_based_env.py`: **0 errors, 0 warnings**. `git diff --check`: passed. Full-suite verification remains scheduled after task 6.
 
 ## Decisions
 

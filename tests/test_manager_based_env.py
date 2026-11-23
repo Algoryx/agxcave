@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from copy import deepcopy
 from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
+import numpy as np
 import torch
 
 from agxcave.agxenvs.utils.cleanup import CleanupStack
@@ -889,3 +891,93 @@ def test_step_uses_public_metric_snapshots(monkeypatch: pytest.MonkeyPatch, tele
         assert info["extras"]["log"]["Episode_Termination/max_steps"] == 1
         _, info = env.reset()
         assert info["extras"]["log"]["Episode_Reward/score"] == pytest.approx(12.0 * env.step_dt)
+
+
+def test_info_snapshots_survive_steps_and_automatic_reset():
+    from agxcave.agxenvs.managers import CurriculumTermCfg, RewardTermCfg
+
+    completed_episodes: list[dict] = []
+
+    def curriculum(env: ManagerBasedEnv):
+        # Reset clears the nested log before curriculum, but retains episode metadata.
+        completed_episodes.append(deepcopy(env.extras))
+        return {}
+
+    cfg = _empty_env_cfg()
+    cfg.curriculums = {"progress": CurriculumTermCfg(func=curriculum)}
+    cfg.rewards = SimpleNamespace(score=RewardTermCfg(func=lambda env: torch.tensor(3.0), weight=2.0))
+    cfg.terminations = TerminationsCfg(
+        max_steps=TerminationTermCfg(func=lambda env: env.step_count >= 2, time_out=True)
+    )
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
+        _, initial_info = env.reset()
+        assert completed_episodes == [{"log": {}}]  # No completed episode on initial reset.
+        initial_snapshot = deepcopy(initial_info)
+        _, _, _, _, step_info = env.step(torch.empty(0))
+        step_snapshot = deepcopy(step_info)
+        _, _, terminated, truncated, terminal_info = env.step(torch.empty(0))
+        assert not terminated and truncated
+        terminal_snapshot = deepcopy(terminal_info)
+
+        # Match a vector wrapper: retain terminal info and immediately reset.
+        _, reset_info = env.reset()
+        reset_snapshot = deepcopy(reset_info)
+        assert completed_episodes[-1] == {**terminal_snapshot["extras"], "log": {}}
+        assert reset_info["extras"]["log"]["Episode_Reward/score"] == pytest.approx(12.0 * env.step_dt)
+        assert reset_info["extras"]["log"]["Episode_Termination/max_steps"] == 1
+
+        _, _, _, _, next_info = env.step(torch.empty(0))
+        # Completed-episode reset metrics keep their existing carry-forward behavior.
+        assert next_info["extras"]["Episode_Reward/score"] == pytest.approx(12.0 * env.step_dt)
+        env.reset()
+        assert initial_info == initial_snapshot
+        assert step_info == step_snapshot
+        assert terminal_info == terminal_snapshot
+        assert reset_info == reset_snapshot
+
+
+@pytest.mark.parametrize("path", ["reset", "action", "idle"])
+def test_returned_metadata_mutation_is_isolated(path: str, monkeypatch: pytest.MonkeyPatch):
+    keybindings = ["Space: pause"]
+    action = np.array([0.25, -0.5], dtype=np.float32)
+    teleop_info = {"keybind_info": keybindings, "teleop_action": action}
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(_empty_env_cfg())
+        cleanup.callback(env.close)
+        monkeypatch.setattr(env.teleoperation_manager, "reset", lambda: teleop_info)
+        monkeypatch.setattr(env.teleoperation_manager, "compute", lambda: (None, teleop_info))
+        env.reset()
+
+        def get_info():
+            if path == "reset":
+                return env.reset()[1]
+            return env.step(None if path == "idle" else torch.empty(0))[4]
+
+        info = get_info()
+        metadata = info["extras"]["log"] if path == "reset" else info
+        # Device-side mutations must not alter already returned metadata.
+        keybindings.append("R: reset")
+        action[0] = 0.75
+        assert metadata["keybind_info"] == ["Space: pause"]
+        np.testing.assert_array_equal(metadata["teleop_action"], [0.25, -0.5])
+
+        metadata["keybind_info"].append("caller binding")
+        metadata["teleop_action"][1] = 99.0
+        if path == "idle":
+            assert "extras" not in info
+        else:
+            assert info["extras"] is not env.extras
+            assert info["extras"]["log"] is not env.extras["log"]
+            info["extras"]["caller"] = True
+            info["extras"]["log"]["ResetRelaxation/steps"] = -1
+            assert "caller" not in env.extras
+            assert env.extras["log"]["ResetRelaxation/steps"] == 0
+        info["caller"] = True
+        later_info = get_info()
+        later_metadata = later_info["extras"]["log"] if path == "reset" else later_info
+        assert "caller" not in later_info
+        assert "caller" not in later_info.get("extras", {})
+        assert later_metadata["keybind_info"] == ["Space: pause", "R: reset"]
+        np.testing.assert_array_equal(later_metadata["teleop_action"], [0.75, -0.5])

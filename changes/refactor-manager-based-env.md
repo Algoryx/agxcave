@@ -4,6 +4,7 @@
     - Initialize buffers and counters before managers so environment state is available to them.
     - Breaking change: Remove redundant and unused `ManagerBasedEnv.episode_length_buf`.
     - Use side-effect-free manager metric snapshots instead of inspecting private members.
+    - Return step info by copy instead, preventing mutation of internal state.
   - Improve exception-safety.
     - Make environment and scene construction/desctruction exception-safe.
     - Make AGX test and fixture cleanup exception-safe.
