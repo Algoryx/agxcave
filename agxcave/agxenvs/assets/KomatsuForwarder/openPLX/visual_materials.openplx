@@ -1,0 +1,89 @@
+import @"textures/paint_weathering_albedo.png" as ForwarderWeathering
+
+# Appearance only: keep the imported meshes and physical materials intact.
+const ForwarderRedPaint is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.48, 0.025, 0.018, 1.0}
+    base_color_map: ForwarderWeathering
+    roughness: 0.48
+    roughness_map: ForwarderWeathering
+    metallic: 0.0
+
+const ForwarderDarkPaint is ForwarderRedPaint:
+    base_color_tint: {0.055, 0.063, 0.068, 1.0}
+    roughness: 0.62
+
+const ForwarderCranePaint is ForwarderDarkPaint:
+    # Dark charcoal with a modest lift above the chassis; retain the matte finish.
+    base_color_tint: {0.10, 0.115, 0.125, 1.0}
+
+const ForwarderRimPaint is ForwarderRedPaint:
+    base_color_tint: {0.24, 0.25, 0.24, 1.0}
+    roughness: 0.58
+
+const ForwarderRubber is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.022, 0.025, 0.023, 1.0}
+    roughness: 0.9
+    metallic: 0.0
+
+const ForwarderSteel is ForwarderRubber:
+    base_color_tint: {0.24, 0.26, 0.27, 1.0}
+    roughness: 0.48
+    metallic: 0.85
+
+const ForwarderChrome is ForwarderSteel:
+    base_color_tint: {0.72, 0.76, 0.8, 1.0}
+    roughness: 0.16
+    metallic: 1.0
+
+const ForwarderGlass is ForwarderRubber:
+    with Visuals.Materials.SurfaceFeatures.Transparency
+    base_color_tint: {0.16, 0.25, 0.28, 1.0}
+    roughness: 0.06
+    alpha: 0.32
+
+# The smooth contact cylinders must not cover the detailed tire meshes.
+const ForwarderHiddenCollision is ForwarderRubber:
+    with Visuals.Materials.SurfaceFeatures.Transparency
+    alpha: 0.0
+
+ForwarderRedPaintVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ForwarderRedPaint
+
+ForwarderDarkPaintVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ForwarderDarkPaint
+
+ForwarderCranePaintVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ForwarderCranePaint
+
+ForwarderRimPaintVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ForwarderRimPaint
+
+ForwarderRubberVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ForwarderRubber
+
+ForwarderSteelVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ForwarderSteel
+
+ForwarderChromeVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ForwarderChrome
+
+ForwarderGlassVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ForwarderGlass
+
+ForwarderHiddenCollisionVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ForwarderHiddenCollision
