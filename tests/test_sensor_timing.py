@@ -355,7 +355,15 @@ def test_environment_advances_sensor_clock_after_each_physics_step(
             idle_obs, reward, terminated, truncated, info = env.step(None)
             assert idle_obs is cached_obs
             assert (reward, terminated, truncated) == (0.0, False, False)
-            assert info == {"action_source": "none", "keybind_info": keybind_info}
+            assert info["action_source"] == "none"
+            assert info["keybind_info"] == keybind_info
+            assert info["extras"] == {
+                "episode_length": 1,
+                "total_step_count": 1,
+                "sim_step_count": decimation + 1,
+                "terminated": False,
+                "truncated": False,
+            }
             expected_overlays.append(StepContext(info=keybind_info))
 
     assert scene_updates == expected_overlays

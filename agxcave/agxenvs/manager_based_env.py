@@ -248,6 +248,8 @@ class ManagerBasedEnv(gym.Env):
             self._advance_physics()
             info["action_source"] = action_source
             self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
+            self._update_episode_extras(terminated, truncated)
+            info["extras"] = self.extras
             return self._last_obs, 0.0, terminated, truncated, deepcopy(info)
 
         # Process action if provided, from keyboard or from agent
@@ -289,8 +291,6 @@ class ManagerBasedEnv(gym.Env):
         info["action_source"] = action_source
 
         self._update_step_extras(terminated, truncated)
-
-        # Add extras to info for external access
         info["extras"] = self.extras
 
         # Snapshot metadata only; observations retain their existing buffer semantics.
@@ -332,16 +332,19 @@ class ManagerBasedEnv(gym.Env):
         self.extras.update(self.reward_manager.get_step_metrics())
         self.extras.update(self.curriculum_manager.get_step_metrics())
 
-        # Update extras with step-level internal state
+        self._update_episode_extras(terminated, truncated)
+
+        # Merge log data (including Episode_Termination data) into main extras for wandb
+        if "log" in self.extras:
+            self.extras.update(self.extras["log"])
+
+    def _update_episode_extras(self, terminated: bool, truncated: bool) -> None:
+        """Refresh flags and counters without evaluating or collecting manager metrics."""
         self.extras["episode_length"] = self.step_count
         self.extras["sim_step_count"] = self._sim_step_count
         self.extras["total_step_count"] = self.total_step_count
         self.extras["terminated"] = terminated
         self.extras["truncated"] = truncated
-
-        # Merge log data (including Episode_Termination data) into main extras for wandb
-        if "log" in self.extras:
-            self.extras.update(self.extras["log"])
 
     def render(self):
         pass

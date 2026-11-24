@@ -492,7 +492,8 @@ def test_environment_always_constructs_managers_and_preserves_cost_info(cost_con
         assert reward == 0.0
         assert not terminated
         assert not truncated
-        assert idle_info == {"action_source": "none"}
+        assert idle_info["action_source"] == "none"
+        assert idle_info["extras"] == env.extras
     finally:
         env.close()
 
@@ -933,27 +934,95 @@ def test_step_uses_public_metric_snapshots(monkeypatch: pytest.MonkeyPatch, tele
 
 
 @pytest.mark.parametrize("teleop_termination", [False, True])
-def test_idle_step_honors_teleoperation_termination(monkeypatch: pytest.MonkeyPatch, teleop_termination: bool):
+@pytest.mark.parametrize("action_steps", [0, 2])
+@pytest.mark.parametrize("with_costs", [False, True])
+def test_idle_step_honors_teleoperation_termination(
+    monkeypatch: pytest.MonkeyPatch, teleop_termination: bool, action_steps: int, with_costs: bool
+):
+    from agxcave.agxenvs.managers import CostTermCfg, CurriculumTermCfg
+
+    completed_episodes: list[dict] = []
+
+    def curriculum(env: ManagerBasedEnv):
+        completed_episodes.append(deepcopy(env.extras))
+        return {}
+
     cfg = _empty_env_cfg()
     cfg.decimation = 4
+    cfg.curriculums = {"progress": CurriculumTermCfg(func=curriculum)}
+    if with_costs:
+        cfg.costs = SimpleNamespace(score=CostTermCfg(func=lambda env: torch.tensor(1.0), weight=1.0))
     with CleanupStack() as cleanup:
         env = ManagerBasedEnv(cfg)
         cleanup.callback(env.close)
         initial_obs, _ = env.reset()
+        for _ in range(action_steps):
+            initial_obs = env.step(torch.empty(0))[0]
+        # Retained logs must not override the current idle flags or counters.
+        env.extras["log"].update(terminated=False, truncated=True, episode_length=99)
+        env.extras["retained"] = {"value": "completed episode"}
+        before_info = deepcopy(env.extras)
         monkeypatch.setattr(
             env.teleoperation_manager,
             "compute",
             lambda: (None, {"teleop_terminate_episode": teleop_termination}),
         )
 
-        obs, reward, terminated, truncated, info = env.step(None)
+        calls: list[str] = []
+        update_sensors = env.scene.update_sensors
+
+        def sensors(dt: float):
+            calls.append("sensors")
+            update_sensors(dt)
+
+        def unexpected(*args, **kwargs):
+            pytest.fail("Idle steps must not evaluate action-step managers or collect their metrics")
+
+        with monkeypatch.context() as idle_patch:
+            idle_patch.setattr(env.scene, "update_sensors", sensors)
+            idle_patch.setattr(env.scene, "update_overlay", lambda context: calls.append("overlay"))
+            for manager in (
+                env.observation_manager,
+                env.reward_manager,
+                env.cost_manager,
+                env.command_manager,
+                env.termination_manager,
+                env.curriculum_manager,
+            ):
+                idle_patch.setattr(manager, "compute", unexpected)
+                idle_patch.setattr(manager, "get_step_metrics", unexpected)
+            idle_patch.setattr(env.action_manager, "process_action", unexpected)
+            idle_patch.setattr(env.action_manager, "apply_action", unexpected)
+            idle_patch.setattr(env.event_manager, "apply", unexpected)
+            obs, reward, terminated, truncated, info = env.step(None)
 
         assert obs is initial_obs
         assert reward == 0.0
         assert terminated is teleop_termination
         assert truncated is False
-        assert info == {"teleop_terminate_episode": teleop_termination, "action_source": "none"}
-        assert (env.step_count, env.total_step_count, env._sim_step_count) == (0, 0, 1)
+        assert info["teleop_terminate_episode"] is teleop_termination
+        assert info["action_source"] == "none"
+        assert "cost" not in info  # Idle calls retain the optional cost-info behavior.
+        assert calls == ["sensors", "overlay"]
+        extras = info["extras"]
+        assert extras == env.extras
+        assert extras["terminated"] is terminated
+        assert extras["truncated"] is truncated
+        assert extras["episode_length"] == action_steps
+        assert extras["total_step_count"] == action_steps
+        assert extras["sim_step_count"] == action_steps * cfg.decimation + 1
+        assert extras["log"] == before_info["log"]
+        assert extras["retained"] == before_info["retained"]
+        assert (env.step_count, env.total_step_count, env._sim_step_count) == (
+            action_steps,
+            action_steps,
+            action_steps * cfg.decimation + 1,
+        )
+        snapshot = deepcopy(info)
+        env.reset()
+        assert completed_episodes[-1] == {**extras, "log": {}}
+        env.step(torch.empty(0))
+        assert info == snapshot
 
 
 @pytest.mark.parametrize("with_log", [False, True])
@@ -1053,15 +1122,12 @@ def test_returned_metadata_mutation_is_isolated(path: str, monkeypatch: pytest.M
 
         metadata["keybind_info"].append("caller binding")
         metadata["teleop_action"][1] = 99.0
-        if path == "idle":
-            assert "extras" not in info
-        else:
-            assert info["extras"] is not env.extras
-            assert info["extras"]["log"] is not env.extras["log"]
-            info["extras"]["caller"] = True
-            info["extras"]["log"]["ResetRelaxation/steps"] = -1
-            assert "caller" not in env.extras
-            assert env.extras["log"]["ResetRelaxation/steps"] == 0
+        assert info["extras"] is not env.extras
+        assert info["extras"]["log"] is not env.extras["log"]
+        info["extras"]["caller"] = True
+        info["extras"]["log"]["ResetRelaxation/steps"] = -1
+        assert "caller" not in env.extras
+        assert env.extras["log"]["ResetRelaxation/steps"] == 0
         info["caller"] = True
         later_info = get_info()
         later_metadata = later_info["extras"]["log"] if path == "reset" else later_info
