@@ -2,23 +2,19 @@
 
 0.1.28 (2026-11-23):
   - Release AGXCave under the BSD 3-Clause license.
-  - GoFa: lower the arm joints' controller damping from 8e5 to 2.6e4 N m s/rad (time constant 0.8 s -> 0.026 s), fitted to recordings of the real GoFa. The arm no longer lags its targets; policies trained with the old damping may behave differently.
-  - WARA teleoperation: ten times lower gamepad speeds, and a start pose with the gripper's wrist camera facing forward (`joint_6` at 0 rad).
-  - Scene overlay: collect only the action, observation and reward terms the scene decorator shows, which speeds up rendered steps with camera observations.
-  - Support independent group-level num_steps and flatten_history overrides for observation terms, preserving per-term buffering and caller-owned configurations. Allow optional scalar settings to be restored from saved configurations and CLI overrides.
-  - Fix the task-space inverse kinematics' orientation error, which was rotated once more by the current orientation: orientation was corrected in the wrong direction, and arms with fast controllers shook. Policies trained with task-space pose actions before the fix may behave differently.
-  - Task-space pose action: `tilt_frame` (`"ee"`, the default as before, `"base"` or `"heading"`) sets the axes of the relative rot_x and rot_y; rot_z is about the end effector's own z axis. `teleoperation_agent.py --tilt-frame` overrides it. WARA teleoperation tilts about the base's axes by default.
-  - Teleoperation:
-    - Keyboard key pairs can move while held (`hold`), and Page Up/Down can be mapped. The WARA keyboard mirrors the gamepad, on keys agxRender does not bind.
-  - Breaking change: Subdivide articulation initialization. Subclasses of Articulation now override `_initialize_model_components` and `_capture_additional_reset_state` instead of `_initialize_impl`. This removes the need to manually refresh the cache if relying on it during initialization, since the cache is refreshed between the two initialization substeps.
-  - Prevent races between parallel pytest workers
-    - Isolate terrain caches in temporary directories during tests.
-    - Isolate LeRobot test logs between pytest processes and run the async server startup test in a temporary directory.
+  - GoFa: Lower the arm joints' controller damping.
+  - WARA teleoperation: Lower gamepad speeds and change the start pose.
+  - Scene overlay: Speed up rendered steps with camera observations.
+  - Support independent group-level `num_steps` and `flatten_history` overrides for observation terms.
+  - Fix the task-space inverse kinematics' orientation error.
+  - Add configurable tilt axes for task-space pose actions.
+  - Teleoperation: Keyboard key pairs can move while held and Page Up/Down can be mapped.
+  - Breaking change: Subclasses of Articulation now override `_initialize_model_components` and `_capture_additional_reset_state` instead of `_initialize_impl`.
+  - Prevent races between parallel pytest workers.
   - Breaking change: Remove `MeshObject` and `MeshObjectCfg` in favor of using the similar `MeshRigidBody` and `MeshRigidBodyCfg`.
-    - Added `mesh_type` to `MeshRigidBodyCfg` so that previous users of `MeshObjectCfg` can migrate to use `MeshRigidBodyCfg` with `mesh_type="convex"`. The default remains `"trimesh"`.
-    - You can now replace the mesh of a `MeshRigidBody`, previously only supported by `MeshObject`, which also recalculates the mass properties.
-    - Add `RigidBody.set_center_of_mass_pose()` and a `position_is_center_of_mass` option to `reset_asset_state_uniform` for positioning rigid bodies by their center of mass. The rock-capturing task uses this option to preserve its reset placement after migration from `MeshObjectCfg`.
-    - Use `Path` for mesh paths, accepting serialized strings in Hydra overrides and saved configurations, including optional paths.
+    - Add `mesh_type` to `MeshRigidBodyCfg` so that previous users of `MeshObjectCfg` can migrate to use `MeshRigidBodyCfg` with `mesh_type="convex"`. The default remains `"trimesh"`.
+    - You can now replace the mesh of a `MeshRigidBody`.
+    - Add `RigidBody.set_center_of_mass_pose()` and a `position_is_center_of_mass` option to `reset_asset_state_uniform` for positioning rigid bodies by their center of mass.
 
 0.1.27 (2026-11-18):
   - Scene:
