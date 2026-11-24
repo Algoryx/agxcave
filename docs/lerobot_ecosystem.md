@@ -97,7 +97,7 @@ Options:
 - `--max-steps`: override the maximum number of steps per episode.
 - `--keep-task-terminations`: retain task-defined termination conditions.
   Without this option, collection ends episodes only at the maximum-step
-  timeout.
+  timeout or on a teleoperation termination request.
 - `--keep-infeasible-actions`: retain frames whose task-space actions were
   rejected by the inverse kinematics solver. Such frames are filtered by default. Datasets collected with
   this option contain `annotation.action_was_accepted`, where `-1` means not

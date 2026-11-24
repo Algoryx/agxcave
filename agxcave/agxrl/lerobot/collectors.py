@@ -1,7 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
-
 """Data collectors for different types of demonstration collection."""
 
 from __future__ import annotations
@@ -137,7 +133,6 @@ class LeRobotCollector:
 
             if info.get("teleop_terminate_episode", False):
                 logger.info("Episode terminated by teleoperation")
-                break
 
         return recorded_frames
 

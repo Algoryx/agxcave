@@ -11,7 +11,7 @@ fix that makes idle steps honor teleoperation termination requests. Keep that
 fix. Action-step extras already combined task and teleoperation termination
 before it; making extras task-only is not part of this work.
 
-**Status:** Steps 1 and 2 implemented and verified. Step 3 remains planned.
+**Status:** All three steps implemented and verified.
 
 ## Implementation Steps
 
@@ -105,7 +105,21 @@ helper only if needed to make the existing script testable.
 
 ### 3. Remove the redundant collector break
 
-**Status:** Planned.
+**Status:** Complete.
+
+Removed the teleoperation-specific `break`; collection now ends through the
+returned termination/truncation flags. Retained cause-specific logging, final
+frame processing and filtering, and the idle observation refresh. Updated the
+collection documentation and the branch change fragment.
+
+Verification: all 157 focused environment, sensor timing, collector, and episode
+summary tests passed. The collector suite includes 32 new cases covering human
+collection without action overrides, teleoperation/task/timeout/simultaneous
+endings, final frame annotations and rejection filtering, no extra step after
+termination, and observation refresh based on action source. Test environments
+return termination with teleoperation requests. No owned AGX resources are
+constructed by the new fake-environment tests. `uv run ruff check`,
+`uv run ruff format`, `uv run pyright`, and `git diff --check` passed.
 
 - Remove the `break` guarded by `teleop_terminate_episode` at the end of
   `LeRobotCollector.collect_episode()`. The loop already receives the combined
