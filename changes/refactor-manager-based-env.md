@@ -11,3 +11,4 @@
   - Improve exception-safety.
     - Make environment and scene construction/desctruction exception-safe.
     - Make AGX test and fixture cleanup exception-safe.
+  - Fix teleoperation agent to report teleoperation termination.

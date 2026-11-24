@@ -11,7 +11,7 @@ fix that makes idle steps honor teleoperation termination requests. Keep that
 fix. Action-step extras already combined task and teleoperation termination
 before it; making extras task-only is not part of this work.
 
-**Status:** Step 1 implemented and verified. Steps 2 and 3 remain planned.
+**Status:** Steps 1 and 2 implemented and verified. Step 3 remains planned.
 
 ## Implementation Steps
 
@@ -66,7 +66,20 @@ advance observation history or evaluate action-step managers.
 
 ### 2. Acknowledge teleoperation in episode summaries
 
-**Status:** Planned. Depends on step 1's extras contract.
+**Status:** Complete.
+
+Extracted `log_episode_summary()` and guarded script execution with `main()` so
+reporting can be tested without starting a viewer. The summary acknowledges
+teleoperation through the existing info flag and retains action-step task
+reporting. Idle summaries omit retained task metrics and outcomes. Updated
+reset documentation and the branch change fragment.
+
+Verification: all 125 focused tests passed, including 19 new summary cases
+covering idle endings with retained success/failure outcomes, action-step human
+endings, task success/failure, timeout, and simultaneous task/human endings.
+The summary tests also check that reporting leaves input metadata unchanged.
+`uv run ruff check`, `uv run ruff format`, `uv run pyright`, and
+`git diff --check` passed.
 
 - Update `scripts/teleoperation_agent.py` to use
   `info["teleop_terminate_episode"]`, when true, to explicitly report that the
