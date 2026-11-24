@@ -67,7 +67,8 @@ class ForceTorqueSensor(Sensor):
         bodies = [constraint.getBodyAt(index) for index in range(constraint.getNumBodies())]
         if body not in bodies:
             raise ValueError(f"Body {self.cfg.body_name!r} is not connected to {self.cfg.constraint_name!r}.")
-        self._constraint = constraint
+        # Simulation lookups return borrowed handles. Own the lock until close.
+        self._constraint_ref = agx.ConstraintRef(constraint)
         self._body_index = bodies.index(body)
         self._observer = observer
         self.reset()
@@ -86,7 +87,7 @@ class ForceTorqueSensor(Sensor):
     def _capture_reaction(self, time: float) -> None:
         self._latest = ForceTorqueSensorData(time)
         force, moment = agx.Vec3(), agx.Vec3()
-        constraint = self._constraint
+        constraint = self._constraint_ref
         if (
             not constraint.isEnabled()
             or not constraint.getValid()
@@ -125,8 +126,9 @@ class ForceTorqueSensor(Sensor):
             self._listener = None
             users, original_setting = self._force_users[self._force_key]
             if users == 1:
-                self._constraint.setEnableComputeForces(original_setting)
+                self._constraint_ref.setEnableComputeForces(original_setting)
                 del self._force_users[self._force_key]
             else:
                 self._force_users[self._force_key] = (users - 1, original_setting)
+            del self._constraint_ref
             self.reset()

@@ -28,7 +28,9 @@ def lock_fixture(simulation):
     transform.setRotate(agx.Quat(np.pi / 2, agx.Vec3(0, 0, 1)))
     observer = agx.ObserverFrame("observer", load, transform)
     assert simulation.add(observer)
-    return lock, load
+
+    # Return a borrowed handle so the fixture does not keep a removed lock alive.
+    return simulation.getLockJoint("lock"), load
 
 
 @configclass
@@ -159,6 +161,16 @@ def test_removed_lock_does_not_report_a_previous_solution(sim_ctx, simulation, l
         assert sensor.data.time == pytest.approx(simulation.getTimeStamp())
     finally:
         scene.close()
+
+
+def test_sensor_rejects_a_non_lock_constraint(simulation, lock_fixture):
+    _, load = lock_fixture
+    hinge = agx.Hinge(load, agx.Frame())
+    hinge.setName("hinge")
+    assert simulation.add(hinge)
+    cfg = WrenchSceneCfg().wrench.replace(constraint_name="hinge")
+    with pytest.raises(RuntimeError, match="LockJoint 'hinge' not found"):
+        ForceTorqueSensor(cfg)
 
 
 def test_sensor_rejects_a_body_that_is_not_connected(simulation, lock_fixture):
