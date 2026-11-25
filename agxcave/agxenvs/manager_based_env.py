@@ -1,32 +1,41 @@
 from __future__ import annotations
 
+import logging
+import random
 from collections.abc import Sequence
 from copy import deepcopy
 from typing import Optional
-import logging
-import random
 
 import agxSDK
 import gymnasium as gym
 import numpy as np
 import torch
-from agxcave.agxenvs.sim import SimulationContext
+
+# Due to a circular dependency between agxcave.agxenvs.assets and
+# agxcave.agxenvs.scene, the scene module must be imported before
+# teleoperation's MDP imports reach assets that depend on scene.materials.
 from agxcave.agxenvs.scene import InteractiveScene
-from agxcave.agxenvs.relaxation import ResetRelaxationResult
-from agxcave.agxenvs.ui import Viewer
-from agxcave.agxenvs.scene.scene_decorator import StepContext
-from agxcave.agxenvs.utils.cleanup import CleanupStack
+
+# Ensure scene module is imported first.
+# isort: split
+
 from agxcave.agxenvs.managers import (
     ActionManager,
+    CommandManager,
+    CostManager,
+    CurriculumManager,
+    EventManager,
     ObservationManager,
     RewardManager,
-    CostManager,
-    CommandManager,
-    TerminationManager,
-    EventManager,
     TeleoperationManager,
-    CurriculumManager,
+    TerminationManager,
 )
+from agxcave.agxenvs.relaxation import ResetRelaxationResult
+from agxcave.agxenvs.scene.scene_decorator import StepContext
+from agxcave.agxenvs.sim import SimulationContext
+from agxcave.agxenvs.ui import Viewer
+from agxcave.agxenvs.utils.cleanup import CleanupStack
+
 from .manager_based_env_cfg import ManagerBasedEnvCfg
 
 logger = logging.getLogger(__name__)
@@ -77,87 +86,38 @@ class ManagerBasedEnv(gym.Env):
             """Call `close` on this to release all reasources and references."""
         self._is_closed = False
 
-    def _initialize_managers(self, *, resource_cleanup: CleanupStack, reference_cleanup: CleanupStack) -> None:
-        """Construct managers in dependency order and register their cleanup.
+    @property
+    def viewer(self) -> Viewer | None:
+        """Camera controller owned by the scene, if rendering is enabled."""
+        return self.scene.viewer
 
-        Absent configuration creates empty managers.
+    @property
+    def sim(self) -> agxSDK.Simulation:
+        """AGX simulation owned by the simulation context."""
+        return self._sim_ctx.sim
 
-        Cleanup runs even when initialization fails partway, in reverse order.
-        """
-        cfg = self.cfg
+    @property
+    def app(self):
+        """Application owned by the simulation context."""
+        return self._sim_ctx.app
 
-        self.command_manager = CommandManager(cfg.commands, self)
-        reference_cleanup.callback(delattr, self, "command_manager")
-        resource_cleanup.callback(self.command_manager.set_debug_vis, False)
-        logger.info(self.command_manager)
+    @property
+    def root(self):
+        """Scene root owned by the simulation context."""
+        return self._sim_ctx.root
 
-        self.action_manager = ActionManager(cfg.actions, self)
-        reference_cleanup.callback(delattr, self, "action_manager")
-        logger.info(self.action_manager)
+    @property
+    def physics_dt(self) -> float:
+        return self.cfg.sim.dt
 
-        self.reward_manager = RewardManager(cfg.rewards, self)
-        reference_cleanup.callback(delattr, self, "reward_manager")
-        logger.info(self.reward_manager)
+    @property
+    def step_dt(self) -> float:
+        return self.cfg.sim.dt * self.cfg.decimation
 
-        # Curriculum terms may access reward terms during initialization.
-        self.curriculum_manager = CurriculumManager(cfg.curriculums, self)
-        reference_cleanup.callback(delattr, self, "curriculum_manager")
-        logger.info(self.curriculum_manager)
-
-        # Observation terms may read command, action, and curriculum state during initialization.
-        self.observation_manager = ObservationManager(cfg.observations, self)
-        reference_cleanup.callback(delattr, self, "observation_manager")
-        logger.info(self.observation_manager)
-
-        self.cost_manager = CostManager(cfg.costs, self)
-        reference_cleanup.callback(delattr, self, "cost_manager")
-        logger.info(self.cost_manager)
-
-        self.event_manager = EventManager(cfg.events, self)
-        reference_cleanup.callback(delattr, self, "event_manager")
-        logger.info(self.event_manager)
-
-        self.termination_manager = TerminationManager(cfg.terminations, self)
-        reference_cleanup.callback(delattr, self, "termination_manager")
-        logger.info(self.termination_manager)
-
-        self.teleoperation_manager = TeleoperationManager(cfg.teleoperation, self)
-        reference_cleanup.callback(delattr, self, "teleoperation_manager")
-        logger.info(self.teleoperation_manager)
-
-    def _initialize_buffers(self) -> None:
-        """Initialize observation caches, episode counters, and logging state."""
-        self.obs_buf: dict[str, torch.Tensor | dict[str, torch.Tensor]] = {}
-        self.reward: float = 0.0
-        self.cost_buf: float = 0.0
-        self._sim_step_count: int = 0  # Lifetime ordinary physics ticks.
-        self.step_count: int = 0  # Action-bearing policy steps in the current episode.
-        self._last_obs: dict[str, torch.Tensor | dict[str, torch.Tensor]] | None = None  # Cache for idle frames
-
-        # Initialize extras dictionary for logging internal state
-        self.extras: dict = {}
-        self.total_step_count: int = 0  # Lifetime action-bearing policy steps for curriculum learning.
-
-    def get_manager_summaries(self) -> list[str]:
-        """Return printable summaries of available managers.
-
-        This returns only plain strings to remain picklable when called via
-        subprocess vectors (e.g., SB3's SubprocVecEnv.env_method).
-        """
-        summaries: list[str] = []
-        for manager in (
-            self.action_manager,
-            self.observation_manager,
-            self.reward_manager,
-            self.termination_manager,
-            self.cost_manager,
-            self.event_manager,
-            self.command_manager,
-            self.curriculum_manager,
-            self.teleoperation_manager,
-        ):
-            summaries.append(str(manager))
-        return summaries
+    @property
+    def device(self) -> torch.device:
+        """CPU device used for environment tensors, independently of the policy device."""
+        return torch.device("cpu")
 
     def reset(self, *, seed: Optional[int] = None, options=None):
         # 1) Seed the RNG if provided
@@ -215,20 +175,6 @@ class ManagerBasedEnv(gym.Env):
 
         self._last_obs = self.obs_buf
         return self.obs_buf, deepcopy(info)
-
-    def _reset_scene_state(self) -> ResetRelaxationResult:
-        """Prepare scene state for initial observations and manager baselines.
-
-        On successful return, reset events have been applied, scene-owned
-        relaxation has completed under its configured policy, and sensor caches
-        are invalidated for initial consumers.
-        """
-        self.scene.reset()
-        self.event_manager.apply(mode="reset")
-        relaxation_result = self.scene.post_reset_relaxation()
-        # Reset setup may have queried sensors before relaxation completed.
-        self.scene.reset_sensors()
-        return relaxation_result
 
     def step(self, action: np.ndarray | torch.Tensor | None):
         # Handle keyboard control if enabled
@@ -295,6 +241,126 @@ class ManagerBasedEnv(gym.Env):
         # Snapshot metadata only; observations retain their existing buffer semantics.
         return self.obs_buf, float(self.reward), terminated, truncated, deepcopy(info)
 
+    def render(self):
+        pass
+
+    def close(self) -> None:
+        if self._is_closed:
+            return
+        self._is_closed = True
+        self._cleanup.close()
+
+    def get_manager_summaries(self) -> list[str]:
+        """Return printable summaries of available managers.
+
+        This returns only plain strings to remain picklable when called via
+        subprocess vectors (e.g., SB3's SubprocVecEnv.env_method).
+        """
+        summaries: list[str] = []
+        for manager in (
+            self.action_manager,
+            self.observation_manager,
+            self.reward_manager,
+            self.termination_manager,
+            self.cost_manager,
+            self.event_manager,
+            self.command_manager,
+            self.curriculum_manager,
+            self.teleoperation_manager,
+        ):
+            summaries.append(str(manager))
+        return summaries
+
+    @staticmethod
+    def seed(seed: int):
+        torch.manual_seed(seed)
+        np.random.seed(seed)
+        random.seed(seed)
+        return seed
+
+    def _initialize_buffers(self) -> None:
+        """Initialize observation caches, episode counters, and logging state."""
+        self.obs_buf: dict[str, torch.Tensor | dict[str, torch.Tensor]] = {}
+        self.reward: float = 0.0
+        self.cost_buf: float = 0.0
+        self._sim_step_count: int = 0  # Lifetime ordinary physics ticks.
+        self.step_count: int = 0  # Action-bearing policy steps in the current episode.
+        self._last_obs: dict[str, torch.Tensor | dict[str, torch.Tensor]] | None = None  # Cache for idle frames
+
+        # Initialize extras dictionary for logging internal state
+        self.extras: dict = {}
+        self.total_step_count: int = 0  # Lifetime action-bearing policy steps for curriculum learning.
+
+    def _initialize_managers(self, *, resource_cleanup: CleanupStack, reference_cleanup: CleanupStack) -> None:
+        """Construct managers in dependency order and register their cleanup.
+
+        Absent configuration creates empty managers.
+
+        Cleanup runs even when initialization fails partway, in reverse order.
+        """
+        cfg = self.cfg
+
+        self.command_manager = CommandManager(cfg.commands, self)
+        reference_cleanup.callback(delattr, self, "command_manager")
+        resource_cleanup.callback(self.command_manager.set_debug_vis, False)
+        logger.info(self.command_manager)
+
+        self.action_manager = ActionManager(cfg.actions, self)
+        reference_cleanup.callback(delattr, self, "action_manager")
+        logger.info(self.action_manager)
+
+        self.reward_manager = RewardManager(cfg.rewards, self)
+        reference_cleanup.callback(delattr, self, "reward_manager")
+        logger.info(self.reward_manager)
+
+        # Curriculum terms may access reward terms during initialization.
+        self.curriculum_manager = CurriculumManager(cfg.curriculums, self)
+        reference_cleanup.callback(delattr, self, "curriculum_manager")
+        logger.info(self.curriculum_manager)
+
+        # Observation terms may read command, action, and curriculum state during initialization.
+        self.observation_manager = ObservationManager(cfg.observations, self)
+        reference_cleanup.callback(delattr, self, "observation_manager")
+        logger.info(self.observation_manager)
+
+        self.cost_manager = CostManager(cfg.costs, self)
+        reference_cleanup.callback(delattr, self, "cost_manager")
+        logger.info(self.cost_manager)
+
+        self.event_manager = EventManager(cfg.events, self)
+        reference_cleanup.callback(delattr, self, "event_manager")
+        logger.info(self.event_manager)
+
+        self.termination_manager = TerminationManager(cfg.terminations, self)
+        reference_cleanup.callback(delattr, self, "termination_manager")
+        logger.info(self.termination_manager)
+
+        self.teleoperation_manager = TeleoperationManager(cfg.teleoperation, self)
+        reference_cleanup.callback(delattr, self, "teleoperation_manager")
+        logger.info(self.teleoperation_manager)
+
+    def _configure_gym_spaces(self) -> None:
+        self.observation_space = self.observation_manager.space
+        self.action_space = self.action_manager.space
+
+    def _reset_scene_state(self) -> ResetRelaxationResult:
+        """Prepare scene state for initial observations and manager baselines.
+
+        On successful return, reset events have been applied, scene-owned
+        relaxation has completed under its configured policy, and sensor caches
+        are invalidated for initial consumers.
+        """
+        self.scene.reset()
+        self.event_manager.apply(mode="reset")
+        relaxation_result = self.scene.post_reset_relaxation()
+        # Reset setup may have queried sensors before relaxation completed.
+        self.scene.reset_sensors()
+        return relaxation_result
+
+    def _reset_episode_counters(self) -> None:
+        """Clear episode progress after callbacks consume the completed episode."""
+        self.step_count = 0
+
     def _update_step_overlay(self, keybind_info: Sequence[str] | None) -> None:
         """Update the scene overlay with active manager terms and keybinding info."""
         self.scene.update_overlay(
@@ -321,10 +387,6 @@ class ManagerBasedEnv(gym.Env):
         self.step_count += 1
         self.total_step_count += 1
 
-    def _reset_episode_counters(self) -> None:
-        """Clear episode progress after callbacks consume the completed episode."""
-        self.step_count = 0
-
     def _update_step_extras(self, terminated: bool, truncated: bool) -> None:
         """Update step reporting in place, merging retained episode logs last."""
         # Managers own metric names and units; the environment chooses when to log them.
@@ -344,56 +406,3 @@ class ManagerBasedEnv(gym.Env):
         self.extras["total_step_count"] = self.total_step_count
         self.extras["terminated"] = terminated
         self.extras["truncated"] = truncated
-
-    def render(self):
-        pass
-
-    @property
-    def viewer(self) -> Viewer | None:
-        """Camera controller owned by the scene, if rendering is enabled."""
-        return self.scene.viewer
-
-    @property
-    def sim(self) -> agxSDK.Simulation:
-        """AGX simulation owned by the simulation context."""
-        return self._sim_ctx.sim
-
-    @property
-    def app(self):
-        """Application owned by the simulation context."""
-        return self._sim_ctx.app
-
-    @property
-    def root(self):
-        """Scene root owned by the simulation context."""
-        return self._sim_ctx.root
-
-    @property
-    def physics_dt(self) -> float:
-        return self.cfg.sim.dt
-
-    @property
-    def step_dt(self) -> float:
-        return self.cfg.sim.dt * self.cfg.decimation
-
-    @property
-    def device(self) -> torch.device:
-        """CPU device used for environment tensors, independently of the policy device."""
-        return torch.device("cpu")
-
-    @staticmethod
-    def seed(seed: int):
-        torch.manual_seed(seed)
-        np.random.seed(seed)
-        random.seed(seed)
-        return seed
-
-    def close(self) -> None:
-        if self._is_closed:
-            return
-        self._is_closed = True
-        self._cleanup.close()
-
-    def _configure_gym_spaces(self) -> None:
-        self.observation_space = self.observation_manager.space
-        self.action_space = self.action_manager.space
