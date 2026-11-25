@@ -26,7 +26,7 @@ than direct robot actions, see [H1 interactive playback](../tasks/unitree_h1_loc
 
 ## Collect demonstrations
 
-Use the [LeRobot collection workflow](lerobot_ecosystem.md#collect-demonstrations)
+Use the [LeRobot collection workflow](lerobot.md#collect-demonstrations)
 when recording training data. Ordinary teleoperation and policy playback differ
 in which configuration profiles they apply; see [workflow boundaries](../reference/playback_settings.md#workflow-boundaries).
 

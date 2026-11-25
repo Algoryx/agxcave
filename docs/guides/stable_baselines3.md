@@ -2,7 +2,7 @@
 
 Train a policy from task rewards using the `agxcave` CLI. Install the `sb3` extra
 and verify the simulator using [Getting started](getting_started.md).
-LeRobot's demonstration-based workflow has a separate [guide](lerobot_ecosystem.md).
+LeRobot's demonstration-based workflow has a separate [guide](lerobot.md).
 Run the commands below from the repository root with AGX sourced.
 
 ## Train a policy
@@ -72,7 +72,7 @@ directory. Existing explicit model paths, including paths under `logs/sb3/`
 and bundled `pretrained/` policies, still work. Existing artifacts are not moved.
 
 For LeRobot's corresponding `agxcave_outputs/lerobot/` layout and overrides,
-see [the LeRobot guide](lerobot_ecosystem.md#output-paths).
+see [the LeRobot guide](lerobot.md#output-paths).
 
 ## Configure policy inputs and networks
 

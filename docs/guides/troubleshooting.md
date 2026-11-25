@@ -90,7 +90,7 @@ Use `--headless --render-interval 0` when evaluating state-based tasks without
 graphics. Camera observations and video recording need rendering even when no
 window is visible. See [playback](playback.md) for those distinctions.
 
-For dataset and policy setup issues, see the [LeRobot guide](lerobot_ecosystem.md).
+For dataset and policy setup issues, see the [LeRobot guide](lerobot.md).
 For contribution checks, see the [developer guidelines](../development/developer_guidelines.md).
 
 [All documentation](../index.md)

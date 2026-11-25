@@ -9,7 +9,7 @@ additional workflows and must be run from the checkout with AGX sourced.
 | Generate the task catalogue | `uv run python scripts/generate_task_catalogue.py` (use `--screenshots` to capture missing task images or `--check` to detect stale output) |
 | Teleoperation and video | [Teleoperation guide](../guides/teleoperation.md) |
 | SB3 standalone training/playback | [SB3 guide](../guides/stable_baselines3.md#standalone-scripts) |
-| Demonstrations and LeRobot training | [LeRobot guide](../guides/lerobot_ecosystem.md) |
+| Demonstrations and LeRobot training | [LeRobot guide](../guides/lerobot.md) |
 | Safe RL | [Safe RL guide](../guides/safe_rl.md) |
 
 Append `--help` to an entry point to inspect its options. Script flags can differ

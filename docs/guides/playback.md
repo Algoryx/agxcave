@@ -64,7 +64,7 @@ Install the `lerobot` extra, then use the matching task and trained policy direc
 uv run agxcave play lerobot agxcave/<task-id> <path>/pretrained_model
 ```
 
-See the [LeRobot inference guide](lerobot_ecosystem.md#inference) for dataset/model
+See the [LeRobot inference guide](lerobot.md#inference) for dataset/model
 setup and asynchronous server/client playback. SB3's saved `env.yaml` restoration
 is specific to SB3; do not assume the same behavior for LeRobot.
 

@@ -12,7 +12,7 @@ Choose the workflow you need:
 
 - [First simulation](getting_started.md#run-the-first-example)
 - [SB3 training](stable_baselines3.md)
-- [LeRobot collection and training](lerobot_ecosystem.md)
+- [LeRobot collection and training](lerobot.md)
 - [Policy playback](playback.md)
 
 LeRobot training currently uses a repository script or `lerobot-train`; the

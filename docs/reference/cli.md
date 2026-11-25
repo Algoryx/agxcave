@@ -21,13 +21,13 @@ uv run agxcave play-async lerobot --help
 | `agxcave zero-agent TASK` | Run all-zero actions | [Task catalogue](../tasks/catalogue.md) |
 | `agxcave train TASK` | Train an SB3 PPO or SAC agent | [SB3 training](../guides/stable_baselines3.md) |
 | `agxcave play sb3 TASK MODEL` | Run an SB3 policy | [Playback](../guides/playback.md) |
-| `agxcave play lerobot TASK MODEL_DIR` | Run a LeRobot policy | [LeRobot inference](../guides/lerobot_ecosystem.md#inference) |
-| `agxcave play-async lerobot server` | Serve a LeRobot policy | [Async inference](../guides/lerobot_ecosystem.md#run-asynchronous-inference) |
-| `agxcave play-async lerobot client ...` | Run the simulation client | [Async inference](../guides/lerobot_ecosystem.md#run-asynchronous-inference) |
+| `agxcave play lerobot TASK MODEL_DIR` | Run a LeRobot policy | [LeRobot inference](../guides/lerobot.md#inference) |
+| `agxcave play-async lerobot server` | Serve a LeRobot policy | [Async inference](../guides/lerobot.md#run-asynchronous-inference) |
+| `agxcave play-async lerobot client ...` | Run the simulation client | [Async inference](../guides/lerobot.md#run-asynchronous-inference) |
 
 LeRobot training uses `scripts/imitation_learning/train_lerobot.py` or
 `lerobot-train`, rather than `agxcave train`. Safe RL uses its own repository
-scripts. See the [LeRobot](../guides/lerobot_ecosystem.md#train-models) and
+scripts. See the [LeRobot](../guides/lerobot.md#train-models) and
 [Safe RL](../guides/safe_rl.md) guides for those entry points.
 The separate `create-agxcave-project` command creates task projects; see the
 [project setup tutorial](../tutorials/robotic_arm/01_project_setup.md).

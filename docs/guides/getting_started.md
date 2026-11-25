@@ -97,7 +97,7 @@ pipeline; they are not expected to solve the task.
 - [Create a task](../tutorials/robotic_arm.md).
 - [Explore available tasks](../tasks/catalogue.md).
 - [Train with rewards using SB3](stable_baselines3.md).
-- [Learn from demonstrations using LeRobot](lerobot_ecosystem.md).
+- [Learn from demonstrations using LeRobot](lerobot.md).
 - [Use AGXCave in your own project](external_projects.md).
 - [Look up CLI commands](../reference/cli.md).
 

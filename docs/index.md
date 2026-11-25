@@ -24,7 +24,7 @@ Start with a working simulation, then choose a learning workflow or build a task
 ## Choose a workflow
 
 - **Learn from rewards:** [Reinforcement learning with Stable-Baselines3](guides/stable_baselines3.md).
-- **Learn from demonstrations:** [Imitation learning with LeRobot](guides/lerobot_ecosystem.md).
+- **Learn from demonstrations:** [Imitation learning with LeRobot](guides/lerobot.md).
 - **Run an existing policy:** [Policy playback](guides/playback.md).
 - **Change the framework:** read [Architecture](concepts/architecture.md), the relevant
   [reference](reference/index.md), and the [developer guidelines](development/developer_guidelines.md).

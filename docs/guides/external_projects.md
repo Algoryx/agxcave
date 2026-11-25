@@ -79,7 +79,7 @@ normalization file beside the model. Portable `agxcave://` asset paths in saved
 SB3 configurations resolve against the installed package; external user assets
 retain their own paths.
 
-Continue with [SB3 training](stable_baselines3.md), [LeRobot workflows](lerobot_ecosystem.md),
+Continue with [SB3 training](stable_baselines3.md), [LeRobot workflows](lerobot.md),
 or [configuration overrides](configuration.md).
 
 [All documentation](../index.md)

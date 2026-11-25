@@ -7,7 +7,7 @@ if you do not yet have a working installation.
 - [Getting started](getting_started.md)
 - [Use AGXCave in your own project](external_projects.md)
 - [Reinforcement learning with Stable-Baselines3](stable_baselines3.md)
-- [Imitation learning with LeRobot](lerobot_ecosystem.md)
+- [Imitation learning with LeRobot](lerobot.md)
 - [Safe reinforcement learning](safe_rl.md)
 - [Policy playback](playback.md)
 - [Teleoperation](teleoperation.md)

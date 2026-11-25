@@ -55,6 +55,6 @@ when it is consumed. Use a task's `play_mode()` to select playback defaults;
 see [playback profiles](../reference/playback_settings.md) for precedence and scope.
 
 LeRobot training recipes use positional Hydra overrides rather than the main CLI
-wrapper flags. See [LeRobot configuration](lerobot_ecosystem.md#configuration-shape).
+wrapper flags. See [LeRobot configuration](lerobot.md#configuration-shape).
 
 [All documentation](../index.md)

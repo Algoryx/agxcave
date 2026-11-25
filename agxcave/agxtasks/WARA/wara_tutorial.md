@@ -83,7 +83,7 @@ For example, you can:
 
 ## 5. Train a Policy with LeRobot
 
-To collect simulated data and train a policy, follow the [AgxCave LeRobot guide](../../../docs/guides/lerobot_ecosystem.md).
+To collect simulated data and train a policy, follow the [AgxCave LeRobot guide](../../../docs/guides/lerobot.md).
 
 ## 6. Train a Reinforcement Learning policy
 
