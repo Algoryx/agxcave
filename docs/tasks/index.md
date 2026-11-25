@@ -1,4 +1,4 @@
-# Task catalogue
+# Task guides
 
 The [registered task catalogue](catalogue.md) lists every bundled task and variant,
 with a screenshot, short overview, configuration links, and commands for each bundled pretrained
@@ -7,19 +7,12 @@ Use `uv run agxcave list-tasks` to include any installed external task providers
 Complete [Getting started](../guides/getting_started.md)
 before running the commands, and use the repository root as the working directory.
 
-## Detailed examples
+The catalogue tables list configured actions, observation terms, rewards,
+termination conditions, and control frequency. Use the zero-agent commands to
+inspect tasks without a pretrained policy.
 
-These guides explain selected tasks in more depth:
-
-| Task | Demonstrates | Bundled policy |
-| --- | --- | --- |
-| [Franka cube lifting](franka_cube_lift.md) | Manipulation and configurable arm/gripper control | SB3 |
-| [Unitree H1 locomotion](unitree_h1_locomotion.md) | Velocity tracking and interactive command control | SB3 |
-| [Excavator rock capturing](rock_capturing.md) | Heavy-vehicle manipulation on deformable terrain | No policy bundled |
-
-Task pages identify their input/output conventions, required assets, objectives,
-and launch commands. A training recipe or pretrained policy applies to its stated
-task and conditions; a random-agent launch only checks simulation execution.
+See [Unitree H1 locomotion](unitree_h1_locomotion.md) for its playback profile and
+interactive command controls.
 
 [All documentation](../index.md)
 
@@ -27,8 +20,6 @@ task and conditions; a random-agent launch only checks simulation execution.
 :hidden:
 :maxdepth: 2
 
-franka_cube_lift
 unitree_h1_locomotion
-rock_capturing
 catalogue
 ```

@@ -187,4 +187,4 @@ After changing the task, verify it in proportion to the change:
 2. Reset several times with `n` and confirm the robot stands and accepts commands.
 3. Run the relevant test suite and formatting checks described in the [developer guidelines](../development/developer_guidelines.md).
 
-[Task catalogue](index.md)
+[Task catalogue](catalogue.md)

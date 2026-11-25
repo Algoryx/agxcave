@@ -22,6 +22,7 @@ from scripts.generate_task_catalogue import (
     REPOSITORY,
     capture_screenshots,
     collect_tasks,
+    configuration_properties,
     discover_policies,
     render_catalogue,
     screenshot_path,
@@ -30,7 +31,14 @@ from scripts.generate_task_catalogue import (
 
 
 @pytest.fixture
-def catalogue_root(tmp_path: Path) -> Path:
+def catalogue_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    from scripts import generate_task_catalogue
+
+    monkeypatch.setattr(
+        generate_task_catalogue,
+        "load_task_properties",
+        lambda task_id: (("Actions", "`arm`: JointPositionAction"), ("Observations", "**policy:** `joint_positions`")),
+    )
     (tmp_path / DESCRIPTIONS).parent.mkdir(parents=True)
     (tmp_path / DESCRIPTIONS).write_text('[tasks]\n"agxcave/Demo-v0" = "Move a robot toward a target."\n')
     source = tmp_path / "agxcave/agxtasks/demo.py"
@@ -64,7 +72,6 @@ def test_collects_variants_in_order_and_excludes_external_providers(catalogue_ro
     assert [task.id for task in tasks] == ["agxcave/Demo-v0", "agxcave/Demo-v1"]
     assert tasks[0].description == "Move a robot toward a target."
     assert "DemoEnvCfg" in tasks[1].description  # Newly registered tasks appear before a summary is written.
-    assert tasks[0].learning == ("SB3 PPO",)
     assert "../../agxcave/agxtasks/demo.py" in tasks[0].config
     assert tasks[0].policies == ()
 
@@ -116,7 +123,7 @@ def test_unsupported_policy_is_reported_instead_of_omitted(catalogue_root: Path)
         discover_policies(catalogue_root, "agxcave/Demo-v0")
 
 
-def test_renders_overviews_and_distinguishes_random_actions_from_policies(catalogue_root: Path) -> None:
+def test_renders_overviews_and_distinguishes_zero_actions_from_policies(catalogue_root: Path) -> None:
     tasks = collect_tasks([task_spec()], catalogue_root)
     content = render_catalogue(tasks)
 
@@ -124,7 +131,13 @@ def test_renders_overviews_and_distinguishes_random_actions_from_policies(catalo
     assert "## Demo-v0" in content
     assert "Move a robot toward a target." in content
     assert "No pretrained policy is bundled" in content
-    assert "uv run agxcave random-agent agxcave/Demo-v0 --num-episodes 1" in content
+    assert "uv run agxcave zero-agent agxcave/Demo-v0 --num-episodes 1" in content
+    assert "random-agent" not in content
+    assert "| Property | Value |" in content
+    assert "| Actions | `arm`: JointPositionAction |" in content
+    assert "| Observations | **policy:** `joint_positions` |" in content
+    assert "| Commands |" not in content
+    assert "Registered learning configurations" not in content
     write_sb3_checkpoint(catalogue_root / "pretrained/agxcave/Demo-v0/sb3/final_model.zip", "PPO")
     content = render_catalogue(collect_tasks([task_spec()], catalogue_root))
 
@@ -149,6 +162,63 @@ def test_check_detects_missing_or_stale_output_without_writing(catalogue_root: P
 def test_empty_task_list_is_rejected(catalogue_root: Path) -> None:
     with pytest.raises(ValueError, match="empty catalogue"):
         collect_tasks([], catalogue_root)
+
+
+def test_properties_include_inherited_and_post_init_configuration() -> None:
+    from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import FrankaCubeLiftEnvCfg
+
+    properties = dict(configuration_properties(FrankaCubeLiftEnvCfg()))
+
+    assert properties["Actions"] == "`arm_action`: JointPositionAction; `gripper_action`: BinaryJointPositionAction"
+    assert properties["Observations"] == (
+        "**policy:** `joint_pos`, `joint_vel`, `object_position`, `target_object_position`, `actions`"
+    )
+    assert "`cube`: BoxRigidBody" in properties["Scene assets"]
+    assert "`max_steps` (timeout, limit=250)" in properties["Episode end"]
+    assert properties["Control frequency"] == "50 Hz"
+
+
+def test_properties_respect_disabled_terms_and_instance_overrides() -> None:
+    from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import FrankaCubeLiftEnvCfg
+
+    cfg = FrankaCubeLiftEnvCfg()
+    vars(cfg.actions)["arm_action"] = None
+    vars(vars(cfg.observations)["policy"])["joint_pos"] = None
+    vars(cfg.rewards)["reaching_object"].weight = 0
+    vars(cfg.terminations)["object_dropping"] = None
+    vars(cfg)["commands"] = None
+    cfg.sim.dt = 0.01
+    cfg.decimation = 5
+
+    properties = dict(configuration_properties(cfg))
+
+    assert "arm_action" not in properties["Actions"]
+    assert "gripper_action" in properties["Actions"]
+    assert "`joint_pos`" not in properties["Observations"]
+    assert "`joint_vel`" in properties["Observations"]
+    assert "reaching_object" not in properties["Rewards"]
+    assert "object_dropping" not in properties["Episode end"]
+    assert "max_steps" in properties["Episode end"]
+    assert "Commands" not in properties
+    assert properties["Control frequency"] == "20 Hz"
+
+
+@pytest.mark.parametrize("terrain_type", ["DeformableTerrainCfg", "RigidTerrainCfg"])
+def test_properties_include_terrain_in_scene_assets(terrain_type: str) -> None:
+    from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg
+    from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import FrankaCubeLiftEnvCfg
+
+    cfg = FrankaCubeLiftEnvCfg()
+    terrain = DeformableTerrainCfg() if terrain_type == "DeformableTerrainCfg" else RigidTerrainCfg()
+    vars(cfg.scene)["terrain"] = terrain
+
+    properties = dict(configuration_properties(cfg))
+
+    assert "`cube`: BoxRigidBody" in properties["Scene assets"]
+    assert f"`terrain`: {terrain_type.removesuffix('Cfg')}" in properties["Scene assets"]
+    assert "Terrain" not in properties
+    assert "Rewards" in properties
+    assert "Nonzero rewards" not in properties
 
 
 def test_check_reports_missing_screenshots_even_when_markdown_is_current(
@@ -266,5 +336,6 @@ def test_repository_catalogue_covers_registry_and_is_current() -> None:
     }
     assert {task.id for task in tasks} == set(descriptions)
     assert all(task.screenshot is not None for task in tasks)
+    assert all({"Actions", "Observations", "Episode end"} <= dict(task.properties).keys() for task in tasks)
     assert (REPOSITORY / CATALOGUE).read_text(encoding="utf-8") == render_catalogue(tasks)
     assert check_links([REPOSITORY / CATALOGUE]) == []

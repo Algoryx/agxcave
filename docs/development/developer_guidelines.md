@@ -100,8 +100,9 @@ this requires no AGX and does not check external URLs.
 ### Task catalogue and screenshots
 
 Edit task summaries in [descriptions.toml](../tasks/descriptions.toml), then
-regenerate the [catalogue](../tasks/catalogue.md) after changing task registrations
-or bundled policies:
+regenerate the [catalogue](../tasks/catalogue.md) after changing task registrations,
+configurations, or bundled policies. Property tables are read from resolved task
+defaults without starting a simulation:
 
 ```bash
 uv run python scripts/generate_task_catalogue.py --screenshots

@@ -20,6 +20,7 @@ from zipfile import BadZipFile, ZipFile
 
 if TYPE_CHECKING:
     from gymnasium.envs.registration import EnvSpec
+    from agxcave.agxenvs import ManagerBasedEnvCfg
 
 
 REPOSITORY = Path(__file__).resolve().parents[1]
@@ -40,8 +41,8 @@ class Task:
     description: str
     config: str
     policies: tuple[Policy, ...]
-    learning: tuple[str, ...]
     screenshot: str | None = None
+    properties: tuple[tuple[str, str], ...] = ()
 
     @property
     def name(self) -> str:
@@ -50,6 +51,76 @@ class Task:
 
 def screenshot_path(task_id: str) -> Path:
     return SCREENSHOTS / f"{task_id.split('/', 1)[1]}.png"
+
+
+def config_items(config: object | None) -> dict[str, object]:
+    """Read manager configuration entries with instance overrides applied."""
+    if config is None:
+        return {}
+    if isinstance(config, dict):
+        return config
+    return {**vars(type(config)), **vars(config)}
+
+
+def configuration_properties(cfg: ManagerBasedEnvCfg) -> tuple[tuple[str, str], ...]:
+    """Describe resolved default configuration without creating runtime objects."""
+    from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+    from agxcave.agxenvs.managers import (
+        ActionTermCfg,
+        ObservationGroupCfg,
+        ObservationTermCfg,
+        RewardTermCfg,
+        TerminationTermCfg,
+    )
+    from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainBaseCfg
+
+    assets = [
+        f"`{name}`: {asset.class_type.__name__}"
+        for name, asset in config_items(cfg.scene).items()
+        if isinstance(asset, AssetBaseCfg)
+    ]
+    terrain = [
+        f"`{name}`: {type(value).__name__.removesuffix('Cfg')}"
+        for name, value in config_items(cfg.scene).items()
+        if isinstance(value, TerrainBaseCfg)
+    ]
+    actions = [
+        f"`{name}`: {term.class_type.__name__}"
+        for name, term in config_items(cfg.actions).items()
+        if isinstance(term, ActionTermCfg)
+    ]
+    observations = []
+    for name, group in config_items(cfg.observations).items():
+        if isinstance(group, ObservationGroupCfg):
+            terms = [f"`{key}`" for key, term in config_items(group).items() if isinstance(term, ObservationTermCfg)]
+            observations.append(f"**{name}:** {', '.join(terms) or 'None'}")
+    rewards = [
+        f"`{name}` (weight {term.weight:g})"
+        for name, term in config_items(cfg.rewards).items()
+        if isinstance(term, RewardTermCfg) and term.weight != 0
+    ]
+    terminations = []
+    for name, term in config_items(cfg.terminations).items():
+        if isinstance(term, TerminationTermCfg):
+            details = ["timeout"] if term.time_out else []
+            if "limit" in term.params:
+                details.append(f"limit={term.params['limit']}")
+            suffix = f" ({', '.join(details)})" if details else ""
+            terminations.append(f"`{name}`{suffix}")
+    return (
+        ("Scene assets", "; ".join(assets + terrain) or "None"),
+        ("Actions", "; ".join(actions) or "None"),
+        ("Observations", "; ".join(observations) or "None"),
+        ("Rewards", "; ".join(rewards) or "None"),
+        ("Episode end", "; ".join(terminations) or "None"),
+        ("Control frequency", f"{1 / (cfg.sim.dt * cfg.decimation):g} Hz"),
+    )
+
+
+def load_task_properties(task_id: str) -> tuple[tuple[str, str], ...]:
+    from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
+
+    return configuration_properties(parse_env_cfg(task_id))
 
 
 def capture_screenshots(tasks: list[Task], root: Path, *, refresh: bool = False) -> list[str]:
@@ -137,21 +208,16 @@ def collect_tasks(specs: Iterable[EnvSpec], root: Path) -> list[Task]:
         description = descriptions.get(spec.id, f"Environment configured by `{class_name}`.")
         if not isinstance(description, str) or not description.strip():
             raise ValueError(f"Expected a nonempty description for {spec.id} in {DESCRIPTIONS}.")
-        learning = tuple(
-            key.removesuffix("_cfg_entry_point").replace("_", " ").upper()
-            for key in sorted(spec.kwargs)
-            if key.startswith(("sb3_", "saferl")) and key.endswith("_cfg_entry_point")
-        )
         tasks.append(
             Task(
                 spec.id,
                 " ".join(description.split()),
                 f"[{class_name}](../../{source.as_posix()})",
                 discover_policies(root, spec.id),
-                learning,
                 screenshot_path(spec.id).relative_to(CATALOGUE.parent).as_posix()
                 if (root / screenshot_path(spec.id)).is_file()
                 else None,
+                load_task_properties(spec.id),
             )
         )
     if not tasks:
@@ -168,9 +234,9 @@ def render_catalogue(tasks: list[Task]) -> str:
         "[Getting started](../guides/getting_started.md) first and run commands from",
         "the repository root with AGX sourced. Fetch Git LFS assets before playback.",
         "",
-        "Registered learning configurations describe available training recipes; they",
-        "do not imply that a trained policy is bundled. A random-agent command checks",
-        "task execution and is not a trained policy.",
+        "The zero-agent commands inspect task execution with zero actions.",
+        "Tables describe registered defaults; saved",
+        "policies and playback profiles may override these settings.",
         "",
         "| Task | Overview | Bundled policies |",
         "| --- | --- | --- |",
@@ -191,14 +257,19 @@ def render_catalogue(tasks: list[Task]) -> str:
         )
         if task.screenshot is not None:
             lines.extend([f"![{task.name} initial scene]({task.screenshot})", ""])
-        lines.extend(
-            [
-                f"- **Task ID:** `{task.id}`",
-                f"- **Environment configuration:** {task.config}",
-                f"- **Registered learning configurations:** {', '.join(task.learning) or 'None'}",
-                "",
-            ]
-        )
+        lines.extend(["| Property | Value |", "| --- | --- |"])
+        properties = [
+            ("Task ID", f"`{task.id}`"),
+            ("Environment configuration", task.config),
+            *task.properties,
+            (
+                "Pretrained policies",
+                ", ".join(dict.fromkeys(policy.label for policy in task.policies)) or "None bundled",
+            ),
+        ]
+        for name, value in properties:
+            lines.append(f"| {name} | {value.replace('|', r'\|')} |")
+        lines.append("")
         if task.policies:
             lines.extend(["### Pretrained policies", ""])
             for policy in task.policies:
@@ -209,15 +280,15 @@ def render_catalogue(tasks: list[Task]) -> str:
         else:
             lines.extend(
                 [
-                    "No pretrained policy is bundled for this task. Run it with random actions:",
+                    "No pretrained policy is bundled for this task. Inspect it with zero actions:",
                     "",
                     "```bash",
-                    f"uv run agxcave random-agent {shlex.quote(task.id)} --num-episodes 1",
+                    f"uv run agxcave zero-agent {shlex.quote(task.id)} --num-episodes 1",
                     "```",
                     "",
                 ]
             )
-    lines.append("[Task catalogue](index.md)")
+    lines.append("[Detailed task guides](index.md)")
     return "\n".join(lines) + "\n"
 
 

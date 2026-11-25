@@ -5,9 +5,9 @@ All 27 bundled task variants are listed below. Complete
 [Getting started](../guides/getting_started.md) first and run commands from
 the repository root with AGX sourced. Fetch Git LFS assets before playback.
 
-Registered learning configurations describe available training recipes; they
-do not imply that a trained policy is bundled. A random-agent command checks
-task execution and is not a trained policy.
+The zero-agent commands inspect task execution with zero actions.
+Tables describe registered defaults; saved
+policies and playback profiles may override these settings.
 
 | Task | Overview | Bundled policies |
 | --- | --- | --- |
@@ -45,14 +45,22 @@ Excavator reaching with the same environment configuration as Excavator-Reach-v0
 
 ![Excavator-Reach-3d-v0 initial scene](screenshots/Excavator-Reach-3d-v0.png)
 
-- **Task ID:** `agxcave/Excavator-Reach-3d-v0`
-- **Environment configuration:** [ExcavatorReachEnvCfg](../../agxcave/agxtasks/excavator/reaching/config/reaching_cfg.py)
-- **Registered learning configurations:** SAFERL, SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Excavator-Reach-3d-v0` |
+| Environment configuration | [ExcavatorReachEnvCfg](../../agxcave/agxtasks/excavator/reaching/config/reaching_cfg.py) |
+| Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: ExcavatorJointVelocityAction |
+| Observations | **policy:** `joint_positions`, `joint_velocities`, `ee_position_c`, `ee_velocity_c`, `ee_to_target`, `last_action` |
+| Rewards | `ee_position_tracking` (weight -0.2); `ee_position_tracking_fine` (weight 0.1); `smooth_movement` (weight -0.01); `energy_regularization` (weight -0.001); `bucket_curl` (weight 0.1) |
+| Episode end | `max_steps` (timeout, limit=1000); `too_deep` |
+| Control frequency | 15 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Excavator-Reach-3d-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Excavator-Reach-3d-v0 --num-episodes 1
 ```
 
 
@@ -62,14 +70,22 @@ Simplified excavator reaching in the arm plane, without cabin rotation.
 
 ![Excavator-Reach-Easy-v0 initial scene](screenshots/Excavator-Reach-Easy-v0.png)
 
-- **Task ID:** `agxcave/Excavator-Reach-Easy-v0`
-- **Environment configuration:** [ExcavatorReachEasyEnvCfg](../../agxcave/agxtasks/excavator/reaching/config/reaching_cfg.py)
-- **Registered learning configurations:** SAFERL, SAFERL SAC, SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Excavator-Reach-Easy-v0` |
+| Environment configuration | [ExcavatorReachEasyEnvCfg](../../agxcave/agxtasks/excavator/reaching/config/reaching_cfg.py) |
+| Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: ExcavatorJointVelocityAction |
+| Observations | **policy:** `joint_positions`, `joint_velocities`, `ee_position_c`, `ee_velocity_c`, `ee_to_target`, `last_action` |
+| Rewards | `ee_position_tracking` (weight -0.2); `ee_position_tracking_fine` (weight 0.1); `smooth_movement` (weight -0.01); `energy_regularization` (weight -0.001); `bucket_curl` (weight 0.1) |
+| Episode end | `max_steps` (timeout, limit=600); `too_deep` |
+| Control frequency | 15 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Excavator-Reach-Easy-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Excavator-Reach-Easy-v0 --num-episodes 1
 ```
 
 
@@ -79,14 +95,22 @@ Move an excavator bucket toward commanded targets using joint-velocity control.
 
 ![Excavator-Reach-v0 initial scene](screenshots/Excavator-Reach-v0.png)
 
-- **Task ID:** `agxcave/Excavator-Reach-v0`
-- **Environment configuration:** [ExcavatorReachEnvCfg](../../agxcave/agxtasks/excavator/reaching/config/reaching_cfg.py)
-- **Registered learning configurations:** SAFERL, SAFERL SAC, SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Excavator-Reach-v0` |
+| Environment configuration | [ExcavatorReachEnvCfg](../../agxcave/agxtasks/excavator/reaching/config/reaching_cfg.py) |
+| Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: ExcavatorJointVelocityAction |
+| Observations | **policy:** `joint_positions`, `joint_velocities`, `ee_position_c`, `ee_velocity_c`, `ee_to_target`, `last_action` |
+| Rewards | `ee_position_tracking` (weight -0.2); `ee_position_tracking_fine` (weight 0.1); `smooth_movement` (weight -0.01); `energy_regularization` (weight -0.001); `bucket_curl` (weight 0.1) |
+| Episode end | `max_steps` (timeout, limit=1000); `too_deep` |
+| Control frequency | 15 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Excavator-Reach-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Excavator-Reach-v0 --num-episodes 1
 ```
 
 
@@ -96,14 +120,22 @@ Forwarder log grasping using boom-tip velocity control.
 
 ![Forwarder-Grasping-Boom-Tip-Control-v0 initial scene](screenshots/Forwarder-Grasping-Boom-Tip-Control-v0.png)
 
-- **Task ID:** `agxcave/Forwarder-Grasping-Boom-Tip-Control-v0`
-- **Environment configuration:** [LogGraspingBoomTipControlEnvCfg](../../agxcave/agxtasks/forwarder/log_grasping/config/log_grasping_cfg.py)
-- **Registered learning configurations:** None
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Forwarder-Grasping-Boom-Tip-Control-v0` |
+| Environment configuration | [LogGraspingBoomTipControlEnvCfg](../../agxcave/agxtasks/forwarder/log_grasping/config/log_grasping_cfg.py) |
+| Scene assets | `robot`: Forwarder895; `log_pile`: LogPile; `terrain`: DeformableTerrain |
+| Actions | `task_space_actions`: BoomTipVelocityAction; `gripper_actions`: JointVelocityAction |
+| Observations | **policy:** `joint_angles` |
+| Rewards | `dummy` (weight 1) |
+| Episode end | `max_steps` (timeout, limit=600) |
+| Control frequency | 6 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Forwarder-Grasping-Boom-Tip-Control-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Forwarder-Grasping-Boom-Tip-Control-v0 --num-episodes 1
 ```
 
 
@@ -113,14 +145,22 @@ Control a forestry forwarder's crane and grapple to grasp a log.
 
 ![Forwarder-Grasping-v0 initial scene](screenshots/Forwarder-Grasping-v0.png)
 
-- **Task ID:** `agxcave/Forwarder-Grasping-v0`
-- **Environment configuration:** [LogGraspingEnvCfg](../../agxcave/agxtasks/forwarder/log_grasping/config/log_grasping_cfg.py)
-- **Registered learning configurations:** SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Forwarder-Grasping-v0` |
+| Environment configuration | [LogGraspingEnvCfg](../../agxcave/agxtasks/forwarder/log_grasping/config/log_grasping_cfg.py) |
+| Scene assets | `robot`: Forwarder895; `log_pile`: LogPile; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: JointVelocityAction |
+| Observations | **policy:** `joint_angles` |
+| Rewards | `dummy` (weight 1) |
+| Episode end | `max_steps` (timeout, limit=600) |
+| Control frequency | 6 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Forwarder-Grasping-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Forwarder-Grasping-v0 --num-episodes 1
 ```
 
 
@@ -130,14 +170,22 @@ Drive and steer a forestry forwarder on rigid terrain.
 
 ![Forwarder-Navigation-RigidTerrain-v0 initial scene](screenshots/Forwarder-Navigation-RigidTerrain-v0.png)
 
-- **Task ID:** `agxcave/Forwarder-Navigation-RigidTerrain-v0`
-- **Environment configuration:** [RigidTerrainNavigationEnvCfg](../../agxcave/agxtasks/forwarder/navigation/config/navigation_cfg.py)
-- **Registered learning configurations:** SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Forwarder-Navigation-RigidTerrain-v0` |
+| Environment configuration | [RigidTerrainNavigationEnvCfg](../../agxcave/agxtasks/forwarder/navigation/config/navigation_cfg.py) |
+| Scene assets | `robot`: Forwarder895; `terrain`: RigidTerrain |
+| Actions | `vehicle_actions`: VehicleAction |
+| Observations | **policy:** `joint_dummy` |
+| Rewards | `dummy` (weight 1) |
+| Episode end | `max_steps` (timeout, limit=600) |
+| Control frequency | 6 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Forwarder-Navigation-RigidTerrain-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Forwarder-Navigation-RigidTerrain-v0 --num-episodes 1
 ```
 
 
@@ -147,14 +195,22 @@ Drive and steer a forestry forwarder on deformable terrain.
 
 ![Forwarder-Navigation-v0 initial scene](screenshots/Forwarder-Navigation-v0.png)
 
-- **Task ID:** `agxcave/Forwarder-Navigation-v0`
-- **Environment configuration:** [NavigationEnvCfg](../../agxcave/agxtasks/forwarder/navigation/config/navigation_cfg.py)
-- **Registered learning configurations:** SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Forwarder-Navigation-v0` |
+| Environment configuration | [NavigationEnvCfg](../../agxcave/agxtasks/forwarder/navigation/config/navigation_cfg.py) |
+| Scene assets | `robot`: Forwarder895; `terrain`: DeformableTerrain |
+| Actions | `vehicle_actions`: VehicleAction |
+| Observations | **policy:** `joint_dummy` |
+| Rewards | `dummy` (weight 1) |
+| Episode end | `max_steps` (timeout, limit=600) |
+| Control frequency | 6 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Forwarder-Navigation-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Forwarder-Navigation-v0 --num-episodes 1
 ```
 
 
@@ -164,9 +220,17 @@ Lift a cube toward a commanded target using a Franka Panda arm and gripper.
 
 ![Lift-Cube-Franka-v0 initial scene](screenshots/Lift-Cube-Franka-v0.png)
 
-- **Task ID:** `agxcave/Lift-Cube-Franka-v0`
-- **Environment configuration:** [FrankaCubeLiftEnvCfg](../../agxcave/agxtasks/manipulation/lift/config/franka/joint_position_env_cfg.py)
-- **Registered learning configurations:** SB3 PPO
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Lift-Cube-Franka-v0` |
+| Environment configuration | [FrankaCubeLiftEnvCfg](../../agxcave/agxtasks/manipulation/lift/config/franka/joint_position_env_cfg.py) |
+| Scene assets | `robot`: Articulation; `table`: BoxRigidBody; `cube`: BoxRigidBody |
+| Actions | `arm_action`: JointPositionAction; `gripper_action`: BinaryJointPositionAction |
+| Observations | **policy:** `joint_pos`, `joint_vel`, `object_position`, `target_object_position`, `actions` |
+| Rewards | `reaching_object` (weight 1); `lifting_object` (weight 15); `tracking_goal_coarse` (weight 16); `tracking_goal_fine` (weight 5); `action_rate` (weight -0.0001); `joint_vel_penalty` (weight -0.0001) |
+| Episode end | `object_dropping`; `max_steps` (timeout, limit=250) |
+| Control frequency | 50 Hz |
+| Pretrained policies | SB3 PPO |
 
 ### Pretrained policies
 
@@ -185,14 +249,22 @@ GoFa cube lifting with end-effector position and orientation control.
 
 ![Lift-Cube-GoFa-Task-Space-Pose-v0 initial scene](screenshots/Lift-Cube-GoFa-Task-Space-Pose-v0.png)
 
-- **Task ID:** `agxcave/Lift-Cube-GoFa-Task-Space-Pose-v0`
-- **Environment configuration:** [GoFaTaskSpacePoseCubeLiftEnvCfg](../../agxcave/agxtasks/manipulation/lift/config/gofa/cube_lift_env_cfg.py)
-- **Registered learning configurations:** SB3 PPO
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Lift-Cube-GoFa-Task-Space-Pose-v0` |
+| Environment configuration | [GoFaTaskSpacePoseCubeLiftEnvCfg](../../agxcave/agxtasks/manipulation/lift/config/gofa/cube_lift_env_cfg.py) |
+| Scene assets | `robot`: Articulation; `table`: BoxRigidBody; `cube`: BoxRigidBody |
+| Actions | `arm_action`: TaskSpacePoseAction; `gripper_action`: BinaryJointPositionAction |
+| Observations | **policy:** `joint_pos`, `joint_vel`, `object_position`, `target_object_position`, `actions` |
+| Rewards | `reaching_object` (weight 1); `lifting_object` (weight 15); `tracking_goal_coarse` (weight 16); `tracking_goal_fine` (weight 5); `action_rate` (weight -0.0001); `joint_vel_penalty` (weight -0.0001) |
+| Episode end | `object_dropping`; `max_steps` (timeout, limit=250) |
+| Control frequency | 50 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Lift-Cube-GoFa-Task-Space-Pose-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Lift-Cube-GoFa-Task-Space-Pose-v0 --num-episodes 1
 ```
 
 
@@ -202,14 +274,22 @@ GoFa cube lifting with end-effector position control.
 
 ![Lift-Cube-GoFa-Task-Space-Position-v0 initial scene](screenshots/Lift-Cube-GoFa-Task-Space-Position-v0.png)
 
-- **Task ID:** `agxcave/Lift-Cube-GoFa-Task-Space-Position-v0`
-- **Environment configuration:** [GoFaTaskSpacePositionCubeLiftEnvCfg](../../agxcave/agxtasks/manipulation/lift/config/gofa/cube_lift_env_cfg.py)
-- **Registered learning configurations:** SB3 PPO
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Lift-Cube-GoFa-Task-Space-Position-v0` |
+| Environment configuration | [GoFaTaskSpacePositionCubeLiftEnvCfg](../../agxcave/agxtasks/manipulation/lift/config/gofa/cube_lift_env_cfg.py) |
+| Scene assets | `robot`: Articulation; `table`: BoxRigidBody; `cube`: BoxRigidBody |
+| Actions | `arm_action`: TaskSpacePositionAction; `gripper_action`: BinaryJointPositionAction |
+| Observations | **policy:** `joint_pos`, `joint_vel`, `object_position`, `target_object_position`, `actions` |
+| Rewards | `reaching_object` (weight 1); `lifting_object` (weight 15); `tracking_goal_coarse` (weight 16); `tracking_goal_fine` (weight 5); `action_rate` (weight -0.0001); `joint_vel_penalty` (weight -0.0001) |
+| Episode end | `object_dropping`; `max_steps` (timeout, limit=250) |
+| Control frequency | 50 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Lift-Cube-GoFa-Task-Space-Position-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Lift-Cube-GoFa-Task-Space-Position-v0 --num-episodes 1
 ```
 
 
@@ -219,14 +299,22 @@ Lift a cube using an ABB GoFa arm with joint-space control.
 
 ![Lift-Cube-GoFa-v0 initial scene](screenshots/Lift-Cube-GoFa-v0.png)
 
-- **Task ID:** `agxcave/Lift-Cube-GoFa-v0`
-- **Environment configuration:** [GoFaJointSpaceCubeLiftEnvCfg](../../agxcave/agxtasks/manipulation/lift/config/gofa/cube_lift_env_cfg.py)
-- **Registered learning configurations:** SB3 PPO
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Lift-Cube-GoFa-v0` |
+| Environment configuration | [GoFaJointSpaceCubeLiftEnvCfg](../../agxcave/agxtasks/manipulation/lift/config/gofa/cube_lift_env_cfg.py) |
+| Scene assets | `robot`: Articulation; `table`: BoxRigidBody; `cube`: BoxRigidBody |
+| Actions | `arm_action`: JointPositionAction; `gripper_action`: BinaryJointPositionAction |
+| Observations | **policy:** `joint_pos`, `joint_vel`, `object_position`, `target_object_position`, `actions` |
+| Rewards | `reaching_object` (weight 1); `lifting_object` (weight 15); `tracking_goal_coarse` (weight 16); `tracking_goal_fine` (weight 5); `action_rate` (weight -0.0001); `joint_vel_penalty` (weight -0.0001) |
+| Episode end | `object_dropping`; `max_steps` (timeout, limit=250) |
+| Control frequency | 50 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Lift-Cube-GoFa-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Lift-Cube-GoFa-v0 --num-episodes 1
 ```
 
 
@@ -236,14 +324,22 @@ Simplified rock capturing with reduced bucket controls and a smaller rock.
 
 ![Rock-Capturing-Easy-v0 initial scene](screenshots/Rock-Capturing-Easy-v0.png)
 
-- **Task ID:** `agxcave/Rock-Capturing-Easy-v0`
-- **Environment configuration:** [RockCapturingEasyEnvCfg](../../agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_easy_cfg.py)
-- **Registered learning configurations:** SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Rock-Capturing-Easy-v0` |
+| Environment configuration | [RockCapturingEasyEnvCfg](../../agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_easy_cfg.py) |
+| Scene assets | `robot`: KomatsuExcavator; `stone`: MeshRigidBody; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: ExcavatorJointVelocityAction |
+| Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `rock_pos_rel_cabin`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action` |
+| Rewards | `rock_reach` (weight 15); `too_deep_penalty` (weight -10); `chassis_stability_penalty` (weight -20); `lateral_stone_punishment` (weight -2); `smooth_movement` (weight 0.2); `energy_regularization` (weight -0.5); `bucket_orientation` (weight 2) |
+| Episode end | `max_steps` (timeout, limit=500); `too_deep_termination`; `stone_x_distance_termination` |
+| Control frequency | 60 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Rock-Capturing-Easy-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Rock-Capturing-Easy-v0 --num-episodes 1
 ```
 
 
@@ -253,14 +349,22 @@ Simplified rock capturing with bucket rotation enabled and tilt disabled.
 
 ![Rock-Capturing-Easy-v1 initial scene](screenshots/Rock-Capturing-Easy-v1.png)
 
-- **Task ID:** `agxcave/Rock-Capturing-Easy-v1`
-- **Environment configuration:** [RockCapturingEasy2EnvCfg](../../agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_easy_cfg.py)
-- **Registered learning configurations:** SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Rock-Capturing-Easy-v1` |
+| Environment configuration | [RockCapturingEasy2EnvCfg](../../agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_easy_cfg.py) |
+| Scene assets | `robot`: KomatsuExcavator; `stone`: MeshRigidBody; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: ExcavatorJointVelocityAction |
+| Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `rock_pos_rel_cabin`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action` |
+| Rewards | `rock_reach` (weight 15); `too_deep_penalty` (weight -10); `chassis_stability_penalty` (weight -20); `lateral_stone_punishment` (weight -2); `smooth_movement` (weight 0.2); `energy_regularization` (weight -0.5); `bucket_orientation` (weight 2) |
+| Episode end | `max_steps` (timeout, limit=500); `too_deep_termination`; `stone_x_distance_termination` |
+| Control frequency | 60 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Rock-Capturing-Easy-v1 --num-episodes 1
+uv run agxcave zero-agent agxcave/Rock-Capturing-Easy-v1 --num-episodes 1
 ```
 
 
@@ -270,14 +374,22 @@ Rock capturing with additional bucket-mounted camera observations.
 
 ![Rock-Capturing-Vision-v0 initial scene](screenshots/Rock-Capturing-Vision-v0.png)
 
-- **Task ID:** `agxcave/Rock-Capturing-Vision-v0`
-- **Environment configuration:** [RockCapturingVisionEnvCfg](../../agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_vision_cfg.py)
-- **Registered learning configurations:** None
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Rock-Capturing-Vision-v0` |
+| Environment configuration | [RockCapturingVisionEnvCfg](../../agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_vision_cfg.py) |
+| Scene assets | `robot`: KomatsuExcavator; `stone`: MeshRigidBody; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: ExcavatorJointVelocityAction |
+| Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `rock_pos_rel_cabin`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action`; **camera:** `rgb` |
+| Rewards | `rock_reach` (weight 15); `too_deep_penalty` (weight -10); `chassis_stability_penalty` (weight -20); `lateral_stone_punishment` (weight -2); `smooth_movement` (weight 0.2); `energy_regularization` (weight -0.5); `bucket_orientation` (weight 2) |
+| Episode end | `max_steps` (timeout, limit=600); `too_deep_termination`; `stone_x_distance_termination` |
+| Control frequency | 60 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Rock-Capturing-Vision-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Rock-Capturing-Vision-v0 --num-episodes 1
 ```
 
 
@@ -287,14 +399,22 @@ Use an excavator bucket to capture a rock on deformable terrain.
 
 ![Rock-Capturing-v0 initial scene](screenshots/Rock-Capturing-v0.png)
 
-- **Task ID:** `agxcave/Rock-Capturing-v0`
-- **Environment configuration:** [RockCapturingEnvCfg](../../agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_cfg.py)
-- **Registered learning configurations:** SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Rock-Capturing-v0` |
+| Environment configuration | [RockCapturingEnvCfg](../../agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_cfg.py) |
+| Scene assets | `robot`: KomatsuExcavator; `stone`: MeshRigidBody; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: ExcavatorJointVelocityAction |
+| Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `rock_pos_rel_cabin`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action` |
+| Rewards | `rock_reach` (weight 15); `too_deep_penalty` (weight -10); `chassis_stability_penalty` (weight -20); `lateral_stone_punishment` (weight -2); `smooth_movement` (weight 0.2); `energy_regularization` (weight -0.5); `bucket_orientation` (weight 2) |
+| Episode end | `max_steps` (timeout, limit=600); `too_deep_termination`; `stone_x_distance_termination` |
+| Control frequency | 60 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Rock-Capturing-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Rock-Capturing-v0 --num-episodes 1
 ```
 
 
@@ -304,14 +424,22 @@ Basic excavator digging on flat deformable terrain.
 
 ![Trenching-Basic-Flat-v0 initial scene](screenshots/Trenching-Basic-Flat-v0.png)
 
-- **Task ID:** `agxcave/Trenching-Basic-Flat-v0`
-- **Environment configuration:** [TrenchingBasicFlatEnvCfg](../../agxcave/agxtasks/excavator/trenching/config/trenching_basic_flat_cfg.py)
-- **Registered learning configurations:** SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Trenching-Basic-Flat-v0` |
+| Environment configuration | [TrenchingBasicFlatEnvCfg](../../agxcave/agxtasks/excavator/trenching/config/trenching_basic_flat_cfg.py) |
+| Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: ExcavatorJointVelocityAction |
+| Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action` |
+| Rewards | `dummy` (weight 1) |
+| Episode end | `max_steps` (timeout, limit=10000) |
+| Control frequency | 10 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Trenching-Basic-Flat-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Trenching-Basic-Flat-v0 --num-episodes 1
 ```
 
 
@@ -321,14 +449,22 @@ Simplified trenching with a reduced action space.
 
 ![Trenching-Easy-v0 initial scene](screenshots/Trenching-Easy-v0.png)
 
-- **Task ID:** `agxcave/Trenching-Easy-v0`
-- **Environment configuration:** [TrenchingEasyEnvCfg](../../agxcave/agxtasks/excavator/trenching/config/trenching_easy_cfg.py)
-- **Registered learning configurations:** SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Trenching-Easy-v0` |
+| Environment configuration | [TrenchingEasyEnvCfg](../../agxcave/agxtasks/excavator/trenching/config/trenching_easy_cfg.py) |
+| Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: ExcavatorJointVelocityAction |
+| Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action`, `scanner` |
+| Rewards | `full_bucket_reward` (weight 10); `partially_filled_bucket_reward` (weight 5); `negative_termination_reward` (weight -1); `slow_down_reward` (weight 0.2); `bucket_angle_target_reward` (weight 0.0111111); `move_down` (weight 0.02); `filling` (weight 1); `power` (weight 2e-08); `close` (weight 0.1); `smooth_action` (weight 0.00075); `dig_direction` (weight 0.05) |
+| Episode end | `base_motion`; `bucket_height_above_soil`; `max_steps` (timeout, limit=600); `full_bucket`; `partially_filled_bucket`; `bucket_velocity` |
+| Control frequency | 15 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Trenching-Easy-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Trenching-Easy-v0 --num-episodes 1
 ```
 
 
@@ -338,14 +474,22 @@ Trenching variant with selected terminations disabled for manual digging.
 
 ![Trenching-Test-v0 initial scene](screenshots/Trenching-Test-v0.png)
 
-- **Task ID:** `agxcave/Trenching-Test-v0`
-- **Environment configuration:** [TrenchingTestEnvCfg](../../agxcave/agxtasks/excavator/trenching/config/trenching_test_cfg.py)
-- **Registered learning configurations:** SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Trenching-Test-v0` |
+| Environment configuration | [TrenchingTestEnvCfg](../../agxcave/agxtasks/excavator/trenching/config/trenching_test_cfg.py) |
+| Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: ExcavatorJointVelocityAction |
+| Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action`, `scanner` |
+| Rewards | `full_bucket_reward` (weight 10); `partially_filled_bucket_reward` (weight 5); `negative_termination_reward` (weight -1); `slow_down_reward` (weight 0.2); `bucket_angle_target_reward` (weight 0.0111111); `move_down` (weight 0.02); `filling` (weight 1); `power` (weight 2e-08); `close` (weight 0.1); `smooth_action` (weight 0.00075); `dig_direction` (weight 0.05) |
+| Episode end | `max_steps` (timeout, limit=600); `full_bucket`; `partially_filled_bucket`; `bucket_velocity` |
+| Control frequency | 15 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Trenching-Test-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Trenching-Test-v0 --num-episodes 1
 ```
 
 
@@ -355,14 +499,22 @@ Simplified trenching with camera observations.
 
 ![Trenching-Vision-Easy-v0 initial scene](screenshots/Trenching-Vision-Easy-v0.png)
 
-- **Task ID:** `agxcave/Trenching-Vision-Easy-v0`
-- **Environment configuration:** [TrenchingVisionEasyEnvCfg](../../agxcave/agxtasks/excavator/trenching/config/trenching_vision_easy_cfg.py)
-- **Registered learning configurations:** SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Trenching-Vision-Easy-v0` |
+| Environment configuration | [TrenchingVisionEasyEnvCfg](../../agxcave/agxtasks/excavator/trenching/config/trenching_vision_easy_cfg.py) |
+| Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: ExcavatorJointVelocityAction |
+| Observations | **images:** `rgb`; **state:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action`, `scanner` |
+| Rewards | `full_bucket_reward` (weight 10); `partially_filled_bucket_reward` (weight 5); `negative_termination_reward` (weight -1); `slow_down_reward` (weight 0.2); `bucket_angle_target_reward` (weight 0.0111111); `move_down` (weight 0.02); `filling` (weight 1); `power` (weight 2e-08); `close` (weight 0.1); `smooth_action` (weight 0.00075); `dig_direction` (weight 0.05) |
+| Episode end | `max_steps` (timeout, limit=600); `full_bucket`; `partially_filled_bucket`; `bucket_velocity` |
+| Control frequency | 15 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Trenching-Vision-Easy-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Trenching-Vision-Easy-v0 --num-episodes 1
 ```
 
 
@@ -372,14 +524,22 @@ Trenching with camera observations.
 
 ![Trenching-Vision-v0 initial scene](screenshots/Trenching-Vision-v0.png)
 
-- **Task ID:** `agxcave/Trenching-Vision-v0`
-- **Environment configuration:** [TrenchingVisionEnvCfg](../../agxcave/agxtasks/excavator/trenching/config/trenching_vision_cfg.py)
-- **Registered learning configurations:** SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Trenching-Vision-v0` |
+| Environment configuration | [TrenchingVisionEnvCfg](../../agxcave/agxtasks/excavator/trenching/config/trenching_vision_cfg.py) |
+| Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: ExcavatorJointVelocityAction |
+| Observations | **images:** `rgb`; **state:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action`, `scanner` |
+| Rewards | `full_bucket_reward` (weight 10); `partially_filled_bucket_reward` (weight 5); `negative_termination_reward` (weight -1); `slow_down_reward` (weight 0.2); `bucket_angle_target_reward` (weight 0.0111111); `move_down` (weight 0.02); `filling` (weight 1); `power` (weight 2e-08); `close` (weight 0.1); `smooth_action` (weight 0.00075); `dig_direction` (weight 0.05) |
+| Episode end | `base_motion`; `bucket_height_above_soil`; `max_steps` (timeout, limit=600); `full_bucket`; `partially_filled_bucket`; `bucket_velocity` |
+| Control frequency | 15 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Trenching-Vision-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Trenching-Vision-v0 --num-episodes 1
 ```
 
 
@@ -389,14 +549,22 @@ Dig a trench with an excavator interacting with deformable terrain.
 
 ![Trenching-v0 initial scene](screenshots/Trenching-v0.png)
 
-- **Task ID:** `agxcave/Trenching-v0`
-- **Environment configuration:** [TrenchingEnvCfg](../../agxcave/agxtasks/excavator/trenching/config/trenching_cfg.py)
-- **Registered learning configurations:** SB3 PPO, SB3 SAC
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Trenching-v0` |
+| Environment configuration | [TrenchingEnvCfg](../../agxcave/agxtasks/excavator/trenching/config/trenching_cfg.py) |
+| Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
+| Actions | `joint_actions`: ExcavatorJointVelocityAction |
+| Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action`, `scanner` |
+| Rewards | `full_bucket_reward` (weight 10); `partially_filled_bucket_reward` (weight 5); `negative_termination_reward` (weight -1); `slow_down_reward` (weight 0.2); `bucket_angle_target_reward` (weight 0.0111111); `move_down` (weight 0.02); `filling` (weight 1); `power` (weight 2e-08); `close` (weight 0.1); `smooth_action` (weight 0.00075); `dig_direction` (weight 0.05) |
+| Episode end | `base_motion`; `bucket_height_above_soil`; `max_steps` (timeout, limit=600); `full_bucket`; `partially_filled_bucket`; `bucket_velocity` |
+| Control frequency | 15 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Trenching-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Trenching-v0 --num-episodes 1
 ```
 
 
@@ -406,9 +574,17 @@ Track commanded walking velocities with a Unitree H1 humanoid.
 
 ![UnitreeH1-Locomotion-v0 initial scene](screenshots/UnitreeH1-Locomotion-v0.png)
 
-- **Task ID:** `agxcave/UnitreeH1-Locomotion-v0`
-- **Environment configuration:** [LocomotionEnvCfg](../../agxcave/agxtasks/locomotion/config/unitree_h1/locomotion_cfg.py)
-- **Registered learning configurations:** SB3 PPO
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/UnitreeH1-Locomotion-v0` |
+| Environment configuration | [LocomotionEnvCfg](../../agxcave/agxtasks/locomotion/config/unitree_h1/locomotion_cfg.py) |
+| Scene assets | `robot`: Articulation; `terrain`: RigidTerrain |
+| Actions | `joint_pos`: JointPositionAction |
+| Observations | **policy:** `base_lin_vel`, `base_ang_vel`, `commands`, `projected_gravity`, `dof_pos_rel`, `dof_vel`, `last_actions`, `sin_cos_phase`, `stance_mask`, `foot_contact` |
+| Rewards | `tracking_lin_vel_x` (weight 1.4); `tracking_lin_vel_x_high_speed` (weight 0.4); `tracking_lin_vel_y` (weight 1); `tracking_ang_vel` (weight 2.5); `base_height_tracking` (weight 0.2); `postural_stability` (weight 0.5); `action_rate` (weight -0.01); `feet_air_time` (weight 1); `feet_clearance` (weight 1); `contact_strikes` (weight 1.2); `limb_synchronization` (weight 1); `lower_rest_pose` (weight -2); `upper_rest_pose` (weight -2); `torso_rest_pose` (weight -2); `dof_vel_penalty` (weight -0.0005); `joint_position_tracking` (weight 1.6); `rest_alignment` (weight 0.5); `orientation` (weight -1); `collision` (weight -1); `dof_acc` (weight -1e-07); `angular_momentum_regularization` (weight 0.05); `torques` (weight -1e-05) |
+| Episode end | `base_height` (limit=0.6); `max_steps` (timeout, limit=2000) |
+| Control frequency | 50 Hz |
+| Pretrained policies | SB3 PPO |
 
 ### Pretrained policies
 
@@ -427,14 +603,22 @@ WARA manipulation scene with a GoFa arm using joint-space control.
 
 ![Wara-Challenge-Joint-Space-v0 initial scene](screenshots/Wara-Challenge-Joint-Space-v0.png)
 
-- **Task ID:** `agxcave/Wara-Challenge-Joint-Space-v0`
-- **Environment configuration:** [WaraJointSpaceActionEnv](../../agxcave/agxtasks/WARA/config/wara_task_cfg.py)
-- **Registered learning configurations:** None
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Wara-Challenge-Joint-Space-v0` |
+| Environment configuration | [WaraJointSpaceActionEnv](../../agxcave/agxtasks/WARA/config/wara_task_cfg.py) |
+| Scene assets | `robot`: Articulation; `table`: OpenPlxRigidBody; `pallet_middle`: OpenPlxRigidBody; `pallet_bottom`: OpenPlxRigidBody; `box_table_right`: OpenPlxRigidBody; `box_table_left`: OpenPlxRigidBody; `rack`: OpenPlxRigidBody; `screens`: RigidBodyCollection; `box_rack_middle_center`: OpenPlxRigidBody; `pile_part_d_rack_middle`: Pile; `part_g`: OpenPlxRigidBody |
+| Actions | `arm_action`: JointPositionAction; `gripper_action`: BinaryJointPositionAction |
+| Observations | **images:** `wrist_camera`, `fixed_camera_above`; **state:** `joint_pos`, `joint_vel`; **environment_state:** `object_position` |
+| Rewards | `reaching_object` (weight 1); `lifting_object` (weight 15); `tracking_goal_coarse` (weight 16); `tracking_goal_fine` (weight 5); `action_rate` (weight -0.0001); `joint_vel_penalty` (weight -0.0001) |
+| Episode end | `object_dropping`; `max_steps` (timeout, limit=250) |
+| Control frequency | 50 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Wara-Challenge-Joint-Space-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Wara-Challenge-Joint-Space-v0 --num-episodes 1
 ```
 
 
@@ -444,14 +628,22 @@ WARA manipulation scene with a GoFa arm using end-effector pose control.
 
 ![Wara-Challenge-Task-Space-v0 initial scene](screenshots/Wara-Challenge-Task-Space-v0.png)
 
-- **Task ID:** `agxcave/Wara-Challenge-Task-Space-v0`
-- **Environment configuration:** [WaraTaskSpaceActionEnv](../../agxcave/agxtasks/WARA/config/wara_task_cfg.py)
-- **Registered learning configurations:** None
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Wara-Challenge-Task-Space-v0` |
+| Environment configuration | [WaraTaskSpaceActionEnv](../../agxcave/agxtasks/WARA/config/wara_task_cfg.py) |
+| Scene assets | `robot`: Articulation; `table`: OpenPlxRigidBody; `pallet_middle`: OpenPlxRigidBody; `pallet_bottom`: OpenPlxRigidBody; `box_table_right`: OpenPlxRigidBody; `box_table_left`: OpenPlxRigidBody; `rack`: OpenPlxRigidBody; `screens`: RigidBodyCollection; `box_rack_middle_center`: OpenPlxRigidBody; `pile_part_d_rack_middle`: Pile; `part_g`: OpenPlxRigidBody |
+| Actions | `arm_action`: TaskSpacePoseAction; `gripper_action`: BinaryJointPositionAction |
+| Observations | **images:** `wrist_camera`, `fixed_camera_above`; **state:** `joint_pos`, `joint_vel`; **environment_state:** `object_position` |
+| Rewards | `reaching_object` (weight 1); `lifting_object` (weight 15); `tracking_goal_coarse` (weight 16); `tracking_goal_fine` (weight 5); `action_rate` (weight -0.0001); `joint_vel_penalty` (weight -0.0001) |
+| Episode end | `object_dropping`; `max_steps` (timeout, limit=250) |
+| Control frequency | 50 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Wara-Challenge-Task-Space-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Wara-Challenge-Task-Space-v0 --num-episodes 1
 ```
 
 
@@ -461,14 +653,22 @@ Lift a part in the simplified WARA scene using joint-space control.
 
 ![Wara-Lift-Part-Easy-Joint-Space-v0 initial scene](screenshots/Wara-Lift-Part-Easy-Joint-Space-v0.png)
 
-- **Task ID:** `agxcave/Wara-Lift-Part-Easy-Joint-Space-v0`
-- **Environment configuration:** [JointSpaceActionEnv](../../agxcave/agxtasks/WARA/config/lift_part_easy_cfg.py)
-- **Registered learning configurations:** None
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Wara-Lift-Part-Easy-Joint-Space-v0` |
+| Environment configuration | [JointSpaceActionEnv](../../agxcave/agxtasks/WARA/config/lift_part_easy_cfg.py) |
+| Scene assets | `robot`: Articulation; `table`: BoxRigidBody; `part_f`: OpenPlxRigidBody |
+| Actions | `arm_action`: JointPositionAction; `gripper_action`: BinaryJointPositionAction |
+| Observations | **images:** `wrist_camera`, `fixed_camera_behind`, `fixed_camera_front`; **state:** `joint_pos`, `joint_vel`; **environment_state:** `object_position` |
+| Rewards | `reaching_object` (weight 1); `lifting_object` (weight 15); `tracking_goal_coarse` (weight 16); `tracking_goal_fine` (weight 5); `action_rate` (weight -0.0001); `joint_vel_penalty` (weight -0.0001) |
+| Episode end | `object_dropping`; `max_steps` (timeout, limit=250) |
+| Control frequency | 50 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Wara-Lift-Part-Easy-Joint-Space-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Wara-Lift-Part-Easy-Joint-Space-v0 --num-episodes 1
 ```
 
 
@@ -478,14 +678,22 @@ Simplified WARA part lifting with joint-space actions and policy observations.
 
 ![Wara-Lift-Part-Easy-Policy-v0 initial scene](screenshots/Wara-Lift-Part-Easy-Policy-v0.png)
 
-- **Task ID:** `agxcave/Wara-Lift-Part-Easy-Policy-v0`
-- **Environment configuration:** [LiftPartPolicyEnv](../../agxcave/agxtasks/WARA/config/lift_part_easy_cfg.py)
-- **Registered learning configurations:** SB3 PPO
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Wara-Lift-Part-Easy-Policy-v0` |
+| Environment configuration | [LiftPartPolicyEnv](../../agxcave/agxtasks/WARA/config/lift_part_easy_cfg.py) |
+| Scene assets | `robot`: Articulation; `table`: BoxRigidBody; `part_f`: OpenPlxRigidBody |
+| Actions | `arm_action`: JointPositionAction; `gripper_action`: BinaryJointPositionAction |
+| Observations | **policy:** `joint_pos`, `joint_vel`, `object_position`, `object_rotation`, `target_object_position`, `actions` |
+| Rewards | `reaching_object` (weight 1); `lifting_object` (weight 15); `tracking_goal_coarse` (weight 16); `tracking_goal_fine` (weight 5); `action_rate` (weight -0.0001); `joint_vel_penalty` (weight -0.0001) |
+| Episode end | `object_dropping`; `max_steps` (timeout, limit=250) |
+| Control frequency | 50 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Wara-Lift-Part-Easy-Policy-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Wara-Lift-Part-Easy-Policy-v0 --num-episodes 1
 ```
 
 
@@ -495,14 +703,22 @@ Lift a part in the simplified WARA scene using end-effector pose control.
 
 ![Wara-Lift-Part-Easy-Task-Space-v0 initial scene](screenshots/Wara-Lift-Part-Easy-Task-Space-v0.png)
 
-- **Task ID:** `agxcave/Wara-Lift-Part-Easy-Task-Space-v0`
-- **Environment configuration:** [TaskSpaceActionEnv](../../agxcave/agxtasks/WARA/config/lift_part_easy_cfg.py)
-- **Registered learning configurations:** None
+| Property | Value |
+| --- | --- |
+| Task ID | `agxcave/Wara-Lift-Part-Easy-Task-Space-v0` |
+| Environment configuration | [TaskSpaceActionEnv](../../agxcave/agxtasks/WARA/config/lift_part_easy_cfg.py) |
+| Scene assets | `robot`: Articulation; `table`: BoxRigidBody; `part_f`: OpenPlxRigidBody |
+| Actions | `arm_action`: TaskSpacePoseAction; `gripper_action`: BinaryJointPositionAction |
+| Observations | **images:** `wrist_camera`, `fixed_camera_behind`, `fixed_camera_front`; **state:** `joint_pos`, `joint_vel`; **environment_state:** `object_position` |
+| Rewards | `reaching_object` (weight 1); `lifting_object` (weight 15); `tracking_goal_coarse` (weight 16); `tracking_goal_fine` (weight 5); `action_rate` (weight -0.0001); `joint_vel_penalty` (weight -0.0001) |
+| Episode end | `object_dropping`; `max_steps` (timeout, limit=250) |
+| Control frequency | 50 Hz |
+| Pretrained policies | None bundled |
 
-No pretrained policy is bundled for this task. Run it with random actions:
+No pretrained policy is bundled for this task. Inspect it with zero actions:
 
 ```bash
-uv run agxcave random-agent agxcave/Wara-Lift-Part-Easy-Task-Space-v0 --num-episodes 1
+uv run agxcave zero-agent agxcave/Wara-Lift-Part-Easy-Task-Space-v0 --num-episodes 1
 ```
 
-[Task catalogue](index.md)
+[Detailed task guides](index.md)

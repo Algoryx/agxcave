@@ -16,9 +16,9 @@ uv run agxcave play-async lerobot --help
 
 | Command | Purpose | Workflow guide |
 | --- | --- | --- |
-| `agxcave list-tasks` | Print registered Gymnasium task IDs | [Task catalogue](../tasks/index.md) |
+| `agxcave list-tasks` | Print registered Gymnasium task IDs | [Task catalogue](../tasks/catalogue.md) |
 | `agxcave random-agent TASK` | Run sampled actions | [Getting started](../guides/getting_started.md#run-the-first-example) |
-| `agxcave zero-agent TASK` | Run all-zero actions | [Task catalogue](../tasks/index.md) |
+| `agxcave zero-agent TASK` | Run all-zero actions | [Task catalogue](../tasks/catalogue.md) |
 | `agxcave train TASK` | Train an SB3 PPO or SAC agent | [SB3 training](../guides/stable_baselines3.md) |
 | `agxcave play sb3 TASK MODEL` | Run an SB3 policy | [Playback](../guides/playback.md) |
 | `agxcave play lerobot TASK MODEL_DIR` | Run a LeRobot policy | [LeRobot inference](../guides/lerobot_ecosystem.md#inference) |

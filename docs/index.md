@@ -8,7 +8,7 @@ Start with a working simulation, then choose a learning workflow or build a task
 - [Getting started](guides/getting_started.md): install AGXCave and run your first simulation.
 - [Use AGXCave in your own project](guides/external_projects.md): add it as a dependency.
 - [Robotic arm tutorial](tutorials/robotic_arm.md): build a complete task step by step.
-- [Task catalogue](tasks/index.md): choose an environment and find its requirements.
+- [Task catalogue](tasks/catalogue.md): choose an environment and find its requirements.
 
 ## Documentation sections
 

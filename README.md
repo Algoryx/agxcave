@@ -28,10 +28,10 @@ It supports a range of robotics applications, including manipulation, locomotion
 
 ## Examples
 
-Explore [Franka cube lifting](docs/tasks/franka_cube_lift.md),
+Explore [Franka cube lifting](docs/tasks/catalogue.md#lift-cube-franka-v0),
 [Unitree H1 locomotion](docs/tasks/unitree_h1_locomotion.md), and
-[excavator rock capturing](docs/tasks/rock_capturing.md) in the
-[task catalogue](docs/tasks/index.md).
+[excavator rock capturing](docs/tasks/catalogue.md#rock-capturing-v0) in the
+[task catalogue](docs/tasks/catalogue.md).
 
 ## Requirements
 
