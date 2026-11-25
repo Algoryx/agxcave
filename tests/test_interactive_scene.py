@@ -59,12 +59,11 @@ def test_uniform_gravity_scene(
     class SceneCfg(InteractiveSceneCfg):
         gravity = UniformGravityFieldCfg(z=-1.62)
 
-    scene = InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
+        cleanup.callback(scene.close)
         gravity = simulation.getUniformGravity()
         assert agx.equivalent(agx.Vec3(0, 0, -1.62), gravity), "Uniform gravity not set correctly"
-    finally:
-        scene.close()
 
 
 @pytest.mark.parametrize("nested", [False, True], ids=["missing-entity", "missing-entity-setting"])
@@ -96,12 +95,11 @@ def test_interactive_scene_allows_none_to_disable_inherited_entity(sim_ctx):
     class SceneCfg(BaseSceneCfg):
         box: BoxRigidBodyCfg | None = None
 
-    scene = InteractiveScene(SceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         assert scene.assets == {}
         assert scene.rigid_bodies == {}
-    finally:
-        scene.close()
 
 
 def test_interactive_scene_rejects_unsupported_entry(sim_ctx):
@@ -124,15 +122,14 @@ def test_interactive_scene_accepts_optional_frame(sim_ctx, position):
     class SceneCfg(InteractiveSceneCfg):
         target: FrameCfg | None = None if position is None else FrameCfg(pos=position)
 
-    scene = InteractiveScene(SceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         if position is None:
             assert scene.frames == {}
         else:
             assert isinstance(scene.frames["target"], Frame)
             assert tuple(scene.frames["target"].get_position()) == pytest.approx(position)
-    finally:
-        scene.close()
 
 
 def test_interactive_scene_defers_sensor_construction(sim_ctx):
@@ -157,14 +154,13 @@ def test_interactive_scene_defers_sensor_construction(sim_ctx):
         scanner: SensorCfg = SensorCfg(class_type=RecordingSensor)
         box: BoxRigidBodyCfg = BoxRigidBodyCfg()
 
-    scene.__init__(SceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene.__init__(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         assert calls == ["sensor"]
         assert isinstance(scene.sensors["scanner"], RecordingSensor)
         assert not hasattr(scene, "_sensor_cfgs")
         assert not hasattr(scene, "_contact_material_cfgs")
-    finally:
-        scene.close()
 
 
 @pytest.mark.parametrize("render_interval", [0, 1, 4])
@@ -238,8 +234,9 @@ def test_interactive_scene_builds_configured_frame_before_sensors(
     cfg = SceneCfg()
     if not viewer_enabled:
         cfg.viewer = None
-    scene.__init__(cfg, sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene.__init__(cfg, sim_ctx)
+        cleanup.callback(scene.close)
         expected = ["decorator", "entities", "frame", "contact_materials", "sensor"]
         if render_interval > 0 and viewer_enabled:
             expected.append("viewer")
@@ -250,8 +247,6 @@ def test_interactive_scene_builds_configured_frame_before_sensors(
         assert calls == expected
         with pytest.raises(AttributeError):
             setattr(scene, "viewer", None)
-    finally:
-        scene.close()
 
 
 def test_interactive_scene_reset_orders_assets_frames_and_sensors():
@@ -322,8 +317,9 @@ def test_interactive_scene_rejects_second_terrain(sim_ctx):
         def __init__(self, cfg):
             raise AssertionError("A second terrain must be rejected before construction")
 
-    scene = InteractiveScene(InteractiveSceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(InteractiveSceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         scene._add_entity(RigidTerrainCfg(num_elements_x=3, num_elements_y=3), "ground")
         first_terrain = scene.terrain
         assert isinstance(first_terrain, RigidTerrain)
@@ -332,8 +328,6 @@ def test_interactive_scene_rejects_second_terrain(sim_ctx):
             scene._add_entity(RigidTerrainCfg(class_type=MustNotConstructTerrain), "second")
 
         assert scene.terrain is first_terrain
-    finally:
-        scene.close()
 
 
 @pytest.mark.parametrize("failure", [None, "viewer", "sensor", "frame", "asset_1", "asset_2", "terrain"])

@@ -40,8 +40,9 @@ def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, a
 """,
         encoding="utf-8",
     )
-    ctx = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        ctx = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=None)
+        cleanup.callback(ctx.close)
         root = ctx.root
         assert root is not None, "Graphics initialization must create a scene root."
         assert not ctx.app.getEnableDebugRenderer()
@@ -65,8 +66,6 @@ def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, a
         assert any(node is not None for node in nodes) == attach_visuals
         if not attach_visuals:
             assert root.getNumChildren() == children
-    finally:
-        ctx.close()
 
 
 def test_openplx_load_rejects_missing_model(application):
@@ -119,23 +118,25 @@ def test_openplx_rigid_body_uses_configured_load_class(application):
             self.load_calls += 1
             return super().load()
 
-    asset = OpenPlxRigidBody(
-        OpenPlxRigidBodyCfg(
-            plx_cfg=OpenPLXLoadCfg(
-                class_type=RecordingOpenPLXLoad,
-                model_path=OPENPLX_TEST_DATA / "cube.openplx",
-                namespace=None,
-                model_name="cube",
-            ),
-            body_name="cube_body",
-            material_name="OpenPlxTestMaterial",
+    with CleanupStack() as cleanup:
+        asset = OpenPlxRigidBody(
+            OpenPlxRigidBodyCfg(
+                plx_cfg=OpenPLXLoadCfg(
+                    class_type=RecordingOpenPLXLoad,
+                    model_path=OPENPLX_TEST_DATA / "cube.openplx",
+                    namespace=None,
+                    model_name="cube",
+                ),
+                body_name="cube_body",
+                material_name="OpenPlxTestMaterial",
+            )
         )
-    )
+        cleanup.callback(asset.close)
 
-    assert len(loads) == 1
-    assert loads[0].cfg is asset.cfg.plx_cfg
-    assert loads[0].load_calls == 1
-    assert isinstance(asset, OpenPlxRigidBody)
+        assert len(loads) == 1
+        assert loads[0].cfg is asset.cfg.plx_cfg
+        assert loads[0].load_calls == 1
+        assert isinstance(asset, OpenPlxRigidBody)
 
 
 def test_articulation_uses_configured_openplx_load_class():

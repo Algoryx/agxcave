@@ -59,11 +59,13 @@ def test_frame_pose_accessors_update_world_pose_and_reset(sim_ctx):
 
 
 def test_multiple_frames_reset_before_events_and_follow_simulation_lifetime():
-    sim_ctx = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
-    sim = sim_ctx.sim
-    try:
-        scene = InteractiveScene(_FramesSceneCfg(), sim_ctx)
-        try:
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
+        cleanup.callback(sim_ctx.close)
+        sim = sim_ctx.sim
+        with CleanupStack() as scene_cleanup:
+            scene = InteractiveScene(_FramesSceneCfg(), sim_ctx)
+            scene_cleanup.callback(scene.close)
             env = cast(ManagerBasedEnv, SimpleNamespace(scene=scene))
             target = scene.frames["target"]
             native = target.observer_frame
@@ -85,13 +87,9 @@ def test_multiple_frames_reset_before_events_and_follow_simulation_lifetime():
             with pytest.raises(KeyError, match="missing"):
                 sample_reach_target_pos(env, frame_cfg=SceneEntityCfg(name="missing"))
             assert not hasattr(env, "reach_target_pos")
-        finally:
-            scene.close()
         # Scene teardown hides visuals; native observers live until SimulationContext.close().
         assert sim.getObserverFrame("target") == native
         assert sim.getObserverFrame("other") is not None
-    finally:
-        sim_ctx.close()
     assert sim.getObserverFrame("target") is None
     assert sim.getObserverFrame("other") is None
 
@@ -100,8 +98,9 @@ def test_multiple_frames_reset_before_events_and_follow_simulation_lifetime():
 def test_frame_visual_toggle_detaches_axes_and_keeps_native_observer(sim_ctx, debug_vis):
     root = sim_ctx.root
     initial_children = root.getNumChildren()
-    frame = Frame(FrameCfg(name="visual_frame", debug_vis=debug_vis))
-    try:
+    with CleanupStack() as cleanup:
+        frame = Frame(FrameCfg(name="visual_frame", debug_vis=debug_vis))
+        cleanup.callback(frame.set_debug_vis, False)
         assert root.getNumChildren() == initial_children + int(debug_vis)
         for _ in range(3):
             frame.set_debug_vis(True)
@@ -111,8 +110,6 @@ def test_frame_visual_toggle_detaches_axes_and_keeps_native_observer(sim_ctx, de
             frame.set_position((3.0, 2.0, 1.0))
             assert tuple(frame.get_position()) == pytest.approx((3.0, 2.0, 1.0))
             frame.set_debug_vis(True)
-    finally:
-        frame.set_debug_vis(False)
     frame.set_debug_vis(False)
     assert sim_ctx.sim.getObserverFrame("visual_frame") == frame.observer_frame
     assert root.getNumChildren() == initial_children

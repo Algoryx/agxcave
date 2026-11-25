@@ -17,6 +17,7 @@ try:
     import agxcave.agxenvs.sim.simulation_context as simulation_context_module
     from agxcave.agxenvs import ManagerBasedEnvCfg
     from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
+    from agxcave.agxenvs.utils.cleanup import CleanupStack
     from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 except Exception:
     pytest.skip(
@@ -162,8 +163,9 @@ def test_base_and_subclass_contexts_share_singleton_lifecycle(monkeypatch, owner
     monkeypatch.setattr(SimulationContext, "_singleton", None)
     cfg = SimulationCfg(headless=True, render_interval=0)
     owner_type = SimulationContext if owner_kind == "base" else DerivedContext
-    context = owner_type(cfg, agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        context = owner_type(cfg, agx_args=None)
+        cleanup.callback(context.close)
         assert SimulationContext._singleton is context
         with monkeypatch.context() as patch:
             # Catch a broken singleton check before it creates overlapping AGX contexts.
@@ -171,15 +173,12 @@ def test_base_and_subclass_contexts_share_singleton_lifecycle(monkeypatch, owner
             for candidate in (SimulationContext, DerivedContext, ShadowingContext):
                 with pytest.raises(simulation_context_module.ExitException, match="already exists"):
                     candidate(cfg, agx_args=None)
-    finally:
-        context.close()
 
     assert SimulationContext._singleton is None
-    replacement = SimulationContext(cfg, agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        replacement = SimulationContext(cfg, agx_args=None)
+        cleanup.callback(replacement.close)
         replacement.step()
-    finally:
-        replacement.close()
 
 
 def test_context_releases_simulation_and_singleton_after_successful_cleanup():
@@ -211,20 +210,18 @@ def restore_thread_count():
 
 def test_simulation_sets_explicit_thread_count(restore_thread_count):
     agx.setNumThreads(1)
-    context = SimulationContext(SimulationCfg(headless=True, render_interval=0, num_threads=2), agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        context = SimulationContext(SimulationCfg(headless=True, render_interval=0, num_threads=2), agx_args=None)
+        cleanup.callback(context.close)
         assert agx.getNumThreads() == 2
-    finally:
-        context.close()
 
 
 def test_simulation_defaults_to_one_thread(restore_thread_count):
     agx.setNumThreads(2)
-    context = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        context = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
+        cleanup.callback(context.close)
         assert agx.getNumThreads() == 1
-    finally:
-        context.close()
 
 
 def test_hydra_override_sets_simulation_thread_count(monkeypatch, tmp_path, restore_thread_count):
@@ -257,12 +254,11 @@ def test_hydra_override_sets_simulation_thread_count(monkeypatch, tmp_path, rest
 
     @hydra_task_config(task_name, "")
     def run(env_cfg: ManagerBasedEnvCfg, agent_cfg):
-        context = SimulationContext(env_cfg.sim, agx_args=None)
-        try:
+        with CleanupStack() as cleanup:
+            context = SimulationContext(env_cfg.sim, agx_args=None)
+            cleanup.callback(context.close)
             resolved_thread_counts.append(env_cfg.sim.num_threads)
             assert agx.getNumThreads() == 2
-        finally:
-            context.close()
 
     agx.setNumThreads(1)
     try:

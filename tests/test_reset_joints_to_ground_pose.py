@@ -13,6 +13,7 @@ from agxPythonModules.utils.environment import simulation
 
 import agxcave.agxtasks  # noqa: F401 - task registration
 from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import TrenchingEnvCfg
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxtasks.registry import agxcave_task_id
@@ -26,8 +27,9 @@ def test_debug_logging_replaces_debug_body_on_each_reset(tmp_path):
     heightfield.recipe.set_parameter("folder", str(tmp_path / "terrain"))
     assert env_cfg.events.randomize_attachment is not None
     env_cfg.events.randomize_attachment.params["debug_logging"] = True
-    env = cast(ManagerBasedEnv, gym.make(agxcave_task_id("Trenching", version=0), cfg=env_cfg).unwrapped)
-    try:
+    with CleanupStack() as cleanup:
+        env = cast(ManagerBasedEnv, gym.make(agxcave_task_id("Trenching", version=0), cfg=env_cfg).unwrapped)
+        cleanup.callback(env.close)
         env.reset()
         num_bodies = len(simulation().getRigidBodies())
 
@@ -35,5 +37,3 @@ def test_debug_logging_replaces_debug_body_on_each_reset(tmp_path):
 
         # The debug body from the previous reset is removed before a new one is added.
         assert len(simulation().getRigidBodies()) == num_bodies
-    finally:
-        env.close()

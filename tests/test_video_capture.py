@@ -11,6 +11,7 @@ from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, ResetRelaxationCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 
 
@@ -28,28 +29,35 @@ def test_video_capture_collects_frames_after_episode_reset(tmp_path: Path, rende
         pytest.skip("Native video capture requires ffmpeg on PATH.")
 
     video_path = tmp_path / "episode_resets.mp4"
-    context = SimulationContext(
-        SimulationCfg(headless=True, render_interval=1, dt=1.0 / 60.0),
-        agx_args=[
-            "--captureVideo",
-            "1",
-            "--videoName",
-            str(video_path),
-            "--synchronize",
-            "1",
-            "--window",
-            "320",
-            "240",
-        ],
-    )
-    scene = None
-    capture = None
     measurements = []
-    try:
+    # Flush encoding before the scene and simulation close, including when scene setup fails.
+    # Context managers in a with-statement exit from right-to-left, therefore
+    # capture_cleanup runs its callbacks before cleanup.
+    with CleanupStack() as cleanup, CleanupStack() as capture_cleanup:
+        context = SimulationContext(
+            SimulationCfg(headless=True, render_interval=1, dt=1.0 / 60.0),
+            agx_args=[
+                "--captureVideo",
+                "1",
+                "--videoName",
+                str(video_path),
+                "--synchronize",
+                "1",
+                "--window",
+                "320",
+                "240",
+            ],
+        )
+        cleanup.callback(context.close)
         app = context.app
         assert app is not None, "AGX application did not initialize."
         capture = app.getVideoServerCapture()
         assert capture is not None, "Video capture did not initialize."
+
+        def stop_capture():
+            assert capture.stopProcess(), "FFmpeg exited unsuccessfully."
+
+        capture_cleanup.callback(stop_capture)
         scene_cfg = _CaptureSceneCfg()
         if render_relaxation:
             # Capture during settling, then rewind again before the episode.
@@ -57,6 +65,7 @@ def test_video_capture_collects_frames_after_episode_reset(tmp_path: Path, rende
             scene_cfg.box.relaxation = RelaxationCfg()
             scene_cfg.reset_relaxation = ResetRelaxationCfg(max_steps=12, stable_steps=12, render_relaxation=True)
         scene = InteractiveScene(scene_cfg, sim_ctx=context)
+        cleanup.callback(scene.close)
         assert capture.getEnableSyncWithSimulation(), "This regression requires simulation-time capture."
         assert capture.getFps() == pytest.approx(30.0)
 
@@ -84,17 +93,6 @@ def test_video_capture_collects_frames_after_episode_reset(tmp_path: Path, rende
             f"Capture skipped the beginning of an episode after reset: {measurements}"
         )
         assert [total for _early, total in measurements] == pytest.approx([30, 15, 45], abs=1)
-    finally:
-        # Flush encoding while both the scene and simulation still exist.
-        try:
-            if capture is not None:
-                assert capture.stopProcess(), "FFmpeg exited unsuccessfully."
-        finally:
-            try:
-                if scene is not None:
-                    scene.close()
-            finally:
-                context.close()
 
     # Check the finalized recording, not just frames queued for the encoder.
     decoded = subprocess.run(

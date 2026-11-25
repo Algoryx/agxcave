@@ -31,6 +31,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
 )
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
 from agxcave.agxtasks import get_registered_task_ids
@@ -135,11 +136,10 @@ def registry_scene(sim_ctx):
             parameters=ContactMaterialParametersCfg(restitution=0.25),
         )
 
-    scene = InteractiveScene(SceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         yield scene
-    finally:
-        scene.close()
 
 
 def test_scene_indexes_top_level_assets_by_runtime_category(registry_scene):

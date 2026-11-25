@@ -3,6 +3,7 @@ import pytest
 try:
     import agxcave.agxenvs.scene.scene_decorator as scene_decorator_module
     from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg, SceneDecoratorCfg
+    from agxcave.agxenvs.utils.cleanup import CleanupStack
     from agxcave.agxenvs.scene.scene_decorator import SceneDecorator, StepContext
 except Exception:
     pytest.skip(
@@ -74,8 +75,9 @@ def test_scene_constructs_configured_decorator_and_forwards_overlay_updates(sim_
             self.contexts.append(ctx)
 
     decorator_cfg = SceneDecoratorCfg(class_type=CustomDecorator)
-    scene = InteractiveScene(InteractiveSceneCfg(scene_decorator=decorator_cfg), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(InteractiveSceneCfg(scene_decorator=decorator_cfg), sim_ctx)
+        cleanup.callback(scene.close)
         decorator = scene.scene_decorator
         assert isinstance(decorator, CustomDecorator)
         assert decorator.cfg is scene.cfg.scene_decorator
@@ -84,5 +86,3 @@ def test_scene_constructs_configured_decorator_and_forwards_overlay_updates(sim_
         scene.update_overlay(context)
 
         assert decorator.contexts == [context]
-    finally:
-        scene.close()

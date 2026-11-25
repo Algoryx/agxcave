@@ -43,6 +43,7 @@ from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
 from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
     TestLogCfg as RandomDiameterLogCfg,
 )
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
 
@@ -153,22 +154,26 @@ def test_log_pile_seed_reproduces_logs_without_changing_global_random_state(appl
     numpy_state = pickle.dumps(np.random.get_state())
     python_state = random.getstate()
 
-    first = LogPile(cfg)
-    assert pickle.dumps(np.random.get_state()) == numpy_state
-    assert random.getstate() == python_state
+    with CleanupStack() as cleanup:
+        first = LogPile(cfg)
+        cleanup.callback(first.close)
+        assert pickle.dumps(np.random.get_state()) == numpy_state
+        assert random.getstate() == python_state
 
-    second = LogPile(cfg)
-    assert random.getstate() == python_state
-    assert pickle.dumps(np.random.get_state()) == numpy_state
-    for first_log, second_log in zip(first, second):
-        assert first_log.get_properties() == second_log.get_properties()
-        np.testing.assert_allclose(_geometry_snapshot(first_log), _geometry_snapshot(second_log), atol=1e-12)
+        second = LogPile(cfg)
+        cleanup.callback(second.close)
+        assert random.getstate() == python_state
+        assert pickle.dumps(np.random.get_state()) == numpy_state
+        for first_log, second_log in zip(first, second):
+            assert first_log.get_properties() == second_log.get_properties()
+            np.testing.assert_allclose(_geometry_snapshot(first_log), _geometry_snapshot(second_log), atol=1e-12)
 
-    different = LogPile(cfg.replace(seed=1235))
-    assert any(
-        not np.allclose(_geometry_snapshot(first_log), _geometry_snapshot(other_log))
-        for first_log, other_log in zip(first, different)
-    )
+        different = LogPile(cfg.replace(seed=1235))
+        cleanup.callback(different.close)
+        assert any(
+            not np.allclose(_geometry_snapshot(first_log), _geometry_snapshot(other_log))
+            for first_log, other_log in zip(first, different)
+        )
 
 
 def test_log_type_registration(log_type):
@@ -184,22 +189,27 @@ def test_save_load_preserves_mixed_pile_after_shuffle(application, tmp_path, mon
     monkeypatch.setattr(random.Random, "shuffle", lambda self, logs: logs.reverse())
     hex_cfg = HexagonalLogCfg(length=2.0, segmented_geometry=SegmentedGeometryCfg(num_segments=2, taper_ratio=0.9))
     oct_cfg = OctagonalLogCfg(length=3.0, segmented_geometry=SegmentedGeometryCfg(num_segments=3, taper_ratio=0.8))
-    pile = LogPile(LogPileCfg(rigid_bodies={"hex": hex_cfg, "oct": oct_cfg}))
-    for index, log in enumerate(pile):
-        log.body.setPosition(agx.Vec3(index + 1.0, 2.0, 3.0))
-        log.body.setRotation(agx.Quat(index + 0.3, agx.Vec3.Z_AXIS()))
-    path = tmp_path / "mixed.bin"
-    pile.save(path, {"grip_position": (1.0, 2.0, 3.0), "grip_direction": (0.0, 1.0, 0.0)})
-    header, _ = load_pile_info(path)
-    assert header["pile_type"] is LogPile
-    assert header["grip_position"] == pytest.approx((1.0, 2.0, 3.0))
-    assert header["grip_direction"] == pytest.approx((0.0, 1.0, 0.0))
-    restored = LogPile.from_file(path)
-    assert len(restored) == 2
-    for original, loaded in zip(sorted(pile, key=lambda log: log.length), sorted(restored, key=lambda log: log.length)):
-        assert type(loaded) is type(original)
-        assert agx.equivalent(loaded.body.getTransform(), original.body.getTransform(), 1e-12)
-        np.testing.assert_allclose(_geometry_snapshot(loaded), _geometry_snapshot(original), atol=1e-12)
+    with CleanupStack() as cleanup:
+        pile = LogPile(LogPileCfg(rigid_bodies={"hex": hex_cfg, "oct": oct_cfg}))
+        cleanup.callback(pile.close)
+        for index, log in enumerate(pile):
+            log.body.setPosition(agx.Vec3(index + 1.0, 2.0, 3.0))
+            log.body.setRotation(agx.Quat(index + 0.3, agx.Vec3.Z_AXIS()))
+        path = tmp_path / "mixed.bin"
+        pile.save(path, {"grip_position": (1.0, 2.0, 3.0), "grip_direction": (0.0, 1.0, 0.0)})
+        header, _ = load_pile_info(path)
+        assert header["pile_type"] is LogPile
+        assert header["grip_position"] == pytest.approx((1.0, 2.0, 3.0))
+        assert header["grip_direction"] == pytest.approx((0.0, 1.0, 0.0))
+        restored = LogPile.from_file(path)
+        cleanup.callback(restored.close)
+        assert len(restored) == 2
+        for original, loaded in zip(
+            sorted(pile, key=lambda log: log.length), sorted(restored, key=lambda log: log.length)
+        ):
+            assert type(loaded) is type(original)
+            assert agx.equivalent(loaded.body.getTransform(), original.body.getTransform(), 1e-12)
+            np.testing.assert_allclose(_geometry_snapshot(loaded), _geometry_snapshot(original), atol=1e-12)
 
 
 def test_load_legacy_fixed_record_file(application, tmp_path):
@@ -214,17 +224,24 @@ def test_load_legacy_fixed_record_file(application, tmp_path):
     assert info["pile_type"] is SingleLogPile
     assert info["grip_position"] == pytest.approx((1.0, 2.0, 3.0))
     assert len(records) == 1
-    loaded = LogPile.from_file(path).logs[0]
-    assert type(loaded) is legacy_log_type
-    assert loaded.length == 2.0
-    assert loaded.diameter == 0.25
-    assert tuple(loaded.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
-    assert loaded.cfg.segmented_geometry.num_segments == 1
-    # Legacy input can be migrated simply by saving the loaded pile.
-    migrated = tmp_path / "migrated.bin"
-    LogPile.from_list([loaded]).save(migrated)
-    assert migrated.read_bytes().startswith(b"AGXCPILE")
-    assert type(LogPile.from_file(migrated).logs[0]) is legacy_log_type
+    with CleanupStack() as cleanup:
+        loaded_pile = LogPile.from_file(path)
+        cleanup.callback(loaded_pile.close)
+        loaded = loaded_pile.logs[0]
+        assert type(loaded) is legacy_log_type
+        assert loaded.length == 2.0
+        assert loaded.diameter == 0.25
+        assert tuple(loaded.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
+        assert loaded.cfg.segmented_geometry.num_segments == 1
+        # Legacy input can be migrated simply by saving the loaded pile.
+        migrated = tmp_path / "migrated.bin"
+        migrated_pile = LogPile.from_list([loaded])
+        cleanup.callback(migrated_pile.close)
+        migrated_pile.save(migrated)
+        assert migrated.read_bytes().startswith(b"AGXCPILE")
+        restored_pile = LogPile.from_file(migrated)
+        cleanup.callback(restored_pile.close)
+        assert type(restored_pile.logs[0]) is legacy_log_type
 
 
 @pytest.mark.parametrize(
@@ -248,22 +265,25 @@ def test_rejects_unsupported_or_truncated_pile_file(tmp_path, contents, message)
 def test_from_properties_restores_mesh_source_and_geometry(application, tmp_path):
     mesh_file = tmp_path / "tetrahedron.obj"
     mesh_file.write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n")
-    original = MeshLog(MeshLogCfg(mesh_file=str(mesh_file), diameter=0.4, length=2.0))
-    properties = original.get_properties()
-    restored = Log.from_properties(properties)
-    assert type(restored) is MeshLog
-    assert type(restored.cfg) is MeshLogCfg
-    assert restored.get_properties() == properties
-    original_mesh = cast(agxCollide.Trimesh, _shapes(original)[0].asTrimesh())
-    restored_mesh = cast(agxCollide.Trimesh, _shapes(restored)[0].asTrimesh())
-    vertices = np.array([tuple(original_mesh.getVertex(index)) for index in range(original_mesh.getNumVertices())])
-    assert np.ptp(vertices, axis=0) == pytest.approx((0.4, 2.0, 0.4))
-    assert [tuple(point) for point in original.get_endpoints()] == pytest.approx([(0, 1, 0), (0, -1, 0)])
-    assert restored_mesh.getNumVertices() == original_mesh.getNumVertices()
-    np.testing.assert_allclose(
-        [tuple(restored_mesh.getVertex(index)) for index in range(restored_mesh.getNumVertices())],
-        [tuple(original_mesh.getVertex(index)) for index in range(original_mesh.getNumVertices())],
-    )
+    with CleanupStack() as cleanup:
+        original = MeshLog(MeshLogCfg(mesh_file=str(mesh_file), diameter=0.4, length=2.0))
+        cleanup.callback(original.close)
+        properties = original.get_properties()
+        restored = Log.from_properties(properties)
+        cleanup.callback(restored.close)
+        assert type(restored) is MeshLog
+        assert type(restored.cfg) is MeshLogCfg
+        assert restored.get_properties() == properties
+        original_mesh = cast(agxCollide.Trimesh, _shapes(original)[0].asTrimesh())
+        restored_mesh = cast(agxCollide.Trimesh, _shapes(restored)[0].asTrimesh())
+        vertices = np.array([tuple(original_mesh.getVertex(index)) for index in range(original_mesh.getNumVertices())])
+        assert np.ptp(vertices, axis=0) == pytest.approx((0.4, 2.0, 0.4))
+        assert [tuple(point) for point in original.get_endpoints()] == pytest.approx([(0, 1, 0), (0, -1, 0)])
+        assert restored_mesh.getNumVertices() == original_mesh.getNumVertices()
+        np.testing.assert_allclose(
+            [tuple(restored_mesh.getVertex(index)) for index in range(restored_mesh.getNumVertices())],
+            [tuple(original_mesh.getVertex(index)) for index in range(original_mesh.getNumVertices())],
+        )
 
 
 def test_explicit_mapping_keys_identify_assets_independently_of_body_names(application, monkeypatch):
@@ -275,48 +295,55 @@ def test_explicit_mapping_keys_identify_assets_independently_of_body_names(appli
             "a_second": OctagonalLogCfg(length=3.0, segmented_geometry=SegmentedGeometryCfg(num_segments=3)),
         },
     )
-    pile = LogPile(cfg)
-    assert cfg.num_logs == 3
-    assert len(pile) == 2
-    assert list(pile.assets) == ["z_first", "a_second"]
-    assert list(pile.bodies) == ["z_first", "a_second"]
-    assert pile.logs == list(pile.assets.values())
-    assert [type(log) for log in pile] == [HexagonalLog, OctagonalLog]
-    assert [len(_shapes(log)) for log in pile] == [6, 12]
-    assert all(cast(agx.Material, log.body.getGeometries()[0].getMaterial()).getName() == "LogMaterial" for log in pile)
-    assert [log.length for log in pile] == [2.0, 3.0]
-    expected_names = ["hex", "a_second"]
-    assert [log.body.getName() for log in pile] == expected_names
-    for key, asset in pile.assets.items():
-        assert pile.bodies[key] is asset.body
-    pile.reset()
-    assert [log.body.getName() for log in pile] == expected_names
+    with CleanupStack() as cleanup:
+        pile = LogPile(cfg)
+        cleanup.callback(pile.close)
+        assert cfg.num_logs == 3
+        assert len(pile) == 2
+        assert list(pile.assets) == ["z_first", "a_second"]
+        assert list(pile.bodies) == ["z_first", "a_second"]
+        assert pile.logs == list(pile.assets.values())
+        assert [type(log) for log in pile] == [HexagonalLog, OctagonalLog]
+        assert [len(_shapes(log)) for log in pile] == [6, 12]
+        assert all(
+            cast(agx.Material, log.body.getGeometries()[0].getMaterial()).getName() == "LogMaterial" for log in pile
+        )
+        assert [log.length for log in pile] == [2.0, 3.0]
+        expected_names = ["hex", "a_second"]
+        assert [log.body.getName() for log in pile] == expected_names
+        for key, asset in pile.assets.items():
+            assert pile.bodies[key] is asset.body
+        pile.reset()
+        assert [log.body.getName() for log in pile] == expected_names
 
 
 def test_pile_preserves_and_restores_distinct_materials(application, tmp_path):
-    pile = LogPile(
-        LogPileCfg(
-            rigid_bodies={
-                "pine": CylinderLogCfg(material_name="Pine"),
-                "oak": SquareLogCfg(material_name="Oak"),
-                "pine2": CylinderLogCfg(material_name="Pine"),
-            }
+    with CleanupStack() as cleanup:
+        pile = LogPile(
+            LogPileCfg(
+                rigid_bodies={
+                    "pine": CylinderLogCfg(material_name="Pine"),
+                    "oak": SquareLogCfg(material_name="Oak"),
+                    "pine2": CylinderLogCfg(material_name="Pine"),
+                }
+            )
         )
-    )
+        cleanup.callback(pile.close)
 
-    def check_materials(candidate):
-        for log in candidate:
-            material = candidate.get_material(log.cfg.material_name)
-            assert log.body.getGeometries()[0].getMaterial() == material
-        with pytest.raises(KeyError):
-            candidate.get_material("Unknown")
+        def check_materials(candidate):
+            for log in candidate:
+                material = candidate.get_material(log.cfg.material_name)
+                assert log.body.getGeometries()[0].getMaterial() == material
+            with pytest.raises(KeyError):
+                candidate.get_material("Unknown")
 
-    check_materials(pile)
-    path = tmp_path / "materials.bin"
-    pile.save(path)
-    restored = LogPile.from_file(path)
-    assert [log.cfg.material_name for log in restored] == ["Pine", "Oak", "Pine"]
-    check_materials(restored)
+        check_materials(pile)
+        path = tmp_path / "materials.bin"
+        pile.save(path)
+        restored = LogPile.from_file(path)
+        cleanup.callback(restored.close)
+        assert [log.cfg.material_name for log in restored] == ["Pine", "Oak", "Pine"]
+        check_materials(restored)
 
 
 def test_explicit_pile_construction_preserves_caller_config_for_reuse(application):
@@ -326,20 +353,23 @@ def test_explicit_pile_construction_preserves_caller_config_for_reuse(applicatio
         }
     )
     original = cfg.to_dict()
-    first = LogPile(cfg)
-    cfg.validate()
-    assert cfg.to_dict() == original
-    assert cfg.rigid_bodies["named"].name is None
-    assert cast(WoodLogCfg, cfg.rigid_bodies["named"]).segmented_geometry.segment_bends is None
-    assert cast(Log, first.assets["named"]).cfg.segmented_geometry.segment_bends is not None
+    with CleanupStack() as cleanup:
+        first = LogPile(cfg)
+        cleanup.callback(first.close)
+        cfg.validate()
+        assert cfg.to_dict() == original
+        assert cfg.rigid_bodies["named"].name is None
+        assert cast(WoodLogCfg, cfg.rigid_bodies["named"]).segmented_geometry.segment_bends is None
+        assert cast(Log, first.assets["named"]).cfg.segmented_geometry.segment_bends is not None
 
-    second_cfg = cfg.copy()
-    cast(WoodLogCfg, second_cfg.rigid_bodies["named"]).length = 4.0
-    second = LogPile(second_cfg)
-    assert cast(Log, first.assets["named"]).length == 2.0
-    assert cast(Log, second.assets["named"]).length == 4.0
-    assert cfg.to_dict() == original
-    assert cast(WoodLogCfg, second_cfg.rigid_bodies["named"]).segmented_geometry.segment_bends is None
+        second_cfg = cfg.copy()
+        cast(WoodLogCfg, second_cfg.rigid_bodies["named"]).length = 4.0
+        second = LogPile(second_cfg)
+        cleanup.callback(second.close)
+        assert cast(Log, first.assets["named"]).length == 2.0
+        assert cast(Log, second.assets["named"]).length == 4.0
+        assert cfg.to_dict() == original
+        assert cast(WoodLogCfg, second_cfg.rigid_bodies["named"]).segmented_geometry.segment_bends is None
 
 
 def test_explicit_mapping_survives_nested_hydra_and_yaml_environment_round_trip(application):
@@ -372,56 +402,63 @@ def test_explicit_mapping_survives_nested_hydra_and_yaml_environment_round_trip(
     assert isinstance(merged, dict)
     env_cfg.from_dict(merged["env"])
     env_cfg.validate()
-    expected = LogPile(env_cfg.scene.log_pile)
+    with CleanupStack() as cleanup:
+        expected = LogPile(env_cfg.scene.log_pile)
+        cleanup.callback(expected.close)
 
-    saved = yaml.safe_load(OmegaConf.to_yaml(OmegaConf.create(env_cfg.to_dict())))
-    restored_env = template.copy()
-    restored_env.from_dict(saved)
-    restored_env.validate()
-    restored = LogPile(restored_env.scene.log_pile)
-    assert list(restored.assets) == ["z_hex", "a_square"]
-    assert isinstance(restored_env.scene.log_pile.rigid_bodies["z_hex"], HexagonalLogCfg)
-    assert isinstance(restored_env.scene.log_pile.rigid_bodies["a_square"], SquareLogCfg)
-    assert cast(Log, restored.assets["z_hex"]).length == 4.0
-    assert cast(Log, restored.assets["a_square"]).diameter == 0.6
-    for key in expected.assets:
-        source, loaded = expected.assets[key], restored.assets[key]
-        assert type(loaded) is type(source)
-        assert loaded.body.getName() == key
-        np.testing.assert_allclose(_geometry_snapshot(loaded), _geometry_snapshot(source), atol=1e-12)
-        assert agx.equivalent(loaded.body.getTransform(), source.body.getTransform(), 1e-12)
-        loaded.body.setPosition(agx.Vec3(100, 100, 100))
-    restored.reset()
-    for key in expected.assets:
-        assert agx.equivalent(restored.assets[key].body.getTransform(), expected.assets[key].body.getTransform(), 1e-12)
+        saved = yaml.safe_load(OmegaConf.to_yaml(OmegaConf.create(env_cfg.to_dict())))
+        restored_env = template.copy()
+        restored_env.from_dict(saved)
+        restored_env.validate()
+        restored = LogPile(restored_env.scene.log_pile)
+        cleanup.callback(restored.close)
+        assert list(restored.assets) == ["z_hex", "a_square"]
+        assert isinstance(restored_env.scene.log_pile.rigid_bodies["z_hex"], HexagonalLogCfg)
+        assert isinstance(restored_env.scene.log_pile.rigid_bodies["a_square"], SquareLogCfg)
+        assert cast(Log, restored.assets["z_hex"]).length == 4.0
+        assert cast(Log, restored.assets["a_square"]).diameter == 0.6
+        for key in expected.assets:
+            source, loaded = expected.assets[key], restored.assets[key]
+            assert type(loaded) is type(source)
+            assert loaded.body.getName() == key
+            np.testing.assert_allclose(_geometry_snapshot(loaded), _geometry_snapshot(source), atol=1e-12)
+            assert agx.equivalent(loaded.body.getTransform(), source.body.getTransform(), 1e-12)
+            loaded.body.setPosition(agx.Vec3(100, 100, 100))
+        restored.reset()
+        for key in expected.assets:
+            assert agx.equivalent(
+                restored.assets[key].body.getTransform(), expected.assets[key].body.getTransform(), 1e-12
+            )
 
 
 def test_explicit_poses_use_pile_frame_and_preserve_identity_pose(application):
-    pile = LogPile(
-        LogPileCfg(
-            position=(10.0, 20.0, 30.0),
-            yaw=math.pi / 2,
-            sigma_pos=10.0,
-            sigma_rot=1.0,
-            rigid_bodies={
-                "Log_00000": HexagonalLogCfg(
-                    pose=((math.sin(math.pi / 4), 0.0, 0.0, math.cos(math.pi / 4)), (1.0, 2.0, 3.0)),
-                    segmented_geometry=SegmentedGeometryCfg(num_segments=8),
-                ),
-                "Log_00001": OctagonalLogCfg(
-                    pose=((0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0)),
-                    segmented_geometry=SegmentedGeometryCfg(num_segments=8),
-                ),
-            },
+    with CleanupStack() as cleanup:
+        pile = LogPile(
+            LogPileCfg(
+                position=(10.0, 20.0, 30.0),
+                yaw=math.pi / 2,
+                sigma_pos=10.0,
+                sigma_rot=1.0,
+                rigid_bodies={
+                    "Log_00000": HexagonalLogCfg(
+                        pose=((math.sin(math.pi / 4), 0.0, 0.0, math.cos(math.pi / 4)), (1.0, 2.0, 3.0)),
+                        segmented_geometry=SegmentedGeometryCfg(num_segments=8),
+                    ),
+                    "Log_00001": OctagonalLogCfg(
+                        pose=((0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0)),
+                        segmented_geometry=SegmentedGeometryCfg(num_segments=8),
+                    ),
+                },
+            )
         )
-    )
-    first, identity = pile.logs
-    assert tuple(first.body.getPosition()) == pytest.approx((8.0, 21.0, 33.0))
-    rotation = first.body.getRotation()
-    assert tuple(rotation * agx.Vec3.X_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
-    assert tuple(rotation * agx.Vec3.Y_AXIS()) == pytest.approx((0.0, 0.0, 1.0))
-    assert tuple(identity.body.getPosition()) == pytest.approx((10.0, 20.0, 30.0))
-    assert tuple(identity.body.getRotation() * agx.Vec3.X_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
+        cleanup.callback(pile.close)
+        first, identity = pile.logs
+        assert tuple(first.body.getPosition()) == pytest.approx((8.0, 21.0, 33.0))
+        rotation = first.body.getRotation()
+        assert tuple(rotation * agx.Vec3.X_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
+        assert tuple(rotation * agx.Vec3.Y_AXIS()) == pytest.approx((0.0, 0.0, 1.0))
+        assert tuple(identity.body.getPosition()) == pytest.approx((10.0, 20.0, 30.0))
+        assert tuple(identity.body.getRotation() * agx.Vec3.X_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
 
 
 def test_reset_reapplies_fixed_poses_and_resamples_only_generated_logs(application):
@@ -439,71 +476,79 @@ def test_reset_reapplies_fixed_poses_and_resamples_only_generated_logs(applicati
             "Log_00001": OctagonalLogCfg(diameter=0.4, segmented_geometry=SegmentedGeometryCfg(num_segments=8)),
         },
     )
-    pile = LogPile(cfg)
-    reference = LogPile(cfg)
-    fixed, generated = pile.logs
-    for log in pile:
-        log.body.setPosition(agx.Vec3(100, 100, 100))
-        log.body.setVelocity(agx.Vec3(1, 2, 3))
-        log.body.setAngularVelocity(agx.Vec3(3, 2, 1))
-
-    generated_positions = []
-    for _ in range(2):
-        pile.reset()
-        reference.reset()
-        assert tuple(fixed.body.getPosition()) == pytest.approx((1.0, 2.0, 10.0))
-        position = tuple(generated.body.getPosition())
-        generated_positions.append(position)
-        assert position == pytest.approx(tuple(reference.logs[1].body.getPosition()))
-        assert position[2] == pytest.approx(0.2)
-        assert tuple(fixed.body.getRotation() * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
+    with CleanupStack() as cleanup:
+        pile = LogPile(cfg)
+        cleanup.callback(pile.close)
+        reference = LogPile(cfg)
+        cleanup.callback(reference.close)
+        fixed, generated = pile.logs
         for log in pile:
-            assert log.body.getVelocity().length() == 0.0
-            assert log.body.getAngularVelocity().length() == 0.0
-    assert generated_positions[0] != pytest.approx(generated_positions[1])
-    assert pile.logs == [fixed, generated]
+            log.body.setPosition(agx.Vec3(100, 100, 100))
+            log.body.setVelocity(agx.Vec3(1, 2, 3))
+            log.body.setAngularVelocity(agx.Vec3(3, 2, 1))
+
+        generated_positions = []
+        for _ in range(2):
+            pile.reset()
+            reference.reset()
+            assert tuple(fixed.body.getPosition()) == pytest.approx((1.0, 2.0, 10.0))
+            position = tuple(generated.body.getPosition())
+            generated_positions.append(position)
+            assert position == pytest.approx(tuple(reference.logs[1].body.getPosition()))
+            assert position[2] == pytest.approx(0.2)
+            assert tuple(fixed.body.getRotation() * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
+            for log in pile:
+                assert log.body.getVelocity().length() == 0.0
+                assert log.body.getAngularVelocity().length() == 0.0
+        assert generated_positions[0] != pytest.approx(generated_positions[1])
+        assert pile.logs == [fixed, generated]
 
 
 def test_fixed_poses_follow_pile_translation_and_rotation_on_reset(application):
-    pile = LogPile(
-        LogPileCfg(
-            position=(1.0, 2.0, 0.0),
-            yaw=0.0,
-            rigid_bodies={
-                "Log_00000": HexagonalLogCfg(
-                    pose=((math.sin(0.2), 0.0, 0.0, math.cos(0.2)), (1.0, 0.0, 0.0)),
-                    segmented_geometry=SegmentedGeometryCfg(num_segments=8),
-                )
-            },
+    with CleanupStack() as cleanup:
+        pile = LogPile(
+            LogPileCfg(
+                position=(1.0, 2.0, 0.0),
+                yaw=0.0,
+                rigid_bodies={
+                    "Log_00000": HexagonalLogCfg(
+                        pose=((math.sin(0.2), 0.0, 0.0, math.cos(0.2)), (1.0, 0.0, 0.0)),
+                        segmented_geometry=SegmentedGeometryCfg(num_segments=8),
+                    )
+                },
+            )
         )
-    )
-    pile.translate((2.0, 3.0, 1.0))
-    pile.rotate(math.pi / 2)
-    log = pile.logs[0]
-    before = log.body.getTransform()
-    assert tuple(log.body.getPosition()) == pytest.approx((3.0, 6.0, 1.0))
-    pile.reset()
-    assert agx.equivalent(log.body.getTransform(), before, 1e-12)
+        cleanup.callback(pile.close)
+        pile.translate((2.0, 3.0, 1.0))
+        pile.rotate(math.pi / 2)
+        log = pile.logs[0]
+        before = log.body.getTransform()
+        assert tuple(log.body.getPosition()) == pytest.approx((3.0, 6.0, 1.0))
+        pile.reset()
+        assert agx.equivalent(log.body.getTransform(), before, 1e-12)
 
 
 def test_template_pile_construction_preserves_caller_config_for_reuse(application):
     cfg = LogPileCfg(wood_log_cfg=CylinderLogCfg(length=2.0, diameter=0.4), num_logs=2)
-    first = LogPile(cfg)
-    first.cfg.validate()
-    assert first.cfg.rigid_bodies == {}
-    assert cfg.rigid_bodies == {}
+    with CleanupStack() as cleanup:
+        first = LogPile(cfg)
+        cleanup.callback(first.close)
+        first.cfg.validate()
+        assert first.cfg.rigid_bodies == {}
+        assert cfg.rigid_bodies == {}
 
-    second_cfg = cfg.replace(num_logs=5)
-    assert second_cfg.wood_log_cfg is not None
-    second_cfg.wood_log_cfg.length = 3.0
-    second_cfg.wood_log_cfg.diameter = 0.6
-    second = LogPile(second_cfg)
+        second_cfg = cfg.replace(num_logs=5)
+        assert second_cfg.wood_log_cfg is not None
+        second_cfg.wood_log_cfg.length = 3.0
+        second_cfg.wood_log_cfg.diameter = 0.6
+        second = LogPile(second_cfg)
+        cleanup.callback(second.close)
 
-    assert second_cfg.rigid_bodies == {}
-    assert len(first) == 2
-    assert all(log.length == 2.0 and log.diameter == 0.4 for log in first)
-    assert len(second) == 5
-    assert all(log.length == 3.0 and log.diameter == 0.6 for log in second)
+        assert second_cfg.rigid_bodies == {}
+        assert len(first) == 2
+        assert all(log.length == 2.0 and log.diameter == 0.4 for log in first)
+        assert len(second) == 5
+        assert all(log.length == 3.0 and log.diameter == 0.6 for log in second)
 
 
 @pytest.mark.parametrize(
@@ -594,121 +639,136 @@ def test_log_cfg_from_properties_converts_world_pose_to_pile_frame(application):
         local_rotation * frame_rotation,
         frame_position + frame_rotation * local_position,
     )
-    original = OctagonalLog(OctagonalLogCfg(segmented_geometry=SegmentedGeometryCfg(num_segments=8)))
-    original.set_pose(world_pose)
-    properties = original.get_properties()
-    cfg = WoodLogCfg.from_properties(properties, pile_frame=(frame_rotation, frame_position)).replace(name="restored")
+    with CleanupStack() as cleanup:
+        original = OctagonalLog(OctagonalLogCfg(segmented_geometry=SegmentedGeometryCfg(num_segments=8)))
+        cleanup.callback(original.close)
+        original.set_pose(world_pose)
+        properties = original.get_properties()
+        cfg = WoodLogCfg.from_properties(properties, pile_frame=(frame_rotation, frame_position)).replace(
+            name="restored"
+        )
 
-    standalone_cfg = WoodLogCfg.from_properties(properties)
-    standalone = standalone_cfg.class_type(standalone_cfg)
-    assert agx.equivalent(standalone.body.getTransform(), world_pose, 1e-12)
-    np.testing.assert_allclose(_geometry_snapshot(standalone), _geometry_snapshot(original), atol=1e-12)
+        standalone_cfg = WoodLogCfg.from_properties(properties)
+        standalone = standalone_cfg.class_type(standalone_cfg)
+        cleanup.callback(standalone.close)
+        assert agx.equivalent(standalone.body.getTransform(), world_pose, 1e-12)
+        np.testing.assert_allclose(_geometry_snapshot(standalone), _geometry_snapshot(original), atol=1e-12)
 
-    assert cfg.pose is not None
-    assert tuple(cfg.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
-    for axis in (agx.Vec3.X_AXIS(), agx.Vec3.Y_AXIS(), agx.Vec3.Z_AXIS()):
-        assert tuple(agx.Quat(*cfg.pose[0]) * axis) == pytest.approx(tuple(local_rotation * axis))
-    restored = LogPile(LogPileCfg(rigid_bodies={"Log_00000": cfg}, position=(10.0, 20.0, 30.0), yaw=yaw))
-    assert agx.equivalent(restored.logs[0].body.getTransform(), world_pose, 1e-12)
-    assert restored.logs[0].body.getName() == "restored"
-    assert type(restored.logs[0]) is OctagonalLog
-    restored.logs[0].body.setPosition(agx.Vec3(100, 100, 100))
-    restored.reset()
-    assert agx.equivalent(restored.logs[0].body.getTransform(), world_pose, 1e-12)
+        assert cfg.pose is not None
+        assert tuple(cfg.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
+        for axis in (agx.Vec3.X_AXIS(), agx.Vec3.Y_AXIS(), agx.Vec3.Z_AXIS()):
+            assert tuple(agx.Quat(*cfg.pose[0]) * axis) == pytest.approx(tuple(local_rotation * axis))
+        restored = LogPile(LogPileCfg(rigid_bodies={"Log_00000": cfg}, position=(10.0, 20.0, 30.0), yaw=yaw))
+        cleanup.callback(restored.close)
+        assert agx.equivalent(restored.logs[0].body.getTransform(), world_pose, 1e-12)
+        assert restored.logs[0].body.getName() == "restored"
+        assert type(restored.logs[0]) is OctagonalLog
+        restored.logs[0].body.setPosition(agx.Vec3(100, 100, 100))
+        restored.reset()
+        assert agx.equivalent(restored.logs[0].body.getTransform(), world_pose, 1e-12)
 
 
 def test_log_cfg_from_properties_can_use_generated_placement(application):
-    original = HexagonalLog(HexagonalLogCfg(segmented_geometry=SegmentedGeometryCfg(num_segments=8)))
-    original.body.setPosition(agx.Vec3(100, 100, 100))
-    cfg = WoodLogCfg.from_properties(original.get_properties(), restore_pose=False)
-    assert cfg.pose is None
-    pile = LogPile(LogPileCfg(rigid_bodies={"Log_00000": cfg}, position=(0.0, 0.0, 0.0), yaw=0.0))
-    assert tuple(pile.logs[0].body.getPosition()) == pytest.approx((0.0, 0.0, cfg.diameter / 2))
-    np.testing.assert_allclose(_geometry_snapshot(pile.logs[0]), _geometry_snapshot(original), atol=1e-12)
+    with CleanupStack() as cleanup:
+        original = HexagonalLog(HexagonalLogCfg(segmented_geometry=SegmentedGeometryCfg(num_segments=8)))
+        cleanup.callback(original.close)
+        original.body.setPosition(agx.Vec3(100, 100, 100))
+        cfg = WoodLogCfg.from_properties(original.get_properties(), restore_pose=False)
+        assert cfg.pose is None
+        pile = LogPile(LogPileCfg(rigid_bodies={"Log_00000": cfg}, position=(0.0, 0.0, 0.0), yaw=0.0))
+        cleanup.callback(pile.close)
+        assert tuple(pile.logs[0].body.getPosition()) == pytest.approx((0.0, 0.0, cfg.diameter / 2))
+        np.testing.assert_allclose(_geometry_snapshot(pile.logs[0]), _geometry_snapshot(original), atol=1e-12)
 
 
 def test_initial_log_properties_refresh_after_reset_and_survive_movement(application):
-    pile = LogPile(
-        LogPileCfg(
-            wood_log_cfg=HexagonalLogCfg(
-                color=(0.1, 0.2, 0.3), segmented_geometry=SegmentedGeometryCfg(num_segments=8)
-            ),
-            num_logs=3,
-            sigma_pos=1.0,
-            sigma_rot=0.5,
-            seed=1234,
+    with CleanupStack() as cleanup:
+        pile = LogPile(
+            LogPileCfg(
+                wood_log_cfg=HexagonalLogCfg(
+                    color=(0.1, 0.2, 0.3), segmented_geometry=SegmentedGeometryCfg(num_segments=8)
+                ),
+                num_logs=3,
+                sigma_pos=1.0,
+                sigma_rot=0.5,
+                seed=1234,
+            )
         )
-    )
-    initial = [log.get_properties() for log in pile]
-    assert pile.initial_log_properties == initial
-    edited = pile.initial_log_properties
-    edited[0]["color"][0] = 0.9
-    edited[0]["transform"][12] = 1000.0
-    edited[0]["segmented_geometry"]["segment_bends"] = ((10.0, 10.0),)
-    edited.pop()
-    assert pile.initial_log_properties == initial
-    assert [log.get_properties() for log in pile] == initial
+        cleanup.callback(pile.close)
+        initial = [log.get_properties() for log in pile]
+        assert pile.initial_log_properties == initial
+        edited = pile.initial_log_properties
+        edited[0]["color"][0] = 0.9
+        edited[0]["transform"][12] = 1000.0
+        edited[0]["segmented_geometry"]["segment_bends"] = ((10.0, 10.0),)
+        edited.pop()
+        assert pile.initial_log_properties == initial
+        assert [log.get_properties() for log in pile] == initial
 
-    pile.translate((100.0, 200.0, 300.0))
-    pile.rotate(0.5)
-    assert [log.get_properties() for log in pile] != initial
-    assert pile.initial_log_properties == initial
+        pile.translate((100.0, 200.0, 300.0))
+        pile.rotate(0.5)
+        assert [log.get_properties() for log in pile] != initial
+        assert pile.initial_log_properties == initial
 
-    pile.reset()
-    latest = [log.get_properties() for log in pile]
-    assert latest != initial
-    assert pile.initial_log_properties == latest
-    pile.logs[0].body.setPosition(agx.Vec3(1000, 1000, 1000))
-    assert pile.initial_log_properties == latest
+        pile.reset()
+        latest = [log.get_properties() for log in pile]
+        assert latest != initial
+        assert pile.initial_log_properties == latest
+        pile.logs[0].body.setPosition(agx.Vec3(1000, 1000, 1000))
+        assert pile.initial_log_properties == latest
 
-    pile.reset()
-    assert pile.initial_log_properties == [log.get_properties() for log in pile]
-    latest = pile.initial_log_properties
-    pile.logs[0].cfg.color = (0.8, 0.2, 0.3)
-    assert pile.initial_log_properties == latest
+        pile.reset()
+        assert pile.initial_log_properties == [log.get_properties() for log in pile]
+        latest = pile.initial_log_properties
+        pile.logs[0].cfg.color = (0.8, 0.2, 0.3)
+        assert pile.initial_log_properties == latest
 
 
 def test_initial_randomized_pile_can_be_recreated_from_snapshot(application):
-    pile = LogPile(
-        LogPileCfg(
-            position=(3.0, 4.0, 5.0),
-            yaw=0.3,
-            sigma_pos=0.2,
-            sigma_rot=0.4,
-            rigid_bodies={
-                "Log_00000": HexagonalLogCfg(
-                    length=2.0, segmented_geometry=SegmentedGeometryCfg(num_segments=2, taper_ratio=0.8)
-                ),
-                "Log_00001": OctagonalLogCfg(
-                    length=3.0, segmented_geometry=SegmentedGeometryCfg(num_segments=3, taper_ratio=0.9)
-                ),
-            },
+    with CleanupStack() as cleanup:
+        pile = LogPile(
+            LogPileCfg(
+                position=(3.0, 4.0, 5.0),
+                yaw=0.3,
+                sigma_pos=0.2,
+                sigma_rot=0.4,
+                rigid_bodies={
+                    "Log_00000": HexagonalLogCfg(
+                        length=2.0, segmented_geometry=SegmentedGeometryCfg(num_segments=2, taper_ratio=0.8)
+                    ),
+                    "Log_00001": OctagonalLogCfg(
+                        length=3.0, segmented_geometry=SegmentedGeometryCfg(num_segments=3, taper_ratio=0.9)
+                    ),
+                },
+            )
         )
-    )
-    pile.reset()
-    assert pile.initial_log_properties == [log.get_properties() for log in pile]
-    geometry = [_geometry_snapshot(log) for log in pile]
-    # Exercise JSON persistence as a caller would when exporting a configuration.
-    snapshot = json.loads(json.dumps(pile.initial_log_properties))
-    pile.translate((100.0, 100.0, 100.0))
-    pile.reset()
-    recreated = LogPile(
-        LogPileCfg(
-            rigid_bodies={
-                f"Log_{index:05}": WoodLogCfg.from_properties(properties) for index, properties in enumerate(snapshot)
-            },
-            position=(0.0, 0.0, 0.0),
-            yaw=0.0,
+        cleanup.callback(pile.close)
+        pile.reset()
+        assert pile.initial_log_properties == [log.get_properties() for log in pile]
+        geometry = [_geometry_snapshot(log) for log in pile]
+        # Exercise JSON persistence as a caller would when exporting a configuration.
+        snapshot = json.loads(json.dumps(pile.initial_log_properties))
+        pile.translate((100.0, 100.0, 100.0))
+        pile.reset()
+        recreated = LogPile(
+            LogPileCfg(
+                rigid_bodies={
+                    f"Log_{index:05}": WoodLogCfg.from_properties(properties)
+                    for index, properties in enumerate(snapshot)
+                },
+                position=(0.0, 0.0, 0.0),
+                yaw=0.0,
+            )
         )
-    )
-    for index, (log, properties) in enumerate(zip(recreated, snapshot)):
-        assert type(log) is LOG_TYPES_INV[properties["log_type_int"]]
-        assert log.length == properties["length"]
-        assert log.diameter == properties["diameter"]
-        assert log.cfg.color == tuple(properties["color"])
-        pose = agx.AffineMatrix4x4(*properties["transform"])
-        assert agx.equivalent(log.body.getTransform(), pose, 1e-12)
-        np.testing.assert_allclose(_geometry_snapshot(log), geometry[index], atol=1e-12)
+        cleanup.callback(recreated.close)
+        for index, (log, properties) in enumerate(zip(recreated, snapshot)):
+            assert type(log) is LOG_TYPES_INV[properties["log_type_int"]]
+            assert log.length == properties["length"]
+            assert log.diameter == properties["diameter"]
+            assert log.cfg.color == tuple(properties["color"])
+            pose = agx.AffineMatrix4x4(*properties["transform"])
+            assert agx.equivalent(log.body.getTransform(), pose, 1e-12)
+            np.testing.assert_allclose(_geometry_snapshot(log), geometry[index], atol=1e-12)
 
 
 def test_multi_box_configs_reject_unsupported_box_counts():
@@ -750,39 +810,44 @@ def procedural_profile(request):
 @pytest.mark.parametrize("procedural_profile", PROCEDURAL_PROFILES, indirect=True)
 def test_procedural_profiles_default_to_straight_geometry(application, procedural_profile):
     cfg, axis, count = procedural_profile
-    log = cfg.class_type(cfg)
-    assert len(_shapes(log)) == count
-    start, end = log.get_endpoints()
-    assert tuple(start) == pytest.approx(-axis * 2)
-    assert tuple(end) == pytest.approx(axis * 2)
-    if isinstance(cfg, (HexagonalLogCfg, OctagonalLogCfg)):
-        for index, shape in enumerate(_shapes(log)):
-            assert tuple(shape.asBox().getHalfExtents()) == pytest.approx(_half_extents(cfg.class_type, 4.0, 0.6))
-            transform = shape.getLocalTransform()
-            assert tuple(transform.getTranslate()) == pytest.approx((0.0, 0.0, 0.0))
-            rotation = transform.getRotate()
-            assert tuple(rotation * agx.Vec3.Y_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
-            angle = index * math.pi / count
-            assert tuple(rotation * agx.Vec3.X_AXIS()) == pytest.approx((math.cos(angle), 0.0, -math.sin(angle)))
+    with CleanupStack() as cleanup:
+        log = cfg.class_type(cfg)
+        cleanup.callback(log.close)
+        assert len(_shapes(log)) == count
+        start, end = log.get_endpoints()
+        assert tuple(start) == pytest.approx(-axis * 2)
+        assert tuple(end) == pytest.approx(axis * 2)
+        if isinstance(cfg, (HexagonalLogCfg, OctagonalLogCfg)):
+            for index, shape in enumerate(_shapes(log)):
+                assert tuple(shape.asBox().getHalfExtents()) == pytest.approx(_half_extents(cfg.class_type, 4.0, 0.6))
+                transform = shape.getLocalTransform()
+                assert tuple(transform.getTranslate()) == pytest.approx((0.0, 0.0, 0.0))
+                rotation = transform.getRotate()
+                assert tuple(rotation * agx.Vec3.Y_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
+                angle = index * math.pi / count
+                assert tuple(rotation * agx.Vec3.X_AXIS()) == pytest.approx((math.cos(angle), 0.0, -math.sin(angle)))
 
 
 @pytest.mark.parametrize("procedural_profile", ["cylinder"], indirect=True)
 def test_single_segment_ignores_bending_and_taper(application, procedural_profile):
     taper_ratio = 0.985
     cfg, _, _ = procedural_profile
-    straight = cfg.class_type(cfg.copy())
+    with CleanupStack() as cleanup:
+        straight = cfg.class_type(cfg.copy())
+        cleanup.callback(straight.close)
 
-    cfg.segmented_geometry = SegmentedGeometryCfg(
-        num_segments=1,
-        bend_angle_sigma=0.5,
-        taper_ratio=taper_ratio,
-        segment_bends=((0.3, math.pi / 2),),
-    )
-    log = cfg.class_type(cfg)
-    np.testing.assert_allclose(_geometry_snapshot(log), _geometry_snapshot(straight), atol=1e-12)
-    np.testing.assert_allclose(
-        [tuple(p) for p in log.get_endpoints()], [tuple(p) for p in straight.get_endpoints()], atol=1e-12
-    )
+        cfg.segmented_geometry = SegmentedGeometryCfg(
+            num_segments=1,
+            bend_angle_sigma=0.5,
+            taper_ratio=taper_ratio,
+            segment_bends=((0.3, math.pi / 2),),
+        )
+        log = cfg.class_type(cfg)
+        cleanup.callback(log.close)
+        np.testing.assert_allclose(_geometry_snapshot(log), _geometry_snapshot(straight), atol=1e-12)
+        np.testing.assert_allclose(
+            [tuple(p) for p in log.get_endpoints()], [tuple(p) for p in straight.get_endpoints()], atol=1e-12
+        )
 
 
 @pytest.mark.parametrize("procedural_profile", PROCEDURAL_PROFILES, indirect=True)
@@ -792,42 +857,44 @@ def test_all_segmented_profiles_follow_bent_centerline_and_stepped_taper(applica
         num_segments=2, taper_ratio=0.8, segment_bends=((0.0, math.pi / 6), (0.0, -math.pi / 12))
     )
 
-    log = cfg.class_type(cfg)
-    assert log.get_properties()["segmented_geometry"]["segment_bends"] == cfg.segmented_geometry.segment_bends
-    shapes = _shapes(log)
-    assert len(shapes) == count * 2
-    endpoint = -axis * 2
-    for segment, heading in enumerate((math.pi / 6, math.pi / 12)):
-        direction = np.array([-math.sin(heading), math.cos(heading), 0.0])
-        diameter = cfg.diameter * 0.8 ** (segment - 1) * (1 + 0.8) / 2
-        center = endpoint + direction
-        for index, shape in enumerate(shapes[segment * count : (segment + 1) * count]):
-            transform = shape.getLocalTransform()
-            assert tuple(transform.getTranslate()) == pytest.approx(center)
-            shape_axis = np.array(tuple(transform.getRotate() * agx.Vec3(*axis)))
-            assert shape_axis == pytest.approx(direction)
-            assert center - shape_axis == pytest.approx(endpoint)
-            if isinstance(cfg, CylinderLogCfg):
-                assert shape.asCylinder().getRadius() == pytest.approx(diameter / 2)
-                assert shape.asCylinder().getHeight() == pytest.approx(2.0)
-            else:
-                if isinstance(cfg, SquareLogCfg):
-                    expected = (diameter / 2, 1.0, diameter / 2)
-                elif isinstance(cfg, MultiSquareLogCfg):
-                    expected = (diameter / (2 * math.sqrt(2)), 1.0, diameter / (2 * math.sqrt(2)))
-                elif isinstance(cfg, MultiSkewLogCfg):
-                    half_width = diameter / (2 * math.sqrt(2)) * (cfg.skew if index == 0 else 1)
-                    expected = (half_width, 1.0, half_width)
-                elif isinstance(cfg, RandomDiameterLogCfg):
-                    expected = (diameter / 2, 1.0, diameter / 2)
+    with CleanupStack() as cleanup:
+        log = cfg.class_type(cfg)
+        cleanup.callback(log.close)
+        assert log.get_properties()["segmented_geometry"]["segment_bends"] == cfg.segmented_geometry.segment_bends
+        shapes = _shapes(log)
+        assert len(shapes) == count * 2
+        endpoint = -axis * 2
+        for segment, heading in enumerate((math.pi / 6, math.pi / 12)):
+            direction = np.array([-math.sin(heading), math.cos(heading), 0.0])
+            diameter = cfg.diameter * 0.8 ** (segment - 1) * (1 + 0.8) / 2
+            center = endpoint + direction
+            for index, shape in enumerate(shapes[segment * count : (segment + 1) * count]):
+                transform = shape.getLocalTransform()
+                assert tuple(transform.getTranslate()) == pytest.approx(center)
+                shape_axis = np.array(tuple(transform.getRotate() * agx.Vec3(*axis)))
+                assert shape_axis == pytest.approx(direction)
+                assert center - shape_axis == pytest.approx(endpoint)
+                if isinstance(cfg, CylinderLogCfg):
+                    assert shape.asCylinder().getRadius() == pytest.approx(diameter / 2)
+                    assert shape.asCylinder().getHeight() == pytest.approx(2.0)
                 else:
-                    expected = _half_extents(cfg.class_type, 2.0, diameter)
-                assert tuple(shape.asBox().getHalfExtents()) == pytest.approx(expected)
-        endpoint += 2 * direction
-    assert tuple(log.get_endpoints()[0]) == pytest.approx(-axis * 2)
-    assert tuple(log.get_endpoints()[1]) == pytest.approx(endpoint)
-    log.set_pose(agx.AffineMatrix4x4(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()), agx.Vec3(1, 2, 3)))
-    assert tuple(log.get_endpoints()[1]) == pytest.approx((1 - endpoint[1], 2 + endpoint[0], 3 + endpoint[2]))
+                    if isinstance(cfg, SquareLogCfg):
+                        expected = (diameter / 2, 1.0, diameter / 2)
+                    elif isinstance(cfg, MultiSquareLogCfg):
+                        expected = (diameter / (2 * math.sqrt(2)), 1.0, diameter / (2 * math.sqrt(2)))
+                    elif isinstance(cfg, MultiSkewLogCfg):
+                        half_width = diameter / (2 * math.sqrt(2)) * (cfg.skew if index == 0 else 1)
+                        expected = (half_width, 1.0, half_width)
+                    elif isinstance(cfg, RandomDiameterLogCfg):
+                        expected = (diameter / 2, 1.0, diameter / 2)
+                    else:
+                        expected = _half_extents(cfg.class_type, 2.0, diameter)
+                    assert tuple(shape.asBox().getHalfExtents()) == pytest.approx(expected)
+            endpoint += 2 * direction
+        assert tuple(log.get_endpoints()[0]) == pytest.approx(-axis * 2)
+        assert tuple(log.get_endpoints()[1]) == pytest.approx(endpoint)
+        log.set_pose(agx.AffineMatrix4x4(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()), agx.Vec3(1, 2, 3)))
+        assert tuple(log.get_endpoints()[1]) == pytest.approx((1 - endpoint[1], 2 + endpoint[0], 3 + endpoint[2]))
 
 
 @pytest.mark.parametrize(
@@ -849,27 +916,32 @@ def test_profiles_round_trip_geometry_mode_and_sampled_bends(
         cfg.sigma = 0.15
     if use_segmented_geometry:
         cfg.segmented_geometry = SegmentedGeometryCfg(num_segments=3, taper_ratio=0.9, bend_angle_sigma=0.1)
-    source = cfg.class_type(cfg)
-    source.set_pose(agx.AffineMatrix4x4(agx.Quat(0.4, agx.Vec3.X_AXIS()), agx.Vec3(1, 2, 3)))
-    properties = json.loads(json.dumps(source.get_properties()))
+    with CleanupStack() as cleanup:
+        source = cfg.class_type(cfg)
+        cleanup.callback(source.close)
+        source.set_pose(agx.AffineMatrix4x4(agx.Quat(0.4, agx.Vec3.X_AXIS()), agx.Vec3(1, 2, 3)))
+        properties = json.loads(json.dumps(source.get_properties()))
 
-    decoded = WoodLogCfg.from_properties(properties)
-    assert isinstance(decoded, WoodLogCfg)
-    assert LOG_CFG_TYPES[type(source)] is type(decoded)
-    assert (decoded.segmented_geometry.num_segments > 1) == use_segmented_geometry
-    direct = Log.from_properties(properties)
-    pile = LogPile.from_list([source])
-    path = tmp_path / "profile.bin"
-    pile.save(path)
-    assert struct.unpack("<I", path.read_bytes()[8:12])[0] == 2
-    loaded = LogPile.from_file(path)
-    for restored in (direct, pile.logs[0], loaded.logs[0]):
-        assert type(restored) is type(source)
-        np.testing.assert_allclose(_geometry_snapshot(restored), _geometry_snapshot(source), atol=1e-12)
-        assert agx.equivalent(restored.body.getTransform(), source.body.getTransform(), 1e-12)
-        np.testing.assert_allclose(
-            [tuple(p) for p in restored.get_endpoints()], [tuple(p) for p in source.get_endpoints()], atol=1e-12
-        )
+        decoded = WoodLogCfg.from_properties(properties)
+        assert isinstance(decoded, WoodLogCfg)
+        assert LOG_CFG_TYPES[type(source)] is type(decoded)
+        assert (decoded.segmented_geometry.num_segments > 1) == use_segmented_geometry
+        direct = Log.from_properties(properties)
+        cleanup.callback(direct.close)
+        pile = LogPile.from_list([source])
+        cleanup.callback(pile.close)
+        path = tmp_path / "profile.bin"
+        pile.save(path)
+        assert struct.unpack("<I", path.read_bytes()[8:12])[0] == 2
+        loaded = LogPile.from_file(path)
+        cleanup.callback(loaded.close)
+        for restored in (direct, pile.logs[0], loaded.logs[0]):
+            assert type(restored) is type(source)
+            np.testing.assert_allclose(_geometry_snapshot(restored), _geometry_snapshot(source), atol=1e-12)
+            assert agx.equivalent(restored.body.getTransform(), source.body.getTransform(), 1e-12)
+            np.testing.assert_allclose(
+                [tuple(p) for p in restored.get_endpoints()], [tuple(p) for p in source.get_endpoints()], atol=1e-12
+            )
 
 
 def test_mesh_configs_do_not_accept_segmented_geometry():
@@ -898,28 +970,35 @@ def test_nested_hydra_override_enables_updates_and_disables_segmented_geometry(a
     assert segmented_geometry.num_segments == 2
     assert segmented_geometry.taper_ratio == SegmentedGeometryCfg().taper_ratio
     env_cfg.scene.log_pile.validate()
-    assert len(_shapes(LogPile(env_cfg.scene.log_pile.copy()).logs[0])) == 2
+    with CleanupStack() as cleanup:
+        segmented_pile = LogPile(env_cfg.scene.log_pile.copy())
+        cleanup.callback(segmented_pile.close)
+        assert len(_shapes(segmented_pile.logs[0])) == 2
 
-    # YAML playback updates the existing one-segment config from a straight default.
-    saved = yaml.safe_load(OmegaConf.to_yaml(OmegaConf.create(env_cfg.to_dict())))
-    restored = SegmentedLogOverrideEnvCfg()
-    restored.from_dict(saved)
-    restored_log_cfg = restored.scene.log_pile.wood_log_cfg
-    assert restored_log_cfg is not None
-    assert _segmented_geometry(restored_log_cfg).num_segments == 2
+        # YAML playback updates the existing one-segment config from a straight default.
+        saved = yaml.safe_load(OmegaConf.to_yaml(OmegaConf.create(env_cfg.to_dict())))
+        restored = SegmentedLogOverrideEnvCfg()
+        restored.from_dict(saved)
+        restored_log_cfg = restored.scene.log_pile.wood_log_cfg
+        assert restored_log_cfg is not None
+        assert _segmented_geometry(restored_log_cfg).num_segments == 2
 
-    env_cfg.from_dict({"scene": {"log_pile": {"wood_log_cfg": {"segmented_geometry": {"num_segments": 4}}}}})
-    log_cfg = env_cfg.scene.log_pile.wood_log_cfg
-    assert log_cfg is not None, "The update must retain the log template."
-    assert _segmented_geometry(log_cfg).num_segments == 4
-    env_cfg.from_dict({"scene": {"log_pile": {"wood_log_cfg": {"segmented_geometry": {"num_segments": 1}}}}})
-    log_cfg = env_cfg.scene.log_pile.wood_log_cfg
-    assert log_cfg is not None, "The update must retain the log template."
-    assert log_cfg.segmented_geometry.num_segments == 1
-    assert log_cfg.segmented_geometry.taper_ratio == SegmentedGeometryCfg().taper_ratio
-    assert len(_shapes(LogPile(env_cfg.scene.log_pile.copy()).logs[0])) == 1
-    env_cfg.from_dict({"scene": {"log_pile": {"wood_log_cfg": {"segmented_geometry": {"num_segments": 4}}}}})
-    assert len(_shapes(LogPile(env_cfg.scene.log_pile.copy()).logs[0])) == 4
+        env_cfg.from_dict({"scene": {"log_pile": {"wood_log_cfg": {"segmented_geometry": {"num_segments": 4}}}}})
+        log_cfg = env_cfg.scene.log_pile.wood_log_cfg
+        assert log_cfg is not None, "The update must retain the log template."
+        assert _segmented_geometry(log_cfg).num_segments == 4
+        env_cfg.from_dict({"scene": {"log_pile": {"wood_log_cfg": {"segmented_geometry": {"num_segments": 1}}}}})
+        log_cfg = env_cfg.scene.log_pile.wood_log_cfg
+        assert log_cfg is not None, "The update must retain the log template."
+        assert log_cfg.segmented_geometry.num_segments == 1
+        assert log_cfg.segmented_geometry.taper_ratio == SegmentedGeometryCfg().taper_ratio
+        straight_pile = LogPile(env_cfg.scene.log_pile.copy())
+        cleanup.callback(straight_pile.close)
+        assert len(_shapes(straight_pile.logs[0])) == 1
+        env_cfg.from_dict({"scene": {"log_pile": {"wood_log_cfg": {"segmented_geometry": {"num_segments": 4}}}}})
+        updated_pile = LogPile(env_cfg.scene.log_pile.copy())
+        cleanup.callback(updated_pile.close)
+        assert len(_shapes(updated_pile.logs[0])) == 4
 
 
 def test_saved_mesh_properties_reject_enabled_segmented_geometry_before_construction():

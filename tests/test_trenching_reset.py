@@ -8,6 +8,7 @@ from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers import CurriculumManager
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndSetDifficulty, CombinedHeightfieldRecipeCfg
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldGenerator
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import ObservationsCfg, TrenchingEnvCfg
 from agxcave.agxtasks.excavator.trenching.config.trenching_easy_cfg import TrenchingEasyEnvCfg
 from agxcave.agxtasks.excavator.trenching.config.trenching_test_cfg import TrenchingTestEnvCfg
@@ -80,9 +81,9 @@ def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_t
 
         attachment.func = record_attachment
     monkeypatch.setattr(HeightfieldGenerator, "generate", record_generate)
-    env = None
-    try:
+    with CleanupStack() as cleanup:
         env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         generations.clear()
         sequence.clear()
         for outcome, expected in ((None, 0.0), ("success", 0.1), ("success", 0.2)):
@@ -95,23 +96,14 @@ def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_t
             assert env.difficulty == pytest.approx(expected)
             assert not hasattr(env.scene.terrain, "_renderer")
             assert sequence == (["generate", "attachment"] if attachment is not None else ["generate"])
-    finally:
-        if env is not None:
-            env.close()
-        else:
-            from agxcave.agxenvs.sim import SimulationContext
-
-            if SimulationContext._singleton is not None:
-                SimulationContext._singleton.close()
 
 
 def test_trenching_reset_skips_renderer_when_agx_disables_render_context(tmp_path):
     cfg = headless_cfg(TrenchingEnvCfg, tmp_path)
     cfg.sim.render_interval = 1
-    env = ManagerBasedEnv(cfg, agx_args=["-a"])
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg, agx_args=["-a"])
+        cleanup.callback(env.close)
         assert not env.app.hasRenderContext()
         env.reset()
         assert not hasattr(env.scene.terrain, "_renderer")
-    finally:
-        env.close()

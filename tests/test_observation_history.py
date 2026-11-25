@@ -512,8 +512,9 @@ def test_native_environment_initializes_once_steps_and_resets_history():
     cfg.observations = {"policy": group}
     cfg.sim.dt = 0.01
     cfg.decimation = 2
-    env = ManagerBasedEnv(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         assert len(samples) == 1
         initial, _ = env.reset()
         assert len(samples) == 2
@@ -533,5 +534,3 @@ def test_native_environment_initializes_once_steps_and_resets_history():
         reset, _ = env.reset()
         assert len(samples) == 7
         torch.testing.assert_close(reset["policy"], torch.full((1, 3), env.sim.getTimeStamp()))
-    finally:
-        env.close()

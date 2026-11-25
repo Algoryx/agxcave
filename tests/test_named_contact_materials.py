@@ -43,8 +43,9 @@ class _SharedBoxMaterialSceneCfg(InteractiveSceneCfg):
 
 
 def test_rigid_bodies_with_same_material_name_share_registered_material(sim_ctx):
-    scene = InteractiveScene(_SharedBoxMaterialSceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(_SharedBoxMaterialSceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         first = scene.rigid_bodies["first"].get_material("SharedMaterial")
         second = scene.rigid_bodies["second"].get_material("SharedMaterial")
 
@@ -53,8 +54,6 @@ def test_rigid_bodies_with_same_material_name_share_registered_material(sim_ctx)
         # Compare UUIDs, not identity: separate SWIG proxies can wrap the same native material.
         assert first.getUuid() == second.getUuid()
         assert registered.getUuid() == first.getUuid()
-    finally:
-        scene.close()
 
 
 @pytest.mark.parametrize("through_scene", [False, True], ids=["constructor", "scene-class-type"])
@@ -88,8 +87,9 @@ def test_contact_material_construction_applies_parameters_and_supports_updates(
         contact_cfg.class_type = CustomContactMaterial
         scene_cfg.contact = contact_cfg
 
-    scene = InteractiveScene(scene_cfg, sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(scene_cfg, sim_ctx)
+        cleanup.callback(scene.close)
         if through_scene:
             contact = scene.contact_materials["contact"]
             assert isinstance(contact, CustomContactMaterial)
@@ -127,14 +127,13 @@ def test_contact_material_construction_applies_parameters_and_supports_updates(
         with pytest.raises(RuntimeError, match="Parameter application failed"):
             contact.update_parameters(ContactMaterialParametersCfg(restitution=0.5))
         assert contact.cfg.parameters is updated_parameters
-    finally:
-        scene.close()
 
 
 @pytest.mark.parametrize("asset_name", ["first", "second"])
 def test_contact_material_construction_rejects_unavailable_material(sim_ctx, asset_name):
-    scene = InteractiveScene(_BoxContactSceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(_BoxContactSceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         cfg = ContactMaterialCfg(
             entity1=AssetMaterialRef(asset_name=asset_name, material_name="MissingMaterial"),
             entity2=AssetMaterialRef(asset_name="second", material_name="SecondMaterial"),
@@ -142,14 +141,13 @@ def test_contact_material_construction_rejects_unavailable_material(sim_ctx, ass
         )
         with pytest.raises(KeyError, match="MissingMaterial"):
             ContactMaterial(cfg, scene)
-    finally:
-        scene.close()
 
 
 @pytest.mark.parametrize("existing_pair", [False, True], ids=["create", "reuse"])
 def test_contact_material_creates_or_reuses_pair_and_preserves_unspecified_parameters(sim_ctx, existing_pair):
-    scene = InteractiveScene(_BoxContactSceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(_BoxContactSceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         manager = scene.sim.getMaterialManager()
         first = scene.rigid_bodies["first"].get_material("FirstMaterial")
         second = scene.rigid_bodies["second"].get_material("SecondMaterial")
@@ -172,8 +170,6 @@ def test_contact_material_creates_or_reuses_pair_and_preserves_unspecified_param
             # Mutations are visible through the original handle, proving reuse.
             assert original.getRestitution() == pytest.approx(0.25)
             assert contact.contact_material.getFrictionCoefficient() == pytest.approx(0.8)
-    finally:
-        scene.close()
 
 
 @configclass

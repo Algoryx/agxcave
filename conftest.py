@@ -144,12 +144,12 @@ def sim_ctx():
     pytest.importorskip("agx", reason="AGX Dynamics bindings are required for simulation tests.")
     from agxcave.agxenvs.sim import SimulationContext
     from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
+    from agxcave.agxenvs.utils.cleanup import CleanupStack
 
-    context = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        context = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
+        cleanup.callback(context.close)
         yield context
-    finally:
-        context.close()
 
 
 @pytest.fixture()

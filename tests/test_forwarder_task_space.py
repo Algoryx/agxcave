@@ -22,7 +22,7 @@ from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.boom_tip_actions import BoomTipVelocityAction
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
-from agxcave.agxenvs.sim import SimulationContext
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxtasks import agxcave_task_id
 from agxcave.agxtasks.forwarder.log_grasping.config.log_grasping_cfg import (
@@ -51,19 +51,11 @@ def forwarder_task_env() -> Generator[ManagerBasedEnv, None, None]:
     )
     cfg.scene.reset_relaxation.max_steps = 1200
     cfg.scene.reset_relaxation.stable_steps = 10
-    env = None
-    try:
+    with CleanupStack() as cleanup:
         env = gym.make(task_id, cfg=cfg)
+        cleanup.callback(env.close)
         env.reset(seed=7)
         yield cast(ManagerBasedEnv, env.unwrapped)
-    finally:
-        try:
-            if env is not None:
-                env.close()
-        finally:
-            # Construction may fail after acquiring the process-wide context.
-            if SimulationContext._singleton is not None:
-                SimulationContext._singleton.close()
 
 
 def _slew_frame_b(robot: Articulation) -> agx.AffineMatrix4x4:

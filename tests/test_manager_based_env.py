@@ -95,12 +95,11 @@ def test_manager_terms_see_initialized_buffers_during_construction(class_based: 
 
     cfg = _empty_env_cfg()
     cfg.observations = SimpleNamespace(policy=InitialStateGroup())
-    env = ManagerBasedEnv(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         assert calls == (["construct", "observe"] if class_based else ["observe"])
         assert env.observation_manager.space["policy"].shape == (1,)
-    finally:
-        env.close()
 
 
 @pytest.mark.parametrize("decimation", [1, 4])
@@ -464,8 +463,9 @@ def test_environment_always_constructs_managers_and_preserves_cost_info(cost_con
         terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda env: torch.tensor(False))),
         costs=costs,
     )
-    env = ManagerBasedEnv(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         assert isinstance(env.cost_manager, CostManager)
         assert isinstance(env.curriculum_manager, CurriculumManager)
         assert isinstance(env.event_manager, EventManager)
@@ -494,8 +494,6 @@ def test_environment_always_constructs_managers_and_preserves_cost_info(cost_con
         assert not truncated
         assert idle_info["action_source"] == "none"
         assert idle_info["extras"] == env.extras
-    finally:
-        env.close()
 
 
 def test_viewer_close_releases_orbit_target_references():

@@ -19,6 +19,7 @@ from agxcave.agxenvs.terrains.heightfield_source_cfg import (
 )
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 def test_terrain_cache_generates_then_loads_in_isolated_directory(tmp_path):
@@ -294,8 +295,7 @@ def test_rigid_terrain_texture_is_optional_and_applied(monkeypatch, texture):
 def test_deformable_terrain_applies_soil_particle_size_scaling(sim_ctx):
     cfg = DeformableTerrainCfg(num_elements_x=11, num_elements_y=11, element_size=0.04, soil_particle_size_scaling=0.5)
 
-    terrain = DeformableTerrain(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        terrain = DeformableTerrain(cfg)
+        cleanup.callback(terrain.close)
         assert terrain.terrain.getProperties().getSoilParticleSizeScaling() == pytest.approx(0.5)
-    finally:
-        terrain.close()

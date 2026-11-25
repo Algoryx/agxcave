@@ -28,13 +28,12 @@ def test_primitive_visibility_controls_visuals_and_cm_axes(sim_ctx, monkeypatch,
     cfg = BoxRigidBodyCfg(cm_frame_visual=True)
     if not visible:
         cfg.visible = False
-    asset = cfg.class_type(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        asset = cfg.class_type(cfg)
+        cleanup.callback(asset.close)
         geometry = asset.body.getGeometries()[0]
         assert (agxOSG.findGeometryNode(geometry, sim_ctx.root) is not None) == visible
         assert len(axes) == int(visible)
-    finally:
-        asset.close()
 
 
 @pytest.mark.parametrize("visible", [False, True])
@@ -77,8 +76,9 @@ def test_imported_visibility_controls_loader_root_and_cm_axes(sim_ctx, tmp_path,
     # Keep the same Python wrapper so identity checks do not depend on SWIG equality.
     monkeypatch.setattr(loader_module, "root", lambda: scene_root)
     children = scene_root.getNumChildren()
-    asset = cfg.class_type(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        asset = cfg.class_type(cfg)
+        cleanup.callback(asset.close)
         # AGX maps the authored visual to a second, non-colliding geometry.
         assert len(asset.body.getGeometries()) == 2
         assert len(loads) == 1
@@ -88,8 +88,6 @@ def test_imported_visibility_controls_loader_root_and_cm_axes(sim_ctx, tmp_path,
         if not visible:
             assert visual_root is None
             assert scene_root.getNumChildren() == children
-    finally:
-        asset.close()
 
 
 @pytest.mark.parametrize("authored_visuals", [False, True])
@@ -164,13 +162,12 @@ def test_hidden_body_copies_loader_configuration(sim_ctx, loader_visible):
         material_name="VisibilityTest",
         visible=False,
     )
-    asset = cfg.class_type(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        asset = cfg.class_type(cfg)
+        cleanup.callback(asset.close)
         assert len(loads) == 1
         assert loads[0] is not cfg.plx_cfg
         assert loads[0].visible is False
         assert loads[0] == cfg.plx_cfg.replace(visible=False)
         assert cfg.plx_cfg.visible is loader_visible
         assert caller_cfg.visible is loader_visible
-    finally:
-        asset.close()

@@ -137,3 +137,30 @@ Pros
 
 Cons
 - `cfg.validate()` must be called manually by implementation classes
+
+## Prefer `CleanupStack` over try/finally for resource cleanup
+
+Decision: Prefer `CleanupStack` over manual `try/finally` for managing owned resources and their close callchain.
+
+- Register cleanup immediately after each successful construction, before reset or other setup that can fail.
+- Register callbacks in acquisition order so dependent resources close before their simulation context.
+- Register the highest-level owner's cleanup, such as `env.close()`, and let it close its scene and assets.
+- Tests must leave fixture-owned resources to their fixtures.
+
+### Reasoning
+
+Sequential cleanup calls in a single `finally` block can skip later cleanup if an earlier call raises. `CleanupStack` attempts every registered callback and preserves preceding setup and cleanup failures in the exception chain.
+
+### Pros/Cons
+
+Pros
+- Cleanup runs automatically in reverse order when later setup or assertions fail.
+- One cleanup failure does not prevent remaining cleanup attempts.
+- Ownership and teardown order are explicit.
+
+Cons
+- Callback registration order must match resource dependencies.
+
+### Alternatives
+
+Nested `try/finally` blocks can provide equivalent teardown guarantees, but require more manual coordination as resources are acquired.

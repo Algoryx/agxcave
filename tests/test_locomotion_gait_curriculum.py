@@ -17,6 +17,7 @@ from agxcave.agxenvs.managers.manager_term_cfg import CurriculumTermCfg, RewardT
 from agxcave.agxenvs.managers.reward_manager import RewardManager
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxtasks.locomotion.config.unitree_h1.locomotion_cfg import LocomotionEnvCfg
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command import UniformVelocityCommand
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
@@ -56,14 +57,13 @@ def test_h1_gait_observations_initialize_with_zero_step_count():
         curriculums={"vel_prog": CurriculumTermCfg(func=WalkingCurriculum)},
         terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda env: torch.tensor(False))),
     )
-    env = ManagerBasedEnv(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         assert env.step_count == 0
         observations = env.observation_manager.compute()["policy"]
         assert isinstance(observations, torch.Tensor)
         torch.testing.assert_close(observations, torch.tensor([[0.0, 1.0, 1.0, 1.0]]))
-    finally:
-        env.close()
 
 
 def test_curriculum_manager_lookup_returns_the_lifecycle_term():

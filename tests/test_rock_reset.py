@@ -10,6 +10,7 @@ from agxcave.agxenvs.assets import MeshRigidBody
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp.events import reset_asset_state_uniform
 from agxcave.agxenvs.utils.agx_math import quat_from
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_cfg import RockCapturingEnvCfg
 from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_easy_cfg import (
     RockCapturingEasy2EnvCfg,
@@ -25,8 +26,9 @@ from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_vision_cfg 
 @pytest.mark.parametrize("angles", [(0.0, 0.0, 0.0), (0.3, -0.4, 1.2)])
 def test_rock_reset_places_center_of_mass(application, cfg_type, angles):
     cfg = cfg_type()
-    stone = MeshRigidBody(cfg.scene.stone)
-    try:
+    with CleanupStack() as cleanup:
+        stone = MeshRigidBody(cfg.scene.stone)
+        cleanup.callback(stone.close)
         env = SimpleNamespace(scene=SimpleNamespace(assets={"stone": stone}))
         event = cfg.events.reset_stone
         params = event.params | {
@@ -52,13 +54,12 @@ def test_rock_reset_places_center_of_mass(application, cfg_type, angles):
             ) == pytest.approx((rotation.x(), rotation.y(), rotation.z(), rotation.w()))
             assert tuple(stone.body.getVelocity()) == pytest.approx((0.0, 0.0, 0.0))
             assert tuple(stone.body.getAngularVelocity()) == pytest.approx((0.0, 0.0, 0.0))
-    finally:
-        stone.close()
 
 
 def test_rock_root_reset_defaults_to_body_frame(application):
-    stone = MeshRigidBody(RockCapturingEnvCfg().scene.stone)
-    try:
+    with CleanupStack() as cleanup:
+        stone = MeshRigidBody(RockCapturingEnvCfg().scene.stone)
+        cleanup.callback(stone.close)
         env = SimpleNamespace(scene=SimpleNamespace(assets={"stone": stone}))
         reset_asset_state_uniform(
             env,
@@ -67,8 +68,6 @@ def test_rock_root_reset_defaults_to_body_frame(application):
         )
         assert tuple(stone.body.getPosition()) == pytest.approx((0.1, 4.0, 0.5))
         assert tuple(stone.body.getCmPosition()) != pytest.approx((0.1, 4.0, 0.5))
-    finally:
-        stone.close()
 
 
 def test_center_of_mass_reset_requires_rigid_body():
