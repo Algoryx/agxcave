@@ -813,6 +813,34 @@ def test_play_resolves_packaged_asset_paths_in_saved_environment_config(tmp_path
     assert isinstance(env_cfg.loaded_model_path, Path)
 
 
+@pytest.mark.parametrize("packaged", [False, True])
+def test_play_restores_mesh_paths_and_reapplies_overrides(tmp_path, packaged):
+    from agxcave.agxenvs.assets import MeshRigidBodyCfg
+    from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+
+    @configclass
+    class MeshEnvCfg(ConfigBase):
+        stone: MeshRigidBodyCfg = MeshRigidBodyCfg(mesh_file=Path("default.obj"))
+
+    mesh_path = (
+        Path(play_sb3_impl.__file__).resolve().parents[2] / "agxenvs/assets/convex_stones/convex_rock2.obj"
+        if packaged
+        else tmp_path / "mesh.obj"
+    )
+    saved_cfg = MeshEnvCfg(stone=MeshRigidBodyCfg(mesh_file=mesh_path, visual_mesh_file=mesh_path))
+    (tmp_path / "env.yaml").write_text(yaml.safe_dump(train_impl._yaml_safe_data(saved_cfg.to_dict())))
+    cfg = MeshEnvCfg()
+
+    _load_play_env_cfg(str(tmp_path / "model.zip"), cfg, "agxcave/Task-v0")
+
+    assert cfg.stone.mesh_file == mesh_path
+    assert cfg.stone.visual_mesh_file == mesh_path
+
+    _apply_play_hydra_overrides(cfg, {}, ["env.stone.mesh_file=collision.obj", "env.stone.visual_mesh_file=visual.obj"])
+    assert cfg.stone.mesh_file == Path("collision.obj")
+    assert cfg.stone.visual_mesh_file == Path("visual.obj")
+
+
 def test_play_falls_back_to_registered_environment_config_without_saved_env_config(tmp_path, capsys):
     env_cfg = _RestorableEnvCfg()
 

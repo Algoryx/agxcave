@@ -363,11 +363,21 @@ class ManagerBasedEnv(gym.Env):
 
     def _update_step_overlay(self, keybind_info: Sequence[str] | None) -> None:
         """Update the scene overlay with active manager terms and keybinding info."""
+
+        # Collect only the terms the decorator shows:
+        # collecting all terms is costly when they are large, e.g. camera image observations.
+        decorator_cfg = self.scene.scene_decorator.cfg
+        actions = self.action_manager.get_active_iterable_terms() if decorator_cfg.actions_to_screen else []
+        observations = (
+            self.observation_manager.get_active_iterable_terms() if decorator_cfg.observations_to_screen else []
+        )
+        rewards = self.reward_manager.get_active_iterable_terms() if decorator_cfg.rewards_to_screen else []
+
         self.scene.update_overlay(
             StepContext(
-                actions=self.action_manager.get_active_iterable_terms(),
-                observations=self.observation_manager.get_active_iterable_terms(),
-                rewards=self.reward_manager.get_active_iterable_terms(),
+                actions=actions,
+                observations=observations,
+                rewards=rewards,
                 info=keybind_info,
             )
         )

@@ -12,6 +12,7 @@ import json
 import sys
 import types
 from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
 from typing import Any, Union, cast, get_args, get_origin
 
 import torch
@@ -110,6 +111,16 @@ def update_class_from_dict(obj: object, data: Mapping[str, Any], _ns: str = "") 
         else:
             raise KeyError(f"[Config]: Key not found under namespace: {key_ns}.")
 
+        # Support optional and missing paths, as either path objects or strings.
+        path_type = type(obj_mem) if isinstance(obj_mem, Path) else get_field_path_type(obj, key)
+        if path_type is not None and isinstance(value, (str, Path)):
+            value = path_type(value)
+            if isinstance(obj, dict):
+                obj[key] = value
+            else:
+                setattr(obj, key, value)
+            continue
+
         if isinstance(value, Mapping):
             if isinstance(obj_mem, dict) or hasattr(obj_mem, "__dict__"):
                 # recursively call if it is a dictionary or nested config object
@@ -171,6 +182,26 @@ def update_class_from_dict(obj: object, data: Mapping[str, Any], _ns: str = "") 
 
 
 _UNRESOLVED_ANNOTATION = object()
+
+
+def get_field_path_type(obj: object, key: str) -> type[Path] | None:
+    """Return the path type of a config field annotation if it is a path type.
+
+    Can not only return `Path`, but also subclasses like `PosixPath`.
+    """
+    for cls in type(obj).__mro__:
+        annotations = inspect.get_annotations(cls, eval_str=False)
+        if key not in annotations:
+            continue
+        annotation = _resolve_field_annotation(cls, annotations[key])
+        if annotation is _UNRESOLVED_ANNOTATION:
+            continue
+        members = get_args(annotation) if get_origin(annotation) in (Union, types.UnionType) else (annotation,)
+        for member in members:
+            if isinstance(member, type) and issubclass(member, Path):
+                return member
+        return None
+    return None
 
 
 def _field_allows_optional_scalar_value(obj: object, key: str, value: object) -> bool:

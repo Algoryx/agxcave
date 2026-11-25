@@ -1,0 +1,4 @@
+  - Fix the task-space inverse kinematics' orientation error, which was rotated once more by the current orientation: orientation was corrected in the wrong direction, and arms with fast controllers shook. Policies trained with task-space pose actions before the fix may behave differently.
+  - Task-space pose action: `tilt_frame` (`"ee"`, the default as before, `"base"` or `"heading"`) sets the axes of the relative rot_x and rot_y; rot_z is about the end effector's own z axis. `teleoperation_agent.py --tilt-frame` overrides it. WARA teleoperation tilts about the base's axes by default.
+  - Teleoperation:
+    - Keyboard key pairs can move while held (`hold`), and Page Up/Down can be mapped. The WARA keyboard mirrors the gamepad, on keys agxRender does not bind.

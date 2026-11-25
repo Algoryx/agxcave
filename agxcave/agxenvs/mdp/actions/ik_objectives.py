@@ -65,9 +65,9 @@ def _position(chain: KinematicChain, q: Sequence[float], target: AgxPose) -> Dif
 
 def _pose(chain: KinematicChain, q: Sequence[float], target: AgxPose) -> DifferentialIKProblem:
     current = chain.compute_FK_b(q)
-    error = angle_axis_error(agx.AffineMatrix4x4(*current), agx.AffineMatrix4x4(*target))
-    angular_error = current[0] * agx.Vec3(*error[3:])
-    vector = np.array([*error[:3], *angular_error])
+    # angle_axis_error's orientation error is q^-1 * q_d, which AGX (rotations composed left to right)
+    # gives in the base frame, the Jacobian's frame: no further rotation.
+    vector = angle_axis_error(agx.AffineMatrix4x4(*current), agx.AffineMatrix4x4(*target))
     return DifferentialIKProblem(q, vector, np.array(q, dtype=float), np.arange(len(q)))
 
 

@@ -64,6 +64,8 @@ class Key(Enum):
     KEY_RIGHT = agxSDK.GuiEventListener.KEY_Right
     KEY_UP = agxSDK.GuiEventListener.KEY_Up
     KEY_DOWN = agxSDK.GuiEventListener.KEY_Down
+    KEY_PAGE_UP = agxSDK.GuiEventListener.KEY_Page_Up
+    KEY_PAGE_DOWN = agxSDK.GuiEventListener.KEY_Page_Down
 
     @property
     @override

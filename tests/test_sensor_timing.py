@@ -15,7 +15,7 @@ from agxcave.agxenvs.managers import (
     TerminationManager,
 )
 from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, Lidar, LidarCfg, Sensor, SensorCfg
-from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg, SceneDecoratorCfg
 from agxcave.agxenvs.scene.scene_decorator import StepContext
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
@@ -264,6 +264,9 @@ def test_reset_discards_samples_read_before_relaxation(reset_env):
 def sensor_scene(sim_ctx):
     @configclass
     class SceneCfg(InteractiveSceneCfg):
+        scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg(
+            actions_to_screen=True, observations_to_screen=True, rewards_to_screen=True
+        )
         sensor: SensorCfg = SensorCfg(class_type=RecordingSensor, update_period=0.1)
 
     with CleanupStack() as cleanup:

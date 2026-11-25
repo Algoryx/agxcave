@@ -18,7 +18,7 @@ from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.viewer import Viewer
-from agxcave.agxenvs.utils.dict import replace_strings_with_slices
+from agxcave.agxenvs.utils.dict import get_field_path_type, replace_strings_with_slices
 from agxcave.agxenvs.utils.hydra_utils import _rehydrate_enum_values, hydra_overrides_to_config, hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
 from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
@@ -64,7 +64,15 @@ def _rehydrate_path_values(value, reference):
         reference_values = vars(reference) if hasattr(reference, "__dict__") else reference
         if not isinstance(reference_values, dict):
             reference_values = {}
-        return {key: _rehydrate_path_values(item, reference_values.get(key)) for key, item in value.items()}
+        result = {}
+        for key, item in value.items():
+            # Check type annotation to support restoring optional and missing paths using strings.
+            path_type = get_field_path_type(reference, key)
+            if path_type is not None and isinstance(item, str):
+                result[key] = path_type(deserialize_config_path(item))
+            else:
+                result[key] = _rehydrate_path_values(item, reference_values.get(key))
+        return result
     if isinstance(value, list) and isinstance(reference, (list, tuple)):
         return [
             _rehydrate_path_values(item, reference[index] if index < len(reference) else None)
