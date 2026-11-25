@@ -57,7 +57,7 @@ def test_explicit_reset_seed_restarts_local_and_global_streams(random_observatio
     np.testing.assert_allclose(samples, np.random.default_rng(1234).random(2))
 
 
-def test_configured_seed_sets_first_reset_and_later_resets_continue_stream(random_observation_env):
+def test_configured_seed_starts_local_stream_on_first_reset(random_observation_env):
     env = random_observation_env
     first, _ = env.reset()
     second, _ = env.reset()

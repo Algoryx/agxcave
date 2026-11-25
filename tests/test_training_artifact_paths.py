@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import gymnasium as gym
+import numpy as np
 import pytest
 import yaml
 from gymnasium.envs.registration import EnvSpec
@@ -347,17 +348,26 @@ def test_sb3_reusing_destination_does_not_replace_models_or_effective_configs(
 
 
 @pytest.mark.parametrize(("algorithm", "model_class"), [("PPO", PPO), ("SAC", SAC)])
-@pytest.mark.parametrize("resume", [False, True])
+@pytest.mark.parametrize(
+    ("resume", "checkpoint_seed"),
+    [(False, None), (True, None), (True, 7)],
+    ids=["fresh", "unseeded-checkpoint", "seeded-checkpoint"],
+)
 def test_sb3_training_saves_models_configs_normalization_and_tensorboard_in_selected_run(
-    monkeypatch, tmp_path, artifact_task, algorithm, model_class, resume
+    monkeypatch, tmp_path, artifact_task, algorithm, model_class, resume, checkpoint_seed
 ):
     """Use real SB3 save/load/logger setup, replacing only simulation and learning."""
+    run_seed = 1234
     source_dir = tmp_path / "legacy" / "logs" / "sb3" / "old-run"
     if resume:
         source_dir.mkdir(parents=True)
         source_env = VecNormalize(DummyVecEnv([lambda: gym.make("Pendulum-v1")]))
         try:
-            model_kwargs: dict[str, str | int] = {"tensorboard_log": str(source_dir), "device": "cpu"}
+            model_kwargs: dict[str, str | int | None] = {
+                "tensorboard_log": str(source_dir),
+                "device": "cpu",
+                "seed": checkpoint_seed,
+            }
             if algorithm == "PPO":
                 model_kwargs.update(n_steps=2, batch_size=2)
             model = model_class("MlpPolicy", source_env, **model_kwargs)
@@ -375,6 +385,10 @@ def test_sb3_training_saves_models_configs_normalization_and_tensorboard_in_sele
 
     def setup_without_learning(self, total_timesteps, callback, progress_bar, reset_num_timesteps, **kwargs):
         self._setup_learn(total_timesteps, callback, reset_num_timesteps=reset_num_timesteps)
+        assert vec_envs[0].envs[0].np_random_seed == run_seed
+        if resume:
+            assert self.seed == run_seed
+            assert self.action_space.np_random.random() == np.random.default_rng(run_seed).random()
         self.logger.record("test/run_destination", 1)
         self.logger.dump(step=2)
         self.logger.close()
@@ -403,6 +417,8 @@ def test_sb3_training_saves_models_configs_normalization_and_tensorboard_in_sele
             "hydra.run.dir=selected",
             "--hydra-override",
             "hydra.job.chdir=true",
+            "--hydra-override",
+            f"agent.seed={run_seed}",
         ]
         + (["--checkpoint", str(Path("legacy/logs/sb3/old-run/final_model.zip"))] if resume else [])
     )
@@ -426,4 +442,7 @@ def test_sb3_training_saves_models_configs_normalization_and_tensorboard_in_sele
     assert list((run / "tensorboard").rglob("events.out.tfevents.*"))
     assert not list(source_dir.rglob("events.out.tfevents.*"))
     assert yaml.safe_load((run / "env.yaml").read_text())["sim"]["render_interval"] == 0
-    assert yaml.safe_load((run / "agent.yaml").read_text())["device"] == "cpu"
+    saved_agent = yaml.safe_load((run / "agent.yaml").read_text())
+    assert isinstance(saved_agent, dict)
+    assert saved_agent["device"] == "cpu"
+    assert saved_agent["seed"] == run_seed

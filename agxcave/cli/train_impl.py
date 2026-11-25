@@ -407,13 +407,19 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
                 handle.write(f"url: {wandb_run.url}\n")
 
     if args_cli.checkpoint:
-        # Load the appropriate model type based on algorithm
         if algorithm == "PPO":
-            model = PPO.load(args_cli.checkpoint, env=vec_env, device=device, tensorboard_log=tensorboard_dir)
+            model_class = PPO
         elif algorithm == "SAC":
-            model = SAC.load(args_cli.checkpoint, env=vec_env, device=device, tensorboard_log=tensorboard_dir)
+            model_class = SAC
         else:
             raise ValueError(f"Unsupported algorithm: {algorithm}")
+        model = model_class.load(
+            args_cli.checkpoint,
+            env=vec_env,
+            device=device,
+            tensorboard_log=tensorboard_dir,
+            seed=agent_cfg["seed"],
+        )
         model.set_env(vec_env)
     else:
         # Create the appropriate model based on algorithm

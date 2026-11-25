@@ -41,7 +41,7 @@ class ManagerBasedEnv(gym.Env):
         super().__init__()
         cfg.validate()
         self.cfg = cfg
-        self._initial_reset_seed = cfg.seed
+        self._pending_gymnasium_seed = cfg.seed
 
         # Seed the global RNGs before building the scene and managers.
         if cfg.seed is not None:
@@ -153,8 +153,9 @@ class ManagerBasedEnv(gym.Env):
     #  Required Gym API
     # ────────────────────────────────────────────────────────────────────────────
     def reset(self, *, seed: Optional[int] = None, options=None):
-        super().reset(seed=seed if seed is not None else self._initial_reset_seed)
-        self._initial_reset_seed = None
+        gymnasium_seed = seed if seed is not None else self._pending_gymnasium_seed
+        super().reset(seed=gymnasium_seed)
+        self._pending_gymnasium_seed = None
         if seed is not None:
             ManagerBasedEnv.seed(seed)
 
