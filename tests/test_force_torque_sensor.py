@@ -3,7 +3,11 @@
 import agx
 import numpy as np
 import pytest
+import torch
 
+from agxcave.agxenvs.assets import BoxRigidBodyCfg
+from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationManager, ObservationTermCfg
+from agxcave.agxenvs.relaxation_cfg import RelaxationCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.sensors import ForceTorqueSensor, ForceTorqueSensorCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -114,6 +118,78 @@ def test_scene_sensor_holds_samples_until_due_and_releases_the_lock(sim_ctx, loc
     assert not lock.getEnableComputeForces()
     step()
     assert not sensor.data.valid
+
+
+def test_wrench_uses_observer_pose_at_first_due_read(sim_ctx, simulation, lock_fixture):
+    scene = InteractiveScene(WrenchSceneCfg(), sim_ctx)
+    try:
+        sensor = scene.sensors["wrench"]
+        assert isinstance(sensor, ForceTorqueSensor)
+        observer = simulation.getObserverFrame("observer")
+        assert observer is not None
+        for _ in range(10):
+            sim_ctx.step()
+            sensor.update(sim_ctx.dt)
+
+        original_position = observer.getPosition()
+        observer.setPosition(original_position + agx.Vec3(0.1, 0, 0))
+        sample = sensor.data
+        assert sample.wrench is not None
+        # The extra +0.1 m world-X offset adds +0.1 * Fz about world Y (local X).
+        assert sample.wrench[3] == pytest.approx(0.35 * sample.wrench[2], abs=1e-3)
+
+        observer.setPosition(original_position)
+        assert sensor.data is sample
+    finally:
+        scene.close()
+
+
+@pytest.mark.parametrize("relax", [False, True])
+def test_initial_observation_uses_fresh_wrench_only_if_relaxation_stepped(sim_ctx, lock_fixture, reset_env, relax):
+    @configclass
+    class ResetSceneCfg(WrenchSceneCfg):
+        static_box: BoxRigidBodyCfg = BoxRigidBodyCfg(
+            motion_control="static", enable_collisions=False, relaxation=RelaxationCfg()
+        )
+
+    cfg = ResetSceneCfg()
+    cfg.reset_relaxation.enabled = relax
+    cfg.wrench.update_period = 2 * sim_ctx.dt
+    scene = InteractiveScene(cfg, sim_ctx)
+    try:
+        sensor = scene.sensors["wrench"]
+        assert isinstance(sensor, ForceTorqueSensor)
+
+        def observe_wrench(env) -> torch.Tensor:
+            wrench = sensor.data.wrench
+            return torch.tensor([[0.0, 0.0] if wrench is None else [1.0, wrench[2]]], dtype=torch.float32)
+
+        @configclass
+        class ObservationsCfg:
+            @configclass
+            class PolicyCfg(ObservationGroupCfg):
+                force: ObservationTermCfg = ObservationTermCfg(func=observe_wrench)
+
+            policy: PolicyCfg = PolicyCfg()
+
+        reset_env.scene = scene
+        reset_env.observation_manager = ObservationManager(ObservationsCfg(), reset_env)
+        _, load = lock_fixture
+        for _ in range(2):
+            sim_ctx.step()
+            sensor.update(sim_ctx.dt)
+        assert sensor.data.valid
+        load.getMassProperties().setMass(4.0)
+
+        observations, info = reset_env.reset()
+
+        assert info["extras"]["log"]["ResetRelaxation/steps"] == (2 if relax else 0)
+        assert sensor.data.time == 0.0
+        valid, force_z = observations["policy"].tolist()[0]
+        assert valid == float(relax)
+        assert force_z == pytest.approx(4.0 * 9.80665 if relax else 0.0, abs=1e-2)
+    finally:
+        scene.close()
 
 
 def test_sensor_config_uses_shared_validation():

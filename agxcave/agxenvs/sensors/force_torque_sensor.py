@@ -4,11 +4,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
 import agx
-import agxSDK
 import numpy as np
 from agxPythonModules.utils.environment import simulation
-
-from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 
 from .sensor import Sensor
 
@@ -32,20 +29,11 @@ class ForceTorqueSensorData:
         return self.wrench is not None
 
 
-class _ReactionListener(DeallocateableStepEventListener):
-    def __init__(self, sensor: ForceTorqueSensor) -> None:
-        super().__init__(agxSDK.StepEventListener.LAST_STEP)
-        self.sensor = sensor
-
-    def last(self, time: float) -> None:
-        self.sensor._capture_reaction(time)
-
-
 class ForceTorqueSensor(Sensor):
     """Measure the raw lock reaction on one connected body, including gravity and inertia.
 
-    Capture solved reactions with their observer pose at the end of each physics
-    step. The public reading follows the standard buffered sensor update period.
+    When a reading is due, sample the latest solved reaction in the current
+    observer frame. Call ``update(dt)`` after stepping when used standalone.
     """
 
     cfg: ForceTorqueSensorCfg
@@ -53,7 +41,7 @@ class ForceTorqueSensor(Sensor):
     _force_users: ClassVar[dict[str, tuple[int, bool]]] = {}
 
     def _initialize_impl(self) -> None:
-        self._sim: agxSDK.Simulation = simulation()
+        self._sim = simulation()
         constraint = self._sim.getLockJoint(self.cfg.constraint_name)
         if constraint is None:
             raise RuntimeError(f"LockJoint {self.cfg.constraint_name!r} not found in simulation.")
@@ -68,32 +56,32 @@ class ForceTorqueSensor(Sensor):
         if body not in bodies:
             raise ValueError(f"Body {self.cfg.body_name!r} is not connected to {self.cfg.constraint_name!r}.")
         # Simulation lookups return borrowed handles. Own the lock until close.
-        self._constraint_ref = agx.ConstraintRef(constraint)
+        self._constraint_ref: agx.ConstraintRef | None = agx.ConstraintRef(constraint)
         self._body_index = bodies.index(body)
         self._observer = observer
-        self.reset()
-
-        self._listener: _ReactionListener | None = _ReactionListener(self)
-        if not self._sim.add(self._listener):
-            self._listener.close()
-            self._listener = None
-            raise RuntimeError("AGX could not add the force/torque sensor listener.")
         self._constraint_uuid = constraint.getUuid()
         self._force_key = str(self._constraint_uuid)
         users, original_setting = self._force_users.get(self._force_key, (0, constraint.getEnableComputeForces()))
         self._force_users[self._force_key] = (users + 1, original_setting)
         constraint.setEnableComputeForces(True)
+        self.reset()
 
-    def _capture_reaction(self, time: float) -> None:
-        self._latest = ForceTorqueSensorData(time)
-        force, moment = agx.Vec3(), agx.Vec3()
+    def _update_buffers_impl(self) -> None:
         constraint = self._constraint_ref
+        if constraint is None or self._sim.getFrame() == self._reset_frame:
+            return
+
+        time = self._sim.getTimeStamp()
+        self._sample = ForceTorqueSensorData(time)
         if (
             not constraint.isEnabled()
             or not constraint.getValid()
             or self._sim.getConstraint(self._constraint_uuid) is None
-            or not constraint.getLastForce(self._body_index, force, moment)
         ):
+            return
+
+        force, moment = agx.Vec3(), agx.Vec3()
+        if not constraint.getLastForce(self._body_index, force, moment):
             return
 
         # AGX reports the reaction moment about the body's solved world anchor.
@@ -105,10 +93,7 @@ class ForceTorqueSensor(Sensor):
         wrench = np.array([*local_force, *local_moment], dtype=np.float64)
         if np.isfinite(wrench).all():
             wrench.setflags(write=False)
-            self._latest = ForceTorqueSensorData(time, wrench)
-
-    def _update_buffers_impl(self) -> None:
-        self._sample = self._latest
+            self._sample = ForceTorqueSensorData(time, wrench)
 
     @property
     def data(self) -> ForceTorqueSensorData:
@@ -117,18 +102,28 @@ class ForceTorqueSensor(Sensor):
 
     def reset(self) -> None:
         super().reset()
-        self._latest = self._sample = ForceTorqueSensorData(self._sim.getTimeStamp())
+        # AGX retains the last reaction when the simulation clock is reset.
+        self._reset_frame = self._sim.getFrame()
+        self._sample = ForceTorqueSensorData(self._sim.getTimeStamp())
+
+    def reset_after_relaxation(self, steps: int) -> None:
+        if steps == 0:
+            self.reset()
+            return
+        # Keep the frame recorded at scene reset so the first read can use
+        # the solve from the final relaxation step.
+        super().reset()
 
     def close(self) -> None:
-        if self._listener is not None:
-            self._sim.remove(self._listener)
-            self._listener.close()
-            self._listener = None
-            users, original_setting = self._force_users[self._force_key]
-            if users == 1:
-                self._constraint_ref.setEnableComputeForces(original_setting)
-                del self._force_users[self._force_key]
-            else:
-                self._force_users[self._force_key] = (users - 1, original_setting)
-            del self._constraint_ref
-            self.reset()
+        constraint = self._constraint_ref
+        if constraint is None:
+            return
+
+        users, original_setting = self._force_users[self._force_key]
+        if users == 1:
+            constraint.setEnableComputeForces(original_setting)
+            del self._force_users[self._force_key]
+        else:
+            self._force_users[self._force_key] = (users - 1, original_setting)
+        self._constraint_ref = None
+        self.reset()

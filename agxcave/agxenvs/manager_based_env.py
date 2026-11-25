@@ -171,7 +171,7 @@ class ManagerBasedEnv(gym.Env):
         # Reset setup may have queried sensors before the physical state settled.
         # Initial observations and manager baselines must sample the settled state.
         for sensor in self.scene.sensors.values():
-            sensor.reset()
+            sensor.reset_after_relaxation(relaxation_result.steps)
         self.extras["log"].update(
             {
                 "ResetRelaxation/steps": relaxation_result.steps,
