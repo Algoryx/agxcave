@@ -980,7 +980,6 @@ def test_idle_step_honors_teleoperation_termination(
 
         with monkeypatch.context() as idle_patch:
             idle_patch.setattr(env.scene, "update_sensors", sensors)
-            idle_patch.setattr(env.scene, "update_overlay", lambda context: calls.append("overlay"))
             for manager in (
                 env.observation_manager,
                 env.reward_manager,
@@ -1003,7 +1002,7 @@ def test_idle_step_honors_teleoperation_termination(
         assert info["teleop_terminate_episode"] is teleop_termination
         assert info["action_source"] == "none"
         assert "cost" not in info  # Idle calls retain the optional cost-info behavior.
-        assert calls == ["sensors", "overlay"]
+        assert calls == ["sensors"]
         extras = info["extras"]
         assert extras == env.extras
         assert extras["terminated"] is terminated

@@ -348,7 +348,7 @@ def test_environment_advances_sensor_clock_after_each_physics_step(
                             info=keybind_info,
                         )
                     )
-        else:
+        elif physics_steps[-1]:
             expected_overlays.append(StepContext(info=keybind_info))
         if with_action and index == 0:
             cached_obs = obs
@@ -364,14 +364,15 @@ def test_environment_advances_sensor_clock_after_each_physics_step(
                 "terminated": False,
                 "truncated": False,
             }
-            expected_overlays.append(StepContext(info=keybind_info))
+            if physics_steps[-1]:
+                expected_overlays.append(StepContext(info=keybind_info))
 
     assert scene_updates == expected_overlays
     assert term_reads == expected_reads
     assert physics_steps == [render_interval > 0 and tick % render_interval == 0 for tick in range(1, tick_count + 1)]
     assert env._sim_step_count == tick_count
     assert env.step_count == env.total_step_count == policy_steps
-    assert len(scene_updates) == (sum(physics_steps) - physics_steps[decimation] + 1 if with_action else tick_count)
+    assert len(scene_updates) == sum(physics_steps)
     assert sensor.data == 1 + tick_count // 5
     if with_action:
         policy_calls = ["process"] + ["apply", "step"] * decimation + ["observe"]

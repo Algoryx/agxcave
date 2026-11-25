@@ -243,11 +243,13 @@ class ManagerBasedEnv(gym.Env):
         terminated = bool(info.get("teleop_terminate_episode", False))
         truncated = False
 
+        info["action_source"] = action_source
+
         # If no action is provided, we don't need to compute observations, rewards, costs, events
         if action is None:
-            self._advance_physics()
-            info["action_source"] = action_source
-            self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
+            should_render = self._advance_physics()
+            if should_render:
+                self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
             self._update_episode_extras(terminated, truncated)
             info["extras"] = self.extras
             return self._last_obs, 0.0, terminated, truncated, deepcopy(info)
@@ -259,8 +261,6 @@ class ManagerBasedEnv(gym.Env):
         for _ in range(self.cfg.decimation):
             self.action_manager.apply_action()
             should_render = self._advance_physics()
-
-            # Update HUD only when we actually render
             if should_render:
                 self._update_step_overlay(info.get("keybind_info"))
 
@@ -288,7 +288,6 @@ class ManagerBasedEnv(gym.Env):
         self.command_manager.compute(dt=self.step_dt)
 
         self._last_obs = self.obs_buf
-        info["action_source"] = action_source
 
         self._update_step_extras(terminated, truncated)
         info["extras"] = self.extras
