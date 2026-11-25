@@ -13,6 +13,26 @@ permissions:
   contents: read
 
 jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        env:
+          GIT_LFS_SKIP_SMUDGE: "1"
+      - name: Check documentation links and headings
+        run: python3 scripts/check_docs.py
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+      - name: Build documentation without AGX
+        run: uv run --locked --only-group docs sphinx-build -W --keep-going -c docs -b html . build/docs
+      - name: Save documentation preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: documentation
+          path: build/docs
+
   # Builds the CI image when .github/docker/ has changed. The tag is a hash of
   # that folder, so an unchanged Dockerfile reuses the image that already exists.
   image:

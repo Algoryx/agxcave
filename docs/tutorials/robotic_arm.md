@@ -22,7 +22,7 @@ policy.
 ## Before you start
 
 Make sure AGXCave is installed and that you can run the `agxcave` CLI. If you
-need the base installation steps first, see [Getting started](../getting_started.md).
+need the base installation steps first, see [Getting started](../guides/getting_started.md).
 
 This tutorial assumes that you are already familiar with basic reinforcement
 learning terminology, such as agent, policy, observation, action, reward,
@@ -33,3 +33,18 @@ with its own Python package, Gymnasium task registration, environment config
 template, and SB3 PPO training config.
 
 Start with [Project setup](robotic_arm/01_project_setup.md).
+
+```{toctree}
+:hidden:
+:maxdepth: 2
+
+robotic_arm/01_project_setup
+robotic_arm/02_scene_cfg
+robotic_arm/03_action_cfg
+robotic_arm/04_commands_cfg
+robotic_arm/05_observations_cfg
+robotic_arm/06_rewards_cfg
+robotic_arm/07_termination_cfg
+robotic_arm/08_curriculum_cfg
+robotic_arm/09_training_play
+```

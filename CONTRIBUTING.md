@@ -1,11 +1,12 @@
 # Contributing
 
-Contributions to this project are welcome and appreciated.
+Contributions to AGXCave are welcome. Use repository issues for bug reports and
+feature requests. Submit each feature or fix on its own branch as a merge request,
+with a short description of the problem, change, and validation.
 
-- Issues, feature requests and similar can be created as issues.
-- New features and code additions should be made as merge-request(s)
-  with one branch+MR for each feature or fix.
-  The MR should briefly summarize what the proposed changes do 
-  so that code review process is simplified.
+Start with the [development documentation](docs/development/index.md) and follow
+[developer guidelines](docs/development/developer_guidelines.md) for tests, linting,
+type checking, asset authoring, and change entries.
 
-
+For package installation and your first simulation, see
+[Getting started](docs/guides/getting_started.md).

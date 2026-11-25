@@ -2,7 +2,22 @@
 
 The Unitree H1 locomotion task trains a humanoid policy to follow commanded forward, lateral, and yaw velocities on rigid terrain. It uses Stable-Baselines3 PPO and the standard AGXCave manager-based environment.
 
-This page describes the task-specific workflow. For installation, AGX setup, and the generic CLI, see the [getting-started guide](../getting_started.md).
+This page describes the task-specific workflow. For installation, AGX setup, and the generic CLI, see the [getting-started guide](../guides/getting_started.md).
+
+## Task overview
+
+| Property | Value |
+| --- | --- |
+| Requirements | Compatible licensed AGX and bundled H1 assets; default rigid terrain |
+| Actions | Joint-position control |
+| Observations | Robot proprioception, velocity commands, gait phase, stance and foot-contact terms |
+| Objective | Track forward, lateral, and yaw commands while maintaining locomotion |
+| Episode end | Configured fall conditions or timeout; inspect behavior as well as reward |
+| Learning | SB3 PPO |
+| Pretrained policy | `pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3/final_model.zip` |
+
+The [task configuration](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxtasks/locomotion/config/unitree_h1/locomotion_cfg.py)
+defines the complete observation, reward and termination terms.
 
 ## Task
 
@@ -18,7 +33,7 @@ The default PPO configuration preserves the validated 192-environment H1 recipe.
 
 From the repository root, start a headless 192-environment run with:
 
-```powershell
+```bash
 uv run agxcave train agxcave/UnitreeH1-Locomotion-v0 --headless --num-envs 192 --total-timesteps 200000000 --device cpu
 ```
 
@@ -34,17 +49,43 @@ The final checkpoint is `final_model.zip`; intermediate checkpoints use the form
 
 Open TensorBoard with:
 
-```powershell
+```bash
 uv run tensorboard --logdir agxcave_outputs/sb3/UnitreeH1-Locomotion-v0/unitree_h1_locomotion
 ```
 
 Monitor episode length, reward terms, PPO diagnostics, and command-range curriculum progress. A high aggregate reward is not sufficient by itself: validate the policy in interactive play.
 
+## Playback profile
+
+
+`UnitreeH1-Locomotion-v0` defines these playback defaults:
+
+| Setting | Training starts with | Playback |
+| --- | --- | --- |
+| Gait period | 0.64 s | 0.54872 s |
+| Forward velocity commands | -0.5 to 0.5 m/s | -1 to 2 m/s |
+| Curriculum advancement | Enabled | Disabled |
+
+The profile preserves the configured lateral/yaw ranges (registered defaults:
+±0.5 m/s and ±1 rad/s), command resampling interval (default: 10 s), and random
+gait phase on reset. The `vel_prog` term remains active as the gait-phase provider.
+H1 currently configures no observation noise or randomization events to disable.
+Other tasks still inherit the base no-op until their owners add profiles.
+
+These are evaluation conditions, including for an intermediate checkpoint. To
+evaluate SB3 playback at another known gait period, for example, add
+`--hydra-override env.curriculums.vel_prog.params.initial_cycle_time=0.6` to the
+play command. To narrow forward commands, add
+`--hydra-override "env.commands.base_velocity.ranges.lin_vel_x=[-0.5,0.5]"`.
+The gait period must be finite and greater than zero. Explicit overrides apply
+after the profile, so they can also deliberately re-enable progression with
+`--hydra-override env.commands.base_velocity.curriculum=true`.
+
 ## Interactive velocity-command play
 
 Play the bundled reference policy while setting its velocity command from the keyboard:
 
-```powershell
+```bash
 uv run agxcave play sb3 agxcave/UnitreeH1-Locomotion-v0 pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3/final_model.zip --command-device keyboard
 ```
 
@@ -68,7 +109,7 @@ The configured command ranges are forward velocity `[-1.0, 2.0] m/s`, lateral ve
 
 Use a gamepad instead of the keyboard with:
 
-```powershell
+```bash
 uv run agxcave play sb3 agxcave/UnitreeH1-Locomotion-v0 pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3/final_model.zip --command-device joystick
 ```
 
@@ -90,7 +131,7 @@ AGXCave uses SDL's standardized controller mapping when available. H1 also
 supplies the standard AGXCave fallback index map for controllers SDL does not
 recognize. If an unsupported controller has a different physical layout, adjust
 `fallback_input_map` in `command_play_cfg.py`; see the general
-[teleoperation fallback-map documentation](../teleoperation.md#fallback-input-map).
+[teleoperation fallback-map documentation](../reference/teleoperation.md#fallback-input-map).
 
 ## Task layout
 
@@ -134,7 +175,7 @@ terrain = RigidTerrainCfg(
 )
 ```
 
-The H1 fall condition compares pelvis height with the heightfield beneath the robot, so it remains meaningful on slopes and uneven rigid terrain. See the general [terrain documentation](../terrains.md) for terrain configuration details.
+The H1 fall condition compares pelvis height with the heightfield beneath the robot, so it remains meaningful on slopes and uneven rigid terrain. See the general [terrain documentation](../guides/terrains.md) for terrain configuration details.
 
 The supplied policy is trained for flat terrain. Treat uneven-terrain play as manual evaluation, not as a guaranteed supported capability or evidence of uneven-terrain training.
 
@@ -144,4 +185,6 @@ After changing the task, verify it in proportion to the change:
 
 1. List the task and start a short play session.
 2. Reset several times with `n` and confirm the robot stands and accepts commands.
-3. Run the relevant test suite and formatting checks described in the [developer guidelines](../developer_guidelines.md).
+3. Run the relevant test suite and formatting checks described in the [developer guidelines](../development/developer_guidelines.md).
+
+[Task catalogue](index.md)

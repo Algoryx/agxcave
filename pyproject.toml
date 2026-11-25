@@ -1,7 +1,7 @@
 [project]
 name = "agxcave"
 version = "0.1.27"
-description = "AGX-based simulation tools for the XsCave project"
+description = "Robot learning and simulation built on AGX Dynamics"
 authors = [
     { name = "Karam Daaboul", email = "daaboul@fzi.de" },
     { name = "Viktor Wiberg", email = "viktor.wiberg@algoryx.com" },
@@ -112,8 +112,14 @@ include = ["agxcave*"]
 ]
 
 [tool.setuptools.data-files]
+"share/agxcave" = ["README.md", "CONTRIBUTING.md", "AGENTS.md", "CLAUDE.md", "decision-log.md", "releaselog.md", "LICENSE", "NOTICE"]
 "share/agxcave/docs" = ["docs/*.md"]
 "share/agxcave/docs/figs" = ["docs/figs/*"]
+"share/agxcave/docs/guides" = ["docs/guides/*.md"]
+"share/agxcave/docs/concepts" = ["docs/concepts/*.md"]
+"share/agxcave/docs/reference" = ["docs/reference/*.md"]
+"share/agxcave/docs/development" = ["docs/development/*.md"]
+"share/agxcave/docs/tasks" = ["docs/tasks/*.md"]
 "share/agxcave/docs/tutorials" = ["docs/tutorials/*.md"]
 "share/agxcave/docs/tutorials/robotic_arm" = ["docs/tutorials/robotic_arm/*"]
 "share/agxcave/pretrained/agxcave/Lift-Cube-Franka-v0/sb3" = [
@@ -129,6 +135,13 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [dependency-groups]
+docs = [
+    "sphinx>=8.2,<10",
+    "myst-parser>=4,<6",
+    "pydata-sphinx-theme>=0.16,<1",
+    "sphinx-copybutton>=0.5,<1",
+    "sphinxcontrib-mermaid>=1,<3",
+]
 dev = [
     "pdbpp>=0.11.6",
     "pytest>=7.4",

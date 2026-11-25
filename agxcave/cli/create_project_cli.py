@@ -300,7 +300,7 @@ def _render_readme(spec: ProjectSpec) -> str:
         Source AGX before installing or running the project:
 
         ```bash
-        source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
+        source /opt/Algoryx/AGX-2.42.3.1/setup_env.bash
         ```
 
         Install with uv:
@@ -335,8 +335,9 @@ def _render_readme(spec: ProjectSpec) -> str:
 
         {{training_section}}
 
-        See `docs/getting_started.md` in the AGXCave repository for AGX setup,
-        environment setup, and full CLI documentation.
+        See `docs/index.md` in the AGXCave repository for the documentation index,
+        `docs/guides/getting_started.md` for AGX and Python setup, and
+        `docs/reference/cli.md` for CLI documentation.
         """
     ).lstrip()
     return readme.replace("{training_note}", training_note).replace("{training_section}", training_section)

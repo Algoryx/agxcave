@@ -4,7 +4,7 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 
 ## Setup
 
-- If there is not a .venv use `uv sync --extra learn` to create it. If it fails, read [docs/getting_started.md](docs/getting_started.md) to help user setup correctly.
+- If there is not a .venv use `uv sync --extra learn` to create it. If it fails, read [Getting started](docs/guides/getting_started.md) to help user setup correctly.
 - If uv is not executable, suggest that user installs it, see [uv installation](https://docs.astral.sh/uv/getting-started/installation/)
 
 ## Plans and Specifications
@@ -22,6 +22,16 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 - Review `decision-log.md` before making a significant architectural or workflow decision.
 - Do not modify `decision-log.md`; only the user records decisions there.
 
+## Documentation
+
+- Start at [Documentation](docs/index.md) for guides, concepts, and reference.
+- When changing playback, read [Playback profiles](docs/reference/playback_settings.md).
+- When changing reset or teardown, read [Reset](docs/reference/reset.md) and
+  [Resource teardown](docs/reference/teardown.md).
+- When changing observation history or teleoperation mappings, read the corresponding
+  page in [Reference](docs/reference/index.md).
+- Update the canonical documentation and affected examples when changing behavior.
+
 ## Development
 
 - Keep changes scoped to the package, scripts, tests, or docs relevant to the task.
@@ -32,7 +42,7 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 
 ## Asset authoring
 
-- Before adding an asset, read and follow [Asset authoring](docs/developer_guidelines.md#asset-authoring), which defines the asset authoring policy.
+- Before adding an asset, read and follow [Asset authoring](docs/development/developer_guidelines.md#asset-authoring), which defines the asset authoring policy.
 - If an exception to that policy appears necessary, stop, explain the limitation and alternatives, and wait for direction from the person requesting the work before implementing it. Adding configuration through existing interfaces does not require a pause.
 
 ## Configuration Ownership
@@ -52,7 +62,7 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 
 If there is not an AGX_DIR environment variable set then AGX has not been source:d and pytest will fail, tell user to source the local AGX Dynamics environment.
 
-Run the ruff check and format from [docs/developer_guidelines.md](docs/developer_guidelines.md) before handing off code changes:
+Run the ruff check and format from [Developer guidelines](docs/development/developer_guidelines.md) before handing off code changes:
 
 ```bash
 uv run ruff check
@@ -65,7 +75,7 @@ Run `uv run pytest` unless user has opted out - they take about 75 sec in total.
 
 Use this both when generating code and reviewing code
 
-- Follow the [file-header policy](docs/developer_guidelines.md#file-headers): remove personal author/contact and optional inspiration blocks when editing files, while preserving required third-party copyright and license notices.
+- Follow the [file-header policy](docs/development/developer_guidelines.md#file-headers): remove personal author/contact and optional inspiration blocks when editing files, while preserving required third-party copyright and license notices.
 - using getattr is discouraged, use only when absolutely needed. Specifically do not use for class attributes or instance attributes defined in `__init__`.
 
 

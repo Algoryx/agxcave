@@ -11,7 +11,7 @@ AGXCave requires AGX Dynamics.
 
 ## 2. Set Up AGXCave
 
-Follow the [AGXCave Installation Guide](../../../docs/getting_started.md) to install AGXCave and create the required Python virtual environment.
+Follow the [AGXCave Installation Guide](../../../docs/guides/getting_started.md) to install AGXCave and create the required Python virtual environment.
 
 > **Linux and CUDA:** LeRobot pins torch and torchvision to PyTorch packages built for CUDA 12.8 on Linux. If you encounter PyTorch, CUDA, or dependency errors during installation, see the LeRobot [LeRobot Installation Guide](https://huggingface.co/docs/lerobot/installation?cuda_variant=uv-source#pytorch-cuda-variant-linux-only) and its [Troubleshooting](https://huggingface.co/docs/lerobot/installation?cuda_variant=uv-source#troubleshooting) section.
 
@@ -83,7 +83,7 @@ For example, you can:
 
 ## 5. Train a Policy with LeRobot
 
-To collect simulated data and train a policy, follow the [AgxCave LeRobot guide](../../../docs/lerobot_ecosystem.md).
+To collect simulated data and train a policy, follow the [AgxCave LeRobot guide](../../../docs/guides/lerobot_ecosystem.md).
 
 ## 6. Train a Reinforcement Learning policy
 
@@ -99,7 +99,7 @@ uv run agxcave train agxcave/Wara-Lift-Part-Easy-Policy-v0 --headless --render-i
 `agxcave/Wara-Lift-Part-Easy-Policy-v0` is defined with the single observation group `policy`, which is necessary for
 the Stable-Baselines3 training pipeline.
 
-For more information on training Reinforcement-learning policies within AgxCave, see [getting_started.md](../../../docs/getting_started.md).
+For more information on training Reinforcement-learning policies within AgxCave, see [getting_started.md](../../../docs/guides/getting_started.md).
 
 The `agxcave/Wara-Lift-Part-Easy-Joint-Space-v0` environment provides the same task with camera, robot-state, and
 environment-state observations. it can be used to collect LeRobot training data from the part-lifting task.

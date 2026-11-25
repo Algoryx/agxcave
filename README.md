@@ -1,16 +1,47 @@
 # AGXCave
 
-A robotic learning simulation environment built on [**AGX Dynamics**](https://www.algoryx.se/technology/), supporting both robot manipulation and physics-intensive applications. It is particularly well suited to scenarios involving looped mechanism, accurate frictional contact with stick-slip behaviour, and heavy vehicle interaction with deformable terrain, including navigation and earthmoving.
+Robot learning and simulation built on [AGX Dynamics](https://www.algoryx.se/technology/).
 
-Create a digital twin using the [OpenPLX physical language](https://openplx.org/) to describe objects, mechanisms, robots, and other articulated systems. Then configure tasks, actions, observations, rewards, terminations, curricula, and data workflows in Python that should feel familiar to Isaac Lab users.
+AGXCave supports manipulation, locomotion, and heavy-vehicle tasks. It is
+particularly suited to applications involving closed-loop mechanisms, frictional
+contact with stick-slip behavior, and interaction with deformable terrain.
 
-Uses [Gymnasium](https://pypi.org/project/gymnasium/), making it easy to connect AGXCave environments to existing RL libraries, custom training loops, or your own algorithms.
+Describe physical systems in [OpenPLX](https://openplx.org/), configure tasks in
+Python, and connect them to reinforcement learning and imitation learning workflows.
+The configuration model follows patterns familiar to Isaac Lab users.
 
-Comes with [stable-baselines3](https://pypi.org/project/stable-baselines3/) and is integrated with LeRobot for data collection and Imitation Learning.
+[Documentation](docs/index.md) · [Getting started](docs/guides/getting_started.md) ·
+[Create a task](docs/tutorials/robotic_arm.md)
 
-![AGXCave Overview](docs/figs/agxcave3.svg)
+![AGXCave overview](docs/figs/agxcave3.svg)
+
+## Capabilities
+
+- **Physics-based tasks:** AGX Dynamics simulation and reusable OpenPLX assets.
+- **Configurable environments:** compose scenes, actions, observations, rewards,
+  terminations, and curricula in Python.
+- **Reinforcement learning:** Gymnasium environments with Stable-Baselines3 integration.
+- **Imitation learning:** LeRobot workflows for demonstration collection, training,
+  and policy playback.
+- **Interactive tools:** teleoperation, pretrained-policy playback, and video recording.
+
+## Examples
+
+Explore [Franka cube lifting](docs/tasks/franka_cube_lift.md),
+[Unitree H1 locomotion](docs/tasks/unitree_h1_locomotion.md), and
+[excavator rock capturing](docs/tasks/rock_capturing.md) in the
+[task catalogue](docs/tasks/index.md).
+
+## Requirements
+
+AGXCave requires a compatible, licensed AGX Dynamics installation and matching
+Python bindings. See [Getting started](docs/guides/getting_started.md) for installation
+and a first run, or [Use AGXCave in your own project](docs/guides/external_projects.md)
+to add it as a dependency. Setup workarounds are documented under
+[troubleshooting](docs/guides/troubleshooting.md).
 
 ## AGX Compatibility matrix
+
 
 AGXCave Version | Recommended AGX Versions
 ----------------|-------------------------
@@ -22,26 +53,14 @@ AGXCave Version | Recommended AGX Versions
 0.1.11 - 0.1.12 | 2.42.0.2
 0.1.2 - 0.1.10  | 2.41.3.2
 
-## Pytest on Ubuntu 26.04 with Python 3.14.4
 
-Python 3.14.4 is the current default for Ubuntu 26.04. The now reverted incremental garbage collector cause `pytest` to fail. Python 3.14.5 and later use the restored garbage collector (see the [Python 3.14.5 release notes](https://docs.python.org/3.14/whatsnew/3.14.html#notable-changes-in-3-14-5)). Pin a newer 3.14 patch version to fix the problem:
+## Contributing and support
 
-```bash
-# Upgrade uv to support python pin
-uv self update
-uv python pin 3.14.5
-uv sync --extra learn
-uv run pytest -n 5 # pytest with 5 parallell workers
-```
+See [Contributing](CONTRIBUTING.md) for the contribution process. Use repository
+issues for bug reports and feature requests. Changes between releases are listed
+in the [release history](releaselog.md).
 
-## Resources
+## License
 
-- [Getting started](docs/getting_started.md)
-- [Unitree H1 locomotion](docs/tasks/unitree_h1_locomotion.md)
-- [Robotic arm tutorial](docs/tutorials/robotic_arm.md)
-- [Safe RL training guide](docs/safe_rl.md).
-- [Imitation Learning with LeRobot](docs/lerobot_ecosystem.md)
-- [Developer Guidelines](docs/developer_guidelines.md)
-- [Observation history](docs/observation_history.md)
-- [Outline of AGXCave's high-level concepts and architecture](docs/architecture.md)
-- [Teleoperation documentation](docs/teleoperation.md)
+AGXCave is distributed under the [BSD-3-Clause license](LICENSE).
+AGX Dynamics requires a separate license. Third-party notices are listed in [NOTICE](NOTICE).

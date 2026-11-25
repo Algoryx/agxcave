@@ -36,6 +36,7 @@ venv/
 ENV/
 env.bak/
 .venv/
+/.venv-docs/
 
 # VS Code, PyCharm, etc.
 .vscode/
