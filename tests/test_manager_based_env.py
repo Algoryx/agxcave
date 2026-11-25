@@ -117,6 +117,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
             return 0.0
 
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
+    env._initial_reset_seed = None
     env._sim_ctx = SimpleNamespace(device=torch.device("cpu"))
     env.scene = Scene()
     env.extras = {}

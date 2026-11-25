@@ -470,6 +470,8 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
     if "log_interval" in agent_cfg and agent_cfg["log_interval"] is not None:
         learn_kwargs["log_interval"] = agent_cfg["log_interval"]
 
+    # Queue this run's worker seeds after any checkpoint has been loaded.
+    vec_env.seed(agent_cfg["seed"])
     model.learn(**learn_kwargs)
 
     model.save(f"{log_dir}/final_model")
