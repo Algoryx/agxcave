@@ -5,16 +5,14 @@ AGXCave as a dependency of your own project, follow [Use AGXCave in your own pro
 
 ## Prerequisites
 
-- A licensed AGX Dynamics installation. AGXCave 0.1.27 recommends AGX **2.42.3.1**;
-  see the [compatibility matrix](../../README.md#agx-compatibility-matrix) for other releases.
-- Python **3.12 or newer**, matching the Python bindings in your AGX installation.
-  The repository pins Python 3.12; check your AGX build with `agxViewer --version`.
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git.
-- Access to the AGXCave repository. The clone command below uses SSH access to Algoryx GitLab.
-- [Git LFS](https://git-lfs.com/) for LFS-backed assets. Install it before cloning
-  if you need those assets; see [Git LFS troubleshooting](troubleshooting.md#git-lfs-assets).
+- A licensed AGX Dynamics installation.
+  See the [compatibility matrix](../../README.md#agx-compatibility-matrix) for the recommended version.
+- Python **3.12 or newer**, matching the Python bindings in your AGX installation. Check your AGX build with `agxViewer --version`.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) (recommended), Anaconda/miniconda, or Python venv/virtualenv.
+- [Git LFS](https://git-lfs.com/) for large files, including the bundled policy.
+  Install it before cloning; see [Git LFS troubleshooting](troubleshooting.md#git-lfs-assets).
 
-The existing setup instructions target Linux, primarily Ubuntu 22.04 and 24.04.
+The existing setup instructions target Linux, primarily Ubuntu 24.04.
 Use an AGX installer and Python build appropriate to your system.
 
 ## Install

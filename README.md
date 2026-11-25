@@ -1,29 +1,30 @@
+![AGXCave overview](docs/figs/tasks_overview_landscape.svg)
+<!-- ![AGXCave overview](docs/figs/agxcave_architecture.svg) -->
+---
+
 # AGXCave
 
-Robot learning and simulation built on [AGX Dynamics](https://www.algoryx.se/technology/).
+Robot learning built on [AGX Dynamics](https://www.algoryx.se/technology/).
 
-AGXCave supports manipulation, locomotion, and heavy-vehicle tasks. It is
-particularly suited to applications involving closed-loop mechanisms, frictional
-contact with stick-slip behavior, and interaction with deformable terrain.
+AGXCave lets you describe physical systems in [OpenPLX](https://openplx.org/),
+configure tasks in Python, and connect them to reinforcement and imitation learning
+workflows. Its configuration model follows patterns familiar to Isaac Lab users.
 
-Describe physical systems in [OpenPLX](https://openplx.org/), configure tasks in
-Python, and connect them to reinforcement learning and imitation learning workflows.
-The configuration model follows patterns familiar to Isaac Lab users.
+It supports a range of robotics applications, including manipulation, locomotion, and heavy vehicles. It is particularly suited to systems where accurate modeling of closed-loop mechanisms, frictional contact with stick-slip behavior, and vehicle interaction with deformable terrain is important.
 
 [Documentation](docs/index.md) · [Getting started](docs/guides/getting_started.md) ·
 [Create a task](docs/tutorials/robotic_arm.md)
 
-![AGXCave overview](docs/figs/agxcave3.svg)
 
 ## Capabilities
 
-- **Physics-based tasks:** AGX Dynamics simulation and reusable OpenPLX assets.
-- **Configurable environments:** compose scenes, actions, observations, rewards,
-  terminations, and curricula in Python.
-- **Reinforcement learning:** Gymnasium environments with Stable-Baselines3 integration.
-- **Imitation learning:** LeRobot workflows for demonstration collection, training,
-  and policy playback.
-- **Interactive tools:** teleoperation, pretrained-policy playback, and video recording.
+- **Simulation:** AGX Dynamics and reusable OpenPLX assets.
+- **Environments:** Configurable scenes, actions, observations, rewards, and more.
+- **Learning:** Reinforcement learning with Stable-Baselines3 and imitation learning
+  with LeRobot.
+- **Tools:** Teleoperation, policy playback, and video recording.
+
+![AGXCave overview](docs/figs/agxcave_architecture.svg)
 
 ## Examples
 
@@ -34,8 +35,7 @@ Explore [Franka cube lifting](docs/tasks/franka_cube_lift.md),
 
 ## Requirements
 
-AGXCave requires a compatible, licensed AGX Dynamics installation and matching
-Python bindings. See [Getting started](docs/guides/getting_started.md) for installation
+AGXCave requires a compatible, licensed AGX Dynamics installation. See [Getting started](docs/guides/getting_started.md) for installation
 and a first run, or [Use AGXCave in your own project](docs/guides/external_projects.md)
 to add it as a dependency. Setup workarounds are documented under
 [troubleshooting](docs/guides/troubleshooting.md).
