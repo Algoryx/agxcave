@@ -25,12 +25,15 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 ## Documentation
 
 - Start at [Documentation](docs/README.md) for guides, concepts, and reference.
-- When changing playback, read [Playback profiles](docs/reference/playback_settings.md).
-- When changing reset or teardown, read [Reset](docs/reference/reset.md) and
-  [Resource teardown](docs/reference/teardown.md).
-- When changing observation history or teleoperation mappings, read the corresponding
-  page in [Reference](docs/README.md#reference).
-- Update the canonical documentation and affected examples when changing behavior.
+- Organize pages by purpose: `guides/` for workflows, `tutorials/` for
+  complete lessons, `concepts/` for explanations, `reference/` for exact
+  behavior and interfaces, `tasks/` for task documentation, and
+  `development/` for contributor documentation.
+- Keep the root README concise and `docs/README.md` as the central index.
+  Update the index and incoming links when adding, moving, or removing pages.
+- Give each topic one canonical home and link to it from related pages.
+- When changing documentation or task catalogue inputs, follow
+  [Documentation maintenance](docs/development/developer_guidelines.md#documentation-maintenance).
 
 ## Development
 
