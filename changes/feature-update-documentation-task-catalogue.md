@@ -1,0 +1,1 @@
+  - Generate a complete bundled task catalogue with task overviews, screenshots, configuration links, and playback commands for discovered pretrained policies.

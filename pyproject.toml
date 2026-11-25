@@ -120,6 +120,7 @@ include = ["agxcave*"]
 "share/agxcave/docs/reference" = ["docs/reference/*.md"]
 "share/agxcave/docs/development" = ["docs/development/*.md"]
 "share/agxcave/docs/tasks" = ["docs/tasks/*.md"]
+"share/agxcave/docs/tasks/screenshots" = ["docs/tasks/screenshots/*.png"]
 "share/agxcave/docs/tutorials" = ["docs/tutorials/*.md"]
 "share/agxcave/docs/tutorials/robotic_arm" = ["docs/tutorials/robotic_arm/*"]
 "share/agxcave/pretrained/agxcave/Lift-Cube-Franka-v0/sb3" = [

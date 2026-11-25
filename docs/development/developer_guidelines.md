@@ -87,6 +87,50 @@ When performing Code Reviews these are things to look for
 - That tests are triggering the close callchain to prevent memory leaks, see [close callchain in pytest](../reference/teardown.md#close-callchain-in-pytest) for more info.
 - That `# type: ignore` or `pyright: ignore` are not introduced, and if they are there is a comment explaining the reason
 
+## Documentation maintenance
+
+Update canonical references and affected examples when changing commands or
+configuration. Keep section indexes current when adding or moving pages, and
+update documentation data-file entries in `pyproject.toml` for new directories.
+Keep plans, specifications, and research in `_plan/`, `_spec/`, and `_research/`.
+
+Check local links and heading anchors with `python3 scripts/check_docs.py`;
+this requires no AGX and does not check external URLs.
+
+### Task catalogue and screenshots
+
+Edit task summaries in [descriptions.toml](../tasks/descriptions.toml), then
+regenerate the [catalogue](../tasks/catalogue.md) after changing task registrations
+or bundled policies:
+
+```bash
+uv run python scripts/generate_task_catalogue.py --screenshots
+uv run python scripts/generate_task_catalogue.py --check
+```
+
+The generator discovers bundled tasks and SB3/LeRobot policies under
+`pretrained/<task ID>/<framework>/`. Run with AGX sourced and Git LFS assets fetched.
+`--screenshots` captures missing images using each task's configured camera and
+initial reset state. Use `--refresh-screenshots`
+after scene or camera changes, or omit capture flags to reuse existing images.
+`--check` reports stale Markdown and missing screenshots without writing files.
+
+Commit the generated Markdown and `docs/tasks/screenshots/*.png` so documentation
+builds need no AGX. Detailed task guides remain hand-written.
+
+### Build the documentation site
+
+Build from the repository root in a separate environment, without AGX:
+
+```bash
+UV_PROJECT_ENVIRONMENT=.venv-docs uv run --locked --only-group docs \
+  sphinx-build -W --keep-going -c docs -b html . build/docs
+```
+
+Open `build/docs/index.html`, or serve it with
+`python3 -m http.server --directory build/docs 8000`. CI checks links and builds
+the same site as a downloadable artifact.
+
 ## Upgrading AGX
 
 When upgrading AGX there is typically also an upgrade of the dependency OpenPLX, which may have breaking Python API changes, naming changes, or .openplx changes.
