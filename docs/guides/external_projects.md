@@ -19,7 +19,7 @@ dependencies = [
 ```
 
 Select the version appropriate to your AGX installation using the
-[compatibility matrix](../../README.md#agx-compatibility-matrix).
+[compatibility matrix](../../README.md#agx-compatibility).
 Use `agxcave[sb3]`, `agxcave[lerobot]`, or `agxcave[learn]` to request learning
 extras. Choose a tag or commit for reproducibility; use `main` when intentionally
 following development changes.

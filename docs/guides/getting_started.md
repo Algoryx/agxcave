@@ -6,7 +6,7 @@ AGXCave as a dependency of your own project, follow [Use AGXCave in your own pro
 ## Prerequisites
 
 - A licensed AGX Dynamics installation.
-  See the [compatibility matrix](../../README.md#agx-compatibility-matrix) for the recommended version.
+  See the [compatibility matrix](../../README.md#agx-compatibility) for the recommended version.
 - Python **3.12 or newer**, matching the Python bindings in your AGX installation. Check your AGX build with `agxViewer --version`.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) (recommended), Anaconda/miniconda, or Python venv/virtualenv.
 - [Git LFS](https://git-lfs.com/) for large files, including the bundled policy.

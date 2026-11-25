@@ -4,34 +4,40 @@
 
 # AGXCave
 
-Robot learning built on [AGX Dynamics](https://www.algoryx.se/technology/).
+Robot learning built on [AGX Dynamics](https://www.algoryx.se/technology/), for training physical AI with high-fidelity simulation.
 
-AGXCave lets you describe physical systems in [OpenPLX](https://openplx.org/),
-configure tasks in Python, and connect them to reinforcement and imitation learning
-workflows. Its configuration model follows patterns familiar to Isaac Lab users.
+AGXCave is designed for complex machines interacting with terrain, materials, and
+objects—from excavators and forestry machines to planetary rovers, manipulators,
+and legged robots.
 
-It supports a range of robotics applications, including manipulation, locomotion, and heavy vehicles. It is particularly suited to systems where accurate modeling of closed-loop mechanisms, frictional contact with stick-slip behavior, and vehicle interaction with deformable terrain is important.
+Define physical systems in [OpenPLX](https://openplx.org/), configure learning tasks
+in Python, and train and evaluate policies through reinforcement and imitation
+learning workflows. The configuration model follows patterns familiar to Isaac Lab
+users.
 
-[Documentation](docs/index.md) · [Getting started](docs/guides/getting_started.md) ·
-[Create a task](docs/tutorials/robotic_arm.md)
+[Getting started](docs/guides/getting_started.md) · [Documentation](docs/index.md) ·
+[Create a task](docs/tutorials/robotic_arm.md) · [Examples](docs/tasks/catalogue.md)
 
 
 ## Capabilities
 
-- **Simulation:** AGX Dynamics and reusable OpenPLX assets.
-- **Environments:** Configurable scenes, actions, observations, rewards, and more.
-- **Learning:** Reinforcement learning with Stable-Baselines3 and imitation learning
-  with LeRobot.
+- **Physics:** Model closed-loop mechanisms, frictional contact with stick-slip
+  behavior, and deformable terrain using AGX Dynamics.
+- **Environments:** Reusable OpenPLX assets and configurable scenes, actions,
+  observations, and rewards.
+- **Sensors:** Cameras, lidar, IMUs, contact sensors, and terrain height scanners.
+- **Learning:** Reinforcement learning with
+  [Stable-Baselines3 (SB3)](https://stable-baselines3.readthedocs.io/) and imitation
+  learning with [LeRobot](https://github.com/huggingface/lerobot).
 - **Tools:** Teleoperation, policy playback, and video recording.
 
-![AGXCave overview](docs/figs/agxcave_architecture.svg)
 
-## Examples
+## How it works
 
-Explore [Franka cube lifting](docs/tasks/catalogue.md#lift-cube-franka-v0),
-[Unitree H1 locomotion](docs/tasks/unitree_h1_locomotion.md), and
-[excavator rock capturing](docs/tasks/catalogue.md#rock-capturing-v0) in the
-[task catalogue](docs/tasks/catalogue.md).
+The diagram below shows how assets, task configuration, and learning workflows fit
+together in AGXCave.
+
+![AGXCave architecture](docs/figs/agxcave_architecture.svg)
 
 ## Requirements
 
@@ -40,12 +46,17 @@ and a first run, or [Use AGXCave in your own project](docs/guides/external_proje
 to add it as a dependency. Setup workarounds are documented under
 [troubleshooting](docs/guides/troubleshooting.md).
 
-## AGX Compatibility matrix
-
+## AGX compatibility
 
 AGXCave Version | Recommended AGX Versions
 ----------------|-------------------------
 0.1.26 - 0.1.27 | 2.42.3.1
+
+<details>
+<summary>Previous versions</summary>
+
+AGXCave Version | Recommended AGX Versions
+----------------|-------------------------
 0.1.23 - 0.1.25 | 2.42.3.0
 0.1.18 - 0.1.22 | 2.42.2.0
 0.1.16 - 0.1.17 | 2.42.1.1
@@ -53,6 +64,7 @@ AGXCave Version | Recommended AGX Versions
 0.1.11 - 0.1.12 | 2.42.0.2
 0.1.2 - 0.1.10  | 2.41.3.2
 
+</details>
 
 ## Contributing and support
 
