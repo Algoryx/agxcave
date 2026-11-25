@@ -17,18 +17,3 @@ Public configuration/runtime contracts are documented in these pages and linked
 source files. The API entry points are curated; they are not an exhaustive generated catalogue.
 
 [All documentation](../index.md)
-
-```{toctree}
-:hidden:
-:maxdepth: 2
-
-cli
-python_api
-playback_settings
-reset
-teardown
-task_space_actions
-scene_frames
-observation_history
-teleoperation
-```

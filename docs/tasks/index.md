@@ -15,11 +15,3 @@ See [Unitree H1 locomotion](unitree_h1_locomotion.md) for its playback profile a
 interactive command controls.
 
 [All documentation](../index.md)
-
-```{toctree}
-:hidden:
-:maxdepth: 2
-
-unitree_h1_locomotion
-catalogue
-```

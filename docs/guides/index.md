@@ -19,20 +19,3 @@ For exact command syntax and behavior, see the [reference](../reference/index.md
 For a guided task-building project, see the [tutorials](../tutorials/index.md).
 
 [All documentation](../index.md)
-
-```{toctree}
-:hidden:
-:maxdepth: 2
-
-getting_started
-cli
-external_projects
-stable_baselines3
-lerobot_ecosystem
-safe_rl
-playback
-teleoperation
-configuration
-terrains
-troubleshooting
-```

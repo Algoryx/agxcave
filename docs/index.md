@@ -31,15 +31,3 @@ Start with a working simulation, then choose a learning workflow or build a task
 
 See [troubleshooting](guides/troubleshooting.md) for setup problems and the
 [release history](../releaselog.md) for changes between versions.
-
-```{toctree}
-:hidden:
-:maxdepth: 2
-
-guides/index
-tutorials/index
-tasks/index
-concepts/index
-reference/index
-development/index
-```

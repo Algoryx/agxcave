@@ -19,19 +19,3 @@ For a release, follow the existing release procedure in [AGENTS.md](../../AGENTS
 Keep change entries under `changes/`; the release script assembles `releaselog.md`.
 
 [All documentation](../index.md)
-
-```{toctree}
-:hidden:
-:maxdepth: 2
-
-developer_guidelines
-scripts
-memory-report-2026-09-02
-migrate-to-lfs
-../../README
-../../CONTRIBUTING
-../../AGENTS
-../../CLAUDE
-../../decision-log
-../../releaselog
-```

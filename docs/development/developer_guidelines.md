@@ -116,21 +116,8 @@ initial reset state. Use `--refresh-screenshots`
 after scene or camera changes, or omit capture flags to reuse existing images.
 `--check` reports stale Markdown and missing screenshots without writing files.
 
-Commit the generated Markdown and `docs/tasks/screenshots/*.png` so documentation
-builds need no AGX. Detailed task guides remain hand-written.
-
-### Build the documentation site
-
-Build from the repository root in a separate environment, without AGX:
-
-```bash
-UV_PROJECT_ENVIRONMENT=.venv-docs uv run --locked --only-group docs \
-  sphinx-build -W --keep-going -c docs -b html . build/docs
-```
-
-Open `build/docs/index.html`, or serve it with
-`python3 -m http.server --directory build/docs 8000`. CI checks links and builds
-the same site as a downloadable artifact.
+Commit the generated Markdown and `docs/tasks/screenshots/*.png` so readers can
+browse the catalogue without AGX. Detailed task guides remain hand-written.
 
 ## Upgrading AGX
 

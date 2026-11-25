@@ -7,10 +7,3 @@ and a training/playback smoke test.
 Install AGXCave using [Getting started](../guides/getting_started.md) first.
 
 [All documentation](../index.md)
-
-```{toctree}
-:hidden:
-:maxdepth: 2
-
-robotic_arm
-```

@@ -33,18 +33,3 @@ with its own Python package, Gymnasium task registration, environment config
 template, and SB3 PPO training config.
 
 Start with [Project setup](robotic_arm/01_project_setup.md).
-
-```{toctree}
-:hidden:
-:maxdepth: 2
-
-robotic_arm/01_project_setup
-robotic_arm/02_scene_cfg
-robotic_arm/03_action_cfg
-robotic_arm/04_commands_cfg
-robotic_arm/05_observations_cfg
-robotic_arm/06_rewards_cfg
-robotic_arm/07_termination_cfg
-robotic_arm/08_curriculum_cfg
-robotic_arm/09_training_play
-```
