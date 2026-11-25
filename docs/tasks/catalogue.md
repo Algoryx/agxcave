@@ -721,4 +721,4 @@ No pretrained policy is bundled for this task. Inspect it with zero actions:
 uv run agxcave zero-agent agxcave/Wara-Lift-Part-Easy-Task-Space-v0 --num-episodes 1
 ```
 
-[Detailed task guides](index.md)
+[Detailed task guides](../README.md#tasks)

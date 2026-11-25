@@ -44,4 +44,4 @@ Run `uv run pytest --mem-report` to compare memory deltas after changes.
 See the [dated memory investigation](../development/memory-report-2026-09-02.md)
 for historical measurements; those numbers are not current acceptance thresholds.
 
-[All reference](index.md)
+[All reference](../README.md#reference)

@@ -93,4 +93,4 @@ window is visible. See [playback](playback.md) for those distinctions.
 For dataset and policy setup issues, see the [LeRobot guide](lerobot.md).
 For contribution checks, see the [developer guidelines](../development/developer_guidelines.md).
 
-[All documentation](../index.md)
+[All documentation](../README.md)

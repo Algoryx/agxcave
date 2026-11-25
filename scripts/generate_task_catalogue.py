@@ -288,7 +288,7 @@ def render_catalogue(tasks: list[Task]) -> str:
                     "",
                 ]
             )
-    lines.append("[Detailed task guides](index.md)")
+    lines.append("[Detailed task guides](../README.md#tasks)")
     return "\n".join(lines) + "\n"
 
 

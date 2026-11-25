@@ -90,7 +90,7 @@ When performing Code Reviews these are things to look for
 ## Documentation maintenance
 
 Update canonical references and affected examples when changing commands or
-configuration. Keep section indexes current when adding or moving pages, and
+configuration. Keep the tables in [the documentation README](../README.md) current when adding or moving pages, and
 update documentation data-file entries in `pyproject.toml` for new directories.
 Keep plans, specifications, and research in `_plan/`, `_spec/`, and `_research/`.
 

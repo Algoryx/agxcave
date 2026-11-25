@@ -335,7 +335,7 @@ def _render_readme(spec: ProjectSpec) -> str:
 
         {{training_section}}
 
-        See `docs/index.md` in the AGXCave repository for the documentation index,
+        See `docs/README.md` in the AGXCave repository for the documentation index,
         `docs/guides/getting_started.md` for AGX and Python setup, and
         `docs/reference/cli.md` for CLI documentation.
         """

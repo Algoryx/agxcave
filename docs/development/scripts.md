@@ -16,4 +16,4 @@ Append `--help` to an entry point to inspect its options. Script flags can diffe
 from the main CLI. For scripts supporting AGX argument forwarding, place simulator
 arguments after `--`; inspect `agxViewer --help` for those arguments.
 
-[Development](index.md)
+[Development](../README.md#development)

@@ -17,4 +17,4 @@ step. Existing policies or teleoperation settings that relied on that repeated
 application may need their action scale retuned for the policy update rate.
 
 
-[All reference](index.md)
+[All reference](../README.md#reference)

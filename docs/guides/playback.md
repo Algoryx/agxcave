@@ -77,4 +77,4 @@ construction; it cannot inspect live manager state.
 See [Implementing a task profile](../reference/playback_settings.md#implementing-a-task-profile)
 for the example and complete contract.
 
-[All documentation](../index.md)
+[All documentation](../README.md)

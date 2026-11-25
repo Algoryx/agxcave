@@ -103,4 +103,4 @@ uv run agxcave play sb3 \
 Use `agxViewer --help` for AGX arguments. These arguments are separate from
 AGXCave's own `--video` option and Hydra overrides.
 
-[All reference](index.md)
+[All reference](../README.md#reference)

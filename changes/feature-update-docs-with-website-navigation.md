@@ -1,0 +1,1 @@
+  - Consolidate documentation navigation into grouped tables in docs/README.md and remove section index pages. Update repository links and generated project and task catalogue navigation.

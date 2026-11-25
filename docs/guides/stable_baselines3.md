@@ -172,4 +172,4 @@ rather than carrying flags between them.
 See [CLI reference](../reference/cli.md), [configuration overrides](configuration.md),
 and [playback profiles](../reference/playback_settings.md).
 
-[All documentation](../index.md)
+[All documentation](../README.md)

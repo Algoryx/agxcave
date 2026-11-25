@@ -15,7 +15,7 @@ in Python, and train and evaluate policies through reinforcement and imitation
 learning workflows. The configuration model follows patterns familiar to Isaac Lab
 users.
 
-[Getting started](docs/guides/getting_started.md) · [Documentation](docs/index.md) ·
+[Getting started](docs/guides/getting_started.md) · [Documentation](docs/README.md) ·
 [Create a task](docs/tutorials/robotic_arm.md) · [Examples](docs/tasks/catalogue.md)
 
 

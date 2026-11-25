@@ -57,4 +57,4 @@ see [playback profiles](../reference/playback_settings.md) for precedence and sc
 LeRobot training recipes use positional Hydra overrides rather than the main CLI
 wrapper flags. See [LeRobot configuration](lerobot.md#configuration-shape).
 
-[All documentation](../index.md)
+[All documentation](../README.md)

@@ -515,4 +515,4 @@ uv run scripts/imitation_learning/train_lerobot.py \
   +policy.num_train_timesteps=1000
 ```
 
-[All guides](index.md)
+[All guides](../README.md#guides)

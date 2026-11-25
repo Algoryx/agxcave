@@ -37,4 +37,4 @@ registration, and verify controls before collection. The
 [teleoperation reference](../reference/teleoperation.md#teleoperation-config-example)
 contains the configuration and registration example.
 
-[All documentation](../index.md)
+[All documentation](../README.md)

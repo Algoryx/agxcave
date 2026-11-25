@@ -102,4 +102,4 @@ Close the environment when finished. Explicit teardown releases listeners and
 simulation resources that Python garbage collection alone may retain. Lower-level
 callers must close the objects they create; see [Resource teardown](../reference/teardown.md).
 
-[All concepts](index.md)
+[All concepts](../README.md#concepts)

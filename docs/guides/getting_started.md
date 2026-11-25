@@ -101,4 +101,4 @@ pipeline; they are not expected to solve the task.
 - [Use AGXCave in your own project](external_projects.md).
 - [Look up CLI commands](../reference/cli.md).
 
-[All documentation](../index.md)
+[All documentation](../README.md)

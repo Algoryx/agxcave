@@ -82,4 +82,4 @@ retain their own paths.
 Continue with [SB3 training](stable_baselines3.md), [LeRobot workflows](lerobot.md),
 or [configuration overrides](configuration.md).
 
-[All documentation](../index.md)
+[All documentation](../README.md)

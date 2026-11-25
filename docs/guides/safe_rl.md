@@ -126,4 +126,4 @@ Each task provides separate Safe RL config entry points for PPO and SAC. These a
 
 The configs define network architecture, hyperparameters, cost limits, and environment settings. See `agxcave/agxtasks/excavator/reaching/config/agents/` for examples.
 
-[All guides](index.md)
+[All guides](../README.md#guides)

@@ -19,4 +19,4 @@ LeRobot training currently uses a repository script or `lerobot-train`; the
 shared `agxcave` CLI supplies playback. For syntax, supported options and help
 commands, see the [CLI reference](../reference/cli.md).
 
-[All guides](index.md)
+[All guides](../README.md#guides)

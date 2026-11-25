@@ -69,6 +69,6 @@ def test_generated_project_readme_uses_canonical_documentation_paths(tmp_path: P
     readme = (project_dir / "README.md").read_text()
     root = Path(__file__).resolve().parents[1]
 
-    for path in ("docs/index.md", "docs/guides/getting_started.md", "docs/reference/cli.md"):
+    for path in ("docs/README.md", "docs/guides/getting_started.md", "docs/reference/cli.md"):
         assert f"`{path}`" in readme
         assert (root / path).is_file()

@@ -58,4 +58,4 @@ for the complete order and workflow boundaries.
 To change settings in practice, follow [Customize a task configuration](../guides/configuration.md).
 For a complete task configuration, follow the [arm tutorial](../tutorials/robotic_arm.md).
 
-[All concepts](index.md)
+[All concepts](../README.md#concepts)

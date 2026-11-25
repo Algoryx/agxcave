@@ -27,4 +27,4 @@ installed release's source when exact version matching matters. Use the
 [task-building tutorial](../tutorials/robotic_arm.md) for a complete example;
 [configuration overrides](../guides/configuration.md) cover changes without code.
 
-[All reference](index.md)
+[All reference](../README.md#reference)
