@@ -34,6 +34,9 @@ class ForceTorqueSensor(Sensor):
 
     When a reading is due, sample the latest solved reaction in the current
     observer frame. Call ``update(dt)`` after stepping when used standalone.
+
+    The lock, measured body, and observer must remain in the simulation until
+    the sensor closes. The lock must remain enabled.
     """
 
     cfg: ForceTorqueSensorCfg
@@ -55,31 +58,22 @@ class ForceTorqueSensor(Sensor):
         bodies = [constraint.getBodyAt(index) for index in range(constraint.getNumBodies())]
         if body not in bodies:
             raise ValueError(f"Body {self.cfg.body_name!r} is not connected to {self.cfg.constraint_name!r}.")
-        # Simulation lookups return borrowed handles. Own the lock until close.
-        self._constraint_ref: agx.ConstraintRef | None = agx.ConstraintRef(constraint)
+        self._constraint: agx.LockJoint | None = constraint
         self._body_index = bodies.index(body)
         self._observer = observer
-        self._constraint_uuid = constraint.getUuid()
-        self._force_key = str(self._constraint_uuid)
+        self._force_key = str(constraint.getUuid())
         users, original_setting = self._force_users.get(self._force_key, (0, constraint.getEnableComputeForces()))
         self._force_users[self._force_key] = (users + 1, original_setting)
         constraint.setEnableComputeForces(True)
         self.reset()
 
     def _update_buffers_impl(self) -> None:
-        constraint = self._constraint_ref
+        constraint = self._constraint
         if constraint is None or self._sim.getFrame() == self._reset_frame:
             return
 
         time = self._sim.getTimeStamp()
         self._sample = ForceTorqueSensorData(time)
-        if (
-            not constraint.isEnabled()
-            or not constraint.getValid()
-            or self._sim.getConstraint(self._constraint_uuid) is None
-        ):
-            return
-
         force, moment = agx.Vec3(), agx.Vec3()
         if not constraint.getLastForce(self._body_index, force, moment):
             return
@@ -115,7 +109,7 @@ class ForceTorqueSensor(Sensor):
         super().reset()
 
     def close(self) -> None:
-        constraint = self._constraint_ref
+        constraint = self._constraint
         if constraint is None:
             return
 
@@ -125,5 +119,5 @@ class ForceTorqueSensor(Sensor):
             del self._force_users[self._force_key]
         else:
             self._force_users[self._force_key] = (users - 1, original_setting)
-        self._constraint_ref = None
+        self._constraint = None
         self.reset()

@@ -33,8 +33,7 @@ def lock_fixture(simulation):
     observer = agx.ObserverFrame("observer", load, transform)
     assert simulation.add(observer)
 
-    # Return a borrowed handle so the fixture does not keep a removed lock alive.
-    return simulation.getLockJoint("lock"), load
+    return lock, load
 
 
 @configclass
@@ -72,7 +71,7 @@ def test_scene_sensor_reports_raw_reaction_in_observer_axes(sim_ctx, simulation,
 
 @pytest.mark.parametrize("eager", [False, True])
 def test_scene_sensor_holds_samples_until_due_and_releases_the_lock(sim_ctx, lock_fixture, eager):
-    lock, _ = lock_fixture
+    lock, load = lock_fixture
     cfg = WrenchSceneCfg()
     cfg.wrench.update_period = 2 * sim_ctx.dt
     assert not lock.getEnableComputeForces()
@@ -93,25 +92,23 @@ def test_scene_sensor_holds_samples_until_due_and_releases_the_lock(sim_ctx, loc
         assert first.valid
         assert first.time == pytest.approx(2 * sim_ctx.dt)
 
-        lock.setEnable(False)
+        load.getMassProperties().setMass(4.0)
         step()
         assert sensor.data is first
         step()
-        assert not sensor.data.valid
-        assert sensor.data.time == pytest.approx(4 * sim_ctx.dt)
-        lock.setEnable(True)
-        step()
-        step()
-        assert sensor.data.valid
+        second = sensor.data
+        assert second.wrench is not None
+        assert second.time == pytest.approx(4 * sim_ctx.dt)
+        assert second.wrench[2] == pytest.approx(4.0 * 9.80665, abs=1e-2)
 
         scene.reset()
         assert not sensor.data.valid
-        assert sensor.data.time == pytest.approx(6 * sim_ctx.dt)
+        assert sensor.data.time == pytest.approx(4 * sim_ctx.dt)
         step()
         assert not sensor.data.valid
         step()
         assert sensor.data.valid
-        assert sensor.data.time == pytest.approx(8 * sim_ctx.dt)
+        assert sensor.data.time == pytest.approx(6 * sim_ctx.dt)
     finally:
         scene.close()
     scene.close()
@@ -218,25 +215,6 @@ def test_shared_lock_force_computation_survives_closing_one_sensor(sim_ctx, lock
     finally:
         scene.close()
     assert not lock.getEnableComputeForces()
-
-
-def test_removed_lock_does_not_report_a_previous_solution(sim_ctx, simulation, lock_fixture):
-    lock, _ = lock_fixture
-    scene = InteractiveScene(WrenchSceneCfg(), sim_ctx)
-    try:
-        sensor = scene.sensors["wrench"]
-        assert isinstance(sensor, ForceTorqueSensor)
-        sim_ctx.step()
-        sensor.update(sim_ctx.dt)
-        assert sensor.data.valid
-
-        assert simulation.remove(lock)
-        sim_ctx.step()
-        sensor.update(sim_ctx.dt)
-        assert not sensor.data.valid
-        assert sensor.data.time == pytest.approx(simulation.getTimeStamp())
-    finally:
-        scene.close()
 
 
 def test_sensor_rejects_a_non_lock_constraint(simulation, lock_fixture):
