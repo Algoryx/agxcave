@@ -66,6 +66,10 @@ AGXCave Version | Recommended AGX Versions
 
 </details>
 
+<br> 
+
+> **Note**: AGXCave 0.1.20+ does not support the AGX Ubuntu 22.04 installer due to incompatible Python 3.10 bindings.
+
 ## Contributing and support
 
 See [Contributing](CONTRIBUTING.md) for the contribution process. Use repository
