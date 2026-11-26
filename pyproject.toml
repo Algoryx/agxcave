@@ -42,11 +42,9 @@ sb3 = [
 # LeRobot imitation learning: datasets, training and policy playback
 lerobot = [
     # Extras supported by every AGXCave Python version
-    "lerobot[async,dataset,diffusion,eo1,molmoact2,multi_task_dit,peft,pi,robometer,sarm,smolvla,topreward,viz,vla_jepa,wallx,xvla]==0.6.1",
+    "lerobot[training,remote,dataset,diffusion,eo1,molmoact2,multi_task_dit,peft,pi,robometer,sarm,smolvla,topreward,viz,vla_jepa,wallx,xvla]==0.7.0",
     # Features supported through Python 3.13
-    "lerobot[groot]==0.6.1; python_version < '3.14'",
-    # Optional W&B logging with `--logger wandb
-    "wandb",
+    "lerobot[groot]==0.7.0; python_version < '3.14'",
 ]
 # Safe RL training and playback scripts
 saferl = [
