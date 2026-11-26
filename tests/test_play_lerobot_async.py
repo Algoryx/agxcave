@@ -1,20 +1,20 @@
 import argparse
 import json
-import logging
-import threading
 from pathlib import Path
-from queue import Queue
-from types import SimpleNamespace
-from typing import cast
 from unittest.mock import Mock
+from typing import cast
 
 import pytest
 from lerobot.configs import FeatureType, PolicyFeature
 from lerobot.robots.utils import make_robot_from_config
 
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
+from lerobot.inference import RemoteInferenceConfig
+from lerobot.remote_inference import RemoteClient
+
 from agxcave.agxrl.lerobot.async_inference import AgxCaveRobotClient
-from agxcave.cli.lerobot_options import add_play_options
+from agxcave.agxrl.lerobot.remote_contract import save_server_config
+from lerobot_remote_helpers import ControlledClient, SimulationRobot, contract
 from agxcave.cli.play_async import play_lerobot_async_impl as play_lerobot_async
 from agxcave.cli.play_async.play_async_cli import add_client_options, configure_parser
 
@@ -35,73 +35,88 @@ def test_lerobot_factory_discovers_agxcave_robot():
     assert not robot.is_connected
 
 
+def test_playback_rejects_unsupported_contract_before_creating_resources(tmp_path, monkeypatch):
+    config = contract()
+    config.language.enabled = True
+    config_path = tmp_path / "server.yaml"
+    save_server_config(config, config_path)
+    factory = Mock()
+    monkeypatch.setattr(play_lerobot_async, "AgxCaveRobot", factory)
+    run_dir = tmp_path / "play"
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["lerobot", "client", "task", "test", "--contract", str(config_path), "--run-dir", str(run_dir)]
+    )
+
+    with pytest.raises(ValueError, match="ordinary chunks"):
+        args.func(args)
+
+    factory.assert_not_called()
+    assert not run_dir.exists()
+
+    robot = Mock(spec=AgxCaveRobot)
+    client = AgxCaveRobotClient(RemoteInferenceConfig(deployment="test", semantics="task-v1"), robot, config)
+    with pytest.raises(ValueError, match="ordinary chunks"):
+        client.start()
+    robot.connect.assert_not_called()
+
+
 def test_async_playback_parser_shares_checkpoint_options():
-    sync_parser = argparse.ArgumentParser()
-    add_play_options(sync_parser)
-    async_parser = argparse.ArgumentParser()
-    add_client_options(async_parser)
-    argv = [
-        "agxcave/task",
-        "checkpoint/pretrained_model",
-        "--device",
-        "cpu",
-        "--n-action-steps",
-        "8",
-        "--num-episodes",
-        "2",
-        "--headless",
-        "--video",
-        "--render-interval",
-        "2",
-        "--rcs",
-        "--seed",
-        "42",
-        "--max-steps",
-        "100",
-        "--task-prompt",
-        "lift cube",
-    ]
-    sync_args = vars(sync_parser.parse_args(argv))
-    async_args = vars(async_parser.parse_args(argv))
-    assert {key: async_args[key] for key in sync_args} == sync_args
-    assert async_args["path"] == Path("checkpoint/pretrained_model")
-    defaults = async_parser.parse_args(["task", "model"])
-    assert defaults.n_action_steps == 16
-    assert defaults.device is None
-    aliases = async_parser.parse_args(["task", "model", "--policy-device", "cuda", "--actions-per-chunk", "4"])
-    assert aliases.device == "cuda"
-    assert aliases.n_action_steps == 4
-    with pytest.raises(SystemExit):
-        async_parser.parse_args(["task", "model", "--run-dir", "run"])
+    parser = argparse.ArgumentParser()
+    add_client_options(parser)
+    args = parser.parse_args(
+        [
+            "agxcave/task",
+            "deployment",
+            "--contract",
+            "server.yaml",
+            "--num-episodes",
+            "2",
+            "--headless",
+            "--video",
+            "--render-interval",
+            "2",
+            "--rcs",
+            "--seed",
+            "42",
+            "--max-steps",
+            "100",
+            "--task-prompt",
+            "lift cube",
+            "--run-dir",
+            "run",
+        ]
+    )
+    assert args.task == "agxcave/task" and args.deployment == "deployment"
+    assert args.contract == Path("server.yaml") and args.run_dir == Path("run")
+    assert args.num_episodes == 2 and args.seed == 42 and args.max_steps == 100
+    assert args.headless and args.video and args.render_interval == 2 and args.rcs
+    assert args.task_prompt == "lift cube"
+    assert not hasattr(args, "device") and not hasattr(args, "path")
+    for obsolete in (["--device", "cuda"], ["--actions-per-chunk", "4"], ["--aggregate-fn-name", "average"]):
+        with pytest.raises(SystemExit):
+            parser.parse_args(["task", "deployment", "--contract", "server.yaml", *obsolete])
 
 
 def test_async_playback_loads_checkpoint_without_dataset_or_hydra(tmp_path, monkeypatch):
-    model_path = tmp_path / "pretrained_model"
-    model_path.mkdir()
-    (model_path / "model.safetensors").touch()
-    (model_path / "config.json").write_text(
-        json.dumps(
-            {
-                "type": "gr00t",
-                "input_features": {"observation.state": {"type": "STATE", "shape": [2]}},
-                "output_features": {"action": {"type": "ACTION", "shape": [1]}},
-            }
-        )
-    )
-    client = Mock()
-    client.robot.features = {"action": {"names": ["joint"], "shape": (1,)}}
-    client.robot.env.unwrapped.step_dt = 0.02
-    client.start.return_value = False
-    factory = Mock(return_value=client)
-    monkeypatch.setattr(play_lerobot_async, "AgxCaveRobotClient", factory)
+    # Remote clients use deployment metadata and never read local model files.
+    config_path = tmp_path / "server.yaml"
+    save_server_config(contract(), config_path)
+    robot = SimulationRobot()
+    factory = Mock(return_value=robot)
+    peer = ControlledClient()
+    monkeypatch.setattr(play_lerobot_async, "AgxCaveRobot", factory)
+    monkeypatch.setattr(RemoteClient, "connect", lambda config: peer)
+    run_dir = tmp_path / "play"
     args = configure_parser(argparse.ArgumentParser()).parse_args(
         [
             "lerobot",
             "client",
-            "agxcave/task",
-            str(model_path),
-            "--device",
-            "cpu",
+            "task",
+            "test",
+            "--contract",
+            str(config_path),
+            "--run-dir",
+            str(run_dir),
             "--num-episodes",
             "2",
             "--headless",
@@ -111,20 +126,18 @@ def test_async_playback_loads_checkpoint_without_dataset_or_hydra(tmp_path, monk
         ]
     )
     args.agx_args = ["--window", "800", "600"]
-    with pytest.raises(RuntimeError, match="Failed to connect"):
-        args.func(args)
+    args.func(args)
     cfg = factory.call_args.args[0]
-    assert cfg.policy_type == "groot"
-    assert cfg.robot.dataset_id is None
-    assert cfg.robot.apply_play_mode is True
-    assert cfg.robot.input_features == ["observation.state"]
-    assert cfg.robot.output_features == ["action"]
-    assert cfg.robot.policy_features["action"].shape == (1,)
-    assert cfg.robot.headless and cfg.robot.render_interval == 0
-    assert "--rcs" in cfg.robot.agx_args and "--window" in cfg.robot.agx_args
-    assert cfg.fps == 50
-    assert factory.call_args.kwargs == {"num_episodes": 2}
-    client.stop.assert_called_once()
+    assert cfg.dataset_id is None and cfg.apply_play_mode
+    assert cfg.input_features == ["observation.state"] and cfg.output_features == ["action"]
+    assert cfg.policy_features["action"].shape == (1,)
+    assert cfg.headless and cfg.render_interval == 0
+    assert "--rcs" in cfg.agx_args and "--window" in cfg.agx_args
+    assert robot.disconnected and peer.closed.wait(2)
+    metadata = json.loads((run_dir / "playback.json").read_text())
+    assert metadata["artifact_identity"] == "artifact" and metadata["completed_episodes"] == 2
+    assert metadata["status"] == "completed"
+    assert metadata["remote"]["chunk_merge"] == "aligned"
 
 
 def test_checkpoint_robot_uses_environment_feature_names_without_metadata():
@@ -154,34 +167,24 @@ def test_checkpoint_robot_uses_environment_feature_names_without_metadata():
         robot._configure_features({"action": features["action"]})
 
 
-@pytest.mark.parametrize("episode_index, resets, stopped", [(1, [11], False), (2, [], True)])
-def test_async_client_honors_episode_limit(monkeypatch, episode_index, resets, stopped):
-    from lerobot.async_inference.robot_client import RobotClient
-
-    seeds = []
-    client = object.__new__(AgxCaveRobotClient)
-    client.num_episodes = 2
-    client.robot = cast(
-        AgxCaveRobot,
-        SimpleNamespace(
-            episode_index=episode_index,
-            last_terminated=True,
-            last_truncated=False,
-            config=SimpleNamespace(seed=10),
-            reset=lambda seed: seeds.append(seed),
-        ),
+@pytest.mark.parametrize("episode_limit", [1, 2])
+def test_async_client_honors_episode_limit(monkeypatch, episode_limit):
+    robot = SimulationRobot(steps_per_episode=1)
+    peer = ControlledClient()
+    monkeypatch.setattr(RemoteClient, "connect", lambda config: peer)
+    client = AgxCaveRobotClient(
+        RemoteInferenceConfig(deployment="test", semantics="task-v1"),
+        cast(AgxCaveRobot, robot),
+        contract(),
+        num_episodes=episode_limit,
     )
-
-    client.shutdown_event = threading.Event()
-    client.action_queue_lock = threading.Lock()
-    client.latest_action_lock = threading.Lock()
-    client.action_queue = Queue()
-    client.must_go = threading.Event()
-    client.logger = logging.getLogger(__name__)
-    monkeypatch.setattr(RobotClient, "control_loop_action", lambda self, verbose: {})
-    client.control_loop_action()
-    assert seeds == resets
-    assert client.shutdown_event.is_set() == stopped
+    try:
+        client.start()
+        client.control_loop()
+        assert robot.episode_index == episode_limit
+        assert robot.reset_seeds == ([11] if episode_limit == 2 else [])
+    finally:
+        client.stop()
 
 
 @pytest.mark.parametrize("compatible", [True, False])
@@ -254,9 +257,51 @@ def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error
     env.close.assert_called_once()
 
 
-def test_async_client_stops_when_viewer_closes():
-    client = object.__new__(AgxCaveRobotClient)
-    client.robot = cast(AgxCaveRobot, SimpleNamespace(viewer_has_closed=lambda: True))
-    client.shutdown_event = threading.Event()
-    assert not client.actions_available()
-    assert not client.running
+def test_async_client_stops_when_viewer_closes(monkeypatch):
+    robot = SimulationRobot(close_after_waits=0)
+    peer = ControlledClient()
+    monkeypatch.setattr(RemoteClient, "connect", lambda config: peer)
+    client = AgxCaveRobotClient(
+        RemoteInferenceConfig(deployment="test", semantics="task-v1"), cast(AgxCaveRobot, robot), contract()
+    )
+    try:
+        client.start()
+        client.control_loop()
+        assert robot.steps == 0
+    finally:
+        client.stop()
+    assert robot.disconnected and peer.closed.wait(2)
+
+
+def test_playback_records_setup_failure_and_closes_environment(tmp_path, monkeypatch):
+    config_path = tmp_path / "server.yaml"
+    save_server_config(contract(), config_path)
+    robot = SimulationRobot()
+    monkeypatch.setattr(play_lerobot_async, "AgxCaveRobot", lambda config: robot)
+
+    def disconnected(config):
+        raise ConnectionError("server unavailable")
+
+    monkeypatch.setattr(RemoteClient, "connect", disconnected)
+    run_dir = tmp_path / "run"
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        [
+            "lerobot",
+            "client",
+            "task",
+            "test",
+            "--contract",
+            str(config_path),
+            "--run-dir",
+            str(run_dir),
+        ]
+    )
+    args.agx_args = []
+    with pytest.raises(ConnectionError, match="server unavailable"):
+        args.func(args)
+    assert robot.disconnected
+    metadata = json.loads((run_dir / "playback.json").read_text())
+    assert metadata["status"] == "failed" and metadata["completed_episodes"] == 0
+    assert "server unavailable" in metadata["error"]
+    with pytest.raises(FileExistsError):
+        args.func(args)

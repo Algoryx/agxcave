@@ -28,44 +28,27 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def _isolate_lerobot_logs(config: pytest.Config) -> None:
-    """Isolate lerobot logs into temporary directory.
-
-    LeRobot creates loggers during test imports, before fixtures run, so we
-    configure a separate log directory for each pytest process before collection
-    to prevent workers from writing to the same files.
-    """
+    """Route LeRobot logs to a temporary file per process before test collection."""
 
     # Initialize PyArrow before LeRobot's policy stack to avoid a Windows
     # startup crash caused by PyArrow 24's bundled mimalloc. See
     # _plan/lerobot-windows-startup.md for more details.
     import pyarrow  # noqa: F401
 
-    # This prevents import sorting from importing pyarrow after lerobot:
-    # isort: split
-
-    from lerobot.async_inference import helpers
-
     directory = TemporaryDirectory(prefix="agxcave-pytest-logs-")
     config.add_cleanup(directory.cleanup)
-    patch = pytest.MonkeyPatch()
-    config.add_cleanup(patch.undo)
-    handlers: list[logging.FileHandler] = []
+    logger = logging.getLogger("lerobot")
+    original_level = logger.level
+    handler = logging.FileHandler(Path(directory.name) / "lerobot.log")
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
 
-    def get_logger(name: str, log_to_file: bool = True) -> logging.Logger:
-        log_file = Path(directory.name) / f"{name}.log" if log_to_file else None
-        helpers.init_logging(log_file=log_file, display_pid=False)
-        # init_logging replaces root handlers; retain every file handler so it
-        # can be closed before the temporary directory is removed.
-        handlers.extend(handler for handler in logging.getLogger().handlers if isinstance(handler, logging.FileHandler))
-        return logging.getLogger(name)
+    def close_handler() -> None:
+        logger.removeHandler(handler)
+        handler.close()
+        logger.setLevel(original_level)
 
-    def close_handlers() -> None:
-        for handler in handlers:
-            logging.getLogger().removeHandler(handler)
-            handler.close()
-
-    config.add_cleanup(close_handlers)
-    patch.setattr(helpers, "get_logger", get_logger)
+    config.add_cleanup(close_handler)
 
 
 def _articulation_action_env(sim_ctx, robot_cfg) -> Generator["ManagerBasedEnv", None, None]:

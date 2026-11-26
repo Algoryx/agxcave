@@ -3,6 +3,9 @@
 import argparse
 import sys
 from types import ModuleType
+from pathlib import Path
+
+from lerobot_remote_helpers import contract
 from unittest.mock import Mock
 
 import pytest
@@ -26,11 +29,22 @@ def test_cli_dispatches_async_role_and_forwards_agx_arguments(monkeypatch, role)
     if role == "server":
         runtime_name = "agxcave.cli.play_async.serve_lerobot_async_impl"
         monkeypatch.setattr(runtime, "run_server", run, raising=False)
-        options = ["--host", "0.0.0.0", "--port", "9090"]
+        options = ["--config", "server.yaml", "--model", "checkpoint", "--device", "cpu"]
     else:
         runtime_name = "agxcave.cli.play_async.play_lerobot_async_impl"
         monkeypatch.setattr(runtime, "run_client", run, raising=False)
-        options = ["agxcave/task", "checkpoint", "--server-address", "localhost:9090", "--", "--window", "800", "600"]
+        options = [
+            "agxcave/task",
+            "test",
+            "--contract",
+            "server.yaml",
+            "--endpoint",
+            "tcp/localhost:9090",
+            "--",
+            "--window",
+            "800",
+            "600",
+        ]
     monkeypatch.setitem(sys.modules, runtime_name, runtime)
     monkeypatch.setattr(sys, "argv", ["agxcave", "play-async", "lerobot", role, *options])
 
@@ -42,46 +56,42 @@ def test_cli_dispatches_async_role_and_forwards_agx_arguments(monkeypatch, role)
     assert args.source == "lerobot"
     assert args.role == role
     if role == "server":
-        assert args.host == "0.0.0.0"
-        assert args.port == 9090
+        assert args.config == Path("server.yaml")
+        assert args.model == "checkpoint" and args.device == "cpu"
     else:
         assert args.task == "agxcave/task"
-        assert args.server_address == "localhost:9090"
+        assert args.endpoint == "tcp/localhost:9090" and args.deployment == "test"
         assert args.agx_args == ["--window", "800", "600"]
 
 
 @pytest.mark.parametrize(
-    "options, expected",
-    [
-        ([], {"host": "localhost", "port": 8080, "fps": 30, "inference_latency": 1 / 30, "obs_queue_timeout": 2}),
-        (
-            [
-                "--host",
-                "0.0.0.0",
-                "--port",
-                "9090",
-                "--fps",
-                "50",
-                "--inference-latency",
-                "0.1",
-                "--obs-queue-timeout",
-                "3",
-            ],
-            {"host": "0.0.0.0", "port": 9090, "fps": 50, "inference_latency": 0.1, "obs_queue_timeout": 3},
-        ),
-    ],
+    "options, expected_model", [([], "unused"), (["--model", "server-model", "--device", "cpu"], "server-model")]
 )
-def test_async_server_applies_patches_before_serving(monkeypatch, options, expected):
+def test_async_server_applies_patches_before_serving(monkeypatch, options, expected_model):
+    # Native remote serving replaces all legacy server monkey patches.
     from agxcave.cli.play_async import serve_lerobot_async_impl as implementation
 
-    calls = Mock()
-    monkeypatch.setattr(implementation, "patch_lerobot_async_observation_conversion", calls.observations)
-    monkeypatch.setattr(implementation, "patch_lerobot_async_episode_lifecycle", calls.episodes)
-    monkeypatch.setattr(implementation, "serve", calls.serve)
-    args = play_async_cli.configure_parser(argparse.ArgumentParser()).parse_args(["lerobot", "server", *options])
+    register_plugins = Mock()
+    monkeypatch.setattr(implementation, "register_third_party_plugins", register_plugins)
 
+    def load_config(path):
+        register_plugins.assert_called_once_with()
+        return contract()
+
+    monkeypatch.setattr(implementation, "load_server_config", load_config)
+    serve = Mock()
+    monkeypatch.setattr(implementation, "serve", serve)
+    args = play_async_cli.configure_parser(argparse.ArgumentParser()).parse_args(
+        [
+            "lerobot",
+            "server",
+            "--config",
+            "server.yaml",
+            *options,
+        ]
+    )
     args.func(args)
-
-    cfg = calls.serve.call_args.args[0]
-    assert vars(cfg) == expected
-    assert [call[0] for call in calls.mock_calls] == ["observations", "episodes", "serve"]
+    cfg = serve.call_args.args[0]
+    assert cfg.model.repo_or_path == expected_model
+    assert cfg.deployment == "test" and cfg.execution.supported_modes == ["chunk"]
+    assert cfg.features == contract().features

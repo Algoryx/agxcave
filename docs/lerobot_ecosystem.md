@@ -439,47 +439,47 @@ uv run agxcave play --help
 
 ## Run Asynchronous Inference
 
-Asynchronous inference separates the policy server from the AGXCave robot
-client. This is useful for heavier policies because action chunks can be
-computed on the GPU while the client continues stepping the environment.
+Run the policy on a server while the AGXCave client runs the simulation.
+The client requires a sourced AGX Dynamics environment; the server only needs
+the LeRobot extra.
 
-The server only needs the Python learning dependencies; it does not need AGX
-Dynamics installed or its environment sourced. The AGXCave robot client still
-requires a sourced AGX Dynamics environment.
-
-Start the policy server in one terminal:
+First, export a configuration from your task and checkpoint:
 
 ```bash
-uv run agxcave play-async lerobot server
+uv run agxcave play-async lerobot export-contract \
+  agxcave/<task-id> <path>/pretrained_model \
+  --deployment my-policy \
+  --semantics my-task-v1 \
+  --output deployment.yaml
 ```
 
-Then start an AGXCave robot client in another terminal:
+Use a versioned `--semantics` label for your task's observation and action
+conventions. Keep the same configuration on the server and client.
+
+Start the server, adjusting the checkpoint path for that machine:
+
+```bash
+uv run agxcave play-async lerobot server \
+  --config deployment.yaml \
+  --model <server-path>/pretrained_model --device cuda
+```
+
+Then start the client:
 
 ```bash
 uv run agxcave play-async lerobot client \
-  agxcave/<task-id> \
-  <path>/pretrained_model
+  agxcave/<task-id> my-policy \
+  --contract deployment.yaml \
+  --num-episodes 2
 ```
 
-Use `agxcave play-async lerobot server --help` or
-`agxcave play-async lerobot client --help` to see all options.
-The server accepts `--host`, `--port`, `--fps`, `--inference-latency`, and
-`--obs-queue-timeout`. Use the client’s `--server-address` to connect to a
-server at a different address. AGX viewer arguments follow `--` on the client.
+For separate machines, export with `--listen-endpoint tcp/0.0.0.0:7447` and
+connect the client with `--endpoint tcp/<server-host>:7447`.
 
-Key async client settings:
-
-- `--n-action-steps` (alias `--actions-per-chunk`): number of future actions
-  requested per chunk; defaults to 16.
-- `--chunk-size-threshold`: when the queued action count falls below this
-  fraction of the chunk size, the client sends a new observation to the server.
-- `--aggregate-fn-name`: how overlapping action chunks are combined.
-- `--device` (alias `--policy-device`): device used by the policy server;
-  defaults to CUDA when available, otherwise CPU.
-- `--client-device`: device used by the robot client, normally `cpu`.
-
-Only the positional task identifier and checkpoint path are required.
-
+Playback outputs go to
+`agxcave_outputs/lerobot/<deployment>/<task>/<timestamp>/play/`.
+Use `--run-dir` to choose a new directory and `--video` to record playback.
+See each command's `--help` for additional options.
 
 ## Hydra Sweep
 

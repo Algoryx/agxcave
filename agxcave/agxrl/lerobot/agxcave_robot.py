@@ -12,7 +12,7 @@ from lerobot.robots.config import RobotConfig
 from lerobot.robots.robot import Robot
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxrl.lerobot.dataset_utils import get_features_from_env, prepare_obs_for_lerobot
+from agxcave.agxrl.lerobot.dataset_utils import get_features_from_env
 from agxcave.agxrl.lerobot.environment import create_env
 
 if TYPE_CHECKING:
@@ -120,21 +120,21 @@ class AgxCaveRobot(Robot):
 
     @property
     def observation_features(self) -> dict[str, type | tuple[int, int, int]]:
+        """Describe flat scalar components and HWC cameras using qualified observation keys."""
         features = {}
 
         # Add features
         for key, feature in self.features.items():
             if not key.startswith("observation."):
                 continue
-            if not key.startswith("observation.images."):
-                features.update(dict.fromkeys(feature["names"], float))
+            if feature["dtype"] not in {"image", "video"}:
+                features.update(dict.fromkeys((f"{key}.{name}" for name in feature["names"]), float))
                 continue
-            camera_name = key.removeprefix("observation.images.")
             shape = feature["shape"]
             if len(shape) != 3:
                 raise ValueError(f"Expected image feature {key} to have 3 dimensions, got {shape}")
             channels, height, width = shape
-            features[camera_name] = (height, width, channels)
+            features[key] = (height, width, channels)
         return features
 
     @property
@@ -158,6 +158,10 @@ class AgxCaveRobot(Robot):
         if self._env is None:
             raise ValueError("AgxCaveRobot is not connected.")
         return self._env
+
+    @property
+    def control_dt(self) -> float:
+        return cast(ManagerBasedEnv, self.env.unwrapped).step_dt
 
     def connect(self, calibrate: bool = True) -> None:
         """Start AgxCave task in simulation."""
@@ -202,13 +206,32 @@ class AgxCaveRobot(Robot):
         return None
 
     def get_observation(self) -> dict[str, Any]:
+        """Return flat sensory values matching observation_features, without merging vector groups."""
         if not self._is_connected or self._env is None:
             raise RuntimeError("AGXCave robot is not connected.")
         if self.obs is None:
             raise RuntimeError("Missing observation")
 
-        lerobot_obs = prepare_obs_for_lerobot(self.obs, self.features)
-        return lerobot_obs
+        result = {}
+        for name, feature in self.features.items():
+            if not name.startswith("observation."):
+                continue
+            path = name.removeprefix("observation.")
+            if feature["dtype"] in {"image", "video"}:
+                group, term = path.split(".", 1)
+                result[name] = self.obs[group][term][0].permute(1, 2, 0).contiguous().cpu().numpy()
+            else:
+                values = self.obs[path][0].detach().cpu().numpy()
+                for component, value in zip(feature["names"], values, strict=True):
+                    result[f"{name}.{component}"] = float(value)
+        return result
+
+    def hold(self) -> None:
+        """Freeze simulation: physics advances only through send_action()."""
+
+    def render_wait(self) -> None:
+        """Keep viewer events responsive without taking an environment step."""
+        self.env.render()
 
     def send_action(self, action: dict[str, Any]) -> dict[str, Any]:
         if not self._is_connected or self._env is None:
