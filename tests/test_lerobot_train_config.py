@@ -8,6 +8,7 @@ import hydra
 from lerobot.configs.default import DatasetConfig
 from lerobot.configs.train import TrainPipelineConfig
 from lerobot.optim import AdamWConfig
+from lerobot.policies.factory import make_policy_config
 from lerobot.transforms import ImageTransformConfig, ImageTransformsConfig
 from omegaconf import OmegaConf
 
@@ -55,8 +56,23 @@ class FakeLeRobotDatasetMetadata:
         }
 
 
-def test_make_lerobot_image_transforms_config_builds_nested_transform_configs():
+def make_training_config(monkeypatch, tmp_path, **sections):
     module = load_train_lerobot_module()
+    monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    set_hydra_output_dir(monkeypatch, module, tmp_path / "outputs")
+    cfg = OmegaConf.create(
+        {
+            "device": "cpu",
+            "dataset_root": str(tmp_path / "datasets"),
+            "dataset_id": "agx/test",
+            "policy": {"type": "act", "push_to_hub": False},
+            **sections,
+        }
+    )
+    return module.make_lerobot_train_pipeline_config(cfg)[0]
+
+
+def test_make_lerobot_image_transforms_config_builds_nested_transform_configs(monkeypatch, tmp_path):
     cfg = OmegaConf.create(
         {
             "enable": True,
@@ -77,7 +93,8 @@ def test_make_lerobot_image_transforms_config_builds_nested_transform_configs():
         }
     )
 
-    image_transforms = module.make_lerobot_image_transforms_config(cfg)
+    train_cfg = make_training_config(monkeypatch, tmp_path, dataset={"image_transforms": cfg})
+    image_transforms = train_cfg.dataset.image_transforms
 
     assert isinstance(image_transforms, ImageTransformsConfig)
     assert image_transforms.enable is True
@@ -88,8 +105,7 @@ def test_make_lerobot_image_transforms_config_builds_nested_transform_configs():
     assert image_transforms.tfs["brightness"].kwargs == {"brightness": [0.8, 1.2]}
 
 
-def test_make_lerobot_dataset_config_builds_nested_image_transform_configs():
-    module = load_train_lerobot_module()
+def test_make_lerobot_dataset_config_builds_nested_image_transform_configs(monkeypatch, tmp_path):
     cfg = OmegaConf.create(
         {
             "image_transforms": {
@@ -105,7 +121,7 @@ def test_make_lerobot_dataset_config_builds_nested_image_transform_configs():
         }
     )
 
-    dataset_config = module.make_lerobot_dataset_config(cfg, "agx/test", "datasets/agx/test")
+    dataset_config = make_training_config(monkeypatch, tmp_path, dataset=cfg).dataset
 
     assert isinstance(dataset_config, DatasetConfig)
     assert isinstance(dataset_config.image_transforms.tfs["brightness"], ImageTransformConfig)
@@ -614,7 +630,7 @@ def test_make_lerobot_train_pipeline_config_with_present_optional_sections(monke
     assert isinstance(train_cfg.optimizer, AdamWConfig)
     assert train_cfg.output_dir == output_dir / "train"
     assert train_cfg.optimizer.lr == 0.0003
-    assert train_cfg.optimizer.betas == [0.9, 0.95]
+    assert train_cfg.optimizer.betas == (0.9, 0.95)
     assert train_cfg.steps == 123
     assert train_cfg.batch_size == 4
     assert train_cfg.job_name == "unit_test"
@@ -638,7 +654,7 @@ def test_make_lerobot_train_pipeline_config_loads_policy_path_with_overrides(mon
 
     def fake_from_pretrained(policy_path, *, cli_overrides):
         calls.append((policy_path, cli_overrides))
-        return module.make_policy_config(
+        return make_policy_config(
             policy_type="groot",
             input_features={},
             output_features={},
@@ -720,7 +736,9 @@ def test_fresh_policy_rejects_invalid_precision():
     import torch
 
     module = load_train_lerobot_module()
-    with pytest.raises(ValueError, match="Invalid dtype"):
+    from draccus.utils import DecodingError
+
+    with pytest.raises(DecodingError, match="Invalid dtype"):
         module.make_lerobot_policy_config(
             OmegaConf.create({"type": "act", "dtype": "invalid"}), {}, {}, torch.device("cpu")
         )
@@ -771,3 +789,71 @@ def test_training_decodes_nested_runtime_configuration(monkeypatch, tmp_path, em
     else:
         assert isinstance(train_cfg.ema, ConstantEMAConfig)
         assert train_cfg.ema.get_decay(2) == 0.99
+
+
+@pytest.mark.parametrize("choice_key", ["type", "legacy"])
+def test_training_decodes_optimizer_scheduler_choices(monkeypatch, tmp_path, choice_key):
+    from lerobot.optim import DiffuserSchedulerConfig
+
+    from draccus.utils import DecodingError
+
+    optimizer_key = "optimizer" if choice_key == "legacy" else "type"
+    scheduler_key = "scheduler" if choice_key == "legacy" else "type"
+    sections = {
+        "optimizer": {optimizer_key: "adamw", "lr": 0.0002, "betas": [0.8, 0.95]},
+        "scheduler": {scheduler_key: "diffuser", "num_warmup_steps": 50},
+    }
+    if choice_key == "legacy":
+        with pytest.raises(DecodingError):
+            make_training_config(monkeypatch, tmp_path, **sections)
+        return
+    config = make_training_config(monkeypatch, tmp_path, **sections)
+
+    assert isinstance(config.optimizer, AdamWConfig)
+    assert config.optimizer.lr == 0.0002
+    assert config.optimizer.betas == (0.8, 0.95)
+    assert isinstance(config.scheduler, DiffuserSchedulerConfig)
+    assert config.scheduler.num_warmup_steps == 50
+
+
+@pytest.mark.parametrize("preset", ["omitted", None, {}, {"type": "policy"}])
+def test_training_preserves_policy_presets(monkeypatch, tmp_path, preset):
+    from draccus.utils import DecodingError
+
+    if isinstance(preset, dict):
+        with pytest.raises(DecodingError):
+            make_training_config(monkeypatch, tmp_path, optimizer=preset, scheduler=preset)
+        return
+    sections = {} if preset == "omitted" else {"optimizer": preset, "scheduler": preset}
+    config = make_training_config(monkeypatch, tmp_path, **sections)
+
+    assert config.optimizer == config.policy.get_optimizer_preset()
+    assert config.scheduler == config.policy.get_scheduler_preset()
+
+
+def test_training_decodes_schema_enums_and_policy_features(monkeypatch, tmp_path):
+    from lerobot.configs import FeatureType, NormalizationMode
+    from lerobot.configs.train import CheckpointFormat
+
+    config = make_training_config(
+        monkeypatch,
+        tmp_path,
+        checkpoint_format="safetensors_dcp",
+        policy={
+            "type": "act",
+            "push_to_hub": False,
+            "normalization_mapping": {"STATE": "MEAN_STD", "ACTION": "MIN_MAX", "VISUAL": "IDENTITY"},
+        },
+        dataset={"repo_id": "ignored/id", "root": "/ignored/root", "image_transforms": None},
+        eval=None,
+        trackio=None,
+    )
+
+    assert config.checkpoint_format is CheckpointFormat.SAFETENSORS_DCP
+    assert config.policy.normalization_mapping[FeatureType.ACTION] is NormalizationMode.MIN_MAX
+    assert config.policy.input_features["observation.state"].shape == (2,)
+    assert config.policy.output_features["action"].type is FeatureType.ACTION
+    assert config.dataset.repo_id == "agx/test"
+    assert config.dataset.root == str(tmp_path / "datasets" / "agx" / "test")
+    assert isinstance(config.dataset.image_transforms, ImageTransformsConfig)
+    assert config.trackio.enable is False
