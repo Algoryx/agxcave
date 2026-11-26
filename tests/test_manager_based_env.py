@@ -65,7 +65,10 @@ def test_manager_based_env_close_continues_close_callchain():
 
 def test_viewer_close_releases_orbit_target_references():
     viewer = Viewer.__new__(Viewer)
-    viewer._last_orbit_submission = object()
+    import agx
+    from agxcave.agxenvs.ui.viewer import _OrbitSubmission
+
+    viewer._last_orbit_submission = _OrbitSubmission(agx.Vec3(), agx.Vec3(), agx.Vec3(), agx.Vec3())
     viewer._tracked_orbit = None
 
     Viewer.close(viewer)

@@ -27,6 +27,9 @@ def _start_viewer(monkeypatch):
     calls = []
 
     class App:
+        def __init__(self):
+            self._options = SimpleNamespace()
+
         def parseArgumentList(self, args):
             calls.append(("parse", args))
             return True
@@ -42,13 +45,12 @@ def _start_viewer(monkeypatch):
             return True
 
     app = App()
-    app._options = SimpleNamespace()
     monkeypatch.setattr(simulation_context_module.agxRender, "Application", lambda: app)
 
     context = SimulationContext.__new__(SimulationContext)
     context._sim = cast(agxSDK.Simulation, SimpleNamespace())
     context._render_interval = 1
-    context._cfg = SimpleNamespace(headless=True)
+    context._cfg = SimulationCfg(headless=True)
 
     result = context._start_viewer([])
 

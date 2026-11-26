@@ -1,6 +1,7 @@
 """Validate WARA lighting, workcell supports, floor blending and markings."""
 
 from itertools import product
+from typing import cast
 
 import agx
 import agxCollide
@@ -11,6 +12,8 @@ import pytest
 
 from agxcave.agxenvs.assets.openplx_load import OpenPLXLoad
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
+from agxcave.agxtasks.WARA.config.wara_task_cfg import WaraChallengeSceneCfg
+from agxcave.agxtasks.WARA.config.lift_part_easy_cfg import LiftPartSceneCfg
 from visual_material_utils import ASSETS, load_asset, materials
 
 
@@ -40,9 +43,12 @@ def test_wara_tasks_use_neutral_workshop_lighting(task_id):
     assert decorator.enable_ssgi and not decorator.enable_ssr
     assert not decorator.enable_bloom and not decorator.enable_fog
     assert decorator.shadow_map_resolution == 2048
-    assert cfg.scene.floor.motion_control == "static"
-    assert cfg.scene.floor.enable_collisions
+    scene = cast(WaraChallengeSceneCfg | LiftPartSceneCfg, cfg.scene)
+    assert scene.floor.motion_control == "static"
+    assert scene.floor.enable_collisions
     skybox = decorator.sky_box
+    assert skybox is not None, "WARA tasks must configure a workshop skybox"
+    assert skybox.directory is not None, "Workshop skybox must configure its image directory"
     assert (skybox.directory / f"{skybox.image_name}{skybox.file_type}").is_file()
 
 
@@ -59,7 +65,7 @@ def test_workshop_supports_are_static_and_have_collision_geometry(model):
 
 
 @pytest.mark.parametrize("position", [(0.0, 0.0), (5.0, 0.0)])
-def test_workshop_floor_supports_a_falling_object(position):
+def test_workshop_floor_supports_a_falling_object(position: tuple[float, float]):
     init = agx.AutoInit()
     sim = agxSDK.Simulation()
     try:
@@ -71,7 +77,7 @@ def test_workshop_floor_supports_a_falling_object(position):
         assert not list(agxOpenPLX.get_error_strings(result.errors()))
         sim.add(result.assembly().get())
         ball = agx.RigidBody(agxCollide.Geometry(agxCollide.Sphere(0.05)))
-        ball.setPosition(*position, 0.2)
+        ball.setPosition(agx.Vec3(position[0], position[1], 0.2))
         sim.add(ball)
         sim.setTimeStep(1.0 / 120.0)
         for _ in range(240):
@@ -198,12 +204,12 @@ def test_pedestal_edge_wear_uses_pbr_maps_without_changing_frame_dimensions():
                 assert material.hasTextureData(texture)
     folder = ASSETS / "wara_assets/workshop"
     with Image.open(folder / "pedestal_roughness.png") as roughness:
-        assert roughness.getpixel((0, roughness.height // 2)) < roughness.getpixel(
-            (roughness.width // 2, roughness.height // 2)
+        assert cast(float, roughness.getpixel((0, roughness.height // 2))) < cast(
+            float, roughness.getpixel((roughness.width // 2, roughness.height // 2))
         )
     with Image.open(folder / "pedestal_metallic.png") as metallic:
-        assert metallic.getpixel((0, metallic.height // 2)) > metallic.getpixel(
-            (metallic.width // 2, metallic.height // 2)
+        assert cast(float, metallic.getpixel((0, metallic.height // 2))) > cast(
+            float, metallic.getpixel((metallic.width // 2, metallic.height // 2))
         )
 
 

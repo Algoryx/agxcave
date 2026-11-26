@@ -8,6 +8,7 @@ from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers import CurriculumManager
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndSetDifficulty, CombinedHeightfieldRecipeCfg
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldGenerator
+from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import ObservationsCfg, TrenchingEnvCfg
 from agxcave.agxtasks.excavator.trenching.config.trenching_easy_cfg import TrenchingEasyEnvCfg
 from agxcave.agxtasks.excavator.trenching.config.trenching_test_cfg import TrenchingTestEnvCfg
@@ -93,7 +94,7 @@ def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_t
             env.reset()
             assert generations[start:] == pytest.approx([expected])
             assert env.difficulty == pytest.approx(expected)
-            assert env.scene.terrain.renderer.isValid()
+            assert cast(DeformableTerrain, env.scene.terrain).renderer.isValid()
             assert sequence == (["generate", "attachment"] if attachment is not None else ["generate"])
     finally:
         if env is not None:
@@ -110,8 +111,9 @@ def test_trenching_reset_creates_renderer_for_headless_session(tmp_path):
     cfg.sim.render_interval = 1
     env = ManagerBasedEnv(cfg)
     try:
+        assert env.app is not None, "A positive render interval must create an application"
         assert env.app.options().headless
         env.reset()
-        assert env.scene.terrain.renderer.isValid()
+        assert cast(DeformableTerrain, env.scene.terrain).renderer.isValid()
     finally:
         env.close()

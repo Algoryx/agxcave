@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from typing import cast
 
 import pytest
 
@@ -142,7 +143,9 @@ def test_skybox_honors_configured_lighting_and_environment_intensity(monkeypatch
 
     calls = {}
 
-    class TestSkyBox:
+    from agxcave.agxenvs.scene.sky_box import SkyBox
+
+    class TestSkyBox(SkyBox):
         def __init__(self, cfg):
             calls["skybox"] = cfg.image_name
 
@@ -263,7 +266,7 @@ def test_rectangular_lights_survive_yaml_roundtrip_and_overrides():
     serialized = OmegaConf.create(cfg.to_dict())
     overridden = OmegaConf.merge(serialized, {"rectangular_lights": {"ceiling": {"intensity": 7.0}}})
     restored = OmegaConf.to_container(OmegaConf.create(OmegaConf.to_yaml(overridden)), resolve=True)
-    reference.from_dict(restored)
+    reference.from_dict(cast(dict[str, object], restored))
     assert isinstance(reference.rectangular_lights["ceiling"], RectangularLightCfg)
     assert reference.rectangular_lights["ceiling"].intensity == 7.0
     assert cfg.rectangular_lights["ceiling"].intensity == 10.0
