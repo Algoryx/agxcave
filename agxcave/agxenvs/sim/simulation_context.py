@@ -191,7 +191,14 @@ class SimulationContext:
     def render(self) -> None:
         """Process graphics and viewer events without advancing simulation time."""
         if self._app is not None and self._timer is not None and self._render_interval > 0:
-            self._app.executeOneStepWithGraphics(self._timer)
+            auto_stepping = self._app.getAutoStepping()
+            if auto_stepping:
+                self._app.setAutoStepping(False, False)
+            try:
+                self._app.executeOneStepWithGraphics(self._timer)
+            finally:
+                if auto_stepping:
+                    self._app.setAutoStepping(True, False)
 
     def close(self):
         assert self._sim is not None, "close was called twice"

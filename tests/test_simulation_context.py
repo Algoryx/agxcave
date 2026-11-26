@@ -219,3 +219,39 @@ def test_render_does_not_advance_physics(monkeypatch):
     context._render_interval = 0
     context.render()
     assert context._app.executeOneStepWithGraphics.call_count == 1
+
+
+@pytest.mark.parametrize("auto_stepping", [False, True])
+def test_render_preserves_physics_and_autostepping(sim_ctx, auto_stepping):
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, sim_ctx.app)
+    app = sim_ctx.app
+    app.setAutoStepping(auto_stepping, False)
+    before = sim_ctx.sim.getTimeStamp()
+
+    context.render()
+
+    assert sim_ctx.sim.getTimeStamp() == before
+    assert app.getAutoStepping() == auto_stepping
+    # The external application's normal stepping behavior must still work afterward.
+    app.executeOneStepWithGraphics(context._timer)
+    expected = before + sim_ctx.dt if auto_stepping else before
+    assert sim_ctx.sim.getTimeStamp() == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("auto_stepping", [False, True])
+def test_render_restores_autostepping_after_error(sim_ctx, monkeypatch, auto_stepping):
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, sim_ctx.app)
+    app = sim_ctx.app
+    app.setAutoStepping(auto_stepping, False)
+    before = sim_ctx.sim.getTimeStamp()
+
+    def fail_render(self, timer):
+        assert not self.getAutoStepping()
+        raise RuntimeError("Rendering failed")
+
+    monkeypatch.setattr(type(app), "executeOneStepWithGraphics", fail_render)
+    with pytest.raises(RuntimeError, match="Rendering failed"):
+        context.render()
+
+    assert app.getAutoStepping() == auto_stepping
+    assert sim_ctx.sim.getTimeStamp() == before
