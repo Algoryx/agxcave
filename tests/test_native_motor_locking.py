@@ -56,7 +56,7 @@ def test_configured_motor_flag_is_authoritative(configured, native, delayed):
 
 
 @pytest.mark.parametrize("configured", [False, True])
-def test_motor_parameters_survive_construction_and_reset(configured):
+def test_motor_parameters_survive_construction_and_reset(sim_ctx, configured):
     body, joint = native_joint()
     motor = joint.motor_actuator
     motor.setEnable(False)
@@ -77,8 +77,9 @@ def test_motor_parameters_survive_construction_and_reset(configured):
         assert motor.getSpeed() == 0.17
         assert joint.effort_limit == (-12.0, 23.0)
         assert joint.range_limit == (-0.2, 0.3)
-        assert motor.getElasticity() == pytest.approx(2e6)
-        assert motor.getDamping() == pytest.approx(0.07)
+        assert motor.getStiffness() == pytest.approx(2e6)
+        assert motor.getAttenuation() == pytest.approx(0.07 / sim_ctx.dt)
+        assert joint.actuator_damping == pytest.approx(cfg.damping)
         assert cfg.velocity_limits == (-0.5, 0.5)
         controller.reset()
     assert body is not None

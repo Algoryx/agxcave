@@ -56,11 +56,20 @@ def test_openplx_body_releases_load_result_after_extracting_body(sim_ctx, monkey
         asset.close()
 
 
-def test_close_releases_imported_visuals_without_viewer():
+def test_close_releases_imported_visuals_without_viewer(tmp_path):
+    cfg = _cube_cfg()
+    model_text = cfg.model_path.read_text(encoding="utf-8")
+    model_text += """        visual is Visuals.Geometries.Box:
+            size: {2.0, 2.0, 2.0}
+"""
+    cfg.model_path = tmp_path / "visual_cube.openplx"
+    cfg.model_path.write_text(model_text, encoding="utf-8")
     context = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
     try:
-        result, assembly = OpenPLXLoad(_cube_cfg()).load()
-        geometry = assembly.getRigidBodies()[0].getGeometries()[0]
+        result, _ = OpenPLXLoad(cfg).load()
+        visuals = list(result.toAgxVisualsMapper().getAddedVisualGeometries())
+        assert len(visuals) == 1
+        geometry = visuals[0]
         handle = agxRender.findVisual(geometry)
         assert agxRender.hasVisual(handle)
     finally:

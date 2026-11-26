@@ -100,7 +100,7 @@ def test_hidden_openplx_preserves_debug_renderer_with_graphics(tmp_path, authore
         model = tmp_path / "visual_cube.openplx"
         model.write_text(model_text, encoding="utf-8")
 
-    # Initialize graphics without opening a window; render_interval=0 would miss the fallback.
+    # Check authored-only rendering with graphics initialized, without opening a window.
     ctx = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=None)
     try:
         # Existing scene visuals must retain their visibility across the hidden import.
@@ -126,12 +126,14 @@ def test_hidden_openplx_preserves_debug_renderer_with_graphics(tmp_path, authore
             ctx.step(render=True)
             assert agxRender.getEnableDebugRendering() == debug_enabled
             assert agxRender.getVisualVisible(other_visual)
-            assert sum(agxRender.findVisual(geometry).isValid() for geometry in asset.body.getGeometries()) == 1
+            assert sum(agxRender.findVisual(geometry).isValid() for geometry in asset.body.getGeometries()) == int(
+                authored_visuals
+            )
             for geometry in asset.body.getGeometries():
                 visual = agxRender.findVisual(geometry)
-                # With authored visuals the collision geometry is not rendered;
-                # without them the loader creates collision-shape visuals.
-                assert visual.isValid() == (not authored_visuals or not geometry.getEnableCollisions())
+                # The loader only renders authored visuals. Collision geometry
+                # remains available to the independent debug renderer.
+                assert visual.isValid() == (authored_visuals and not geometry.getEnableCollisions())
                 if visual.isValid():
                     assert not agxRender.getVisualVisible(visual)
         finally:
