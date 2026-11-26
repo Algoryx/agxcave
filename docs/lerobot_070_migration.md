@@ -1,6 +1,6 @@
 # LeRobot 0.7.0 migration findings
 
-The upgrade from the previously pinned 0.6.1 to 0.7.0 requires changes to training logging, asynchronous playback, and test startup. The dependency pin and `training`/`remote` extras are already updated. Training logging, async playback, and test startup have been addressed; the findings below record the initial audit. See [the LeRobot guide](lerobot_ecosystem.md#run-asynchronous-inference) for remote playback. The conditional option gaps remain separate work.
+The upgrade from the previously pinned 0.6.1 to 0.7.0 required changes to training logging, asynchronous playback, and test startup. The dependency pin and `training`/`remote` extras are updated. Training logging, async playback, test startup, and the conditional option gaps below have been addressed; the findings below record the migration. See [the LeRobot guide](lerobot_ecosystem.md#run-asynchronous-inference) for remote playback.
 
 ## Required changes
 
@@ -33,11 +33,11 @@ This requires a protocol migration rather than changing imports. The replacement
 
 Sources: [release breaking changes](https://github.com/huggingface/lerobot/releases/tag/v0.7.0), [remote inference contract](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/remote_inference/README.md), [server configuration](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/remote_inference/configs.py).
 
-## Changes needed when exposing new options
+## Optional configuration and policy outputs (implemented)
 
-- **Policy precision:** normalize Hydra `policy.dtype` values into actual `torch.dtype` objects before calling `make_policy_config`. Direct Python construction rejects strings such as `bfloat16`. The current recipes do not specify this field. [Policy configuration](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/configs/policies.py).
-- **Structured training configuration:** explicitly construct `ParallelismConfig`, `AcceleratorConfig`, and `EMAConfig` when accepting those sections. The wrapper's generic forwarding converts them to dictionaries, whereas upstream expects dataclasses. Defaults remain correctly typed when these sections are absent. [Training configuration](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/configs/train.py).
-- **Policy outputs:** synchronous playback passes `select_action` directly to a tensor postprocessor. Policies that return an action/prediction `PolicyOutput` need the upstream `policy_output_to_transition` conversion. ACT, Diffusion, and GR00T still return tensors. [Output converter](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/processor/converters.py), [policy output contract](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/policies/pretrained.py).
+- **Policy precision:** the wrapper uses LeRobot's registered draccus dtype decoder before direct policy construction. Hydra strings such as `bfloat16` become actual `torch.dtype` objects. Pretrained configuration continues through LeRobot's CLI parser. [Policy configuration](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/configs/policies.py).
+- **Structured training configuration:** the wrapper decodes `ParallelismConfig`, `AcceleratorConfig`, and optional `EMAConfig` recursively through draccus, including nested dataclasses, enums, and dtype fields. Omitted sections retain their defaults. [Training configuration](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/configs/train.py).
+- **Policy outputs:** synchronous playback uses `policy_output_to_transition` and `transition_to_policy_action` to extract the action before tensor postprocessing. Both tensor and action/prediction `PolicyOutput` returns are supported. [Output converter](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/processor/converters.py), [policy output contract](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/policies/pretrained.py).
 
 ## Interfaces that remain available
 
@@ -47,6 +47,6 @@ Sources: [dataset facade](https://github.com/huggingface/lerobot/blob/v0.7.0/src
 
 ## Documentation and verification
 
-Refresh `agxcave/agxtasks/WARA/wara_tutorial.md`, which still describes CUDA 12.8 defaults. The 0.7.0 release documents CUDA 13 PyPI defaults on Linux and NVIDIA driver 580.65 or newer, with a separate installation route for older drivers. [Installation breaking changes](https://github.com/huggingface/lerobot/releases/tag/v0.7.0).
+The WARA tutorial now documents CUDA 13 PyPI defaults on Linux and NVIDIA driver 580.65 or newer, with a separate installation route for older drivers. The training guide uses `torchrun` with LeRobot's own mixed precision configuration and notes the legacy FSDP checkpoint restriction. [Installation breaking changes](https://github.com/huggingface/lerobot/releases/tag/v0.7.0).
 
 Verify ACT/Diffusion training config construction, collection and dataset append/merge, synchronous playback, and remote playback across episode boundaries. Add focused coverage for supported dtype and nested configuration overrides and structured policy outputs. Run Ruff and the relevant pytest tests after implementation. `AGX_DIR` was unset during this audit; source the local AGX Dynamics environment before simulation tests.

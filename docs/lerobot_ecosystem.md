@@ -366,15 +366,24 @@ uv run scripts/imitation_learning/train_lerobot.py \
   batch_size=16
 ```
 
-For distributed launch, run through `accelerate launch`.
+For distributed launch, use `torchrun` and configure mixed precision through
+LeRobot's `accelerator` section. Use `--nproc_per_node` to select the number of GPU
+processes; the example below starts one process.
 ```bash
-uv run accelerate launch \
-  --num_processes=1 \
-  --mixed_precision=bf16 \
+uv run torchrun --standalone --nproc_per_node=1 \
   scripts/imitation_learning/train_lerobot.py \
   --config-name gr00t \
-  dataset_id=agx/my_dataset
+  dataset_id=agx/my_dataset \
+  +accelerator.mixed_precision=bf16
 ```
+
+For FSDP2, add `+parallelism.dp_shard=-1` to shard over the available processes.
+Optional sections use Hydra's `+` prefix when adding fields absent from a recipe.
+For example, `+policy.dtype=bfloat16` selects parameter storage precision,
+`+accelerator.gradient_accumulation.steps=2` accumulates two batches, and
+`+ema.type=warmup` enables exponential moving averages. Parameter storage
+precision (`policy.dtype`) and mixed precision (`accelerator.mixed_precision`)
+are separate settings.
 
 ### Trained Model
 

@@ -701,3 +701,73 @@ def test_make_lerobot_train_pipeline_config_selects_policy_features(monkeypatch,
         "observation.state",
     }
     assert set(train_cfg.policy.output_features) == {"action"}
+
+
+@pytest.mark.parametrize("dtype", ["bfloat16", "torch.bfloat16", "float32", None])
+def test_fresh_policy_decodes_precision(dtype):
+    import torch
+
+    module = load_train_lerobot_module()
+    policy = module.make_lerobot_policy_config(
+        OmegaConf.create({"type": "act", "dtype": dtype, "push_to_hub": False}), {}, {}, torch.device("cpu")
+    )
+
+    expected = None if dtype is None else torch.float32 if dtype == "float32" else torch.bfloat16
+    assert policy.dtype is expected
+
+
+def test_fresh_policy_rejects_invalid_precision():
+    import torch
+
+    module = load_train_lerobot_module()
+    with pytest.raises(ValueError, match="Invalid dtype"):
+        module.make_lerobot_policy_config(
+            OmegaConf.create({"type": "act", "dtype": "invalid"}), {}, {}, torch.device("cpu")
+        )
+
+
+@pytest.mark.parametrize("ema", [{"type": "constant", "decay": 0.99}, {}, None])
+def test_training_decodes_nested_runtime_configuration(monkeypatch, tmp_path, ema):
+    import torch
+    from lerobot.configs.accelerator import AcceleratorConfig, ActivationCheckpointingMode
+    from lerobot.configs.parallelism import ParallelismConfig
+    from lerobot.optim.ema import ConstantEMAConfig, WarmupEMAConfig
+
+    module = load_train_lerobot_module()
+    monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    set_hydra_output_dir(monkeypatch, module, tmp_path / "outputs")
+    cfg = OmegaConf.create(
+        {
+            "device": "cpu",
+            "dataset_root": str(tmp_path / "datasets"),
+            "dataset_id": "agx/test",
+            "policy": {"type": "act", "push_to_hub": False, "dtype": "float32"},
+            "parallelism": {"dp_shard": 1, "context_parallel": {"ring_degree": 1}},
+            "accelerator": {
+                "mixed_precision": "bf16",
+                "gradient_accumulation": {"steps": 2},
+                "activation_checkpointing": {"mode": "none"},
+                "fsdp": {"mixed_precision_policy": {"param_dtype": "bfloat16", "reduce_dtype": "float32"}},
+            },
+            "ema": ema,
+        }
+    )
+
+    train_cfg, _ = module.make_lerobot_train_pipeline_config(cfg)
+
+    assert train_cfg.policy.dtype is torch.float32
+    assert isinstance(train_cfg.parallelism, ParallelismConfig)
+    assert train_cfg.parallelism.cp_size == 1
+    assert isinstance(train_cfg.accelerator, AcceleratorConfig)
+    assert train_cfg.accelerator.mixed_precision == "bf16"
+    assert train_cfg.accelerator.gradient_accumulation.steps == 2
+    assert train_cfg.accelerator.activation_checkpointing.mode is ActivationCheckpointingMode.NONE
+    assert train_cfg.accelerator.fsdp.mixed_precision_policy.param_dtype is torch.bfloat16
+    assert train_cfg.accelerator.fsdp.mixed_precision_policy.reduce_dtype is torch.float32
+    if ema is None:
+        assert train_cfg.ema is None
+    elif not ema:
+        assert isinstance(train_cfg.ema, WarmupEMAConfig)
+    else:
+        assert isinstance(train_cfg.ema, ConstantEMAConfig)
+        assert train_cfg.ema.get_decay(2) == 0.99

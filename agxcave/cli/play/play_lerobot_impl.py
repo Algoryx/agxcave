@@ -11,6 +11,7 @@ import numpy as np
 import torch
 from lerobot.policies.factory import get_policy_class, make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame
+from lerobot.processor.converters import policy_output_to_transition, transition_to_policy_action
 
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxrl.lerobot.dataset_utils import get_features_from_env, prepare_obs_for_lerobot
@@ -266,7 +267,9 @@ def run_play(args: argparse.Namespace) -> None:
                         task=args.task_prompt,
                         robot_type=task,
                     )
-                    action = postprocessor(policy.select_action(preprocessor(frame)))
+                    output = policy.select_action(preprocessor(frame))
+                    transition = policy_output_to_transition(output)
+                    action = postprocessor(transition_to_policy_action(transition))
                     robot.send_action(action)
                     steps += 1
                     total_reward += float(robot.last_reward)

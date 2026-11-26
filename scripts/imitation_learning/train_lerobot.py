@@ -5,6 +5,7 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Any, cast
 
+import draccus
 import hydra
 import torch
 from hydra.core.hydra_config import HydraConfig
@@ -13,10 +14,13 @@ from hydra.utils import to_absolute_path
 # Must precede lerobot.configs.train to prevent a PyArrow startup crash on Windows.
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata  # isort: skip
 from lerobot.configs import PreTrainedConfig
+from lerobot.configs.accelerator import AcceleratorConfig
 from lerobot.configs.default import DatasetConfig, EvalConfig, PeftConfig, TrackioConfig
+from lerobot.configs.parallelism import ParallelismConfig
 from lerobot.configs.train import TrainPipelineConfig
 from lerobot.configs.types import FeatureType, PolicyFeature
 from lerobot.optim import LRSchedulerConfig, OptimizerConfig
+from lerobot.optim.ema import EMAConfig
 from lerobot.policies.factory import make_policy_config
 from lerobot.scripts.lerobot_train import train
 from lerobot.transforms import ImageTransformConfig, ImageTransformsConfig
@@ -180,6 +184,9 @@ def make_lerobot_policy_config(cfg, input_features, output_features, device) -> 
         return policy_cfg
 
     policy_type = data.pop("type")
+    if data.get("dtype") is not None:
+        # Reuse LeRobot's registered codec for the same names accepted by its CLI.
+        data["dtype"] = draccus.decode(torch.dtype, data["dtype"])
     return make_policy_config(
         policy_type=policy_type,
         input_features=input_features,
@@ -243,6 +250,17 @@ def make_lerobot_train_pipeline_config(cfg, resume: bool = False) -> tuple[Train
         "peft": PeftConfig(**_as_kwargs(cfg.peft, "PEFT configuration")) if cfg.get("peft") else None,
         "eval": EvalConfig(**_as_kwargs(cfg.get("eval") or {}, "Evaluation configuration")),
         "trackio": TrackioConfig(**_as_kwargs(cfg.get("trackio") or {}, "Trackio configuration")),
+        # Decode recursively so nested dataclasses, enums, and dtype fields
+        # follow the same configuration contract as LeRobot's CLI.
+        "parallelism": draccus.decode(
+            ParallelismConfig, _as_kwargs(cfg.get("parallelism") or {}, "Parallelism configuration")
+        ),
+        "accelerator": draccus.decode(
+            AcceleratorConfig, _as_kwargs(cfg.get("accelerator") or {}, "Accelerator configuration")
+        ),
+        "ema": draccus.decode(EMAConfig, _as_kwargs(cfg.ema, "EMA configuration"))
+        if cfg.get("ema") is not None
+        else None,
         "sample_weighting": (
             SampleWeightingConfig(**_as_kwargs(cfg.sample_weighting, "Sample weighting configuration"))
             if cfg.get("sample_weighting")
