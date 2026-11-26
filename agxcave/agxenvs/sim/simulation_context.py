@@ -38,7 +38,7 @@ class SimulationContext:
         cfg: SimulationCfg,
         agx_args: List[str] | None,
         **kwargs,
-    ):
+    ) -> None:
         """
         Create and own an AGX Dynamics simulation, and optionally an OSG viewer.
         """
@@ -156,15 +156,15 @@ class SimulationContext:
         return self._render_interval
 
     @property
-    def dt(self):
+    def dt(self) -> float:
         return self._dt
 
     @property
-    def root(self):
+    def root(self) -> agxOSG.osg.Group | None:
         return self._root
 
     @property
-    def app(self):
+    def app(self) -> agxOSG.ExampleApplication:
         return self._app
 
     def reset_sim_and_capture_time(self) -> None:
@@ -188,7 +188,7 @@ class SimulationContext:
         else:
             self._app.executeOneStepWithoutGraphics()
 
-    def close(self):
+    def close(self) -> None:
         assert self._sim is not None, "close was called twice"
         if self._external_agx_env:
             raise RuntimeError(

@@ -4,7 +4,7 @@ import logging
 import random
 from collections.abc import Sequence
 from copy import deepcopy
-from typing import Optional
+from typing import TYPE_CHECKING, Any
 
 import agxSDK
 import gymnasium as gym
@@ -37,6 +37,12 @@ from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 from .manager_based_env_cfg import ManagerBasedEnvCfg
+
+if TYPE_CHECKING:
+    import agxOSG
+    import osg
+
+    from agxcave.agxenvs.managers.observation_manager import GroupObservation
 
 logger = logging.getLogger(__name__)
 
@@ -97,12 +103,12 @@ class ManagerBasedEnv(gym.Env):
         return self._sim_ctx.sim
 
     @property
-    def app(self):
+    def app(self) -> agxOSG.ExampleApplication:
         """Application owned by the simulation context."""
         return self._sim_ctx.app
 
     @property
-    def root(self):
+    def root(self) -> osg.Group | None:
         """Scene root owned by the simulation context."""
         return self._sim_ctx.root
 
@@ -119,7 +125,9 @@ class ManagerBasedEnv(gym.Env):
         """CPU device used for environment tensors, independently of the policy device."""
         return torch.device("cpu")
 
-    def reset(self, *, seed: Optional[int] = None, options=None):
+    def reset(
+        self, *, seed: int | None = None, options: dict | None = None
+    ) -> tuple[dict[str, GroupObservation], dict[str, Any]]:
         # 1) Seed the RNG if provided
         if seed is not None:
             ManagerBasedEnv.seed(seed)
@@ -176,7 +184,9 @@ class ManagerBasedEnv(gym.Env):
         self._last_obs = self.obs_buf
         return self.obs_buf, deepcopy(info)
 
-    def step(self, action: np.ndarray | torch.Tensor | None):
+    def step(
+        self, action: np.ndarray | torch.Tensor | None
+    ) -> tuple[dict[str, GroupObservation] | None, float, bool, bool, dict[str, Any]]:
         # Handle keyboard control if enabled
         info = {}
         action_source = "agent" if action is not None else "none"
