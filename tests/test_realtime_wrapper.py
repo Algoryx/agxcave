@@ -29,6 +29,7 @@ class DummyEnv(gym.Env):
         super().__init__()
         self.sim = sim
         self.cfg = types.SimpleNamespace(sim=types.SimpleNamespace(render_interval=0))
+        self._sim_ctx = types.SimpleNamespace(render=lambda: None)
         self.advances = advances
         self.step_count = 0
 
@@ -42,6 +43,9 @@ class DummyEnv(gym.Env):
         if self.advances:
             self.sim.timestamp += self.sim.dt
         return self.step_count, 1.0, False, False, {}
+
+    def render(self):
+        pytest.fail("Realtime pacing must render the simulation context directly")
 
 
 def install_clock(monkeypatch, wrappers, clock_values):
@@ -232,7 +236,7 @@ def test_realtime_wait_renders_periodically_without_extra_physics(realtime_modul
     def render():
         frames.append((clock.now, base_env.sim.timestamp, base_env.step_count))
 
-    monkeypatch.setattr(base_env, "render", render)
+    monkeypatch.setattr(base_env._sim_ctx, "render", render)
     env = wrappers.RealtimeWrapper(gym.Wrapper(base_env), real_time_factor=0.1)
     env.reset()
     env.step(0)
@@ -256,7 +260,7 @@ def test_realtime_wait_skips_rendering_without_graphics_or_for_short_waits(
     monkeypatch.setattr(wrappers, "time", clock)
     base_env = DummyEnv(realtime_module.sim)
     base_env.cfg.sim.render_interval = render_interval
-    monkeypatch.setattr(base_env, "render", lambda: pytest.fail("Unexpected rendering during wait"))
+    monkeypatch.setattr(base_env._sim_ctx, "render", lambda: pytest.fail("Unexpected rendering during wait"))
     env = wrappers.RealtimeWrapper(base_env)
     target = clock.now + duration
     env._wait_until(target, 0.001)
@@ -277,7 +281,7 @@ def test_realtime_wait_counts_render_cost_toward_deadline(realtime_module, monke
         frames.append(clock.now)
         clock.now += 0.2
 
-    monkeypatch.setattr(base_env, "render", render)
+    monkeypatch.setattr(base_env._sim_ctx, "render", render)
     env = wrappers.RealtimeWrapper(base_env)
     env._wait_until(clock.now + 0.05, 0.001)
 
@@ -294,7 +298,7 @@ def test_realtime_wait_does_not_render_if_already_behind(realtime_module, monkey
     monkeypatch.setattr(wrappers, "time", clock)
     base_env = DummyEnv(realtime_module.sim)
     base_env.cfg.sim.render_interval = 1
-    monkeypatch.setattr(base_env, "render", lambda: pytest.fail("Unexpected rendering while behind schedule"))
+    monkeypatch.setattr(base_env._sim_ctx, "render", lambda: pytest.fail("Unexpected rendering while behind schedule"))
     env = wrappers.RealtimeWrapper(base_env)
     assert env._wait_until(clock.now - 1, 0.001) < 0
     assert clock.sleeps == []

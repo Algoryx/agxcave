@@ -25,7 +25,9 @@ class RealtimeWrapper(gym.Wrapper):
         self.real_time_factor = real_time_factor
         self._first_step = True
         self._init_wall_clock_time = time.perf_counter()
-        self._render_enabled = cast("ManagerBasedEnv", env.unwrapped).cfg.sim.render_interval > 0
+        base_env = cast("ManagerBasedEnv", env.unwrapped)
+        self._sim_ctx = base_env._sim_ctx
+        self._render_enabled = base_env.cfg.sim.render_interval > 0
         self._render_period = 1 / 60
         self._next_render_time = self._init_wall_clock_time + self._render_period
         self._init_simulation_time: float = simulation().getTimeStamp()
@@ -51,7 +53,7 @@ class RealtimeWrapper(gym.Wrapper):
             if self._render_enabled:
                 now = target - remaining
                 if now >= self._next_render_time:
-                    self.env.render()
+                    self._sim_ctx.render()
                     now = time.perf_counter()
                     self._next_render_time = now + self._render_period
                     remaining = target - now
