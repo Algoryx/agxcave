@@ -78,7 +78,7 @@ def test_agxcave_robot_observation_features_exclude_action_names(monkeypatch):
         )
     )
 
-    assert robot.observation_features == {"joint_0": float, "joint_1": float}
+    assert robot.observation_features == {"observation.state.joint_0": float, "observation.state.joint_1": float}
     assert robot.action_features == {"x": float, "y": float}
 
 

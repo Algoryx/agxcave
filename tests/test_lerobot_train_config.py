@@ -142,6 +142,7 @@ def test_make_lerobot_train_pipeline_config_with_missing_optional_sections(monke
     assert train_cfg.policy.device == "cpu"
     assert train_cfg.optimizer is not None
     assert train_cfg.scheduler is not None
+    assert train_cfg.trackio.enable is False
 
 
 def test_make_lerobot_train_pipeline_config_requires_output_dir(monkeypatch, tmp_path):
@@ -314,6 +315,8 @@ def test_lerobot_recipe_keeps_hydra_and_checkpoints_in_one_run(monkeypatch, tmp_
         train_cfg, output_dir = module.make_lerobot_train_pipeline_config(cfg)
         assert train_cfg.output_dir == output_dir
         assert train_cfg.dataset.root == str(tmp_path / "datasets" / "agx" / "test")
+        assert train_cfg.trackio.enable is False
+        assert train_cfg.trackio.project == "agxcave_lerobot"
         checkpoint = output_dir / "checkpoints" / "010000" / "pretrained_model"
         checkpoint.mkdir(parents=True)
         assert resolve_pretrained_path(run_dir=output_dir.parent, checkpoint="010000") == checkpoint
@@ -601,7 +604,7 @@ def test_make_lerobot_train_pipeline_config_with_present_optional_sections(monke
                 },
             },
             "eval": {"n_episodes": 2, "batch_size": 1},
-            "wandb": {"enable": True, "project": "unit-test", "mode": "offline"},
+            "trackio": {"enable": True, "project": "unit-test", "space_id": "test/training", "capture_console": False},
             "peft": {"target_modules": "all-linear", "r": 8},
         }
     )
@@ -620,7 +623,10 @@ def test_make_lerobot_train_pipeline_config_with_present_optional_sections(monke
     assert train_cfg.dataset.image_transforms.enable is True
     assert isinstance(train_cfg.dataset.image_transforms.tfs["brightness"], ImageTransformConfig)
     assert train_cfg.eval.n_episodes == 2
-    assert train_cfg.wandb.enable is True
+    assert train_cfg.trackio.enable is True
+    assert train_cfg.trackio.project == "unit-test"
+    assert train_cfg.trackio.space_id == "test/training"
+    assert train_cfg.trackio.capture_console is False
     assert train_cfg.peft.r == 8
 
 

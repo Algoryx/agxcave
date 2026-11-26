@@ -11,9 +11,9 @@ from hydra.core.hydra_config import HydraConfig
 from hydra.utils import to_absolute_path
 
 # Must precede lerobot.configs.train to prevent a PyArrow startup crash on Windows.
-from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
+from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata  # isort: skip
 from lerobot.configs import PreTrainedConfig
-from lerobot.configs.default import DatasetConfig, EvalConfig, PeftConfig, WandBConfig
+from lerobot.configs.default import DatasetConfig, EvalConfig, PeftConfig, TrackioConfig
 from lerobot.configs.train import TrainPipelineConfig
 from lerobot.configs.types import FeatureType, PolicyFeature
 from lerobot.optim import LRSchedulerConfig, OptimizerConfig
@@ -242,7 +242,7 @@ def make_lerobot_train_pipeline_config(cfg, resume: bool = False) -> tuple[Train
         "scheduler": scheduler_cfg,
         "peft": PeftConfig(**_as_kwargs(cfg.peft, "PEFT configuration")) if cfg.get("peft") else None,
         "eval": EvalConfig(**_as_kwargs(cfg.get("eval") or {}, "Evaluation configuration")),
-        "wandb": WandBConfig(**_as_kwargs(cfg.get("wandb") or {}, "Weights & Biases configuration")),
+        "trackio": TrackioConfig(**_as_kwargs(cfg.get("trackio") or {}, "Trackio configuration")),
         "sample_weighting": (
             SampleWeightingConfig(**_as_kwargs(cfg.sample_weighting, "Sample weighting configuration"))
             if cfg.get("sample_weighting")

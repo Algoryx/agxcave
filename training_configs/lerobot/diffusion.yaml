@@ -34,8 +34,7 @@ dataset:
 
 peft:
 
-wandb:
+trackio:
   enable: false
   project: "agxcave_lerobot"
-  mode: "online"
   disable_artifact: true

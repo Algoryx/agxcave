@@ -1,6 +1,6 @@
 # LeRobot 0.7.0 migration findings
 
-The upgrade from the previously pinned 0.6.1 to 0.7.0 requires changes to training logging, asynchronous playback, and test startup. The dependency pin and `training`/`remote` extras are already updated. The async playback and test-startup findings below describe the initial audit; they have since been addressed by the remote playback port documented in [the LeRobot guide](lerobot_ecosystem.md#run-asynchronous-inference). Training logging and the conditional option gaps remain separate work.
+The upgrade from the previously pinned 0.6.1 to 0.7.0 requires changes to training logging, asynchronous playback, and test startup. The dependency pin and `training`/`remote` extras are already updated. Training logging, async playback, and test startup have been addressed; the findings below record the initial audit. See [the LeRobot guide](lerobot_ecosystem.md#run-asynchronous-inference) for remote playback. The conditional option gaps remain separate work.
 
 ## Required changes
 
@@ -12,9 +12,9 @@ At the initial audit, running `uv run --no-sync pytest -k lerobot -n 0` exited w
 
 ### Migrate training logging to Trackio
 
-In `scripts/imitation_learning/train_lerobot.py`, replace the removed `WandBConfig` import and the `wandb` constructor argument with `TrackioConfig` and `trackio`. Construct the nested config explicitly, as the wrapper already does for evaluation and PEFT.
+Implemented: `scripts/imitation_learning/train_lerobot.py` now constructs `TrackioConfig` explicitly and passes it as `trackio` instead of using the removed `WandBConfig` API.
 
-Update `training_configs/lerobot/{act,diffusion,gr00t}.yaml`, logging assertions in `tests/test_lerobot_train_config.py`, and W&B examples in `docs/lerobot_ecosystem.md`. Trackio retains fields such as `enable`, `project`, and `disable_artifact`, but has no equivalent for W&B `mode` or `entity`. Existing JSON checkpoint migration does not repair the wrapper's direct Python constructor calls. SB3 and SafeRL logging have separate W&B dependencies and behavior.
+The ACT, Diffusion, and GR00T recipes, training configuration tests, and guide now use `trackio`. Custom Hydra recipes must also rename `wandb` to `trackio` and remove W&B-only fields such as `mode` and `entity`. Trackio retains fields such as `enable`, `project`, and `disable_artifact`. SB3 and SafeRL keep their separate W&B integrations.
 
 Sources: [default configuration classes](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/configs/default.py), [training configuration and legacy checkpoint migration](https://github.com/huggingface/lerobot/blob/v0.7.0/src/lerobot/configs/train.py).
 

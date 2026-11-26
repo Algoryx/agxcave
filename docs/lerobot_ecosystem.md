@@ -502,7 +502,7 @@ uv run scripts/imitation_learning/train_lerobot.py \
   policy.clip_sample=false \
   policy.horizon=16,32 \
   policy.n_action_steps=8,16 \
-  wandb.enable=true
+  trackio.enable=true
 ```
 If the hyperparameters do not already exist in the hydra config, use a `+` in front of them:
 ```bash
