@@ -138,7 +138,7 @@ Pros
 Cons
 - `cfg.validate()` must be called manually by implementation classes
 
-## Prefer `CleanupStack` over try/finally for resource cleanup
+## Prefer `CleanupStack` over try/finally for resource cleanup (2026-11-26)
 
 Decision: Prefer `CleanupStack` over manual `try/finally` for managing owned resources and their close callchain.
 
