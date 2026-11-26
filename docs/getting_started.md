@@ -275,8 +275,9 @@ Useful options:
 - `--deterministic`: Use deterministic actions during evaluation.
 - `--device`: Inference device, either `cpu` or `cuda`.
 - `--video`: Record a video into the model directory.
-- `--headless`: Play without a visible window. Real-time pacing is off by default;
-  use `--realtime 1` to enable it. Keyboard command control requires a visible window.
+- `--headless`: Play without a visible window.
+- `--realtime`: Target simulation speed relative to wall-clock time, such as `0.5`
+  for half speed. Set `0` to run as fast as possible.
 - `--render-interval`: Simulation steps between rendered frames. Overrides the saved
   configuration and Hydra settings. Use `0` with `--headless` to disable graphics;
   video recording requires a positive interval.

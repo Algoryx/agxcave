@@ -1,0 +1,1 @@
+  - Add rendering without advancing physics and use it in RealtimeWrapper to keep the viewer responsive during slow simulation playback.
