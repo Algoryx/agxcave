@@ -211,7 +211,7 @@ def test_render_does_not_advance_physics(monkeypatch):
     context = SimulationContext.__new__(SimulationContext)
     context._app = Mock()
     context._sim = Mock()
-    context._timer = object()
+    context._timer = agx.HighAccuracyTimer(True)
     context._render_interval = 1
     context.render()
     context._app.executeOneStepWithGraphics.assert_called_once_with(context._timer)
