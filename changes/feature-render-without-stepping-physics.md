@@ -1,1 +1,1 @@
-  - Add rendering without advancing physics, including when wrapping an application with autostepping enabled, and keep the viewer responsive during real-time pacing waits, with extra rendering limited to 60 Hz and disabled when graphics are off.
+  - Add rendering without advancing physics and use it in RealtimeWrapper to keep the viewer responsive during slow simulation playback.
