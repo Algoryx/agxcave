@@ -1,7 +1,9 @@
 # Git LFS migration for selected branches
 
-- main and selected branches will move agx files to git lfs
-- oldmain is kept as reference for tags and other branches
+- main, selected branches and all tags will move agx files to git lfs
+- oldmain is kept as reference for unmigrated branches
+- GitLab mirrors all tags to GitHub, and GitHub rejects files over 100 MB. Never create a tag on a commit from the old
+  history (oldmain or an unmigrated branch): the mirror fails until that tag is removed or migrated.
 
 ## Before the migration
 
@@ -56,7 +58,16 @@ git lfs push --all origin "${BRANCHES[@]}"
 for b in "${BRANCHES[@]}"; do
   git push --force-with-lease origin "${b}:refs/heads/${b}"   # braces needed: in zsh "$b:r..." is a modifier
 done
+
+# The migration also rewrote local tags pointing into the migrated history. Check that no tag still holds .agx files
+# outside LFS, then publish the tags (temporarily lift GitLab tag protection if release tags are protected).
+git lfs fsck --pointers $(git tag)
+git lfs push origin --all $(git tag)
+git push --force origin --tags
 ```
+
+GitLab mirrors all tags to GitHub, so do not keep the old tags on GitLab under other names; `oldmain` is the
+reference for the old history.
 
 ## After the migration
 
@@ -76,6 +87,9 @@ git branch backup/main-before-lfs main
 git switch main
 git reset --hard origin/main
 git lfs pull origin main
+
+# Replace the old local tags with the migrated ones (a plain fetch keeps existing tags)
+git fetch --tags --force origin
 ```
 
 For each migrated feature branch you have locally, save its old tip and align it with the new remote branch. Replace the branch name below:
