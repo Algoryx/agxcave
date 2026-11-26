@@ -350,7 +350,7 @@ class ManagerBasedEnv(gym.Env):
 
         return self.obs_buf, float(self.reward), terminated, truncated, info
 
-    def render(self):
+    def render(self) -> None:
         self._sim_ctx.render()
 
     # ────────────────────────────────────────────────────────────────────────────
