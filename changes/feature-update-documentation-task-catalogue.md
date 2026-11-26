@@ -1,1 +1,0 @@
-  - Generate a complete bundled task catalogue with screenshots, property tables read from task configurations, zero-action inspection commands, and playback commands for discovered pretrained policies.

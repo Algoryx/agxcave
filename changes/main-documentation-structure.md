@@ -1,1 +1,0 @@
-  - Reorganize documentation into guides, concepts, reference, tutorials, tasks, and development; add a documentation index and focused onboarding and workflow guides. Preserve old document paths and validate documentation links in CI.
