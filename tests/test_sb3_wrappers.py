@@ -58,6 +58,7 @@ class DummyEnv(gym.Env):
     def __init__(self, sim: FakeSimulation, advances: bool = True):
         super().__init__()
         self.sim = sim
+        self.cfg = types.SimpleNamespace(sim=types.SimpleNamespace(render_interval=0))
         self.advances = advances
         self.step_count = 0
 
@@ -1042,3 +1043,99 @@ def test_cnn_rejects_incompatible_spaces():
     for space in (gym.spaces.Box(-1, 1, (4,)), gym.spaces.Box(0, 255, (3, 40, 40), dtype=np.float32)):
         with pytest.raises(ValueError):
             _configure_observation_policy({"policy": "CnnPolicy"}, types.SimpleNamespace(observation_space=space))
+
+
+class PacingClock:
+    """Advance deterministically through sleeps, render work and the final spin."""
+
+    def __init__(self):
+        self.now = 0.0
+        self.sleeps = []
+
+    def perf_counter(self):
+        self.now += 0.000001
+        return self.now
+
+    def sleep(self, duration):
+        assert duration > 0
+        self.sleeps.append(duration)
+        self.now += duration
+
+
+def test_realtime_wait_renders_periodically_without_extra_physics(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.realtime
+    clock = PacingClock()
+    monkeypatch.setattr(wrappers, "time", clock)
+    base_env = DummyEnv(wrappers_module.sim)
+    base_env.cfg.sim.render_interval = 1
+    frames = []
+
+    def render():
+        frames.append((clock.now, base_env.sim.timestamp, base_env.step_count))
+
+    monkeypatch.setattr(base_env, "render", render)
+    env = wrappers.RealtimeWrapper(gym.Wrapper(base_env), real_time_factor=0.1)
+    env.reset()
+    env.step(0)
+    env.step(0)
+
+    assert 50 <= len(frames) <= 60
+    assert all(timestamp == pytest.approx(0.1) and steps == 1 for _, timestamp, steps in frames)
+    assert all(second[0] - first[0] >= 1 / 60 for first, second in zip(frames, frames[1:]))
+    assert base_env.step_count == 2
+    assert base_env.sim.timestamp == pytest.approx(0.2)
+    assert clock.now == pytest.approx(1.0, abs=0.0001)
+    assert max(env._sleep_overshoots) < 0.00001
+
+
+@pytest.mark.parametrize("render_interval, duration", [(0, 1.0), (1, 0.005)])
+def test_realtime_wait_skips_rendering_without_graphics_or_for_short_waits(
+    wrappers_module, monkeypatch, render_interval, duration
+):
+    wrappers = wrappers_module.realtime
+    clock = PacingClock()
+    monkeypatch.setattr(wrappers, "time", clock)
+    base_env = DummyEnv(wrappers_module.sim)
+    base_env.cfg.sim.render_interval = render_interval
+    monkeypatch.setattr(base_env, "render", lambda: pytest.fail("Unexpected rendering during wait"))
+    env = wrappers.RealtimeWrapper(base_env)
+    target = clock.now + duration
+    env._wait_until(target, 0.001)
+    assert clock.now == pytest.approx(target, abs=0.00001)
+    assert len(clock.sleeps) == 1
+    assert base_env.step_count == 0
+
+
+def test_realtime_wait_counts_render_cost_toward_deadline(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.realtime
+    clock = PacingClock()
+    monkeypatch.setattr(wrappers, "time", clock)
+    base_env = DummyEnv(wrappers_module.sim)
+    base_env.cfg.sim.render_interval = 1
+    frames = []
+
+    def render():
+        frames.append(clock.now)
+        clock.now += 0.2
+
+    monkeypatch.setattr(base_env, "render", render)
+    env = wrappers.RealtimeWrapper(base_env)
+    env._wait_until(clock.now + 0.05, 0.001)
+
+    assert len(frames) == 1
+    assert len(clock.sleeps) == 1  # The rendered frame already exceeded the pacing deadline.
+    assert clock.now == pytest.approx(frames[0] + 0.2, abs=0.00001)
+    assert base_env.step_count == 0
+    assert max(env._sleep_overshoots) < 0.00001
+
+
+def test_realtime_wait_does_not_render_if_already_behind(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.realtime
+    clock = PacingClock()
+    monkeypatch.setattr(wrappers, "time", clock)
+    base_env = DummyEnv(wrappers_module.sim)
+    base_env.cfg.sim.render_interval = 1
+    monkeypatch.setattr(base_env, "render", lambda: pytest.fail("Unexpected rendering while behind schedule"))
+    env = wrappers.RealtimeWrapper(base_env)
+    assert env._wait_until(clock.now - 1, 0.001) < 0
+    assert clock.sleeps == []

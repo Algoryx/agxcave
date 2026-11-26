@@ -1,0 +1,1 @@
+  - Add rendering without advancing physics and keep the viewer responsive during real-time pacing waits, with extra rendering limited to 60 Hz and disabled when graphics are off.
