@@ -188,6 +188,11 @@ class SimulationContext:
         else:
             self._app.executeOneStepWithoutGraphics()
 
+    def render(self) -> None:
+        """Process graphics and viewer events without advancing simulation time."""
+        if self._app is not None and self._timer is not None and self._render_interval > 0:
+            self._app.executeOneStepWithGraphics(self._timer)
+
     def close(self):
         assert self._sim is not None, "close was called twice"
         if self._external_agx_env:

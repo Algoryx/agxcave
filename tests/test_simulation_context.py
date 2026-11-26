@@ -203,3 +203,19 @@ def test_context_validates_mutated_config_before_applying_to_agx(monkeypatch):
     monkeypatch.setattr(agx, "setNumThreads", lambda _: pytest.fail("AGX was configured"))
     with pytest.raises(ValueError, match="num_threads"):
         SimulationContext(cfg, agx_args=None)
+
+
+def test_render_does_not_advance_physics(monkeypatch):
+    from unittest.mock import Mock
+
+    context = SimulationContext.__new__(SimulationContext)
+    context._app = Mock()
+    context._sim = Mock()
+    context._timer = object()
+    context._render_interval = 1
+    context.render()
+    context._app.executeOneStepWithGraphics.assert_called_once_with(context._timer)
+    context._sim.stepForward.assert_not_called()
+    context._render_interval = 0
+    context.render()
+    assert context._app.executeOneStepWithGraphics.call_count == 1
