@@ -13,7 +13,12 @@ def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
     lerobot = sources.add_parser("lerobot", help="Run asynchronous LeRobot inference.")
     roles = lerobot.add_subparsers(dest="role", required=True)
     server = roles.add_parser("server", help="Serve one configured policy deployment without AGX.")
-    server.add_argument("--config", type=Path, required=True, help="Native LeRobot server YAML/JSON configuration.")
+    server.add_argument(
+        "--config",
+        type=Path,
+        default=Path("deployment.yaml"),
+        help="Native LeRobot server configuration (default: deployment.yaml in the current directory).",
+    )
     server.add_argument("--model", help="Override the server checkpoint path or Hub id.")
     server.add_argument("--device", choices=["cpu", "cuda"], help="Override the server model device.")
     server.set_defaults(func=run_server)
@@ -25,11 +30,17 @@ def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
     export = roles.add_parser("export-contract", help="Export a deployment configuration from a task and checkpoint.")
     export.add_argument("task", help="AGXCave task identifier.")
     export.add_argument("path", type=Path, help="Local pretrained_model directory containing config.json.")
-    export.add_argument("--output", type=Path, required=True, help="New deployment YAML file (never overwritten).")
-    export.add_argument("--deployment", required=True, help="Named policy deployment.")
     export.add_argument(
-        "--semantics", required=True, help="Operator-verified, versioned observation/action convention."
+        "--output",
+        type=Path,
+        default=Path("deployment.yaml"),
+        help="Deployment YAML file (default: deployment.yaml in the current directory).",
     )
+    export.add_argument("--overwrite", action="store_true", help="Replace an existing deployment configuration.")
+    export.add_argument(
+        "--deployment", help="Deployment name (default: task identifier with '/' replaced by '-', plus policy type)."
+    )
+    export.add_argument("--semantics", help="Observation/action convention label (default: task identifier).")
     export.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
     export.add_argument("--listen-endpoint", default="tcp/127.0.0.1:7447", help="Server Zenoh listen endpoint.")
     export.set_defaults(func=run_export)
@@ -39,9 +50,14 @@ def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
 def add_client_options(parser: argparse.ArgumentParser) -> None:
     add_common_options(parser, include_device=False)
     parser.add_argument("deployment", help="Deployment name advertised by the policy server.")
-    parser.add_argument("--contract", type=Path, required=True, help="Local copy of the verified server configuration.")
+    parser.add_argument(
+        "--contract",
+        type=Path,
+        default=Path("deployment.yaml"),
+        help="Local server configuration (default: deployment.yaml in the current directory).",
+    )
     parser.add_argument("--endpoint", default="tcp/127.0.0.1:7447", help="Zenoh endpoint.")
-    parser.add_argument("--run-dir", type=Path, help="Local output directory; must not already exist.")
+    parser.add_argument("--output-dir", type=Path, help="Local output directory; must not already exist.")
     parser.add_argument("--task-prompt", default="", help="Policy conditioning instruction.")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--max-steps", type=int, help="Maximum environment steps per episode.")

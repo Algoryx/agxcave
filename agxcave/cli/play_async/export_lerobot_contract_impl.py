@@ -14,8 +14,8 @@ from agxcave.agxrl.lerobot.remote_contract import feature_spec, save_server_conf
 
 
 def run_export(args: argparse.Namespace) -> None:
-    if args.output.exists():
-        raise FileExistsError(f"Deployment configuration already exists: {args.output}")
+    if args.output.exists() and not args.overwrite:
+        raise FileExistsError(f"Deployment configuration already exists: {args.output}. Use --overwrite to replace it.")
     model_path = args.path.resolve()
     with (model_path / "config.json").open() as stream:
         policy = json.load(stream)
@@ -28,17 +28,19 @@ def run_export(args: argparse.Namespace) -> None:
         for name, expected in {**inputs, **outputs}.items():
             if name not in features or tuple(features[name]["shape"]) != tuple(expected["shape"]):
                 raise ValueError(f"Checkpoint feature {name!r} does not match the task.")
+        deployment = args.deployment or f"{args.task.replace('/', '-')}-{policy['type']}"
+        semantics = args.semantics or args.task
         config = ServerConfig(
-            deployment=args.deployment,
+            deployment=deployment,
             model=ModelConfig(repo_or_path=str(model_path), device=args.device),
             execution=ExecutionConfig(action_fps=1 / cast(ManagerBasedEnv, env.unwrapped).step_dt),
-            semantics=args.semantics,
+            semantics=semantics,
             robot_type=args.task,
-            features=[feature_spec(name, features[name], args.semantics) for name in inputs],
-            action_feature=feature_spec("action", features["action"], args.semantics),
+            features=[feature_spec(name, features[name], semantics) for name in inputs],
+            action_feature=feature_spec("action", features["action"], semantics),
             zenoh=ZenohConfig(listen_endpoints=[args.listen_endpoint]),
         )
     finally:
         env.close()
-    save_server_config(config, args.output)
-    print(f"Exported {args.output}. Verify the semantic convention and copy this configuration to the policy server.")
+    save_server_config(config, args.output, overwrite=args.overwrite)
+    print(f"Exported {args.output} (deployment={deployment}, semantics={semantics}).")

@@ -47,14 +47,14 @@ def run_client(args: argparse.Namespace) -> None:
         blend_steps=0,
         **remote_options,
     )
-    run_dir = args.run_dir or (
+    output_dir = args.output_dir or (
         Path("agxcave_outputs/lerobot")
         / args.deployment
         / args.task
         / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         / "play"
     )
-    run_dir.mkdir(parents=True, exist_ok=False)
+    output_dir.mkdir(parents=True, exist_ok=False)
     policy_features = {}
     for feature in contract.features:
         if feature.kind == "rgb":
@@ -81,7 +81,7 @@ def run_client(args: argparse.Namespace) -> None:
             agx_args=build_agx_args(args.agx_args, rcs=args.rcs),
             apply_play_mode=True,
             capture_eval_video=args.video,
-            captured_eval_video_path=str(run_dir / "video.mp4") if args.video else None,
+            captured_eval_video_path=str(output_dir / "video.mp4") if args.video else None,
         )
     )
     client = AgxCaveRobotClient(config, robot, contract, num_episodes=args.num_episodes)
@@ -106,7 +106,7 @@ def run_client(args: argparse.Namespace) -> None:
             task_prompt=args.task_prompt,
         )
         metadata["status"] = "running"
-        (run_dir / "playback.json").write_text(json.dumps(metadata, indent=2))
+        (output_dir / "playback.json").write_text(json.dumps(metadata, indent=2))
         metadata["status"] = client.control_loop()
     except KeyboardInterrupt:
         metadata["status"] = "interrupted"
@@ -119,4 +119,4 @@ def run_client(args: argparse.Namespace) -> None:
             client.stop()
         finally:
             metadata["completed_episodes"] = robot.episode_index
-            (run_dir / "playback.json").write_text(json.dumps(metadata, indent=2))
+            (output_dir / "playback.json").write_text(json.dumps(metadata, indent=2))

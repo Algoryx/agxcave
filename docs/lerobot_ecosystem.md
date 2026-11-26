@@ -439,32 +439,30 @@ uv run agxcave play --help
 
 ## Run Asynchronous Inference
 
-Run the policy on a server while the AGXCave client runs the simulation.
-The client requires a sourced AGX Dynamics environment; the server only needs
-the LeRobot extra.
+Run the policy in a server process while an AGXCave client runs the simulation.
+The client continues executing predicted actions while the policy
+computes the next action chunk, reducing pauses caused by inference.
 
-First, export a configuration from your task and checkpoint:
+Exporting the deployment configuration and running the client require a sourced
+AGX Dynamics environment. The server requires the LeRobot extra and can run
+without AGX.
+
+Both the client and server use a deployment YAML file that describes the task
+and policy. First, create `deployment.yaml` from your task and checkpoint:
 
 ```bash
 uv run agxcave play-async lerobot export-contract \
-  agxcave/<task-id> <path>/pretrained_model \
-  --deployment my-policy \
-  --semantics my-task-v1 \
-  --output deployment.yaml
+  agxcave/<task-id> <path>/pretrained_model
 ```
 
-Use a versioned `--semantics` label for your task's observation and action
-conventions. Keep the same configuration on the server and client.
-
-Start the server, adjusting the checkpoint path for that machine:
+Start the server in one terminal:
 
 ```bash
-uv run agxcave play-async lerobot server \
-  --config deployment.yaml \
-  --model <server-path>/pretrained_model --device cuda
+uv run agxcave play-async lerobot server
 ```
 
-Then start the client:
+Leave the server running. In a second terminal, source AGX, change to the same
+directory, and start the client:
 
 ```bash
 uv run agxcave play-async lerobot client \
@@ -473,13 +471,27 @@ uv run agxcave play-async lerobot client \
   --num-episodes 2
 ```
 
-For separate machines, export with `--listen-endpoint tcp/0.0.0.0:7447` and
-connect the client with `--endpoint tcp/<server-host>:7447`.
+Use the same task ID as in the export command. Replace `my-policy` with a
+deployment name, which is used to organise playback outputs.
 
-Playback outputs go to
+Each command uses `deployment.yaml` in its current directory by default. To use
+another location, pass `--output` to the export command, `--config` to the server,
+and `--contract` to the client.
+
+To run the server on a separate machine:
+
+1. Export the configuration with `--listen-endpoint tcp/0.0.0.0:7447`.
+2. Copy the YAML file and checkpoint to the server machine, keeping the YAML file
+   on the client machine too.
+3. Start the server there with `--model <server-path>/pretrained_model` to override
+   the checkpoint path stored in the YAML file.
+4. Start the client with `--endpoint tcp/<server-host>:7447` to connect to the
+   server.
+
+Playback outputs are saved to
 `agxcave_outputs/lerobot/<deployment>/<task>/<timestamp>/play/`.
-Use `--run-dir` to choose a new directory and `--video` to record playback.
-See each command's `--help` for additional options.
+Use `--output-dir` to choose a different output directory and `--video` to record
+playback. See each command’s `--help` for additional options.
 
 ## Hydra Sweep
 

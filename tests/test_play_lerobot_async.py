@@ -42,16 +42,16 @@ def test_playback_rejects_unsupported_contract_before_creating_resources(tmp_pat
     save_server_config(config, config_path)
     factory = Mock()
     monkeypatch.setattr(play_lerobot_async, "AgxCaveRobot", factory)
-    run_dir = tmp_path / "play"
+    output_dir = tmp_path / "play"
     args = configure_parser(argparse.ArgumentParser()).parse_args(
-        ["lerobot", "client", "task", "test", "--contract", str(config_path), "--run-dir", str(run_dir)]
+        ["lerobot", "client", "task", "test", "--contract", str(config_path), "--output-dir", str(output_dir)]
     )
 
     with pytest.raises(ValueError, match="ordinary chunks"):
         args.func(args)
 
     factory.assert_not_called()
-    assert not run_dir.exists()
+    assert not output_dir.exists()
 
     robot = Mock(spec=AgxCaveRobot)
     client = AgxCaveRobotClient(RemoteInferenceConfig(deployment="test", semantics="task-v1"), robot, config)
@@ -82,12 +82,12 @@ def test_async_playback_parser_shares_checkpoint_options():
             "100",
             "--task-prompt",
             "lift cube",
-            "--run-dir",
+            "--output-dir",
             "run",
         ]
     )
     assert args.task == "agxcave/task" and args.deployment == "deployment"
-    assert args.contract == Path("server.yaml") and args.run_dir == Path("run")
+    assert args.contract == Path("server.yaml") and args.output_dir == Path("run")
     assert args.num_episodes == 2 and args.seed == 42 and args.max_steps == 100
     assert args.headless and args.video and args.render_interval == 2 and args.rcs
     assert args.task_prompt == "lift cube"
@@ -106,7 +106,7 @@ def test_async_playback_loads_checkpoint_without_dataset_or_hydra(tmp_path, monk
     peer = ControlledClient()
     monkeypatch.setattr(play_lerobot_async, "AgxCaveRobot", factory)
     monkeypatch.setattr(RemoteClient, "connect", lambda config: peer)
-    run_dir = tmp_path / "play"
+    output_dir = tmp_path / "play"
     args = configure_parser(argparse.ArgumentParser()).parse_args(
         [
             "lerobot",
@@ -115,8 +115,8 @@ def test_async_playback_loads_checkpoint_without_dataset_or_hydra(tmp_path, monk
             "test",
             "--contract",
             str(config_path),
-            "--run-dir",
-            str(run_dir),
+            "--output-dir",
+            str(output_dir),
             "--num-episodes",
             "2",
             "--headless",
@@ -134,7 +134,7 @@ def test_async_playback_loads_checkpoint_without_dataset_or_hydra(tmp_path, monk
     assert cfg.headless and cfg.render_interval == 0
     assert "--rcs" in cfg.agx_args and "--window" in cfg.agx_args
     assert robot.disconnected and peer.closed.wait(2)
-    metadata = json.loads((run_dir / "playback.json").read_text())
+    metadata = json.loads((output_dir / "playback.json").read_text())
     assert metadata["artifact_identity"] == "artifact" and metadata["completed_episodes"] == 2
     assert metadata["status"] == "completed"
     assert metadata["remote"]["chunk_merge"] == "aligned"
@@ -283,7 +283,7 @@ def test_playback_records_setup_failure_and_closes_environment(tmp_path, monkeyp
         raise ConnectionError("server unavailable")
 
     monkeypatch.setattr(RemoteClient, "connect", disconnected)
-    run_dir = tmp_path / "run"
+    output_dir = tmp_path / "run"
     args = configure_parser(argparse.ArgumentParser()).parse_args(
         [
             "lerobot",
@@ -292,15 +292,15 @@ def test_playback_records_setup_failure_and_closes_environment(tmp_path, monkeyp
             "test",
             "--contract",
             str(config_path),
-            "--run-dir",
-            str(run_dir),
+            "--output-dir",
+            str(output_dir),
         ]
     )
     args.agx_args = []
     with pytest.raises(ConnectionError, match="server unavailable"):
         args.func(args)
     assert robot.disconnected
-    metadata = json.loads((run_dir / "playback.json").read_text())
+    metadata = json.loads((output_dir / "playback.json").read_text())
     assert metadata["status"] == "failed" and metadata["completed_episodes"] == 0
     assert "server unavailable" in metadata["error"]
     with pytest.raises(FileExistsError):

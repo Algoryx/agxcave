@@ -21,7 +21,8 @@ def test_async_playback_requires_framework_and_role(arguments):
 
 
 @pytest.mark.parametrize("role", ["server", "client"])
-def test_cli_dispatches_async_role_and_forwards_agx_arguments(monkeypatch, role):
+@pytest.mark.parametrize("use_default_path", [False, True])
+def test_cli_dispatches_async_role_and_forwards_agx_arguments(monkeypatch, role, use_default_path):
     from agxcave.cli import cli
 
     runtime = ModuleType(f"agxcave.cli.play_async.{role}_lerobot_async_impl")
@@ -29,15 +30,19 @@ def test_cli_dispatches_async_role_and_forwards_agx_arguments(monkeypatch, role)
     if role == "server":
         runtime_name = "agxcave.cli.play_async.serve_lerobot_async_impl"
         monkeypatch.setattr(runtime, "run_server", run, raising=False)
-        options = ["--config", "server.yaml", "--model", "checkpoint", "--device", "cpu"]
+        options = ([] if use_default_path else ["--config", "server.yaml"]) + [
+            "--model",
+            "checkpoint",
+            "--device",
+            "cpu",
+        ]
     else:
         runtime_name = "agxcave.cli.play_async.play_lerobot_async_impl"
         monkeypatch.setattr(runtime, "run_client", run, raising=False)
         options = [
             "agxcave/task",
             "test",
-            "--contract",
-            "server.yaml",
+            *([] if use_default_path else ["--contract", "server.yaml"]),
             "--endpoint",
             "tcp/localhost:9090",
             "--",
@@ -56,10 +61,11 @@ def test_cli_dispatches_async_role_and_forwards_agx_arguments(monkeypatch, role)
     assert args.source == "lerobot"
     assert args.role == role
     if role == "server":
-        assert args.config == Path("server.yaml")
+        assert args.config == Path("deployment.yaml" if use_default_path else "server.yaml")
         assert args.model == "checkpoint" and args.device == "cpu"
     else:
         assert args.task == "agxcave/task"
+        assert args.contract == Path("deployment.yaml" if use_default_path else "server.yaml")
         assert args.endpoint == "tcp/localhost:9090" and args.deployment == "test"
         assert args.agx_args == ["--window", "800", "600"]
 

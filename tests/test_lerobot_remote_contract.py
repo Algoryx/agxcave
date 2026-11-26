@@ -29,7 +29,7 @@ from agxcave.cli.play_async.play_async_cli import configure_parser
 from lerobot_remote_helpers import ACTION, SimulationRobot, contract
 
 
-def test_server_config_roundtrip_is_native_yaml_and_never_overwritten(tmp_path):
+def test_server_config_roundtrip_is_native_yaml_and_requires_explicit_overwrite(tmp_path):
     path = tmp_path / "deployment.yaml"
     expected = contract()
     save_server_config(expected, path)
@@ -37,6 +37,9 @@ def test_server_config_roundtrip_is_native_yaml_and_never_overwritten(tmp_path):
     assert load_server_config(path) == expected
     with pytest.raises(FileExistsError):
         save_server_config(expected, path)
+    replacement = replace(expected, deployment="replacement")
+    save_server_config(replacement, path, overwrite=True)
+    assert load_server_config(path) == replacement
 
 
 @pytest.mark.parametrize(
@@ -151,9 +154,13 @@ def test_robot_observation_requires_connection_and_current_sensory_data(connecte
 
 
 @pytest.mark.parametrize("policy_type, temporal_ensemble_coeff", [("act", None), ("diffusion", None), ("act", 0.1)])
+@pytest.mark.parametrize(
+    "deployment, semantics", [("test", "task-v1"), (None, None), ("custom", None), (None, "custom-v2")]
+)
 def test_contract_export_selects_checkpoint_features_and_closes_environment(
-    tmp_path, monkeypatch, policy_type, temporal_ensemble_coeff
+    tmp_path, monkeypatch, capsys, policy_type, temporal_ensemble_coeff, deployment, semantics
 ):
+    monkeypatch.chdir(tmp_path)
     model = tmp_path / "model"
     model.mkdir()
     (model / "config.json").write_text(
@@ -180,31 +187,49 @@ def test_contract_export_selects_checkpoint_features_and_closes_environment(
     env.unwrapped.step_dt = 0.01
     monkeypatch.setattr(exporter, "create_env", Mock(return_value=env))
     monkeypatch.setattr(exporter, "get_features_from_env", lambda env: features)
+    overrides = []
+    if deployment is not None:
+        overrides.extend(["--deployment", deployment])
+    if semantics is not None:
+        overrides.extend(["--semantics", semantics])
+    if deployment is not None or semantics is not None:
+        overrides.extend(["--output", str(tmp_path / "custom-deployment.yaml")])
     args = configure_parser(argparse.ArgumentParser()).parse_args(
         [
             "lerobot",
             "export-contract",
-            "task",
+            "agxcave/Task-v0",
             str(model),
-            "--deployment",
-            "test",
-            "--semantics",
-            "task-v1",
-            "--output",
-            str(tmp_path / "deployment.yaml"),
+            *overrides,
         ]
     )
+    expected_output = tmp_path / "custom-deployment.yaml" if overrides else Path("deployment.yaml")
+    assert args.output == expected_output
     args.func(args)
     result = load_server_config(args.output)
-    assert result.execution.action_fps == 100 and result.robot_type == "task"
+    assert result.execution.action_fps == 100 and result.robot_type == "agxcave/Task-v0"
+    assert result.deployment == (deployment or f"agxcave-Task-v0-{policy_type}")
+    assert result.semantics == (semantics or "agxcave/Task-v0")
+    assert all(feature.semantics == result.semantics for feature in result.features)
+    assert result.action_feature is not None and result.action_feature.semantics == result.semantics
+    output = capsys.readouterr().out
+    assert f"deployment={result.deployment}" in output and f"semantics={result.semantics}" in output
     assert [feature.name for feature in result.features] == ["observation.state", "observation.images.camera"]
     assert result.features[1].shape == (8, 12, 3)
     env.close.assert_called_once()
-    with pytest.raises(FileExistsError):
+    original = args.output.read_bytes()
+    with pytest.raises(FileExistsError, match="--overwrite"):
         args.func(args)
+    assert args.output.read_bytes() == original
+    args.overwrite = True
+    args.deployment = "replacement"
+    args.func(args)
+    assert load_server_config(args.output).deployment == "replacement"
+    assert env.close.call_count == 2
 
 
-def test_contract_export_closes_on_incompatible_checkpoint(tmp_path, monkeypatch):
+@pytest.mark.parametrize("existing_output", [False, True])
+def test_contract_export_closes_on_incompatible_checkpoint(tmp_path, monkeypatch, existing_output):
     model = tmp_path / "model"
     model.mkdir()
     (model / "config.json").write_text(
@@ -219,10 +244,16 @@ def test_contract_export_closes_on_incompatible_checkpoint(tmp_path, monkeypatch
     env = Mock()
     monkeypatch.setattr(exporter, "create_env", Mock(return_value=env))
     monkeypatch.setattr(exporter, "get_features_from_env", lambda env: SimulationRobot().features)
+    output = tmp_path / "out.yaml"
+    if existing_output:
+        output.write_text("existing configuration")
     with pytest.raises(ValueError, match="does not match"):
-        exporter.run_export(argparse.Namespace(path=model, output=tmp_path / "out.yaml", task="task"))
+        exporter.run_export(argparse.Namespace(path=model, output=output, task="task", overwrite=True))
     env.close.assert_called_once()
-    assert not (tmp_path / "out.yaml").exists()
+    if existing_output:
+        assert output.read_text() == "existing configuration"
+    else:
+        assert not output.exists()
 
 
 @pytest.mark.parametrize("model, device", [(None, None), ("server-checkpoint", "cuda")])

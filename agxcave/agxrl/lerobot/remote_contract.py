@@ -24,11 +24,11 @@ def validate_playback_contract(config: ServerConfig) -> None:
         raise ValueError("Deployment requires an 'action' feature with ordered component names.")
 
 
-def save_server_config(config: ServerConfig, path: Path) -> None:
+def save_server_config(config: ServerConfig, path: Path, *, overwrite: bool = False) -> None:
     """Write portable YAML without Python-specific enum or tuple tags."""
     data = json.loads(json.dumps(asdict(config)))
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("x") as stream:
+    with path.open("w" if overwrite else "x") as stream:
         yaml.safe_dump(data, stream, sort_keys=False)
 
 
