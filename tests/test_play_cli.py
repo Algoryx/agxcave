@@ -367,10 +367,15 @@ def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_p
         calls.append(("processors", config, kwargs["pretrained_path"]))
         return (lambda frame: frame), (lambda action: action)
 
+    from agxcave.agxenvs.sim.simulation_context import ExitException
+
+    def closed_viewer():
+        raise ExitException("agxRender viewer session ended")
+
     robot = SimpleNamespace(
         connect=lambda: calls.append("connect"),
         disconnect=lambda: calls.append("disconnect"),
-        viewer_has_closed=lambda: True,
+        get_observation=closed_viewer,
         last_terminated=False,
         last_truncated=False,
     )
@@ -439,9 +444,6 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
         def __init__(self):
             self.closed = False
 
-        def done(self):
-            return self.closed
-
     class FakeEnvironment:
         def __init__(self):
             self.actions = []
@@ -493,11 +495,6 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
 
     playback_environment.connect()
     assert playback_environment.get_observation() == {"joint_0": "initial"}
-    assert not playback_environment.viewer_has_closed()
-
-    environment.app.closed = True
-    assert playback_environment.viewer_has_closed()
-
     playback_environment.send_action(np.array([[0.25, -0.5]], dtype=np.float32))
     assert playback_environment.get_observation() == {"joint_0": "next"}
     playback_environment.disconnect()

@@ -196,3 +196,16 @@ def test_context_validates_mutated_config_before_applying_to_agx(monkeypatch):
     monkeypatch.setattr(agx, "setNumThreads", lambda _: pytest.fail("AGX was configured"))
     with pytest.raises(ValueError, match="num_threads"):
         SimulationContext(cfg, agx_args=None)
+
+
+def test_render_reports_ended_application_session(sim_ctx):
+    import agxRender
+
+    from agxcave.agxenvs.sim.simulation_context import ExitException
+
+    # A real Application without an active session returns false from stepFrame().
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, agxRender.Application())
+    before = sim_ctx.sim.getTimeStamp()
+    with pytest.raises(ExitException, match="viewer session ended"):
+        context.render()
+    assert sim_ctx.sim.getTimeStamp() == before

@@ -54,12 +54,6 @@ class AgxCaveRobotClient(RobotClient):
         self.num_episodes = num_episodes
         super().__init__(config)
 
-    def actions_available(self):
-        if self.robot.viewer_has_closed():
-            self.shutdown_event.set()
-            return False
-        return super().actions_available()
-
     def send_observation(self, obs) -> bool:
         _mark_episode(obs, self.robot.episode_index)
         return super().send_observation(obs)
