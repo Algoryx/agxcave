@@ -1,5 +1,5 @@
 ![AGXCave overview](docs/figs/tasks_overview_landscape.svg)
-<!-- ![AGXCave overview](docs/figs/agxcave_architecture.svg) -->
+
 ---
 
 # AGXCave
