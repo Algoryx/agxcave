@@ -17,7 +17,7 @@ your first simulation. Then choose a workflow or task below.
 | [Teleoperation](guides/teleoperation.md) | Control a robot interactively |
 | [Customize a task configuration](guides/configuration.md) | Override task settings |
 | [Terrain configuration](guides/terrains.md) | Configure terrain sources |
-| [Troubleshooting](guides/troubleshooting.md) | Resolve setup and runtime problems |
+| [Troubleshooting](guides/troubleshooting.md) | Diagnose errors |
 
 ## Tutorials
 

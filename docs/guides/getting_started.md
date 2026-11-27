@@ -10,7 +10,7 @@ AGXCave as a dependency of your own project, follow [Use AGXCave in your own pro
 - Python **3.12 or newer**, matching the Python bindings in your AGX installation. Check your AGX build with `agxViewer --version`.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) (recommended), Anaconda/miniconda, or Python venv/virtualenv.
 - [Git LFS](https://git-lfs.com/) for large files, including the bundled policy.
-  Install it before cloning; see [Git LFS troubleshooting](troubleshooting.md#git-lfs-assets).
+  Install it before cloning; see [Git LFS troubleshooting](troubleshooting.md#missing-or-unreadable-assets).
 
 The existing setup instructions target Linux, primarily Ubuntu 24.04.
 Use an AGX installer and Python build appropriate to your system.
@@ -39,7 +39,7 @@ uv sync --python 3.12
 
 Choose the matching Python version if your AGX build differs. `uv run` uses the
 project environment; separate activation is unnecessary. Alternative environment
-setups are documented under [Conda and venv](troubleshooting.md#conda-and-venv).
+setups are documented under [Conda and venv](#conda-and-venv).
 
 ### Optional learning dependencies
 
@@ -54,6 +54,41 @@ learning dependencies needed for your workflow:
 | `learn` | `uv sync --extra learn` | All learning integrations |
 
 Extras can be combined: `uv sync --extra sb3 --extra lerobot`.
+
+### Conda and venv
+
+As alternatives to uv, use Conda or Python's venv. Source AGX as described
+above and choose the same Python version as its bindings. These examples
+assume Python 3.12 and run from the AGXCave repository root.
+
+With Conda:
+
+```bash
+conda create -n env_agx python=3.12
+conda activate env_agx
+python -m pip install -e ".[learn]" --group dev
+```
+
+If importing AGX in your Conda environment reports `GLIBCXX_3.4.30 not found`,
+see [troubleshooting](troubleshooting.md#conda-glibcxx_3430-error).
+
+With a Python venv:
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[learn]" --group dev
+```
+
+These commands install all learning integrations and the development/test tools.
+For a base installation, use `python -m pip install -e .`; select extras such as
+`.[sb3]` or `.[lerobot]` as needed. The separate `--group dev` option requires
+[pip 25.1 or newer](https://pip.pypa.io/en/stable/user_guide/#dependency-groups).
+If pip reports an unknown `--group` option, upgrade it in the active environment
+with `python -m pip install --upgrade pip` and retry.
+
+In an activated environment, use `agxcave` instead of `uv run agxcave` in the
+commands below.
 
 ## Verify
 

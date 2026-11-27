@@ -52,6 +52,23 @@ ruff check
 ruff format
 ```
 
+### Pytest with Python 3.14.4
+
+If pytest fails under Python 3.14.4, try a newer Python 3.14 patch release,
+provided your AGX build has Python 3.14 bindings. Python 3.14.0–3.14.4 used an
+incremental garbage collector that was reverted in 3.14.5 following reports of
+significant memory pressure; see the
+[Python release notes](https://docs.python.org/3.14/whatsnew/3.14.html#notable-changes-in-3-14-5).
+
+For example, select Python 3.14.5 and rerun the tests:
+
+```bash
+uv sync --python 3.14.5 --extra learn
+uv run pytest
+```
+
+Keep Python's major/minor version matched to AGX.
+
 ### Pytest commandline parameters
 
 ```bash
