@@ -9,7 +9,7 @@ The task must register a teleoperation configuration for the selected device.
 For the bundled Franka task:
 
 ```bash
-uv run python scripts/teleoperation_agent.py \
+uv run scripts/teleoperation_agent.py \
   --task agxcave/Lift-Cube-Franka-v0 --device joystick --num-episodes 3
 ```
 
@@ -18,7 +18,7 @@ control the robot; see [mapping reference](../reference/teleoperation.md) for
 button, axis, modifier, and fallback-map behavior. To inspect script options:
 
 ```bash
-uv run python scripts/teleoperation_agent.py --help
+uv run scripts/teleoperation_agent.py --help
 ```
 
 To capture video, add `--video`. For policy-controlled velocity commands rather

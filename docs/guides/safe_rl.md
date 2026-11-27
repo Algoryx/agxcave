@@ -11,7 +11,7 @@ Train a Safe RL agent using the `scripts/reinforcement_learning/saferl/train.py`
 ### Training with PPO
 
 ```bash
-uv run python scripts/reinforcement_learning/saferl/train.py \
+uv run scripts/reinforcement_learning/saferl/train.py \
     --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm ppo \
     --headless \
@@ -23,7 +23,7 @@ uv run python scripts/reinforcement_learning/saferl/train.py \
 ### Training with SAC
 
 ```bash
-uv run python scripts/reinforcement_learning/saferl/train.py \
+uv run scripts/reinforcement_learning/saferl/train.py \
     --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm sac \
     --headless \
@@ -77,7 +77,7 @@ Evaluate a trained Safe RL policy using `scripts/reinforcement_learning/saferl/p
 ### Evaluating a PPO Policy
 
 ```bash
-uv run python scripts/reinforcement_learning/saferl/play.py \
+uv run scripts/reinforcement_learning/saferl/play.py \
     --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm ppo \
     --load-run 2026-03-05_13-34-25 \
@@ -88,7 +88,7 @@ uv run python scripts/reinforcement_learning/saferl/play.py \
 ### Evaluating a SAC Policy
 
 ```bash
-uv run python scripts/reinforcement_learning/saferl/play.py \
+uv run scripts/reinforcement_learning/saferl/play.py \
     --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm sac \
     --load-run 2026-03-05_13-34-25 \

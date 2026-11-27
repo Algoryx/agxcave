@@ -55,12 +55,12 @@ matching the non-shader terrain more closely without changing the physical terra
 The package is included in the requirements file (`agxcave/pyproject.toml`).
 It can also be installed directly via:
 ```bash
-python -m pip install artificial_terrains
+uv pip install artificial_terrains
 ```
 
 Alternatively, to use the script interface you can clone the repository and run:
-```
-python generate_terrain.py ...
+```bash
+uv run generate_terrain.py ...
 ```
 or, for rendering using blender
 ```

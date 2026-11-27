@@ -159,8 +159,8 @@ for the evaluation behavior and workflow boundaries.
 For script-based integrations, the repository also includes:
 
 ```bash
-uv run python scripts/reinforcement_learning/sb3/train.py --help
-uv run python scripts/reinforcement_learning/sb3/play.py --help
+uv run scripts/reinforcement_learning/sb3/train.py --help
+uv run scripts/reinforcement_learning/sb3/play.py --help
 ```
 
 The standalone trainer uses PPO. Its playback script accepts `--load-run` and
