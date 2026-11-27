@@ -11,7 +11,7 @@ import numpy as np
 import yaml
 from omegaconf import OmegaConf
 from stable_baselines3 import PPO, SAC
-from stable_baselines3.common.vec_env import DummyVecEnv, VecEnvWrapper, VecNormalize
+from stable_baselines3.common.vec_env import DummyVecEnv, VecEnv, VecEnvWrapper, VecNormalize
 
 import agxcave.agxtasks  # noqa: F401 - task registration
 from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
@@ -319,100 +319,102 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         vec_normalize_path = None
         print("agent.normalize_obs is false. Evaluation will not be normalized.")
 
-    video_path = None
     if args_cli.video:
-        video_dir = os.path.join(os.path.dirname(checkpoint_path), "video")
-        os.makedirs(video_dir, exist_ok=True)
-        video_path = os.path.join(video_dir, f"output_{int(time.time())}")
         if "--captureVideo" not in agx_args:
             agx_args.extend(["--captureVideo", "1"])
         if "--videoName" not in agx_args:
-            agx_args.extend(["--videoName", video_path])
+            video_dir = Path(checkpoint_path).parent / "video"
+            video_dir.mkdir(exist_ok=True)
+            agx_args.extend(["--videoName", str(video_dir / f"output_{time.time_ns()}.webm")])
 
-    base_env = gym.make(args_cli.task, cfg=env_cfg, agx_args=agx_args)
-    policy_env = _wrap_command_control(base_env, command_cfg)
+    video_path: Path | None = None
+    env: gym.Env | VecEnv = gym.make(args_cli.task, cfg=env_cfg, agx_args=agx_args)
+    try:
+        if args_cli.video:
+            capture_options = env.get_wrapper_attr("app").options()
+            if capture_options.captureVideo:
+                video_path = Path(capture_options.videoName)
 
-    wrapped_env = EpisodeStatsWrapper(
-        policy_env, obs_groups=agent_cfg.get("obs_groups"), policy=agent_cfg.get("policy")
-    )
-    if not args_cli.headless:
-        wrapped_env = KeyBoardListenerWrapper(wrapped_env)
-        if args_cli.command_device == "joystick":
-            assert isinstance(command_cfg, JoystickCommandControlCfg)
-            wrapped_env = JoystickPlayControlWrapper(wrapped_env, command_cfg)
-    real_time = realtime_from_args(args_cli)
-    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=bool(real_time), real_time_factor=real_time or 1.0)
-    env = DummyVecEnv([lambda: wrapped_env])
+        env = _wrap_command_control(env, command_cfg)
+        env = EpisodeStatsWrapper(env, obs_groups=agent_cfg.get("obs_groups"), policy=agent_cfg.get("policy"))
+        if not args_cli.headless:
+            env = KeyBoardListenerWrapper(env)
+            if args_cli.command_device == "joystick":
+                assert isinstance(command_cfg, JoystickCommandControlCfg)
+                env = JoystickPlayControlWrapper(env, command_cfg)
+        real_time = realtime_from_args(args_cli)
+        wrapped_env = optional_realtime_wrapper(env, real_time=bool(real_time), real_time_factor=real_time or 1.0)
+        env = wrapped_env
+        env = DummyVecEnv([lambda: wrapped_env])
 
-    if use_normalize:
-        assert vec_normalize_path is not None
-        env = _build_vec_normalized_env(env, vec_normalize_path, agent_cfg)
+        if use_normalize:
+            assert vec_normalize_path is not None
+            env = _build_vec_normalized_env(env, vec_normalize_path, agent_cfg)
 
-    # Load the appropriate model type based on algorithm
-    algorithm = getattr(args_cli, "algorithm", "PPO")
-    if algorithm == "PPO":
-        model = PPO.load(checkpoint_path, env=env, device=args_cli.device)
-    elif algorithm == "SAC":
-        model = SAC.load(checkpoint_path, env=env, device=args_cli.device)
-    else:
-        raise ValueError(f"Unsupported SB3 algorithm: {algorithm}")
+        # Load the appropriate model type based on algorithm
+        algorithm = getattr(args_cli, "algorithm", "PPO")
+        if algorithm == "PPO":
+            model = PPO.load(checkpoint_path, env=env, device=args_cli.device)
+        elif algorithm == "SAC":
+            model = SAC.load(checkpoint_path, env=env, device=args_cli.device)
+        else:
+            raise ValueError(f"Unsupported SB3 algorithm: {algorithm}")
 
-    episode_rewards: list[float] = []
-    episode_lengths: list[int] = []
+        episode_rewards: list[float] = []
+        episode_lengths: list[int] = []
 
-    exit_early = False
-    obs = env.reset()
+        exit_early = False
+        obs = env.reset()
 
-    for episode in range(args_cli.num_episodes):
-        if exit_early:
-            break
-
-        print(f"Episode {episode + 1}/{args_cli.num_episodes}")
-
-        episode_reward = 0.0
-        episode_length = 0
-        done = False
-        while not done:
-            # DummyVecEnv only returns tuple observations for Tuple observation spaces, which tasks do not use.
-            policy_obs = cast(np.ndarray | dict[str, np.ndarray], obs)
-            action, _states = model.predict(policy_obs, deterministic=args_cli.deterministic)
-            try:
-                obs, reward, done, _info = env.step(action)
-            except ExitException as e:
-                print(e)
-                exit_early = True
+        for episode in range(args_cli.num_episodes):
+            if exit_early:
                 break
 
-            if isinstance(reward, np.ndarray):
-                reward = reward[0]
-            if isinstance(done, np.ndarray):
-                done = done[0]
-            episode_reward += reward
-            episode_length += 1
-        if exit_early:
-            break
-        episode_rewards.append(episode_reward)
-        episode_lengths.append(episode_length)
-        print(f"  Reward: {episode_reward:.3f}, Length: {episode_length} steps")
+            print(f"Episode {episode + 1}/{args_cli.num_episodes}")
 
-    _print_play_results(
-        command_device_enabled=command_cfg is not None,
-        episode_rewards=episode_rewards,
-        episode_lengths=episode_lengths,
-        requested_episodes=args_cli.num_episodes,
-        exit_early=exit_early,
-    )
-    if args_cli.video and video_path:
-        # Finish capture and encoding while AGX state is still alive. Otherwise
-        # env.close() can release simulation resources before the native capture
-        # worker finishes cleanup. Leaving this to process shutdown causes a
-        # segmentation fault during headless video playback, even if the
-        # episode has completed and the video file has been written.
-        base_env.get_wrapper_attr("app").getVideoServerCapture().stopProcess()
-        print(f"Video saved to: {video_path}.mp4")
+            episode_reward = 0.0
+            episode_length = 0
+            done = False
+            while not done:
+                # DummyVecEnv only returns tuple observations for Tuple observation spaces, which tasks do not use.
+                policy_obs = cast(np.ndarray | dict[str, np.ndarray], obs)
+                action, _states = model.predict(policy_obs, deterministic=args_cli.deterministic)
+                try:
+                    obs, reward, done, _info = env.step(action)
+                except ExitException as e:
+                    print(e)
+                    exit_early = True
+                    break
+
+                if isinstance(reward, np.ndarray):
+                    reward = reward[0]
+                if isinstance(done, np.ndarray):
+                    done = done[0]
+                episode_reward += reward
+                episode_length += 1
+            if exit_early:
+                break
+            episode_rewards.append(episode_reward)
+            episode_lengths.append(episode_length)
+            print(f"  Reward: {episode_reward:.3f}, Length: {episode_length} steps")
+
+        _print_play_results(
+            command_device_enabled=command_cfg is not None,
+            episode_rewards=episode_rewards,
+            episode_lengths=episode_lengths,
+            requested_episodes=args_cli.num_episodes,
+            exit_early=exit_early,
+        )
+    finally:
+        # SimulationContext closes the agxRender session and flushes its capture.
+        env.close()
+
+    if video_path is not None:
+        if video_path.is_file() and video_path.stat().st_size > 0:
+            print(f"Video saved to: {video_path}")
+        else:
+            warnings.warn(f"No video was recorded at {video_path}.", stacklevel=2)
     print("=" * 50)
-
-    env.close()
 
 
 def run(args_namespace: argparse.Namespace):
