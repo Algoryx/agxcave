@@ -50,7 +50,7 @@ to add it as a dependency. Setup workarounds are documented under
 
 AGXCave Version | Recommended AGX Versions
 ----------------|-------------------------
-0.1.26 - 0.1.27 | 2.42.3.1
+0.1.26 - 0.1.27 | 2.42.3.1 - 2.42.3.2
 
 <details>
 <summary>Previous versions</summary>
