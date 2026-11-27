@@ -34,6 +34,12 @@ python scripts/teleoperation_agent.py \
     --device keyboard
 ```
 
+For joint-space control, the increase/decrease pairs for joints 1 through 6
+are **1/2**, **3/4**, **5/6**, **7/8**, **U/I**, and **J/K**. Use **O/P** for
+the gripper. In agxRender, use these keys without modifiers during
+teleoperation. Alt+digit changes the thread count, and Shift+O/P can trigger
+scene export actions.
+
 You can also control it in task space / end effector space. To try this using a gamepad, run:
 ```bash
 python scripts/teleoperation_agent.py \

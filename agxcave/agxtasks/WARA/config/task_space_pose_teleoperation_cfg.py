@@ -22,11 +22,9 @@ def _held(increase: Key, decrease: Key, increment: float) -> KeyboardControlCfg.
 
 @configclass
 class KeyboardTeleoperationCfg(ConfigBase):
-    # Keys move while held, as the gamepad: I/K forward/back, J/L left/right, O/U up/down, arrows tilt
-    # (as the right stick), Page Up/Page Down turn about the tool axis (as L1/R1), Y/P gripper, 0 slow mode.
-    # Keys agxRender does not bind (it takes e play/pause, r step, w wireframe, f fullscreen, c camera,
-    # g debug, h help, space, 1-9 scenes, F1-F12). Q, A and T are reserved by the keyboard control
-    # (close, toggle teleoperation, end episode).
+    # Hold I/K, J/L and O/U to translate, the arrows to tilt and
+    # Page Up/Page Down to turn about the tool axis. Use V/B for the
+    # gripper and 0 to toggle slow mode.
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "arm_action": KeyboardControlCfg.PoseActionMappingCfg(
@@ -38,8 +36,8 @@ class KeyboardTeleoperationCfg(ConfigBase):
                 rot_z=_held(Key.KEY_PAGE_UP, Key.KEY_PAGE_DOWN, 0.05),
             ),
             GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.ScalarActionMappingCfg(
-                key_increase=Key.KEY_Y,
-                key_decrease=Key.KEY_P,
+                key_increase=Key.KEY_V,
+                key_decrease=Key.KEY_B,
                 increment=2.0,
                 max_value=1.0,
                 min_value=-1.0,

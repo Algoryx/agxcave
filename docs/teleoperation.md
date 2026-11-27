@@ -27,8 +27,8 @@ A scalar action mapping controls an action with a single action dimension, e.g.,
     from agxcave.agxenvs.ui.teleoperation import Key, KeyboardControlCfg
 
     KeyboardControlCfg.ScalarActionMappingCfg(
-        key_increase=Key.KEY_1,
-        key_decrease=Key.KEY_F2,
+        key_increase=Key.KEY_I,
+        key_decrease=Key.KEY_K,
         increment=0.1,
         min_value=-1.0,
         max_value=None,
@@ -236,6 +236,53 @@ Reserved input cannot be used in mappings. You can also not reuse the same input
 - toggle teleoperation: **A** (keyboard). Keyboard starts disabled and joystick is always enabled
 
 **NOTE:** If you are using an unsupported gamepad and these actions are on the wrong physical buttons, configure `button_start` and `button_back` in the [Fallback Input Map](#fallback-input-map).
+
+With agxRender, use the task's control hints and press **H** for the viewer's
+shortcuts. For custom task mappings, avoid the viewer's function keys, number
+keys and letter shortcuts, including modified letters and right-mouse fly
+controls. The viewer forwards the base letter to simulation listeners even
+when a modifier triggers a viewer shortcut. Up and Down reach task listeners
+first. They scale debug glyphs when no listener handles them. A task that
+binds Up or Down keeps that binding while its action override is toggled
+off. The renderer's settings window still offers debug glyph scaling.
+
+In agxRender, release the right mouse button to use A or Q for task
+teleoperation. With the right button held, these keys control the fly camera.
+Shift+Q toggles real-time pacing and can also close the task. Use plain Q to quit.
+
+In WARA task-space control, hold I/K, J/L and O/U for translation, the arrows
+for tilt and Page Up/Page Down for tool-axis rotation. Release a motion key
+to return its input to zero. Use V/B for the gripper and 0 to toggle slow mode.
+Toggle teleoperation off before using the viewer's Shift+L, Shift+O, Alt+0
+or Ctrl+L with left drag to keep those shortcuts from also driving the robot.
+
+For Excavator joint-space control, use 1/2 for the boom, 3/4 for the arm,
+5/6 for bucket curl, 7/8 for bucket tilt, 9/0 for slew, and Left/Right for
+bucket rotation. The legend shows the controls available in the selected task.
+Use plain digits for joint control. Alt+digit also changes the AGX thread count.
+
+In Forwarder joint-space control, Up/Down adjusts speed and Left/Right
+steers. Use 1/2 for crane slew, 3/4 for the boom, 5/6 for the stick, 7/8
+for extension, U/I for grapple grip, and J/K for grapple rotation. The
+legend shows the driving or crane controls available in the selected task.
+
+In Forwarder boom-tip control, use 1/2 for radial reach, 3/4 to sweep
+around the crane base, and 5/6 for tip height. In each number pair, the
+higher number increases the command. Grapple grip uses U/I and rotation
+uses J/K, with the same directions as in Forwarder joint-space control.
+The Cartesian config for custom setups uses the same pairs for X, Y, Z
+and the grapple.
+
+In Franka and GoFa joint-space control, use 1/2 through 7/8 for joints 1
+through 4, U/I for joint 5, J/K for joint 6, and O/P for grip. Franka also
+uses V/B for joint 7.
+Use plain keys in agxRender. Alt+digit changes thread count and Shift+O/P
+can trigger scene export actions.
+
+In GoFa task-space control, use 1/2, 3/4, and 5/6 for X, Y, and Z. The
+higher number increases the command. Use O/P for the gripper. Pose control
+adds U/I, J/K, and V/B for X, Y, and Z rotation, with I, K, and B increasing
+their respective commands. Press 0 to toggle slow mode.
 
 ## Fallback Input Map
 pygame provides a standardized controller interface for supported gamepads. If pygame does not recognize a device as a controller, AGXCave instead uses pygame's lower-level joystick interface, where button and axes can depend on the device, driver, and operating system.
