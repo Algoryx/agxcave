@@ -51,7 +51,7 @@ learning dependencies needed for your workflow:
 | `sb3` | `uv sync --extra sb3` | SB3 training and logging |
 | `lerobot` | `uv sync --extra lerobot` | LeRobot datasets, training, and playback |
 | `saferl` | `uv sync --extra saferl` | Safe RL scripts |
-| `learn` | `uv sync --extra learn` | All learning integrations and development/tests |
+| `learn` | `uv sync --extra learn` | All learning integrations |
 
 Extras can be combined: `uv sync --extra sb3 --extra lerobot`.
 
