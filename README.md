@@ -4,46 +4,57 @@
 
 # AGXCave
 
-Robot learning built on [AGX Dynamics](https://www.algoryx.se/technology/), for training physical AI with high-fidelity simulation.
+Robot learning powered by accurate physics.
 
-AGXCave is designed for complex machines interacting with terrain, materials, and
-objects—from excavators and forestry machines to planetary rovers, manipulators,
-and legged robots.
+AGXCave is a framework robot learning built on [AGX Dynamics](https://www.algoryx.se/technology/), whose deformable terrain simulation and accurate friction models support complex tasks such as digging, driving on terrain, and grasping.
 
-Define physical systems in [OpenPLX](https://openplx.org/), configure learning tasks
-in Python, and train and evaluate policies through reinforcement and imitation
-learning workflows. The configuration model follows patterns familiar to Isaac Lab
-users.
+From excavators working in soil to robotic arms handling objects and legged robots learning to walk, AGXCave supports reinforcement and imitation learning across a range of machines. Workflows cover policy training and evaluation, teleoperation, and demonstration collection, with integrations for Stable-Baselines3 and LeRobot.
 
-[Getting started](docs/guides/getting_started.md) · [Documentation](docs/README.md) ·
-[Create a task](docs/tutorials/robotic_arm.md) · [Examples](docs/tasks/catalogue.md)
+Bundled tasks and pretrained policies provide starting points for experimentation. Custom machines and environments are modeled in [OpenPLX](https://openplx.org/), with learning tasks configured in Python.
+
+[Getting started](docs/guides/getting_started.md) ·
+[Documentation](docs/README.md) ·
+[Create a task](docs/tutorials/robotic_arm.md) ·
+[Task catalogue](docs/tasks/catalogue.md)
 
 
 ## Capabilities
 
-- **Physics:** Model closed-loop mechanisms, frictional contact with stick-slip
-  behavior, and deformable terrain using AGX Dynamics.
-- **Environments:** Reusable OpenPLX assets and configurable scenes, actions,
-  observations, and rewards.
+- **Physics:** AGX Dynamics simulation of deformable terrain, accurate frictional
+  contact with stick-slip behavior, and closed-loop mechanisms.
+- **Task design:** Reusable OpenPLX assets and Python configuration for scenes,
+  actions, observations, rewards, and episode termination.
 - **Sensors:** Cameras, lidar, IMUs, contact sensors, and terrain height scanners.
 - **Learning:** Reinforcement learning with
-  [Stable-Baselines3 (SB3)](https://stable-baselines3.readthedocs.io/) and imitation
-  learning with [LeRobot](https://github.com/huggingface/lerobot).
-- **Tools:** Teleoperation, policy playback, and video recording.
+  [Stable-Baselines3 (SB3)](docs/guides/stable_baselines3.md) and imitation
+  learning with [LeRobot](docs/guides/lerobot.md), including demonstration
+  collection and [policy playback](docs/guides/playback.md).
+- **Interaction and recording:** Keyboard and joystick
+  [teleoperation](docs/guides/teleoperation.md), plus
+  [simulation video recording](docs/guides/playback.md).
 
 
 ## How it works
 
-The diagram below shows how assets, task configuration, and learning workflows fit
-together in AGXCave.
+A task combines a scene with configured actions, observations, rewards, and
+termination conditions. AGXCave exposes tasks through Gymnasium environments
+for training and policy playback. See the [architecture guide](docs/concepts/architecture.md)
+for how assets, managers, and learning workflows fit together.
+
+The configuration model follows patterns familiar to Isaac Lab users.
 
 ![AGXCave architecture](docs/figs/agxcave_architecture.svg)
 
 ## Requirements
 
-AGXCave requires a compatible, licensed AGX Dynamics installation. See [Getting started](docs/guides/getting_started.md) for installation
-and a first run, or [Use AGXCave in your own project](docs/guides/external_projects.md)
-to add it as a dependency. Setup workarounds are documented under
+- A compatible, licensed AGX Dynamics installation; see the matrix below.
+- Python **3.12 or newer**, matching the Python bindings in your AGX installation.
+- Git LFS for large assets, including bundled policies.
+
+The setup guide targets Linux, primarily Ubuntu 24.04. See
+[Getting started](docs/guides/getting_started.md) for installation and a first run,
+or [Use AGXCave in your own project](docs/guides/external_projects.md) to add it as
+a dependency. Setup workarounds are documented under
 [troubleshooting](docs/guides/troubleshooting.md).
 
 ## AGX compatibility
@@ -66,9 +77,8 @@ AGXCave Version | Recommended AGX Versions
 
 </details>
 
-<br> 
-
-> **Note**: AGXCave 0.1.20+ does not support the AGX Ubuntu 22.04 installer due to incompatible Python 3.10 bindings.
+> **Note**: AGXCave 0.1.20+ requires Python 3.12 or newer. AGX installers with Python 3.10
+bindings, including the Ubuntu 22.04 installer, are incompatible.
 
 ## Contributing and support
 
