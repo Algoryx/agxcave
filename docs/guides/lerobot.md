@@ -8,9 +8,9 @@ This guide shows the usual imitation-learning workflow for AGXCave tasks with
 3. fine-tune a policy such as GR00T or PI0, and
 4. run the trained policy back inside AGXCave.
 
-## Supported Policies
+## Available policies
 
-Currently available policies:
+The LeRobot integration provides access to the following policy types.
 
 - ACT
 - SmolVLA
@@ -26,7 +26,8 @@ Currently available policies:
 - MolmoAct2
 - VLA-JEPA
 
-> The set of supported policies may change as new LeRobot models are released.
+The available policy types depend on the LeRobot version installed by AGXCave.
+> **Note:** Not all available policies have been evaluated in AGXCave. Training and inference have been tested primarily with ACT and Diffusion Policy.
 
 ## Prerequisites
 
@@ -254,8 +255,6 @@ You can create your own recipe by copying one of the bundled YAML files to
 `training_configs/lerobot/<your_recipe>.yaml`, adapting its settings, and launching it
 with `--config-name <your_recipe>`.
 
-> **Note:** At the time of writing, the training and inference workflows have been tested
-primarily with ACT and Diffusion Policy.
 
 > **Note:** If you encounter a `torch.OutOfMemoryError: CUDA out of memory error`,
   reducing the batch size may help.
