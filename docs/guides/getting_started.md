@@ -63,7 +63,7 @@ uv run agxcave list-tasks
 ```
 
 The help lists commands such as `train`, `play`, and `random-agent`. The task
-list should include `agxcave/Lift-Cube-Franka-v0`. An import or licensing error
+list should include at least `agxcave/Lift-Cube-Franka-v0`. An import or licensing error
 means the AGX setup needs attention; see [troubleshooting](troubleshooting.md).
 
 ## Run the first example
