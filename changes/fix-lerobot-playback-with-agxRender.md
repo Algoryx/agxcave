@@ -1,0 +1,1 @@
+  - Breaking change: Remove the `AgxCaveRobot.viewer_has_closed()` API.
