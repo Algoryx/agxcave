@@ -5,30 +5,30 @@
 Configure the delayed implicit joint controller's delay in seconds of simulation
 time. Commands must become eligible after their configured duration even when no
 subsequent commands arrive, independently of command frequency and physics
-timestep. Pass simulation time explicitly into the controller API.
+timestep. Read simulation time directly in the delayed controller when needed.
 
-Status: ready for implementation.
+Status: implemented and verified after manual changes (2026-11-30).
 
-## Current behavior
+## Original behavior
 
-- `DelayedImplicitJointControllerCfg.delay` is an integer documented as steps.
-- The delayed controller advances a fixed-length deque on `set_target()`, so the
+- `DelayedImplicitJointControllerCfg.delay` was an integer documented as steps.
+- The delayed controller advanced a fixed-length deque on `set_target()`, so the
   actual unit is target updates rather than simulation steps.
-- `JointInterface.preCollide(_t)` currently discards the callback time and calls
+- `JointInterface.preCollide(_t)` discarded the callback time and called
   each controller's parameterless `compute()`.
 - Mimic controllers call their source's `compute()` and forward target setters.
   The new timing contract must also work through these paths.
 - Reset clears target history and restores the command-mode-specific target.
-- Excavator configuration uses delays 14, 11, and 8 with comments assuming 60 Hz.
+- Excavator configuration used delays 14, 11, and 8 with comments assuming 60 Hz.
 
 ## Implementation Steps
 
 1. Change the delay config to a seconds-based float with default `0.0` and finite,
    nonnegative validation in `validate()`.
-2. Implement the explicit timing API in the controller base, concrete
-   controllers, mimic forwarding, and `JointInterface`. Audit all production and
-   test call sites. Obtain timestamps at the simulation integration boundary;
-   controllers must not read a global simulation clock.
+2. Keep the controller API free of time arguments. Obtain submission and
+   computation timestamps inside the delayed controller using
+   `simulation().getTimeStamp()` from `agxPythonModules.utils.environment`.
+   Mimic controllers and `JointInterface` use the ordinary target/compute API.
 3. Replace the target-count buffer with pending timestamped target snapshots and
    a retained effective target. Keep this behavior in the delayed controller.
    Apply the eligibility, same-time, and reset rules below.
@@ -52,8 +52,8 @@ Status: ready for implementation.
   including a new episode whose simulation clock starts again at zero.
 - Reject negative, NaN, and infinite configured durations before configuring AGX
   actuators. Preserve deadbands, velocity limits, and motor locking behavior.
-- Add integration coverage for command timestamps and `preCollide` time passing
-  through `JointInterface` to controllers.
+- Add integration coverage for command submission and `preCollide` computation
+  through `JointInterface`, using the current simulation clock for each.
 - Run `uv run ruff check`, `uv run ruff format`, and targeted `uv run pytest`
   covering controllers, interface, actions, builder, motor locking/reset, and
   excavator reset. Run `uv run pyright` to assess introduced typing errors.
@@ -62,14 +62,13 @@ Status: ready for implementation.
 
 ## Decisions
 
-1. **Controller timing API.** Require
-   `simulation_time: float` arguments on both `set_target()` and `compute()` for
-   all joint controllers. A submission uses its actual simulation timestamp;
-   computation uses the current physics callback timestamp. Non-delayed
-   controllers accept but do not need the time; mimic controllers forward it.
-   `JointInterface` reads simulation time when accepting commands and passes
-   callback time when computing. Existing high-level action APIs can remain
-   unchanged.
+1. **Controller timing API.** Keep `set_target()` and `compute()` free of
+   time arguments. The delayed controller queries `simulation().getTimeStamp()`
+   when accepting a command and computing its output. Other controllers do not
+   need clock access. Mimic controllers forward target setters and compute calls
+   without timestamps, and `JointInterface` does not forward callback time.
+   This supersedes the original explicit-timestamp decision at the user's
+   request on 2026-11-30.
 2. **Config name and units.** Retain `delay`, change its
    type to `float`, interpret it exclusively as simulation seconds, and reject
    nonfinite or negative values.
@@ -91,8 +90,8 @@ Status: ready for implementation.
    controllers nor `JointInterface` track or enforce clock progression, detect
    rewinds, or compensate for them. Pending commands retain activation timestamps
    only; do not add last-seen timestamp tracking or backward-time validation.
-   Commands submitted after reset use the simulation timestamps supplied by the
-   caller, irrespective of when or how the environment resets its clock. For
+   Commands submitted after reset use the current simulation timestamp,
+   irrespective of when or how the environment resets its clock. For
    example, after discarding old commands and rewinding from 10.0 to 0.0, a new
    command submitted at 0.0 with delay 0.2 is due at 0.2. Clock reset sequencing
    belongs to the caller.
@@ -105,6 +104,41 @@ Status: ready for implementation.
 ## Scope
 
 Changes cover joint controller timing, interface integration, configuration
-migration, tests, and a release note. No new assets, global clock access in
-controllers, wall-clock timing, interpolation, random delays, or decision-log
-edits are planned.
+migration, tests, and a release note. No new assets, wall-clock timing,
+interpolation, random delays, or decision-log edits are planned.
+
+## Implementation results
+
+- The delayed controller reads the current simulation clock in `set_target()`
+  and `compute()`. Controller APIs, mimic forwarding, and `JointInterface` do not
+  require time arguments.
+- Replaced command-count history with pending `(activation_time, target_snapshot)`
+  entries and a retained effective target. Due commands activate in submission
+  order with the specified absolute `1e-12` tolerance. Reset clears the queue and
+  restores the command-mode-specific target without tracking clock progression.
+- Validated finite, nonnegative delay durations before actuator configuration;
+  migrated excavator defaults and zero-delay fixtures to seconds.
+- Controller configs use typed `class_type` declarations. The builder and mixed
+  config tests cast to `JointControllerBaseCfg` when invoking the common
+  constructor contract.
+- Added the saved-config migration instructions and clock behavior to
+  `changes/fix-joint-command-delay-unit.md`.
+- Updated existing tests and added duration, timestep/rate independence, boundary,
+  same-time ordering, snapshot retention, mimic, clock-rewind/reset, validation,
+  and interface simulation-clock integration coverage.
+
+### Verification after manual changes (2026-11-30)
+
+- `uv run pytest tests/test_joint_controllers.py tests/test_joint_interface.py
+  tests/test_controller_builder.py tests/test_motor_lock_reset.py
+  tests/test_native_motor_locking.py tests/test_joint_actions.py
+  tests/test_boom_tip_actions.py tests/test_task_space_actions.py
+  tests/test_excavator_reset.py`: **456 passed** in 35.02 seconds.
+- `uv run ruff check` and `uv run ruff format`: passed.
+- `uv run pyright` outside the sandbox: **0 errors, 0 warnings**.
+- Test names describe duration-based activation, caller-controlled clock rewind,
+  and delayed commands following the simulation clock through the interface.
+- The native motor reset regression checks that discarded pending commands stay
+  inactive after their former activation time.
+- Integration tests use the actual environment simulation clock; standalone
+  controller tests use an isolated native `agxSDK.Simulation` clock.

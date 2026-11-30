@@ -1,0 +1,1 @@
+  - Breaking change: `DelayedImplicitJointControllerCfg.delay` is now a duration in seconds, in order to be independent of command frequency and physics timestep.
