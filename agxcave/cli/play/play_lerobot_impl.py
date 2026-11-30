@@ -13,6 +13,7 @@ from lerobot.policies.factory import get_policy_class, make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame
 
 from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxrl.lerobot.dataset_utils import get_features_from_env, prepare_obs_for_lerobot
 from agxcave.agxrl.lerobot.environment import create_env
 
@@ -169,13 +170,6 @@ class _CheckpointPlaybackEnvironment:
             raise ValueError(f"Checkpoint returned {action_array.size} actions; task requires {self.action_size}.")
         self.obs, self.last_reward, self.last_terminated, self.last_truncated, self.info = self._env.step(action_array)
 
-    def viewer_has_closed(self) -> bool:
-        """Return whether the AGX viewer was closed by the user."""
-        if self._env is None:
-            raise RuntimeError("Task environment is not connected.")
-        app = cast(ManagerBasedEnv, self._env.unwrapped).app
-        return app is not None and app.done()
-
     def disconnect(self) -> None:
         if self._video_capture is not None:
             self._video_capture.stopProcess()
@@ -256,9 +250,6 @@ def run_play(args: argparse.Namespace) -> None:
             total_reward = 0.0
             with torch.no_grad():
                 while not (robot.last_terminated or robot.last_truncated):
-                    if robot.viewer_has_closed():
-                        log.info("Viewer closed; stopping evaluation.")
-                        return
                     frame = build_inference_frame(
                         observation=robot.get_observation(),
                         device=device,
@@ -283,6 +274,8 @@ def run_play(args: argparse.Namespace) -> None:
                 total_reward,
                 termination_reason,
             )
+    except ExitException as exc:
+        log.info("Playback stopped: %s", exc)
     except KeyboardInterrupt:
         log.info("Episode terminated early.")
     finally:
