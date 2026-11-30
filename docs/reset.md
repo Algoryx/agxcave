@@ -150,12 +150,13 @@ reset target.
 
 For motor actuators, the implicit controller first disables zero-speed locking
 through `actuator_locked_at_zero_speed = False`, then restores
-`cfg.locked_at_zero_speed`. Mimic controllers perform the same disable step and
-restore their source controller's setting. Disabling first is necessary to
-release the previous holding reference: assigning `True` to an already enabled
-zero-speed lock retains its old held position after a body teleport. This
-refresh belongs to the actuator controller, which can drive a motor separate
-from the joint's main constraint.
+the setting imported with the motor when `cfg.locked_at_zero_speed` is `None`,
+or the explicit `True` or `False` override. Mimic controllers perform the same
+disable step and restore their source controller's setting. Disabling first is
+necessary to release the previous holding reference: assigning `True` to an
+already enabled zero-speed lock retains its old held position after a body
+teleport. This refresh belongs to the actuator controller, which can drive a
+motor separate from the joint's main constraint.
 
 ### Sensors
 
