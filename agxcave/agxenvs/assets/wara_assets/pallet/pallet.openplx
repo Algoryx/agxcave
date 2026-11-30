@@ -2,13 +2,17 @@ import @"pallet_middle_uv.obj" as PalletMiddleMesh
 import @"pallet_bottom_uv.obj" as PalletBottomMesh
 import @"pallet.obj" as ExportedMeshes.pallet.Root
 import @"pallet_wood_albedo.png" as ExportedTextures.WoodColor
+import @"pallet_wood_normal.png" as ExportedTextures.WoodNormal
 const shared_pallet_ed0dea_export is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
 	with Visuals.Materials.SurfaceFeatures.Metallic
+	with Visuals.Materials.SurfaceFeatures.Normal
 	base_color_map: ExportedTextures.WoodColor
+	normal_map: ExportedTextures.WoodNormal
+	normal_scale: 0.6
 	# Pale, unfinished pallet timber with grain and handling wear, without baked plank seams.
-	roughness: 0.85
+	roughness: 0.72
 	metallic: 0.0
 trait palletBody:
 	geometry_pallet_collision is Physics3D.Geometries.Box:
