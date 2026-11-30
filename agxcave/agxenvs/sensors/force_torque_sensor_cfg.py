@@ -1,14 +1,14 @@
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
-from .force_torque_sensor import ForceTorqueSensor
+from .force_torque_sensor import IdealForceTorqueSensor
 from .sensor_cfg import SensorCfg
 
 
 @configclass
-class ForceTorqueSensorCfg(SensorCfg):
+class IdealForceTorqueSensorCfg(SensorCfg):
     """Resolve a native lock joint, its measured body and an observer by their AGX names."""
 
-    class_type: type[ForceTorqueSensor] = ForceTorqueSensor
+    class_type: type[IdealForceTorqueSensor] = IdealForceTorqueSensor
     """Sensor class instantiated from this configuration."""
 
     constraint_name: str = MISSING

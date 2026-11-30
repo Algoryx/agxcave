@@ -10,5 +10,5 @@ from .contact_sensor import ContactSensor
 from .contact_sensor_cfg import ContactSensorCfg
 from .imu import IdealIMU, IdealIMUData
 from .imu_cfg import IdealIMUCfg
-from .force_torque_sensor import ForceTorqueSensor, ForceTorqueSensorData
-from .force_torque_sensor_cfg import ForceTorqueSensorCfg
+from .force_torque_sensor import IdealForceTorqueSensor, IdealForceTorqueSensorData
+from .force_torque_sensor_cfg import IdealForceTorqueSensorCfg

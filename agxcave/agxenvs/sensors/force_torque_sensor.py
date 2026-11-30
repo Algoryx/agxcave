@@ -10,11 +10,11 @@ from agxPythonModules.utils.environment import simulation
 from .sensor import Sensor
 
 if TYPE_CHECKING:
-    from .force_torque_sensor_cfg import ForceTorqueSensorCfg
+    from .force_torque_sensor_cfg import IdealForceTorqueSensorCfg
 
 
 @dataclass(frozen=True)
-class ForceTorqueSensorData:
+class IdealForceTorqueSensorData:
     """A lock reaction at a completed simulation time, in seconds.
 
     The wrench contains force XYZ in N followed by moment XYZ in N·m, about
@@ -29,7 +29,7 @@ class ForceTorqueSensorData:
         return self.wrench is not None
 
 
-class ForceTorqueSensor(Sensor):
+class IdealForceTorqueSensor(Sensor):
     """Measure the raw lock reaction on one connected body, including gravity and inertia.
 
     When a reading is due, sample the latest solved reaction in the current
@@ -39,9 +39,12 @@ class ForceTorqueSensor(Sensor):
     the sensor closes. The lock must remain enabled.
     """
 
-    cfg: ForceTorqueSensorCfg
-    # Keep force computation enabled until the last sensor on a lock closes.
-    _force_users: ClassVar[dict[str, tuple[int, bool]]] = {}
+    cfg: IdealForceTorqueSensorCfg
+    _force_users: ClassVar[dict[agx.Uuid, tuple[int, bool]]] = {}
+    """Map each lock UUID to its active sensor count and original force-computation setting.
+
+    The first sensor saves the setting. The last sensor to close restores it and removes the entry.
+    """
 
     def _initialize_impl(self) -> None:
         self._sim = simulation()
@@ -61,7 +64,7 @@ class ForceTorqueSensor(Sensor):
         self._constraint: agx.LockJoint | None = constraint
         self._body_index = bodies.index(body)
         self._observer = observer
-        self._force_key = str(constraint.getUuid())
+        self._force_key = constraint.getUuid()
         users, original_setting = self._force_users.get(self._force_key, (0, constraint.getEnableComputeForces()))
         self._force_users[self._force_key] = (users + 1, original_setting)
         constraint.setEnableComputeForces(True)
@@ -73,7 +76,7 @@ class ForceTorqueSensor(Sensor):
             return
 
         time = self._sim.getTimeStamp()
-        self._sample = ForceTorqueSensorData(time)
+        self._sample = IdealForceTorqueSensorData(time)
         force, moment = agx.Vec3(), agx.Vec3()
         if not constraint.getLastForce(self._body_index, force, moment):
             return
@@ -87,10 +90,10 @@ class ForceTorqueSensor(Sensor):
         wrench = np.array([*local_force, *local_moment], dtype=np.float64)
         if np.isfinite(wrench).all():
             wrench.setflags(write=False)
-            self._sample = ForceTorqueSensorData(time, wrench)
+            self._sample = IdealForceTorqueSensorData(time, wrench)
 
     @property
-    def data(self) -> ForceTorqueSensorData:
+    def data(self) -> IdealForceTorqueSensorData:
         self._update_outdated_buffers()
         return self._sample
 
@@ -98,7 +101,7 @@ class ForceTorqueSensor(Sensor):
         super().reset()
         # AGX retains the last reaction when the simulation clock is reset.
         self._reset_frame = self._sim.getFrame()
-        self._sample = ForceTorqueSensorData(self._sim.getTimeStamp())
+        self._sample = IdealForceTorqueSensorData(self._sim.getTimeStamp())
 
     def reset_after_relaxation(self, steps: int) -> None:
         if steps == 0:

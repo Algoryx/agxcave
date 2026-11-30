@@ -216,6 +216,7 @@ class RigidBody(_AgxObject):
     def updateMassProperties(self) -> None: ...
 
 class Attachment(_AgxObject):
+    N: int
     ANCHOR_POS: int
     def get(self, index: int) -> Vec3: ...
 

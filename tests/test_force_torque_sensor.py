@@ -9,7 +9,7 @@ from agxcave.agxenvs.assets import BoxRigidBodyCfg
 from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationManager, ObservationTermCfg
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
-from agxcave.agxenvs.sensors import ForceTorqueSensor, ForceTorqueSensorCfg
+from agxcave.agxenvs.sensors import IdealForceTorqueSensor, IdealForceTorqueSensorCfg, IdealForceTorqueSensorData
 from agxcave.agxenvs.utils.configclass import configclass
 
 
@@ -38,7 +38,7 @@ def lock_fixture(simulation):
 
 @configclass
 class WrenchSceneCfg(InteractiveSceneCfg):
-    wrench: ForceTorqueSensorCfg = ForceTorqueSensorCfg(
+    wrench: IdealForceTorqueSensorCfg = IdealForceTorqueSensorCfg(
         constraint_name="lock", body_name="load", reference_frame_name="observer"
     )
 
@@ -47,7 +47,7 @@ def test_scene_sensor_reports_raw_reaction_in_observer_axes(sim_ctx, simulation,
     scene = InteractiveScene(WrenchSceneCfg(), sim_ctx)
     try:
         sensor = scene.sensors["wrench"]
-        assert isinstance(sensor, ForceTorqueSensor)
+        assert isinstance(sensor, IdealForceTorqueSensor)
         assert not sensor.data.valid
         assert sensor.data.wrench is None
         _, load = lock_fixture
@@ -58,6 +58,7 @@ def test_scene_sensor_reports_raw_reaction_in_observer_axes(sim_ctx, simulation,
             sensor.update(sim_ctx.dt)
 
         sample = sensor.data
+        assert isinstance(sample, IdealForceTorqueSensorData)
         assert simulation.getUniformGravity().z() == pytest.approx(-9.80665)
         assert sample.valid
         assert sample.time == pytest.approx(simulation.getTimeStamp())
@@ -77,7 +78,7 @@ def test_scene_sensor_holds_samples_until_due_and_releases_the_lock(sim_ctx, loc
     assert not lock.getEnableComputeForces()
     scene = InteractiveScene(cfg, sim_ctx)
     sensor = scene.sensors["wrench"]
-    assert isinstance(sensor, ForceTorqueSensor)
+    assert isinstance(sensor, IdealForceTorqueSensor)
     try:
         assert not sensor.data.valid
 
@@ -121,7 +122,7 @@ def test_wrench_uses_observer_pose_at_first_due_read(sim_ctx, simulation, lock_f
     scene = InteractiveScene(WrenchSceneCfg(), sim_ctx)
     try:
         sensor = scene.sensors["wrench"]
-        assert isinstance(sensor, ForceTorqueSensor)
+        assert isinstance(sensor, IdealForceTorqueSensor)
         observer = simulation.getObserverFrame("observer")
         assert observer is not None
         for _ in range(10):
@@ -155,7 +156,7 @@ def test_initial_observation_uses_fresh_wrench_only_if_relaxation_stepped(sim_ct
     scene = InteractiveScene(cfg, sim_ctx)
     try:
         sensor = scene.sensors["wrench"]
-        assert isinstance(sensor, ForceTorqueSensor)
+        assert isinstance(sensor, IdealForceTorqueSensor)
 
         def observe_wrench(env) -> torch.Tensor:
             wrench = sensor.data.wrench
@@ -201,14 +202,14 @@ def test_shared_lock_force_computation_survives_closing_one_sensor(sim_ctx, lock
 
     @configclass
     class SharedLockSceneCfg(WrenchSceneCfg):
-        second_wrench: ForceTorqueSensorCfg = WrenchSceneCfg().wrench.copy()
+        second_wrench: IdealForceTorqueSensorCfg = WrenchSceneCfg().wrench.copy()
 
     scene = InteractiveScene(SharedLockSceneCfg(), sim_ctx)
     try:
         scene.sensors["wrench"].close()
         assert lock.getEnableComputeForces()
         sensor = scene.sensors["second_wrench"]
-        assert isinstance(sensor, ForceTorqueSensor)
+        assert isinstance(sensor, IdealForceTorqueSensor)
         sim_ctx.step()
         sensor.update(sim_ctx.dt)
         assert sensor.data.valid
@@ -224,7 +225,7 @@ def test_sensor_rejects_a_non_lock_constraint(simulation, lock_fixture):
     assert simulation.add(hinge)
     cfg = WrenchSceneCfg().wrench.replace(constraint_name="hinge")
     with pytest.raises(RuntimeError, match="LockJoint 'hinge' not found"):
-        ForceTorqueSensor(cfg)
+        IdealForceTorqueSensor(cfg)
 
 
 def test_sensor_rejects_a_body_that_is_not_connected(simulation, lock_fixture):
@@ -233,7 +234,7 @@ def test_sensor_rejects_a_body_that_is_not_connected(simulation, lock_fixture):
     assert simulation.add(body)
     cfg = WrenchSceneCfg().wrench.replace(body_name="unconnected")
     with pytest.raises(ValueError, match="not connected"):
-        ForceTorqueSensor(cfg)
+        IdealForceTorqueSensor(cfg)
 
 
 def test_scene_sensor_reports_inertial_reaction_on_accelerating_body(sim_ctx, simulation, lock_fixture):
@@ -246,7 +247,7 @@ def test_scene_sensor_reports_inertial_reaction_on_accelerating_body(sim_ctx, si
     scene = InteractiveScene(WrenchSceneCfg(), sim_ctx)
     try:
         sensor = scene.sensors["wrench"]
-        assert isinstance(sensor, ForceTorqueSensor)
+        assert isinstance(sensor, IdealForceTorqueSensor)
         for _ in range(100):
             base.addForce(agx.Vec3(24, 0, 0))
             sim_ctx.step()
