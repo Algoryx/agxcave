@@ -76,6 +76,10 @@ class Sensor(ABC):
         self._elapsed_since_update = 0.0
         self._is_outdated = True
 
+    def reset_after_relaxation(self, steps: int) -> None:
+        """Invalidate any setup readings before sampling the initial observations."""
+        self.reset()
+
     def close(self) -> None:
         """Release resources that are not automatically garbage collected, e.g. AGX StepEventListeners."""
         pass
