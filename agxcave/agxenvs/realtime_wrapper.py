@@ -40,8 +40,9 @@ class RealtimeWrapper(gym.Wrapper):
         self._init_simulation_time: float = simulation().getTimeStamp()
         self._dt: float = simulation().getTimeStep()
 
-    def _wait_until(self, target, guard):
-        """
+    def _wait_until(self, target: float, guard: float) -> float:
+        """Wait until a wall-clock deadline, rendering frames when enabled.
+
         Python time.sleep has a tendency to oversleep, especially on Windows.
         This is noticeable in simulations with timesteps in the ms range.
         """
@@ -53,9 +54,10 @@ class RealtimeWrapper(gym.Wrapper):
             if self._render_enabled:
                 now = target - remaining
                 if now >= self._next_render_time:
+                    # Pace render starts; a render that exceeds the period needs no extra wait.
+                    self._next_render_time = now + self._render_period
                     self._sim_ctx.render()
                     now = time.perf_counter()
-                    self._next_render_time = now + self._render_period
                     remaining = target - now
                     continue
                 duration = min(duration, self._next_render_time - now)

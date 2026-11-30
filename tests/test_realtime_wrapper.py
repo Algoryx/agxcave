@@ -211,9 +211,10 @@ def test_optional_realtime_wrapper_can_disable_realtime(realtime_module, monkeyp
 class PacingClock:
     """Advance deterministically through sleeps, render work and the final spin."""
 
-    def __init__(self):
+    def __init__(self, sleep_overshoot=0.0):
         self.now = 0.0
         self.sleeps = []
+        self.sleep_overshoot = sleep_overshoot
 
     def perf_counter(self):
         self.now += 0.000001
@@ -222,12 +223,16 @@ class PacingClock:
     def sleep(self, duration):
         assert duration > 0
         self.sleeps.append(duration)
-        self.now += duration
+        self.now += duration + self.sleep_overshoot
 
 
-def test_realtime_wait_renders_periodically_without_extra_physics(realtime_module, monkeypatch):
+@pytest.mark.parametrize("render_cost, expected_frames", [(0.0, 59), (0.005, 59), (1 / 45, 45), (1 / 20, 20)])
+@pytest.mark.parametrize("sleep_overshoot", [0.0, 0.0001])
+def test_realtime_wait_renders_periodically_without_extra_physics(
+    realtime_module, monkeypatch, render_cost, expected_frames, sleep_overshoot
+):
     wrappers = realtime_module.module
-    clock = PacingClock()
+    clock = PacingClock(sleep_overshoot=sleep_overshoot)
     monkeypatch.setattr(wrappers, "time", clock)
     base_env = DummyEnv(realtime_module.sim)
     base_env.cfg.sim.render_interval = 1
@@ -235,6 +240,7 @@ def test_realtime_wait_renders_periodically_without_extra_physics(realtime_modul
 
     def render():
         frames.append((clock.now, base_env.sim.timestamp, base_env.step_count))
+        clock.now += render_cost
 
     monkeypatch.setattr(base_env._sim_ctx, "render", render)
     env = wrappers.RealtimeWrapper(gym.Wrapper(base_env), real_time_factor=0.1)
@@ -242,13 +248,56 @@ def test_realtime_wait_renders_periodically_without_extra_physics(realtime_modul
     env.step(0)
     env.step(0)
 
-    assert 50 <= len(frames) <= 60
+    assert len(frames) == expected_frames
+    intervals = [second[0] - first[0] for first, second in zip(frames, frames[1:])]
+    expected_interval = max(1 / 60 + sleep_overshoot, render_cost)
+    assert intervals == pytest.approx([expected_interval] * (len(frames) - 1), abs=0.00001)
     assert all(timestamp == pytest.approx(0.1) and steps == 1 for _, timestamp, steps in frames)
-    assert all(second[0] - first[0] >= 1 / 60 for first, second in zip(frames, frames[1:]))
     assert base_env.step_count == 2
     assert base_env.sim.timestamp == pytest.approx(0.2)
-    assert clock.now == pytest.approx(1.0, abs=0.0001)
-    assert max(env._sleep_overshoots) < 0.00001
+    target = env._init_wall_clock_time + 1.0
+    assert target <= clock.now <= target + render_cost + 0.00001
+    assert max(env._sleep_overshoots) == pytest.approx(sleep_overshoot, abs=0.00001)
+    if render_cost > 1 / 60:
+        assert len(clock.sleeps) == 1  # Only wait for the first frame; slow renders need no extra delay.
+
+
+@pytest.mark.parametrize("stall_source, expected_frames", [("render", 7), ("sleep", 6), ("between_waits", 7)])
+def test_realtime_wait_skips_missed_render_deadlines(realtime_module, monkeypatch, stall_source, expected_frames):
+    wrappers = realtime_module.module
+    clock = PacingClock(sleep_overshoot=0.04 if stall_source == "sleep" else 0.0)
+    monkeypatch.setattr(wrappers, "time", clock)
+    base_env = DummyEnv(realtime_module.sim)
+    base_env.cfg.sim.render_interval = 1
+    env = wrappers.RealtimeWrapper(base_env)
+    reference = env._init_wall_clock_time
+    frames = []
+
+    def render():
+        frames.append(clock.now - reference)
+        if len(frames) == 1:
+            if stall_source == "render":
+                clock.now += 0.04
+            clock.sleep_overshoot = 0.0
+
+    monkeypatch.setattr(base_env._sim_ctx, "render", render)
+    if stall_source == "between_waits":
+        env._wait_until(reference + 0.005, 0.001)
+        clock.now = reference + 0.04
+        first_frame = 0.04
+    else:
+        first_frame = 1 / 60 + (0.04 if stall_source == "sleep" else 0.0)
+
+    env._wait_until(reference + 0.15, 0.001)
+
+    # A slow render permits an immediate next frame; wakeup/step delays must not cause catch-up bursts.
+    assert len(frames) == expected_frames
+    assert frames[0] == pytest.approx(first_frame, abs=0.00001)
+    first_interval = 0.04 if stall_source == "render" else 1 / 60
+    intervals = [second - first for first, second in zip(frames, frames[1:])]
+    assert intervals == pytest.approx([first_interval] + [1 / 60] * (len(frames) - 2), abs=0.00001)
+    assert clock.now == pytest.approx(reference + 0.15, abs=0.00001)
+    assert base_env.step_count == 0
 
 
 @pytest.mark.parametrize("render_interval, duration", [(0, 1.0), (1, 0.005)])
