@@ -25,9 +25,15 @@ perform only their local part of the reset and do not run the full manager stack
 
 ## High-Level Order
 
+When `cfg.seed` is set, `ManagerBasedEnv` seeds the global Python, PyTorch, and
+NumPy generators before building the scene and managers.
+
 `ManagerBasedEnv.reset(seed=...)` performs these operations in order:
 
-1. Seeds Python, PyTorch, and NumPy if a seed is provided and clears `extras["log"]`.
+1. An explicit `seed` reseeds both the Gymnasium generator and the global
+   generators. When the first reset omits `seed`, Gymnasium uses `cfg.seed` and
+   the global streams continue. Later resets without a seed continue the
+   existing streams. The reset then clears `extras["log"]`.
 2. Computes curriculum using completed-episode state and statistics. Curriculum
    updates any generation inputs before the scene resets; trenching synchronizes
    terrain recipe difficulty here.
