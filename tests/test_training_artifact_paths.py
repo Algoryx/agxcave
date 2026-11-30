@@ -386,9 +386,8 @@ def test_sb3_training_saves_models_configs_normalization_and_tensorboard_in_sele
     def setup_without_learning(self, total_timesteps, callback, progress_bar, reset_num_timesteps, **kwargs):
         self._setup_learn(total_timesteps, callback, reset_num_timesteps=reset_num_timesteps)
         assert vec_envs[0].envs[0].np_random_seed == run_seed
-        if resume:
-            assert self.seed == run_seed
-            assert self.action_space.np_random.random() == np.random.default_rng(run_seed).random()
+        assert self.seed == run_seed
+        assert self.action_space.np_random.random() == np.random.default_rng(run_seed).random()
         self.logger.record("test/run_destination", 1)
         self.logger.dump(step=2)
         self.logger.close()
