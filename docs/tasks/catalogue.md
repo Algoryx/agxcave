@@ -11,37 +11,37 @@ policies and playback profiles may override these settings.
 
 | Task | Overview | Bundled policies |
 | --- | --- | --- |
-| [Excavator-Reach-3d-v0](#excavator-reach-3d-v0) | Excavator reaching with the same environment configuration as Excavator-Reach-v0. | None |
-| [Excavator-Reach-Easy-v0](#excavator-reach-easy-v0) | Simplified excavator reaching in the arm plane, without cabin rotation. | None |
-| [Excavator-Reach-v0](#excavator-reach-v0) | Move an excavator bucket toward commanded targets using joint-velocity control. | None |
-| [Forwarder-Grasping-Boom-Tip-Control-v0](#forwarder-grasping-boom-tip-control-v0) | Forwarder log grasping using boom-tip velocity control. | None |
-| [Forwarder-Grasping-v0](#forwarder-grasping-v0) | Control a forestry forwarder's crane and grapple to grasp a log. | None |
-| [Forwarder-Navigation-RigidTerrain-v0](#forwarder-navigation-rigidterrain-v0) | Drive and steer a forestry forwarder on rigid terrain. | None |
-| [Forwarder-Navigation-v0](#forwarder-navigation-v0) | Drive and steer a forestry forwarder on deformable terrain. | None |
-| [Lift-Cube-Franka-v0](#lift-cube-franka-v0) | Lift a cube toward a commanded target using a Franka Panda arm and gripper. | SB3 PPO |
-| [Lift-Cube-GoFa-Task-Space-Pose-v0](#lift-cube-gofa-task-space-pose-v0) | GoFa cube lifting with end-effector position and orientation control. | None |
-| [Lift-Cube-GoFa-Task-Space-Position-v0](#lift-cube-gofa-task-space-position-v0) | GoFa cube lifting with end-effector position control. | None |
-| [Lift-Cube-GoFa-v0](#lift-cube-gofa-v0) | Lift a cube using an ABB GoFa arm with joint-space control. | None |
-| [Rock-Capturing-Easy-v0](#rock-capturing-easy-v0) | Simplified rock capturing with reduced bucket controls and a smaller rock. | None |
-| [Rock-Capturing-Easy-v1](#rock-capturing-easy-v1) | Simplified rock capturing with bucket rotation enabled and tilt disabled. | None |
-| [Rock-Capturing-Vision-v0](#rock-capturing-vision-v0) | Rock capturing with additional bucket-mounted camera observations. | None |
-| [Rock-Capturing-v0](#rock-capturing-v0) | Use an excavator bucket to capture a rock on deformable terrain. | None |
-| [Trenching-Basic-Flat-v0](#trenching-basic-flat-v0) | Basic excavator digging on flat deformable terrain. | None |
-| [Trenching-Easy-v0](#trenching-easy-v0) | Simplified trenching with a reduced action space. | None |
-| [Trenching-Test-v0](#trenching-test-v0) | Trenching variant with selected terminations disabled for manual digging. | None |
-| [Trenching-Vision-Easy-v0](#trenching-vision-easy-v0) | Simplified trenching with camera observations. | None |
-| [Trenching-Vision-v0](#trenching-vision-v0) | Trenching with camera observations. | None |
-| [Trenching-v0](#trenching-v0) | Dig a trench with an excavator interacting with deformable terrain. | None |
+| [Excavator-Reach-3d-v0](#excavator-reach-3d-v0) | Move an excavator bucket toward targets, as in Excavator-Reach-v0. | None |
+| [Excavator-Reach-Easy-v0](#excavator-reach-easy-v0) | Move an excavator bucket toward targets, without cabin rotation. | None |
+| [Excavator-Reach-v0](#excavator-reach-v0) | Move an excavator bucket toward targets using joint-velocity control. | None |
+| [Forwarder-Grasping-Boom-Tip-Control-v0](#forwarder-grasping-boom-tip-control-v0) | Grasp a log with a forwarder crane using boom-tip velocity control. | None |
+| [Forwarder-Grasping-v0](#forwarder-grasping-v0) | Grasp a log with a forwarder crane using joint-velocity control. | None |
+| [Forwarder-Navigation-RigidTerrain-v0](#forwarder-navigation-rigidterrain-v0) | Drive a forestry forwarder on rigid terrain. | None |
+| [Forwarder-Navigation-v0](#forwarder-navigation-v0) | Drive a forestry forwarder on deformable terrain. | None |
+| [Lift-Cube-Franka-v0](#lift-cube-franka-v0) | Lift a cube with a Franka Panda using joint-position control. | SB3 PPO |
+| [Lift-Cube-GoFa-Task-Space-Pose-v0](#lift-cube-gofa-task-space-pose-v0) | Lift a cube with an ABB GoFa using end-effector pose control. | None |
+| [Lift-Cube-GoFa-Task-Space-Position-v0](#lift-cube-gofa-task-space-position-v0) | Lift a cube with an ABB GoFa using end-effector position control. | None |
+| [Lift-Cube-GoFa-v0](#lift-cube-gofa-v0) | Lift a cube with an ABB GoFa using joint-position control. | None |
+| [Rock-Capturing-Easy-v0](#rock-capturing-easy-v0) | Use an excavator to scoop up a rock without bucket rotation. | None |
+| [Rock-Capturing-Easy-v1](#rock-capturing-easy-v1) | Use an excavator to scoop up a rock without bucket tilt. | None |
+| [Rock-Capturing-Vision-v0](#rock-capturing-vision-v0) | Use an excavator to scoop up a rock. Includes camera observations. | None |
+| [Rock-Capturing-v0](#rock-capturing-v0) | Use an excavator to scoop up a rock. | None |
+| [Trenching-Basic-Flat-v0](#trenching-basic-flat-v0) | Use an excavator to dig in flat terrain, with a placeholder reward. | None |
+| [Trenching-Easy-v0](#trenching-easy-v0) | Use an excavator to dig a trench with only boom, arm, and bucket-curl controls. | None |
+| [Trenching-Test-v0](#trenching-test-v0) | Use an excavator to dig manually, with fewer terminations and no terrain-property randomization. | None |
+| [Trenching-Vision-Easy-v0](#trenching-vision-easy-v0) | Use an excavator to dig in flat terrain with reduced controls. Includes cabin-camera observations. | None |
+| [Trenching-Vision-v0](#trenching-vision-v0) | Use an excavator to dig a trench. Includes cabin-camera observations. | None |
+| [Trenching-v0](#trenching-v0) | Use an excavator to dig a trench. | None |
 | [UnitreeH1-Locomotion-v0](#unitreeh1-locomotion-v0) | Track commanded walking velocities with a Unitree H1 humanoid. | SB3 PPO |
-| [Wara-Challenge-Joint-Space-v0](#wara-challenge-joint-space-v0) | WARA manipulation scene with a GoFa arm using joint-space control. | None |
-| [Wara-Challenge-Task-Space-v0](#wara-challenge-task-space-v0) | WARA manipulation scene with a GoFa arm using end-effector pose control. | None |
-| [Wara-Lift-Part-Easy-Joint-Space-v0](#wara-lift-part-easy-joint-space-v0) | Lift a part in the simplified WARA scene using joint-space control. | None |
-| [Wara-Lift-Part-Easy-Policy-v0](#wara-lift-part-easy-policy-v0) | Simplified WARA part lifting with joint-space actions and policy observations. | None |
+| [Wara-Challenge-Joint-Space-v0](#wara-challenge-joint-space-v0) | Manipulate parts in the WARA scene using GoFa joint-position control. | None |
+| [Wara-Challenge-Task-Space-v0](#wara-challenge-task-space-v0) | Manipulate parts in the WARA scene using GoFa end-effector pose control. | None |
+| [Wara-Lift-Part-Easy-Joint-Space-v0](#wara-lift-part-easy-joint-space-v0) | Lift a part in the simplified WARA scene using joint-position control. | None |
+| [Wara-Lift-Part-Easy-Policy-v0](#wara-lift-part-easy-policy-v0) | Lift a part using joint-position control and state-based policy observations. | None |
 | [Wara-Lift-Part-Easy-Task-Space-v0](#wara-lift-part-easy-task-space-v0) | Lift a part in the simplified WARA scene using end-effector pose control. | None |
 
 ## Excavator-Reach-3d-v0
 
-Excavator reaching with the same environment configuration as Excavator-Reach-v0.
+Move an excavator bucket toward targets, as in Excavator-Reach-v0.
 
 ![Excavator-Reach-3d-v0 initial scene](screenshots/Excavator-Reach-3d-v0.png)
 
@@ -66,7 +66,7 @@ uv run agxcave zero-agent agxcave/Excavator-Reach-3d-v0 --num-episodes 1
 
 ## Excavator-Reach-Easy-v0
 
-Simplified excavator reaching in the arm plane, without cabin rotation.
+Move an excavator bucket toward targets, without cabin rotation.
 
 ![Excavator-Reach-Easy-v0 initial scene](screenshots/Excavator-Reach-Easy-v0.png)
 
@@ -91,7 +91,7 @@ uv run agxcave zero-agent agxcave/Excavator-Reach-Easy-v0 --num-episodes 1
 
 ## Excavator-Reach-v0
 
-Move an excavator bucket toward commanded targets using joint-velocity control.
+Move an excavator bucket toward targets using joint-velocity control.
 
 ![Excavator-Reach-v0 initial scene](screenshots/Excavator-Reach-v0.png)
 
@@ -116,7 +116,7 @@ uv run agxcave zero-agent agxcave/Excavator-Reach-v0 --num-episodes 1
 
 ## Forwarder-Grasping-Boom-Tip-Control-v0
 
-Forwarder log grasping using boom-tip velocity control.
+Grasp a log with a forwarder crane using boom-tip velocity control.
 
 ![Forwarder-Grasping-Boom-Tip-Control-v0 initial scene](screenshots/Forwarder-Grasping-Boom-Tip-Control-v0.png)
 
@@ -141,7 +141,7 @@ uv run agxcave zero-agent agxcave/Forwarder-Grasping-Boom-Tip-Control-v0 --num-e
 
 ## Forwarder-Grasping-v0
 
-Control a forestry forwarder's crane and grapple to grasp a log.
+Grasp a log with a forwarder crane using joint-velocity control.
 
 ![Forwarder-Grasping-v0 initial scene](screenshots/Forwarder-Grasping-v0.png)
 
@@ -166,7 +166,7 @@ uv run agxcave zero-agent agxcave/Forwarder-Grasping-v0 --num-episodes 1
 
 ## Forwarder-Navigation-RigidTerrain-v0
 
-Drive and steer a forestry forwarder on rigid terrain.
+Drive a forestry forwarder on rigid terrain.
 
 ![Forwarder-Navigation-RigidTerrain-v0 initial scene](screenshots/Forwarder-Navigation-RigidTerrain-v0.png)
 
@@ -191,7 +191,7 @@ uv run agxcave zero-agent agxcave/Forwarder-Navigation-RigidTerrain-v0 --num-epi
 
 ## Forwarder-Navigation-v0
 
-Drive and steer a forestry forwarder on deformable terrain.
+Drive a forestry forwarder on deformable terrain.
 
 ![Forwarder-Navigation-v0 initial scene](screenshots/Forwarder-Navigation-v0.png)
 
@@ -216,7 +216,7 @@ uv run agxcave zero-agent agxcave/Forwarder-Navigation-v0 --num-episodes 1
 
 ## Lift-Cube-Franka-v0
 
-Lift a cube toward a commanded target using a Franka Panda arm and gripper.
+Lift a cube with a Franka Panda using joint-position control.
 
 ![Lift-Cube-Franka-v0 initial scene](screenshots/Lift-Cube-Franka-v0.png)
 
@@ -245,7 +245,7 @@ See [Policy playback](../guides/playback.md) for playback options and controls.
 
 ## Lift-Cube-GoFa-Task-Space-Pose-v0
 
-GoFa cube lifting with end-effector position and orientation control.
+Lift a cube with an ABB GoFa using end-effector pose control.
 
 ![Lift-Cube-GoFa-Task-Space-Pose-v0 initial scene](screenshots/Lift-Cube-GoFa-Task-Space-Pose-v0.png)
 
@@ -270,7 +270,7 @@ uv run agxcave zero-agent agxcave/Lift-Cube-GoFa-Task-Space-Pose-v0 --num-episod
 
 ## Lift-Cube-GoFa-Task-Space-Position-v0
 
-GoFa cube lifting with end-effector position control.
+Lift a cube with an ABB GoFa using end-effector position control.
 
 ![Lift-Cube-GoFa-Task-Space-Position-v0 initial scene](screenshots/Lift-Cube-GoFa-Task-Space-Position-v0.png)
 
@@ -295,7 +295,7 @@ uv run agxcave zero-agent agxcave/Lift-Cube-GoFa-Task-Space-Position-v0 --num-ep
 
 ## Lift-Cube-GoFa-v0
 
-Lift a cube using an ABB GoFa arm with joint-space control.
+Lift a cube with an ABB GoFa using joint-position control.
 
 ![Lift-Cube-GoFa-v0 initial scene](screenshots/Lift-Cube-GoFa-v0.png)
 
@@ -320,7 +320,7 @@ uv run agxcave zero-agent agxcave/Lift-Cube-GoFa-v0 --num-episodes 1
 
 ## Rock-Capturing-Easy-v0
 
-Simplified rock capturing with reduced bucket controls and a smaller rock.
+Use an excavator to scoop up a rock without bucket rotation.
 
 ![Rock-Capturing-Easy-v0 initial scene](screenshots/Rock-Capturing-Easy-v0.png)
 
@@ -345,7 +345,7 @@ uv run agxcave zero-agent agxcave/Rock-Capturing-Easy-v0 --num-episodes 1
 
 ## Rock-Capturing-Easy-v1
 
-Simplified rock capturing with bucket rotation enabled and tilt disabled.
+Use an excavator to scoop up a rock without bucket tilt.
 
 ![Rock-Capturing-Easy-v1 initial scene](screenshots/Rock-Capturing-Easy-v1.png)
 
@@ -370,7 +370,7 @@ uv run agxcave zero-agent agxcave/Rock-Capturing-Easy-v1 --num-episodes 1
 
 ## Rock-Capturing-Vision-v0
 
-Rock capturing with additional bucket-mounted camera observations.
+Use an excavator to scoop up a rock. Includes camera observations.
 
 ![Rock-Capturing-Vision-v0 initial scene](screenshots/Rock-Capturing-Vision-v0.png)
 
@@ -395,7 +395,7 @@ uv run agxcave zero-agent agxcave/Rock-Capturing-Vision-v0 --num-episodes 1
 
 ## Rock-Capturing-v0
 
-Use an excavator bucket to capture a rock on deformable terrain.
+Use an excavator to scoop up a rock.
 
 ![Rock-Capturing-v0 initial scene](screenshots/Rock-Capturing-v0.png)
 
@@ -420,7 +420,7 @@ uv run agxcave zero-agent agxcave/Rock-Capturing-v0 --num-episodes 1
 
 ## Trenching-Basic-Flat-v0
 
-Basic excavator digging on flat deformable terrain.
+Use an excavator to dig in flat terrain, with a placeholder reward.
 
 ![Trenching-Basic-Flat-v0 initial scene](screenshots/Trenching-Basic-Flat-v0.png)
 
@@ -445,7 +445,7 @@ uv run agxcave zero-agent agxcave/Trenching-Basic-Flat-v0 --num-episodes 1
 
 ## Trenching-Easy-v0
 
-Simplified trenching with a reduced action space.
+Use an excavator to dig a trench with only boom, arm, and bucket-curl controls.
 
 ![Trenching-Easy-v0 initial scene](screenshots/Trenching-Easy-v0.png)
 
@@ -470,7 +470,7 @@ uv run agxcave zero-agent agxcave/Trenching-Easy-v0 --num-episodes 1
 
 ## Trenching-Test-v0
 
-Trenching variant with selected terminations disabled for manual digging.
+Use an excavator to dig manually, with fewer terminations and no terrain-property randomization.
 
 ![Trenching-Test-v0 initial scene](screenshots/Trenching-Test-v0.png)
 
@@ -495,7 +495,7 @@ uv run agxcave zero-agent agxcave/Trenching-Test-v0 --num-episodes 1
 
 ## Trenching-Vision-Easy-v0
 
-Simplified trenching with camera observations.
+Use an excavator to dig in flat terrain with reduced controls. Includes cabin-camera observations.
 
 ![Trenching-Vision-Easy-v0 initial scene](screenshots/Trenching-Vision-Easy-v0.png)
 
@@ -520,7 +520,7 @@ uv run agxcave zero-agent agxcave/Trenching-Vision-Easy-v0 --num-episodes 1
 
 ## Trenching-Vision-v0
 
-Trenching with camera observations.
+Use an excavator to dig a trench. Includes cabin-camera observations.
 
 ![Trenching-Vision-v0 initial scene](screenshots/Trenching-Vision-v0.png)
 
@@ -545,7 +545,7 @@ uv run agxcave zero-agent agxcave/Trenching-Vision-v0 --num-episodes 1
 
 ## Trenching-v0
 
-Dig a trench with an excavator interacting with deformable terrain.
+Use an excavator to dig a trench.
 
 ![Trenching-v0 initial scene](screenshots/Trenching-v0.png)
 
@@ -599,7 +599,7 @@ See [Policy playback](../guides/playback.md) for playback options and controls.
 
 ## Wara-Challenge-Joint-Space-v0
 
-WARA manipulation scene with a GoFa arm using joint-space control.
+Manipulate parts in the WARA scene using GoFa joint-position control.
 
 ![Wara-Challenge-Joint-Space-v0 initial scene](screenshots/Wara-Challenge-Joint-Space-v0.png)
 
@@ -624,7 +624,7 @@ uv run agxcave zero-agent agxcave/Wara-Challenge-Joint-Space-v0 --num-episodes 1
 
 ## Wara-Challenge-Task-Space-v0
 
-WARA manipulation scene with a GoFa arm using end-effector pose control.
+Manipulate parts in the WARA scene using GoFa end-effector pose control.
 
 ![Wara-Challenge-Task-Space-v0 initial scene](screenshots/Wara-Challenge-Task-Space-v0.png)
 
@@ -649,7 +649,7 @@ uv run agxcave zero-agent agxcave/Wara-Challenge-Task-Space-v0 --num-episodes 1
 
 ## Wara-Lift-Part-Easy-Joint-Space-v0
 
-Lift a part in the simplified WARA scene using joint-space control.
+Lift a part in the simplified WARA scene using joint-position control.
 
 ![Wara-Lift-Part-Easy-Joint-Space-v0 initial scene](screenshots/Wara-Lift-Part-Easy-Joint-Space-v0.png)
 
@@ -674,7 +674,7 @@ uv run agxcave zero-agent agxcave/Wara-Lift-Part-Easy-Joint-Space-v0 --num-episo
 
 ## Wara-Lift-Part-Easy-Policy-v0
 
-Simplified WARA part lifting with joint-space actions and policy observations.
+Lift a part using joint-position control and state-based policy observations.
 
 ![Wara-Lift-Part-Easy-Policy-v0 initial scene](screenshots/Wara-Lift-Part-Easy-Policy-v0.png)
 
