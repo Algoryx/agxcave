@@ -13,15 +13,6 @@ permissions:
   contents: read
 
 jobs:
-  documentation:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        env:
-          GIT_LFS_SKIP_SMUDGE: "1"
-      - name: Check documentation links and headings
-        run: python3 scripts/check_docs.py
-
   # Builds the CI image when .github/docker/ has changed. The tag is a hash of
   # that folder, so an unchanged Dockerfile reuses the image that already exists.
   image:
@@ -162,12 +153,6 @@ jobs:
         env:
           AGX_LICENSE: ${{ secrets.AGX_LICENSE }}
         run: printf '%s\n' "$AGX_LICENSE" > "$AGX_DIR/agx.lic"
-
-      # The catalogue check needs sourced AGX and fetched LFS assets to resolve
-      # task defaults and inspect bundled policies.
-      - name: Documentation checks — task catalogue
-        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
-        run: uv run python scripts/generate_task_catalogue.py --check
 
       # Memory builds up over a long test session and the runner (~7 GB RAM)
       # kills the worker. Run the test files in several groups, each in a fresh

@@ -110,8 +110,10 @@ Update canonical references and affected examples when changing commands or
 configuration. Keep the tables in [the documentation README](../README.md) current when adding or moving pages, and
 update documentation data-file entries in `pyproject.toml` for new directories.
 
-Check local links and heading anchors with `python3 scripts/check_docs.py`;
-this requires no AGX and does not check external URLs.
+The pytest suite checks local documentation links, heading anchors, and whether the task catalogue is current and has screenshots.
+Failures report the affected links or tasks and how to fix them.
+For a quick link check without AGX, run `python3 scripts/check_docs.py`.
+External URLs are not checked.
 
 ### Task catalogue and screenshots
 

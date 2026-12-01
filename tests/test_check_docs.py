@@ -59,8 +59,9 @@ def test_documentation_inventory_excludes_historical_work_notes(tmp_path: Path) 
 
 def test_repository_documentation_links_resolve() -> None:
     root = Path(__file__).resolve().parents[1]
+    errors = check_links(documentation_files(root))
 
-    assert check_links(documentation_files(root)) == []
+    assert not errors, "Fix the following local links or target headings:\n" + "\n".join(errors)
 
 
 def test_generated_project_readme_uses_canonical_documentation_paths(tmp_path: Path) -> None:

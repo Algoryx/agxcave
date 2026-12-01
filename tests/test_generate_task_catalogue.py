@@ -331,11 +331,40 @@ def test_repository_catalogue_covers_registry_and_is_current() -> None:
     with (REPOSITORY / DESCRIPTIONS).open("rb") as file:
         descriptions = tomllib.load(file)["tasks"]
 
-    assert {task.id for task in tasks} == {
+    task_ids = {task.id for task in tasks}
+    registered_ids = {
         spec.id for spec in specs if spec.kwargs.get("env_cfg_entry_point", "").startswith("agxcave.agxtasks.")
     }
-    assert {task.id for task in tasks} == set(descriptions)
-    assert all(task.screenshot is not None for task in tasks)
-    assert all({"Actions", "Observations", "Episode end"} <= dict(task.properties).keys() for task in tasks)
-    assert (REPOSITORY / CATALOGUE).read_text(encoding="utf-8") == render_catalogue(tasks)
-    assert check_links([REPOSITORY / CATALOGUE]) == []
+    assert task_ids == registered_ids, (
+        "Fix bundled task discovery in scripts/generate_task_catalogue.py. "
+        f"Missing tasks: {sorted(registered_ids - task_ids)}; unexpected tasks: {sorted(task_ids - registered_ids)}"
+    )
+    assert task_ids == set(descriptions), (
+        f"Update {DESCRIPTIONS}. Add descriptions for: {sorted(task_ids - set(descriptions))}; "
+        f"remove obsolete entries for: {sorted(set(descriptions) - task_ids)}"
+    )
+    missing_screenshots = [task.id for task in tasks if task.screenshot is None]
+    assert not missing_screenshots, (
+        f"Missing screenshots for: {', '.join(missing_screenshots)}. "
+        "Run: uv run python scripts/generate_task_catalogue.py --screenshots"
+    )
+    missing_properties = {
+        task.id: sorted({"Actions", "Observations", "Episode end"} - dict(task.properties).keys())
+        for task in tasks
+        if not {"Actions", "Observations", "Episode end"} <= dict(task.properties).keys()
+    }
+    assert not missing_properties, (
+        f"Missing catalogue properties: {missing_properties}. "
+        "Update configuration_properties() in scripts/generate_task_catalogue.py to include these properties."
+    )
+    assert (REPOSITORY / CATALOGUE).is_file(), (
+        f"{CATALOGUE} is missing. Run: uv run python scripts/generate_task_catalogue.py"
+    )
+    assert (REPOSITORY / CATALOGUE).read_text(encoding="utf-8") == render_catalogue(tasks), (
+        f"{CATALOGUE} is out of date. Run: uv run python scripts/generate_task_catalogue.py"
+    )
+    errors = check_links([REPOSITORY / CATALOGUE])
+    assert not errors, (
+        "Fix the catalogue link targets or scripts/generate_task_catalogue.py and regenerate the catalogue:\n"
+        + "\n".join(errors)
+    )
