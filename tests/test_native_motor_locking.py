@@ -25,27 +25,26 @@ def native_joint(*, position=False):
     return body, joint
 
 
-@pytest.mark.parametrize("configured", [False, True])
+@pytest.mark.parametrize("configured", [None, False, True])
 @pytest.mark.parametrize("native", [False, True])
 @pytest.mark.parametrize("delayed", [False, True])
-def test_configured_motor_flag_is_authoritative(configured, native, delayed):
+def test_controller_preserves_native_motor_flag_unless_overridden(configured, native, delayed):
     body, joint = native_joint()
     motor = joint.motor_actuator
     motor.setLockedAtZeroSpeed(native)
-    cfg = (
-        DelayedImplicitJointControllerCfg(locked_at_zero_speed=configured, delay=2)
-        if delayed
-        else ImplicitJointControllerCfg(locked_at_zero_speed=configured)
-    )
+    cfg = DelayedImplicitJointControllerCfg(delay=2) if delayed else ImplicitJointControllerCfg()
+    if configured is not None:
+        cfg.locked_at_zero_speed = configured
+    expected = native if configured is None else configured
     controller = cfg.class_type(cfg, joint, "slide_input", CommandMode.VELOCITY)
     assert isinstance(controller, DelayedImplicitJointController if delayed else ImplicitJointController)
-    assert motor.getLockedAtZeroSpeed() == configured
+    assert motor.getLockedAtZeroSpeed() == expected
 
     for _ in range(3):
         controller.set_target(velocity=0.4)
-        motor.setLockedAtZeroSpeed(not configured)
+        motor.setLockedAtZeroSpeed(not expected)
         controller.reset()
-        assert motor.getLockedAtZeroSpeed() == configured
+        assert motor.getLockedAtZeroSpeed() == expected
         assert controller.target.velocity == 0.0
         assert controller.compute() == 0.0
         if isinstance(controller, DelayedImplicitJointController):
@@ -84,11 +83,13 @@ def test_motor_parameters_survive_construction_and_reset(configured):
     assert body is not None
 
 
-def test_false_supports_position_actuator_and_resets_target():
+@pytest.mark.parametrize("override_config", [False, True])
+def test_position_actuator_supports_default_and_explicit_false(override_config):
     body, joint = native_joint(position=True)
     joint.actuator.setEnable(True)
     joint.actuator.setPosition(0.12)
-    controller = ImplicitJointController(ImplicitJointControllerCfg(), joint, "slide_input", CommandMode.POSITION)
+    cfg = ImplicitJointControllerCfg(locked_at_zero_speed=False) if override_config else ImplicitJointControllerCfg()
+    controller = ImplicitJointController(cfg, joint, "slide_input", CommandMode.POSITION)
     controller.set_target(position=0.3)
     controller.reset()
     assert controller.target.position == joint.position

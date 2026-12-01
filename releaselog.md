@@ -1,5 +1,21 @@
 # Releases
 
+0.1.28 (2026-11-23):
+  - Release AGXCave under the BSD 3-Clause license.
+  - GoFa: Lower the arm joints' controller damping.
+  - WARA teleoperation: Lower gamepad speeds and change the start pose.
+  - Scene overlay: Speed up rendered steps with camera observations.
+  - Support independent group-level `num_steps` and `flatten_history` overrides for observation terms.
+  - Fix the task-space inverse kinematics' orientation error.
+  - Add configurable tilt axes for task-space pose actions.
+  - Teleoperation: Keyboard key pairs can move while held and Page Up/Down can be mapped.
+  - Breaking change: Subclasses of Articulation now override `_initialize_model_components` and `_capture_additional_reset_state` instead of `_initialize_impl`.
+  - Prevent races between parallel pytest workers.
+  - Breaking change: Remove `MeshObject` and `MeshObjectCfg` in favor of using the similar `MeshRigidBody` and `MeshRigidBodyCfg`.
+    - Add `mesh_type` to `MeshRigidBodyCfg` so that previous users of `MeshObjectCfg` can migrate to use `MeshRigidBodyCfg` with `mesh_type="convex"`. The default remains `"trimesh"`.
+    - You can now replace the mesh of a `MeshRigidBody`.
+    - Add `RigidBody.set_center_of_mass_pose()` and a `position_is_center_of_mass` option to `reset_asset_state_uniform` for positioning rigid bodies by their center of mass.
+
 0.1.27 (2026-11-18):
   - Scene:
     - Replace singleton scene targets with named `FrameCfg` / `Frame` entities, including configurable pose, optional visualization, typed access, reset and cleanup. Reset events and stone goal consumers use live configured frames; command goals retain private markers. Existing `target_position` task configs and saved `env.yaml` files require migration; see `docs/scene_frames.md` (issue #133).

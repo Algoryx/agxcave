@@ -40,7 +40,9 @@ uv run agxcave play sb3 \
 `--headless` alone keeps camera rendering available. Adding `--render-interval 0`
 disables graphics and suits state-based policies. Camera policies require rendering.
 For headless SB3 playback, real-time pacing is off by default; `--realtime 1`
-enables it. Keyboard command control needs a visible window.
+enables it. `--realtime` sets the target simulation speed relative to wall-clock
+time: use `0.5` for half speed or `0` to run as fast as possible.
+Keyboard command control needs a visible window.
 
 ## Record a video
 
