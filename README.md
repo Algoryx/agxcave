@@ -6,7 +6,7 @@
 
 Robot learning powered by accurate physics.
 
-AGXCave is a framework for robot learning built on [AGX Dynamics](https://www.algoryx.se/technology/), whose simulation of deformable terrain, frictional contact with stick-slip behavior, and closed-loop mechanisms supports accurate modeling of complex settings.
+AGXCave is a framework for robot learning built on [AGX Dynamics](https://www.algoryx.se/technology/), whose simulation of deformable terrain, frictional contact with stick-slip behavior, and closed-loop mechanisms supports learning in complex settings.
 
 From excavators working in soil to robotic arms handling objects and legged robots walking over deformable terrain, AGXCave provides tools for reinforcement and imitation learning. Workflows cover policy training and evaluation, teleoperation, and demonstration collection, with integrations for Stable-Baselines3 and LeRobot.
 
