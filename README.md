@@ -36,12 +36,14 @@ Bundled tasks and pretrained policies provide starting points for experimentatio
 
 ## How it works
 
-A task combines a scene with configured actions, observations, rewards, and
-termination conditions. AGXCave exposes tasks through Gymnasium environments
-for training and policy playback. See the [architecture guide](docs/concepts/architecture.md)
-for how assets, managers, and learning workflows fit together.
+AGXCave organizes robot learning around configurable tasks. Each task combines
+a simulation scene with actions, observations, rewards, and termination
+conditions, and exposes a Gymnasium interface for training and policy playback.
+The architecture below shows how assets, managers, and learning workflows fit
+together.
 
-The configuration model follows patterns familiar to Isaac Lab users.
+Task configuration follows patterns familiar to Isaac Lab users. See the
+[architecture guide](docs/concepts/architecture.md) for details.
 
 ![AGXCave architecture](docs/figs/agxcave_architecture.svg)
 
@@ -57,7 +59,7 @@ or [Use AGXCave in your own project](docs/guides/external_projects.md) to add it
 a dependency. Setup workarounds are documented under
 [troubleshooting](docs/guides/troubleshooting.md).
 
-## AGX compatibility
+## AGX Dynamics compatibility
 
 AGXCave Version | Recommended AGX Versions
 ----------------|-------------------------
