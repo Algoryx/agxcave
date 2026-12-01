@@ -199,7 +199,7 @@ Note that delta is not 0, the reason for this is not traceable from python but i
 `ManagerBasedEnv.reset()` computes curriculum using the completed episode's scene
 state, counters, and manager statistics before resetting the scene. A curriculum
 that changes generation inputs must update those inputs during `compute()`.
-Trenching's difficulty curriculum synchronizes its terrain recipe this way.
+BucketFilling's difficulty curriculum synchronizes its terrain recipe this way.
 
 Curricula run on every environment reset, including the first reset, rather than
 on each policy step. At startup there is no completed episode: counters and reward

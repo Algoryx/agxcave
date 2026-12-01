@@ -2,14 +2,14 @@ import gymnasium as gym
 
 from agxcave.agxtasks.registry import agxcave_task_id
 from .rock_capturing import *
-from .trenching import *
+from .bucket_filling import *
 from .reaching import *
 
 
 # wherever you register
 BASE = "agxcave.agxtasks.excavator"
 ROCK_CONFIG = f"{BASE}.rock_capturing.config"
-TRENCH_CONFIG = f"{BASE}.trenching.config"
+BUCKET_FILLING_CONFIG = f"{BASE}.bucket_filling.config"
 REACH_CONFIG = f"{BASE}.reaching.config"
 
 gym.register(
@@ -60,77 +60,28 @@ gym.register(
 )
 
 gym.register(
-    id=agxcave_task_id("Trenching", version=0),
+    id=agxcave_task_id("BucketFilling", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
-        "env_cfg_entry_point": f"{TRENCH_CONFIG}.trenching_cfg:TrenchingEnvCfg",
-        "sb3_ppo_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_ppo_cfg.yaml",
-        "sb3_sac_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_sac_cfg.yaml",
+        "env_cfg_entry_point": f"{BUCKET_FILLING_CONFIG}.bucket_filling_cfg:BucketFillingEnvCfg",
+        "sb3_ppo_cfg_entry_point": f"{BUCKET_FILLING_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "sb3_sac_cfg_entry_point": f"{BUCKET_FILLING_CONFIG}.agents:sb3_sac_cfg.yaml",
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
     },
 )
 
 gym.register(
-    id=agxcave_task_id("Trenching-Easy", version=0),
+    id=agxcave_task_id("BucketFilling-Easy", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
-        "env_cfg_entry_point": f"{TRENCH_CONFIG}.trenching_easy_cfg:TrenchingEasyEnvCfg",
-        "sb3_ppo_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_ppo_cfg.yaml",
-        "sb3_sac_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_sac_cfg.yaml",
+        "env_cfg_entry_point": f"{BUCKET_FILLING_CONFIG}.bucket_filling_easy_cfg:BucketFillingEasyEnvCfg",
+        "sb3_ppo_cfg_entry_point": f"{BUCKET_FILLING_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "sb3_sac_cfg_entry_point": f"{BUCKET_FILLING_CONFIG}.agents:sb3_sac_cfg.yaml",
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
     },
 )
-
-gym.register(
-    id=agxcave_task_id("Trenching-Test", version=0),
-    entry_point="agxcave.agxenvs:ManagerBasedEnv",
-    disable_env_checker=True,
-    kwargs={
-        "env_cfg_entry_point": f"{TRENCH_CONFIG}.trenching_test_cfg:TrenchingTestEnvCfg",
-        "sb3_ppo_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_ppo_cfg.yaml",
-        "sb3_sac_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_sac_cfg.yaml",
-        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
-    },
-)
-
-gym.register(
-    id=agxcave_task_id("Trenching-Basic-Flat", version=0),
-    entry_point="agxcave.agxenvs:ManagerBasedEnv",
-    disable_env_checker=True,
-    kwargs={
-        "env_cfg_entry_point": f"{TRENCH_CONFIG}.trenching_basic_flat_cfg:TrenchingBasicFlatEnvCfg",
-        "sb3_ppo_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_ppo_cfg.yaml",
-        "sb3_sac_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_sac_cfg.yaml",
-        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
-    },
-)
-
-gym.register(
-    id=agxcave_task_id("Trenching-Vision", version=0),
-    entry_point="agxcave.agxenvs:ManagerBasedEnv",
-    disable_env_checker=True,
-    kwargs={
-        "env_cfg_entry_point": f"{TRENCH_CONFIG}.trenching_vision_cfg:TrenchingVisionEnvCfg",
-        "sb3_ppo_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_ppo_cfg.yaml",
-        "sb3_sac_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_sac_cfg.yaml",
-        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
-    },
-)
-
-gym.register(
-    id=agxcave_task_id("Trenching-Vision-Easy", version=0),
-    entry_point="agxcave.agxenvs:ManagerBasedEnv",
-    disable_env_checker=True,
-    kwargs={
-        "env_cfg_entry_point": f"{TRENCH_CONFIG}.trenching_vision_easy_cfg:TrenchingVisionEasyEnvCfg",
-        "sb3_ppo_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_ppo_cfg.yaml",
-        "sb3_sac_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_sac_cfg.yaml",
-        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
-    },
-)
-
 
 # -- Excavator Reach
 gym.register(

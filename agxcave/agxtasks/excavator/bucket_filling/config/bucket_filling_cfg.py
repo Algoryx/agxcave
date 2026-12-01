@@ -1,5 +1,3 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 import numpy as np
 
 from agxcave.agxenvs import ManagerBasedEnvCfg, mdp
@@ -402,7 +400,7 @@ class TerminationsCfg(ConfigBase):
 class CurriculumCfg(ConfigBase):
     # Update difficulty parameter depending on success rate
     difficulty = CurriculumTermCfg(
-        func=excavator_mdp.TrenchingDifficultyCurriculum,
+        func=excavator_mdp.BucketFillingDifficultyCurriculum,
         params={
             "downgrade_level": 0.3,
             "upgrade_level": 0.7,
@@ -414,7 +412,7 @@ class CurriculumCfg(ConfigBase):
 
 
 @configclass
-class TrenchingEnvCfg(ManagerBasedEnvCfg):
+class BucketFillingEnvCfg(ManagerBasedEnvCfg):
     sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
     scene: SceneCfg = SceneCfg()
     actions: ActionCfg = ActionCfg()

@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_cfg import EventsCfg
 
 
-class TrenchingDifficultyCurriculum(DifficultyCurriculum):
+class BucketFillingDifficultyCurriculum(DifficultyCurriculum):
     """Synchronize terrain generation inputs before the scene resets."""
 
     def __call__(self, env: ManagerBasedEnv, **kwargs) -> Dict[str, float]:
