@@ -131,6 +131,14 @@ screen-text settings, and the existing termination/max-step options then apply.
 Sync playback opts in directly; async playback sets `AgxCaveRobotConfig.apply_play_mode`
 to true. The helper and robot config default to false for other workflows.
 
+### Migrating saved joint command delays
+In older `env.yaml` files (AGXCave version <= 0.1.18), delayed joint controllers stored delay as a count of target submissions. Convert each saved value to simulation seconds by dividing by the original number of target submissions per simulated second. For an excavator that received 60 commands per simulated second:
+
+| Old YAML | Updated YAML |
+|---|---|
+| delay: 14 | delay: 0.23333333333333334 |
+| delay: 0 | delay: 0.0 |
+
 ## Workflow boundaries
 
 | Workflow | Applies the task profile |
