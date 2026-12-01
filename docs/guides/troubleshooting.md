@@ -34,7 +34,7 @@ agxViewer --version
 ```
 
 Compare the project's Python version with the Python bindings provided by that
-AGX build. See the [compatibility requirements](../../README.md#agx-compatibility)
+AGX build. See the [compatibility requirements](../../README.md#agx-dynamics-compatibility)
 and [environment setup](getting_started.md#install). Then verify the imports:
 
 ```bash
