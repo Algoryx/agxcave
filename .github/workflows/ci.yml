@@ -163,6 +163,12 @@ jobs:
           AGX_LICENSE: ${{ secrets.AGX_LICENSE }}
         run: printf '%s\n' "$AGX_LICENSE" > "$AGX_DIR/agx.lic"
 
+      # The catalogue check needs sourced AGX and fetched LFS assets to resolve
+      # task defaults and inspect bundled policies.
+      - name: Documentation checks — task catalogue
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        run: uv run python scripts/generate_task_catalogue.py --check
+
       # Memory builds up over a long test session and the runner (~7 GB RAM)
       # kills the worker. Run the test files in several groups, each in a fresh
       # pytest process, so memory is released between groups. All groups run
