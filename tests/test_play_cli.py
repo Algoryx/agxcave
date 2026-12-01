@@ -948,7 +948,14 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
 )
 @pytest.mark.parametrize("saved_headless", [False, True])
 def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
-    monkeypatch, tmp_path, saved_render_interval, options, expected_render_interval, expected_realtime, saved_headless
+    monkeypatch,
+    tmp_path,
+    capsys,
+    saved_render_interval,
+    options,
+    expected_render_interval,
+    expected_realtime,
+    saved_headless,
 ):
     model_path = tmp_path / "final_model.zip"
     model_path.touch()
@@ -961,25 +968,36 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
     gym_make_calls = []
     keyboard_calls = []
     realtime_calls = []
-    video_stops = []
+    video_path = None
     monkeypatch.setattr(play_sb3_impl, "build_agx_args", lambda *_args, **_kwargs: [])
     monkeypatch.setattr(play_sb3_impl, "_resolve_model_path", lambda _path: str(model_path))
     monkeypatch.setattr(play_sb3_impl, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
 
-    def stop_video():
-        assert not env.closed
-        video_stops.append(True)
-        return True
+    close_env = env.close
 
-    capture = SimpleNamespace(stopProcess=stop_video)
-    app = SimpleNamespace(getVideoServerCapture=lambda: capture)
+    def close_and_finalize_capture():
+        assert not env.closed
+        assert "Video saved to:" not in capsys.readouterr().out
+        close_env()
+        if video_path is not None:
+            video_path.write_bytes(b"finalized capture")
+
+    monkeypatch.setattr(env, "close", close_and_finalize_capture)
 
     def make_env(_task, *, cfg, agx_args):
+        nonlocal video_path
         assert cfg.marker == "saved"
         assert cfg.sim.headless is args_cli.headless
         assert cfg.sim.render_interval == expected_render_interval
         assert ("--captureVideo" in agx_args) is args_cli.video
         gym_make_calls.append(cfg)
+        if not args_cli.video:
+            return env
+        video_path = Path(agx_args[agx_args.index("--videoName") + 1])
+        assert video_path.parent == tmp_path / "video"
+        assert video_path.suffix == ".webm"
+        capture_options = SimpleNamespace(captureVideo=True, videoName=str(video_path))
+        app = SimpleNamespace(options=lambda: capture_options)
         return SimpleNamespace(get_wrapper_attr=lambda _name: app)
 
     monkeypatch.setattr(play_sb3_impl.gym, "make", make_env)
@@ -1013,8 +1031,13 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
     assert env_cfg.sim.render_interval == expected_render_interval
     assert keyboard_calls == ([] if args_cli.headless else [True])
     assert realtime_calls == [expected_realtime]
-    assert video_stops == ([True] if args_cli.video else [])
     assert env.closed
+    output = capsys.readouterr().out
+    if video_path is not None:
+        assert video_path.is_file()
+        assert f"Video saved to: {video_path}" in output
+    else:
+        assert "Video saved to:" not in output
 
 
 @pytest.mark.parametrize(
