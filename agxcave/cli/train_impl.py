@@ -122,6 +122,7 @@ def _create_ppo_model(vec_env, agent_cfg, device, tensorboard_dir):
         "ent_coef": agent_cfg["ent_coef"],
         "vf_coef": agent_cfg["vf_coef"],
         "max_grad_norm": agent_cfg["max_grad_norm"],
+        "seed": agent_cfg["seed"],
         "verbose": 1,
         "tensorboard_log": tensorboard_dir,
         "device": device,
@@ -155,6 +156,7 @@ def _create_sac_model(vec_env, agent_cfg, device, tensorboard_dir):
         "gradient_steps": agent_cfg.get("gradient_steps", 1),
         "ent_coef": agent_cfg.get("ent_coef", "auto"),
         "target_entropy": agent_cfg.get("target_entropy", "auto"),
+        "seed": agent_cfg["seed"],
         "verbose": 1,
         "tensorboard_log": tensorboard_dir,
         "device": device,
@@ -407,13 +409,19 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
                 handle.write(f"url: {wandb_run.url}\n")
 
     if args_cli.checkpoint:
-        # Load the appropriate model type based on algorithm
         if algorithm == "PPO":
-            model = PPO.load(args_cli.checkpoint, env=vec_env, device=device, tensorboard_log=tensorboard_dir)
+            model_class = PPO
         elif algorithm == "SAC":
-            model = SAC.load(args_cli.checkpoint, env=vec_env, device=device, tensorboard_log=tensorboard_dir)
+            model_class = SAC
         else:
             raise ValueError(f"Unsupported algorithm: {algorithm}")
+        model = model_class.load(
+            args_cli.checkpoint,
+            env=vec_env,
+            device=device,
+            tensorboard_log=tensorboard_dir,
+            seed=agent_cfg["seed"],
+        )
         model.set_env(vec_env)
     else:
         # Create the appropriate model based on algorithm
@@ -470,6 +478,8 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
     if "log_interval" in agent_cfg and agent_cfg["log_interval"] is not None:
         learn_kwargs["log_interval"] = agent_cfg["log_interval"]
 
+    # Queue this run's worker seeds after any checkpoint has been loaded.
+    vec_env.seed(agent_cfg["seed"])
     model.learn(**learn_kwargs)
 
     model.save(f"{log_dir}/final_model")

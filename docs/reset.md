@@ -25,9 +25,15 @@ perform only their local part of the reset and do not run the full manager stack
 
 ## High-Level Order
 
+When `cfg.seed` is set, `ManagerBasedEnv` seeds the global Python, PyTorch, and
+NumPy generators before building the scene and managers.
+
 `ManagerBasedEnv.reset(seed=...)` performs these operations in order:
 
-1. Seeds Python, PyTorch, and NumPy if a seed is provided and clears `extras["log"]`.
+1. An explicit `seed` reseeds both the Gymnasium generator and the global
+   generators. When the first reset omits `seed`, Gymnasium uses `cfg.seed` and
+   the global streams continue. Later resets without a seed continue the
+   existing streams. The reset then clears `extras["log"]`.
 2. Computes curriculum using completed-episode state and statistics. Curriculum
    updates any generation inputs before the scene resets; trenching synchronizes
    terrain recipe difficulty here.
@@ -150,12 +156,13 @@ reset target.
 
 For motor actuators, the implicit controller first disables zero-speed locking
 through `actuator_locked_at_zero_speed = False`, then restores
-`cfg.locked_at_zero_speed`. Mimic controllers perform the same disable step and
-restore their source controller's setting. Disabling first is necessary to
-release the previous holding reference: assigning `True` to an already enabled
-zero-speed lock retains its old held position after a body teleport. This
-refresh belongs to the actuator controller, which can drive a motor separate
-from the joint's main constraint.
+the setting imported with the motor when `cfg.locked_at_zero_speed` is `None`,
+or the explicit `True` or `False` override. Mimic controllers perform the same
+disable step and restore their source controller's setting. Disabling first is
+necessary to release the previous holding reference: assigning `True` to an
+already enabled zero-speed lock retains its old held position after a body
+teleport. This refresh belongs to the actuator controller, which can drive a
+motor separate from the joint's main constraint.
 
 ### Sensors
 

@@ -137,3 +137,28 @@ Pros
 
 Cons
 - `cfg.validate()` must be called manually by implementation classes
+
+## Random number generation (2026-11-25)
+
+Decision: Use `env.seed`, when set, to seed the global Python, NumPy, and PyTorch generators before scene construction. Use it as the Gymnasium seed on the first reset if the caller omits a seed. An explicit `reset(seed=...)` takes precedence and reseeds both Gymnasium and the global generators. Later unseeded resets continue the existing streams.
+
+Decision: Use `agent.seed` for the SB3 training process, including on resume when a checkpoint stores a seed. Each worker uses `agent.seed + rank` at its first reset. That seed takes precedence over `env.seed` at reset, while construction uses `env.seed` when set.
+
+### Reasoning
+
+Gymnasium applies its seed at reset, while AGXCave can draw from the global generators during scene construction.
+
+### Pros/Cons
+
+Pros
+
+- Distinct, repeatable reset streams for SB3 workers.
+- The current run config determines which seed SB3 uses on resume.
+
+Cons
+
+- Environments in the same process share the global generators, so their draws can affect one another. But we do not really support environments in the same process.
+
+### Alternatives
+
+Use the saved SB3 model seed on resume. This can give the training process and workers different base seeds.
