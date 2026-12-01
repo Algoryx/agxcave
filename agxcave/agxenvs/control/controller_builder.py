@@ -1,22 +1,25 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Iterable
+from typing import TYPE_CHECKING, Iterable, cast
+
 from openplx.Physics.Signals import (
-    AngularVelocity1DInput,
-    LinearVelocity1DInput,
     AngleInput,
+    AngularVelocity1DInput,
     Force1DInput,
-    Torque1DInput,
+    LinearVelocity1DInput,
     Position1DInput,
+    Torque1DInput,
 )
 
 from agxcave.agxenvs.control.joint import Joint
 from agxcave.agxenvs.control.signals import Signals
+
 from .controllers import (
     CommandMode,
-    JointControllerBase,
     ImplicitJointControllerCfg,
+    JointControllerBase,
+    JointControllerBaseCfg,
     MimicJointControllerCfg,
 )
 
@@ -59,7 +62,7 @@ def build_controllers(
             )
             continue
 
-        controllers[joint.name] = controller_cfg.class_type(
+        controllers[joint.name] = cast(JointControllerBaseCfg, controller_cfg).class_type(
             controller_cfg,
             joint,
             signal_alias,

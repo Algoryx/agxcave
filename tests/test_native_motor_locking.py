@@ -1,10 +1,13 @@
 """Standalone native motor configuration regressions; no model assets required."""
 
+from typing import cast
+
 import agx
 import pytest
 from agxUtil import convertSpookDampingToDampingCoefficient
 
 from agxcave.agxenvs.control.controllers.controller_base import CommandMode
+from agxcave.agxenvs.control.controllers.controller_base_cfg import JointControllerBaseCfg
 from agxcave.agxenvs.control.controllers.controller_pd import (
     DelayedImplicitJointController,
     ImplicitJointController,
@@ -14,6 +17,9 @@ from agxcave.agxenvs.control.controllers.controller_pd_cfg import (
     ImplicitJointControllerCfg,
 )
 from agxcave.agxenvs.control.joint import AGXConstraints, Joint, JointType
+
+
+pytestmark = pytest.mark.usefixtures("joint_controller_simulation")
 
 
 def native_joint(*, position=False):
@@ -28,19 +34,22 @@ def native_joint(*, position=False):
 @pytest.mark.parametrize("configured", [None, False, True])
 @pytest.mark.parametrize("native", [False, True])
 @pytest.mark.parametrize("delayed", [False, True])
-def test_controller_preserves_native_motor_flag_unless_overridden(configured, native, delayed):
+def test_controller_preserves_native_motor_flag_unless_overridden(
+    joint_controller_simulation, configured, native, delayed
+):
     body, joint = native_joint()
     motor = joint.motor_actuator
     motor.setLockedAtZeroSpeed(native)
-    cfg = DelayedImplicitJointControllerCfg(delay=2) if delayed else ImplicitJointControllerCfg()
+    cfg = DelayedImplicitJointControllerCfg(delay=0.2) if delayed else ImplicitJointControllerCfg()
     if configured is not None:
         cfg.locked_at_zero_speed = configured
     expected = native if configured is None else configured
-    controller = cfg.class_type(cfg, joint, "slide_input", CommandMode.VELOCITY)
+    controller = cast(JointControllerBaseCfg, cfg).class_type(cfg, joint, "slide_input", CommandMode.VELOCITY)
     assert isinstance(controller, DelayedImplicitJointController if delayed else ImplicitJointController)
     assert motor.getLockedAtZeroSpeed() == expected
 
     for _ in range(3):
+        joint_controller_simulation.setTimeStamp(0.0)
         controller.set_target(velocity=0.4)
         motor.setLockedAtZeroSpeed(not expected)
         controller.reset()
@@ -48,9 +57,10 @@ def test_controller_preserves_native_motor_flag_unless_overridden(configured, na
         assert controller.target.velocity == 0.0
         assert controller.compute() == 0.0
         if isinstance(controller, DelayedImplicitJointController):
-            assert len(controller._target_history) == 3
-            assert all(target.velocity == 0.0 for target in controller._target_history)
-            assert controller.cfg.delay == 2
+            assert not controller._pending_targets
+            joint_controller_simulation.setTimeStamp(1.0)
+            assert controller.compute() == 0.0
+            assert controller.cfg.delay == 0.2
     assert body is not None
 
 
