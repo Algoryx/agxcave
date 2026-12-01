@@ -18,11 +18,13 @@ class ImplicitJointControllerCfg(JointControllerBaseCfg):
     """Configuration for an implicit constraint based controller."""
 
     class_type: type[ImplicitJointController] = ImplicitJointController
-    locked_at_zero_speed: bool = False
+
+    locked_at_zero_speed: bool | None = None
     """Motor spring locking applied at construction and reset.
 
+    None preserves the setting on the actuator loaded from the model.
     Both True and False override the native model setting. True requires a
-    Motor1D actuator; False also supports position (LockController) actuators.
+    Motor1D actuator. None and False also support position (LockController) actuators.
     """
 
     velocity_deadband: tuple[float, float] = (0.0, 0.0)

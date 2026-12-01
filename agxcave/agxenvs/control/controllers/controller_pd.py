@@ -68,8 +68,10 @@ class ImplicitJointController(JointControllerBase):
         if cfg.damping is not None:
             self.joint.actuator_damping = cfg.damping
 
-        if self.joint.has_motor_actuator or cfg.locked_at_zero_speed:
-            self.joint.actuator_locked_at_zero_speed = cfg.locked_at_zero_speed
+        self._model_locked_at_zero_speed = self.joint.has_motor_actuator and self.joint.actuator_locked_at_zero_speed
+        locked_at_zero_speed = cfg.locked_at_zero_speed
+        if locked_at_zero_speed is not None and (self.joint.has_motor_actuator or locked_at_zero_speed):
+            self.joint.actuator_locked_at_zero_speed = locked_at_zero_speed
 
         if (
             any(bound is not None for bound in cfg.velocity_limits)
@@ -81,9 +83,12 @@ class ImplicitJointController(JointControllerBase):
     def reset(self) -> None:
         super().reset()
         if self.joint.has_motor_actuator:
+            locked_at_zero_speed = self.cfg.locked_at_zero_speed
+            if locked_at_zero_speed is None:
+                locked_at_zero_speed = self._model_locked_at_zero_speed
             # Disable first to release the previously held position.
             self.joint.actuator_locked_at_zero_speed = False
-            self.joint.actuator_locked_at_zero_speed = self.cfg.locked_at_zero_speed
+            self.joint.actuator_locked_at_zero_speed = locked_at_zero_speed
 
     def compute(self) -> float:
         target = self._effective_target
