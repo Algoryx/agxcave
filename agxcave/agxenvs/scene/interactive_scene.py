@@ -308,7 +308,7 @@ class InteractiveScene:
             for name, asset in self.assets.items()
             if asset.cfg.relaxation.enabled
         ]
-        self._sim_ctx.reset_sim_and_capture_time()
+        self._reset_time()
         try:
             with ResetRelaxation(
                 participants,
@@ -326,7 +326,19 @@ class InteractiveScene:
 
                 return relaxation.max_steps_result()
         finally:
+            self._reset_time()
+
+    def _reset_time(self) -> None:
+        """Rewind the clocks and notify assets of the simulation time shift."""
+        sim = self._sim_ctx.sim
+        previous_time = sim.getTimeStamp()
+        try:
             self._sim_ctx.reset_sim_and_capture_time()
+        finally:
+            time_shift = sim.getTimeStamp() - previous_time
+            if time_shift != 0.0:
+                for asset in self.assets.values():
+                    asset.on_simulation_time_changed(time_shift)
 
     def get_asset(self, name: str) -> AssetBase | None:
         """Return a top-level asset by config field name, or None if absent."""

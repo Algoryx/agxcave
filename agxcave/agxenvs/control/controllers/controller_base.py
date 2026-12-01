@@ -71,3 +71,9 @@ class JointControllerBase(ABC):
     def compute(self) -> float:
         """Compute the actuator command."""
         raise NotImplementedError
+
+    def on_simulation_time_changed(self, time_shift: float) -> None:
+        """Handle a clock change outside physics stepping, in seconds.
+
+        `time_shift` is defined as new time minus old time.
+        """

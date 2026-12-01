@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from collections import deque
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from agxPythonModules.utils.environment import simulation
 
@@ -185,6 +185,11 @@ class DelayedImplicitJointController(ImplicitJointController):
         while self._pending_targets and self._pending_targets[0][0] <= time + 1e-12:
             _, self._delayed_target = self._pending_targets.popleft()
         return super().compute()
+
+    @override
+    def on_simulation_time_changed(self, time_shift: float) -> None:
+        """Shift all pending target deadlines."""
+        self._pending_targets = deque((deadline + time_shift, target) for deadline, target in self._pending_targets)
 
     @property
     def _effective_target(self) -> JointState:
