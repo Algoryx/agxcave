@@ -91,3 +91,9 @@ class AssetBase(ABC):
     @abstractmethod
     def get_material(self, name: str) -> agx.Material:
         raise NotImplementedError("Must implement in subclass")
+
+    def on_simulation_time_changed(self, time_shift: float) -> None:
+        """Handle a clock change outside physics stepping, in seconds.
+
+        `time_shift` is defined as new time minus old time.
+        """

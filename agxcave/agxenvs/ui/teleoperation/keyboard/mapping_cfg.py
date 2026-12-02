@@ -36,6 +36,9 @@ class KeyboardScalarActionMappingCfg(ScalarActionMappingCfg):
     """Clamping upper bound. Disabled if None."""
     increment: float = 0.1
     """How much to each key should increment or decrement when pressed."""
+    hold: bool = False
+    """If True, the output is +increment or -increment while a key is held and 0 when released
+    (a speed), instead of stepping per press. min_value and max_value do not apply."""
 
 
 @configclass

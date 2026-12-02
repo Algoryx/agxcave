@@ -1,5 +1,3 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 import numpy as np
 
 from agxcave.agxenvs import ManagerBasedEnvCfg, mdp
@@ -49,7 +47,7 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 # does not become a scene configuration field.
 for _controller in KOMATSU_EXCAVATOR_CFG.controllers.values():
     if isinstance(_controller, DelayedImplicitJointControllerCfg):
-        _controller.delay = 0
+        _controller.delay = 0.0
 
 
 @configclass

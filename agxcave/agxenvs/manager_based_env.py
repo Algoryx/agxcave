@@ -41,8 +41,9 @@ class ManagerBasedEnv(gym.Env):
         super().__init__()
         cfg.validate()
         self.cfg = cfg
+        self._pending_gymnasium_seed = cfg.seed
 
-        # Seed all RNGs used by reset randomization and policies.
+        # Seed the global RNGs before building the scene and managers.
         if cfg.seed is not None:
             ManagerBasedEnv.seed(cfg.seed)
 
@@ -152,7 +153,9 @@ class ManagerBasedEnv(gym.Env):
     #  Required Gym API
     # ────────────────────────────────────────────────────────────────────────────
     def reset(self, *, seed: Optional[int] = None, options=None):
-        # 1) Seed the RNG if provided
+        gymnasium_seed = seed if seed is not None else self._pending_gymnasium_seed
+        super().reset(seed=gymnasium_seed)
+        self._pending_gymnasium_seed = None
         if seed is not None:
             ManagerBasedEnv.seed(seed)
 
@@ -171,7 +174,7 @@ class ManagerBasedEnv(gym.Env):
         # Reset setup may have queried sensors before the physical state settled.
         # Initial observations and manager baselines must sample the settled state.
         for sensor in self.scene.sensors.values():
-            sensor.reset()
+            sensor.reset_after_relaxation(relaxation_result.steps)
         self.extras["log"].update(
             {
                 "ResetRelaxation/steps": relaxation_result.steps,
@@ -268,13 +271,17 @@ class ManagerBasedEnv(gym.Env):
             for sensor in self.scene.sensors.values():
                 sensor.update(self._sim_ctx.dt)
 
-            # Update HUD only when we actually render
+            # Update HUD only when we actually render, and collect only the terms the decorator shows:
+            # collecting all terms is costly when they are large, e.g. camera image observations.
             if do_render and self.scene.scene_decorator is not None:
+                shown = self.scene.scene_decorator.cfg
                 self.scene.update_overlay(
                     StepContext(
-                        actions=self.action_manager.get_active_iterable_terms(),
-                        observations=self.observation_manager.get_active_iterable_terms(),
-                        rewards=self.reward_manager.get_active_iterable_terms(),
+                        actions=self.action_manager.get_active_iterable_terms() if shown.actions_to_screen else [],
+                        observations=(
+                            self.observation_manager.get_active_iterable_terms() if shown.observations_to_screen else []
+                        ),
+                        rewards=self.reward_manager.get_active_iterable_terms() if shown.rewards_to_screen else [],
                         info=info.get("keybind_info"),
                     )
                 )

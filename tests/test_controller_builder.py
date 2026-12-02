@@ -21,6 +21,9 @@ from agxcave.agxenvs.control.joint import Affine, AGXConstraints, Joint, JointTy
 from agxcave.agxenvs.control.signals import Signals
 
 
+pytestmark = pytest.mark.usefixtures("joint_controller_simulation")
+
+
 def make_joint(name: str) -> Joint:
     hinge = agx.Hinge()
     return Joint(
@@ -303,7 +306,7 @@ def test_velocity_controller_limits_output_and_preserves_target(
         (AngleInput, ImplicitJointControllerCfg(), "position", "joint_position"),
         (Position1DInput, ImplicitJointControllerCfg(), "position", "joint_position"),
         (LinearVelocity1DInput, ImplicitJointControllerCfg(), "velocity", 0.0),
-        (AngularVelocity1DInput, DelayedImplicitJointControllerCfg(delay=0), "velocity", 0.0),
+        (AngularVelocity1DInput, DelayedImplicitJointControllerCfg(delay=0.0), "velocity", 0.0),
         (Force1DInput, ImplicitJointControllerCfg(), "effort", 0.0),
         (Torque1DInput, ImplicitJointControllerCfg(), "effort", 0.0),
     ],
