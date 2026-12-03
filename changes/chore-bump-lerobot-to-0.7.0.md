@@ -1,1 +1,5 @@
-  - Breaking change: Upgrade LeRobot to 0.7.0. Existing configurations and workflows may require migration; see the [LeRobot guide](docs/lerobot_ecosystem.md) for updated setup, training, and playback instructions.
+  - Breaking change: Upgrade LeRobot to 0.7.0.
+    - Asynchronous playback now requires a deployment configuration and deployment name instead of a client checkpoint path.
+    - LeRobot training configurations must replace `wandb` with `trackio`. Custom optimizer and scheduler configurations now follow LeRobot's native schema.
+    - Distributed training now uses `torchrun`, with mixed precision configured through LeRobot.
+    - See the [LeRobot guide](docs/lerobot_ecosystem.md) for updated configuration and commands.
