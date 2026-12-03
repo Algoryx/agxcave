@@ -235,7 +235,7 @@ class AgxCaveRobot(Robot):
 
     def render_wait(self) -> None:
         """Keep viewer events responsive without taking an environment step."""
-        self.env.render()
+        cast(ManagerBasedEnv, self.env.unwrapped)._sim_ctx.render()
 
     def send_action(self, action: dict[str, Any]) -> dict[str, Any]:
         if not self._is_connected or self._env is None:
