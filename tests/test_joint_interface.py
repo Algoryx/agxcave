@@ -10,6 +10,7 @@ pytest.importorskip("agx")
 
 from agxcave.agxenvs.assets import LookupTableJointMappingCfg, PolynomialJointMappingCfg
 from agxcave.agxenvs.control.joint_interface import JointInterface
+import agxcave.agxenvs.control.joint_interface as interface_module
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets import Articulation
@@ -76,8 +77,14 @@ def test_joint_interface_maps_position_and_velocity_targets(
     interface.set_position_target({"hinge": 4.0, "direct": 5.0})
     interface.set_velocity_target({"hinge": 6.0, "direct": 7.0})
 
-    assert cylinder_controller.targets == [{"position": expected_position}, {"velocity": expected_velocity}]
-    assert direct_controller.targets == [{"position": 5.0}, {"velocity": 7.0}]
+    assert cylinder_controller.targets == [
+        {"position": expected_position},
+        {"velocity": expected_velocity},
+    ]
+    assert direct_controller.targets == [
+        {"position": 5.0},
+        {"velocity": 7.0},
+    ]
 
 
 @pytest.mark.parametrize(
@@ -99,3 +106,35 @@ def test_joint_interface_rejects_multiple_commands_for_mapped_actuator(setter, m
 
     with pytest.raises(ValueError, match="Multiple commands target actuator 'cylinder'"):
         setter(interface, {"hinge": 1.0, "cylinder": 2.0})
+
+
+@pytest.mark.parametrize("field", ["position", "velocity", "effort"])
+def test_delayed_commands_through_interface_follow_simulation_clock(sim_ctx, field):
+    from agxcave.agxenvs.control.controllers import CommandMode, DelayedImplicitJointControllerCfg
+    from agxcave.agxenvs.control.controllers.controller_pd import DelayedImplicitJointController
+    from test_joint_controllers import make_joint
+
+    controller = DelayedImplicitJointController(
+        DelayedImplicitJointControllerCfg(delay=0.2), make_joint("joint"), "input", CommandMode[field.upper()]
+    )
+    sent = []
+    interface = JointInterface.__new__(JointInterface)
+    interface._controllers = cast("dict[str, JointControllerBase]", {"joint": controller})
+    interface._joint_mappings = {}
+    interface.signals = cast("Signals", SimpleNamespace(send=lambda alias, value: sent.append((alias, value))))
+    simulation = interface_module.simulation()
+    simulation.setTimeStamp(4.0)
+    try:
+        if field == "position":
+            interface.set_position_target({"joint": 0.7})
+        elif field == "velocity":
+            interface.set_velocity_target({"joint": 0.7})
+        else:
+            interface.set_effort_target({"joint": 0.7})
+        simulation.setTimeStamp(4.199)
+        interface.preCollide(4.199)
+        simulation.setTimeStamp(4.2)
+        interface.preCollide(4.2)
+        assert sent == [("input", 0.0), ("input", 0.7)]
+    finally:
+        simulation.setTimeStamp(0.0)

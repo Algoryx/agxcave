@@ -73,29 +73,29 @@ class KomatsuExcavatorCfg(ArticulationCfg):
 
     controllers = {
         "boom_right_prismatic_joint": DelayedImplicitJointControllerCfg(
-            delay=14,  # 0.23 s at 60 Hz; mean of 9–18 steps, rounded up
+            delay=14 / 60,  # 0.23 s at 60 Hz; mean of 9–18 steps, rounded up
         ),
         "boom_left_prismatic_joint": MimicJointControllerCfg(
             mimic="boom_right_prismatic_joint",
         ),
         "arm_prismatic_joint": DelayedImplicitJointControllerCfg(
-            delay=11,  # 0.18 s at 60 Hz; mean of 8–13 steps, rounded up
+            delay=11 / 60,  # 0.18 s at 60 Hz; mean of 8–13 steps, rounded up
         ),
         "bucket_curl_prismatic_joint": DelayedImplicitJointControllerCfg(
-            delay=8,  # 0.13 s at 60 Hz; mean of 6–9 steps, rounded up
+            delay=8 / 60,  # 0.13 s at 60 Hz; mean of 6–9 steps, rounded up
         ),
         "bucket_rot_hinge_joint": DelayedImplicitJointControllerCfg(
-            delay=0,  # TODO
+            delay=0.0,  # TODO
         ),
         "bucket_right_tilt_prismatic_joint": DelayedImplicitJointControllerCfg(
-            delay=0,  # TODO
+            delay=0.0,  # TODO
         ),
         "bucket_left_tilt_prismatic_joint": MimicJointControllerCfg(
             mimic="bucket_right_tilt_prismatic_joint",
             control_sign=-1.0,  # NOTE
         ),
         "slew_hinge_joint": DelayedImplicitJointControllerCfg(
-            delay=0,  # TODO
+            delay=0.0,  # TODO
         ),
     }
 
