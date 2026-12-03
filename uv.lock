@@ -88,7 +88,7 @@ dependencies = [
 
 [package.optional-dependencies]
 learn = [
-    { name = "lerobot", extra = ["dataset", "diffusion", "eo1", "molmoact2", "multi-task-dit", "peft", "pi", "remote", "robometer", "sarm", "smolvla", "topreward", "training", "viz", "vla-jepa", "wallx", "xvla"] },
+    { name = "lerobot", extra = ["cosmos3", "dataset", "diffusion", "dm05", "eo1", "evo1", "fastwam", "fineart-vla", "flux3", "g05", "lawam", "lingbot-va", "lingbot-vla-v2", "longwam", "molmoact2", "multi-task-dit", "peft", "pi", "remote", "robometer", "sarm", "smolvla", "topreward", "training", "viz", "vla-jepa", "wall-oss-05", "wallx", "xvla"] },
     { name = "lerobot", extra = ["groot"], marker = "python_full_version < '3.14'" },
     { name = "safe-rl-lib" },
     { name = "stable-baselines3", extra = ["extra"] },
@@ -97,7 +97,7 @@ learn = [
     { name = "wandb" },
 ]
 lerobot = [
-    { name = "lerobot", extra = ["dataset", "diffusion", "eo1", "molmoact2", "multi-task-dit", "peft", "pi", "remote", "robometer", "sarm", "smolvla", "topreward", "training", "viz", "vla-jepa", "wallx", "xvla"] },
+    { name = "lerobot", extra = ["cosmos3", "dataset", "diffusion", "dm05", "eo1", "evo1", "fastwam", "fineart-vla", "flux3", "g05", "lawam", "lingbot-va", "lingbot-vla-v2", "longwam", "molmoact2", "multi-task-dit", "peft", "pi", "remote", "robometer", "sarm", "smolvla", "topreward", "training", "viz", "vla-jepa", "wall-oss-05", "wallx", "xvla"] },
     { name = "lerobot", extra = ["groot"], marker = "python_full_version < '3.14'" },
 ]
 saferl = [
@@ -131,7 +131,7 @@ requires-dist = [
     { name = "hydra-core", marker = "python_full_version < '3.14'", specifier = ">=1.3.2,<1.4" },
     { name = "hydra-core", marker = "python_full_version >= '3.14'", specifier = "==1.4.0.dev10" },
     { name = "lerobot", extras = ["groot"], marker = "python_full_version < '3.14' and extra == 'lerobot'", specifier = "==0.7.0" },
-    { name = "lerobot", extras = ["training", "remote", "dataset", "diffusion", "eo1", "molmoact2", "multi-task-dit", "peft", "pi", "robometer", "sarm", "smolvla", "topreward", "viz", "vla-jepa", "wallx", "xvla"], marker = "extra == 'lerobot'", specifier = "==0.7.0" },
+    { name = "lerobot", extras = ["training", "remote", "dataset", "cosmos3", "diffusion", "dm05", "eo1", "evo1", "fastwam", "fineart-vla", "flux3", "g05", "lawam", "lingbot-va", "lingbot-vla-v2", "longwam", "molmoact2", "multi-task-dit", "peft", "pi", "robometer", "sarm", "smolvla", "topreward", "viz", "vla-jepa", "wall-oss-05", "wallx", "xvla"], marker = "extra == 'lerobot'", specifier = "==0.7.0" },
     { name = "numpy", specifier = ">=1.26.0" },
     { name = "prettytable", specifier = ">=3.11.0" },
     { name = "pygame-ce", specifier = ">=2.5.7" },
@@ -1601,6 +1601,10 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+cosmos3 = [
+    { name = "diffusers" },
+    { name = "transformers" },
+]
 dataset = [
     { name = "av" },
     { name = "datasets" },
@@ -1613,8 +1617,29 @@ dataset = [
 diffusion = [
     { name = "diffusers" },
 ]
+dm05 = [
+    { name = "transformers" },
+]
 eo1 = [
     { name = "qwen-vl-utils" },
+    { name = "transformers" },
+]
+evo1 = [
+    { name = "transformers" },
+]
+fastwam = [
+    { name = "diffusers" },
+    { name = "transformers" },
+]
+fineart-vla = [
+    { name = "scipy" },
+    { name = "sentencepiece" },
+    { name = "transformers" },
+]
+flux3 = [
+    { name = "transformers" },
+]
+g05 = [
     { name = "transformers" },
 ]
 groot = [
@@ -1630,6 +1655,24 @@ groot = [
     { name = "timm" },
     { name = "torchcodec", version = "0.10.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'AMD64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
     { name = "torchcodec", version = "0.11.1", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'arm64' and sys_platform == 'linux')" },
+    { name = "transformers" },
+]
+lawam = [
+    { name = "diffusers" },
+    { name = "transformers" },
+]
+lingbot-va = [
+    { name = "accelerate" },
+    { name = "diffusers" },
+    { name = "transformers" },
+]
+lingbot-vla-v2 = [
+    { name = "scipy" },
+    { name = "transformers" },
+]
+longwam = [
+    { name = "diffusers" },
+    { name = "sentencepiece" },
     { name = "transformers" },
 ]
 molmoact2 = [
@@ -1695,6 +1738,9 @@ viz = [
 vla-jepa = [
     { name = "diffusers" },
     { name = "qwen-vl-utils" },
+    { name = "transformers" },
+]
+wall-oss-05 = [
     { name = "transformers" },
 ]
 wallx = [

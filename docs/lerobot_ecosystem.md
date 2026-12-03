@@ -5,12 +5,13 @@ This guide shows the usual imitation-learning workflow for AGXCave tasks with
 
 1. collect demonstrations from an AGXCave environment,
 2. inspect the generated LeRobot dataset,
-3. fine-tune a policy such as GR00T or PI0, and
+3. fine-tune a policy,
 4. run the trained policy back inside AGXCave.
 
-## Supported Policies
+## Available Policies
 
-Currently available policies:
+AGXCave installs dependencies for the policies below. Listing a policy does not
+guarantee that training or playback has been verified with AGXCave.
 
 - ACT
 - SmolVLA
@@ -25,8 +26,18 @@ Currently available policies:
 - EO-1
 - MolmoAct2
 - VLA-JEPA
-
-> The set of supported policies may change as new LeRobot models are released.
+- DM0.5
+- FastWAM
+- LongWAM
+- Flux3
+- Evo1
+- FineART-VLA
+- LingBot-VA
+- LingBot-VLA 2.0
+- WALL-OSS 0.5
+- G0.5
+- LaWAM
+- Cosmos3 Nano and Edge
 
 ## Prerequisites
 
