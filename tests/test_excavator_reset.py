@@ -1,4 +1,5 @@
 import os
+from typing import cast
 
 import pytest
 
@@ -7,8 +8,76 @@ if "AGX_DIR" not in os.environ:
 
 import agx
 
+from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
-from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
+from agxcave.agxenvs.control.controllers import DelayedImplicitJointControllerCfg, ImplicitJointControllerCfg
+from agxcave.agxenvs.managers import EventTermCfg
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxtasks.excavator.reaching.config.reaching_cfg import EventsCfg, ExcavatorReachEnvCfg
+
+
+@pytest.mark.parametrize("relaxation_steps", [0, 3], ids=["without-relaxation", "with-relaxation"])
+def test_excavator_reset_event_preserves_remaining_joint_command_delay(relaxation_steps):
+    joint_name = "slew_hinge_joint"
+    reset_velocity = 0.1
+    followup_velocity = -0.15
+
+    def send_reset_target(env):
+        env.scene.articulations["robot"].set_joint_velocity_target({joint_name: reset_velocity})
+
+    @configclass
+    class EventsWithSlewTargetCfg(EventsCfg):
+        slew_target = EventTermCfg(func=send_reset_target, mode="reset")
+
+    cfg = ExcavatorReachEnvCfg(events=EventsWithSlewTargetCfg())
+    cfg.sim.headless = True
+    cfg.sim.render_interval = 0
+    cfg.scene.viewer = None
+    cfg.scene.reset_relaxation.enabled = relaxation_steps > 0
+    cfg.scene.reset_relaxation.max_steps = relaxation_steps
+    cfg.scene.reset_relaxation.stable_steps = max(1, relaxation_steps)
+    controller_cfg = cfg.scene.robot.controllers[joint_name]
+    assert isinstance(controller_cfg, DelayedImplicitJointControllerCfg)
+    controller_cfg.delay = 0.2
+
+    env = ManagerBasedEnv(cfg)
+    try:
+        env.reset(seed=42)
+        sim = env.sim
+        dt = sim.getTimeStep()
+        for _ in range(round(1.0 / dt)):
+            sim.stepForward()
+        assert sim.getTimeStamp() == pytest.approx(1.0)
+        _, info = env.reset()
+        assert cast(dict, info["extras"])["log"]["ResetRelaxation/steps"] == relaxation_steps
+        assert sim.getTimeStamp() == 0.0
+
+        robot = env.scene.articulations["robot"]
+        joint = robot.joint_interface.joints[joint_name]
+        motor = joint.motor_actuator
+        delay_steps = round(controller_cfg.delay / dt)
+        reset_target_due_step = delay_steps - relaxation_steps
+        followup_submission_step = round(0.3 / dt)
+        followup_target_due_step = followup_submission_step + delay_steps
+
+        # The controller reads the timestamp at the start of each physics step.
+        expected_velocities = {
+            reset_target_due_step: 0.0,
+            reset_target_due_step + 1: reset_velocity,
+            followup_target_due_step: reset_velocity,
+            followup_target_due_step + 1: followup_velocity,
+        }
+        observed_velocities = {}
+        for step in range(followup_target_due_step + 2):
+            if step == followup_submission_step:
+                robot.set_joint_velocity_target({joint_name: followup_velocity})
+            if step in expected_velocities:
+                observed_velocities[step] = joint.affine.map_velocity(motor.getSpeed()) * joint.control_sign
+            sim.stepForward()
+
+        assert observed_velocities == pytest.approx(expected_velocities)
+    finally:
+        env.close()
 
 
 def _pose(frame):

@@ -84,3 +84,15 @@ def forwarder_action_env(sim_ctx) -> Generator["ManagerBasedEnv", None, None]:
     # Keep the model's default joint positions so the joints and kinematic chain stay aligned.
     robot_cfg.init_state.joint_pos = None
     yield from _articulation_action_env(sim_ctx, robot_cfg)
+
+
+@pytest.fixture()
+def joint_controller_simulation(monkeypatch: pytest.MonkeyPatch):
+    """Provide an isolated native simulation clock for standalone controller tests."""
+    import agxSDK
+
+    import agxcave.agxenvs.control.controllers.controller_pd as controller_module
+
+    sim = agxSDK.Simulation()
+    monkeypatch.setattr(controller_module, "simulation", lambda: sim)
+    return sim

@@ -175,6 +175,7 @@ class Articulation(AssetBase):
         reset. Override it for state such as powerline shafts. The default does nothing.
         """
 
+    @override
     def close(self) -> None:
         self.joint_interface.close()
         super().close()
@@ -197,6 +198,10 @@ class Articulation(AssetBase):
     def finalize_reset_relaxation(self) -> None:
         if self.cfg.lock_motors_during_relaxation:
             self._set_locked_at_zero_speed(False)
+
+    @override
+    def on_simulation_time_changed(self, time_shift: float) -> None:
+        self.joint_interface.on_simulation_time_changed(time_shift)
 
     def set_root_pose(
         self,
