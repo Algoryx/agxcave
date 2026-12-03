@@ -70,7 +70,10 @@ class HeightfieldGenerator(HeightfieldSource):
             ("GridSize", list(resolution)),
         ]
 
-        at.run(base_cfg + self.cfg.recipe.modules)
+        modules = base_cfg + self.cfg.recipe.modules
+        if self.cfg.flat_patch is not None:
+            modules += self.cfg.flat_patch.modules
+        at.run(modules)
         terrain = at.get_terrain()
         if terrain is None:
             raise RuntimeError("Artificial terrain generation failed.")

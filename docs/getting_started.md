@@ -210,6 +210,32 @@ Common options:
 - `--video-episodes`: Number of episodes to record for each video evaluation.
 - `--wandb-project-name`: Override the default W&B project name `AGXCave`.
 
+The SB3 reward/curriculum callback preserves full metric names in saved logs.
+Human-readable output widens when needed so distinct long names do not truncate
+to the same label and interrupt training. Short labels retain the normal layout;
+TensorBoard, CSV and JSON use the original metric names and episode averages.
+Console tables with long names can therefore be wider than a terminal window.
+
+### SB3 random seeds
+
+`env.seed`, when set, seeds Python, NumPy and Torch before scene construction
+and initial command sampling. Each worker gets an isolated copy of the
+resolved environment configuration, including its construction seed.
+Programmatic `create_sb3_env(..., seed=None)` also uses that seed for action-space
+sampling when it is set.
+
+`agent.seed` controls the training process. The SB3 CLI gives worker `k` the
+seed `agent.seed + k` at its first reset, including when resuming from a
+checkpoint. That worker seed also seeds the action space at startup. Later
+episode resets continue the existing random streams.
+
+An explicit terrain `seed` selects its own repeatable stream. When unset, the
+terrain derives a private seed from the NumPy stream during scene construction.
+Set `env.seed` or the terrain seed to reproduce terrain generation. Workers with
+the same terrain seed can produce matching terrain sequences and different
+commands on reset. Components such as log piles may need their own seed as well.
+Record the code revision, dependency versions and initial state for comparisons.
+
 ### Training artifacts
 
 New SB3 runs are stored in

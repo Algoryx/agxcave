@@ -1,0 +1,29 @@
+# Four outward-facing planes around the lowest part of the original H1 sole.
+# The edges are in the ankle frame. The lower edge follows the collision sole.
+# AGX maps the planes by name. Number them to match the Python face order.
+trait H1FootDeformer is AGX.AGXTerrain.ExternalDeformer:
+    deformer_enabled: true
+
+    plane1_front is AGX.AGXTerrain.DeformerPlane:
+        cutting_edge: Math.Line.from_points({0.194, -0.012, -0.07}, {0.194, 0.012, -0.07})
+        top_edge: Math.Line.from_points({0.194, -0.012, -0.04}, {0.194, 0.012, -0.04})
+        cutting_direction: {0, 0, -1}
+
+    plane2_left is AGX.AGXTerrain.DeformerPlane:
+        cutting_edge: Math.Line.from_points({0.194, 0.012, -0.07}, {-0.095, 0.012, -0.07})
+        top_edge: Math.Line.from_points({0.194, 0.012, -0.04}, {-0.095, 0.012, -0.04})
+        cutting_direction: {0, 0, -1}
+
+    plane3_back is AGX.AGXTerrain.DeformerPlane:
+        cutting_edge: Math.Line.from_points({-0.095, 0.012, -0.07}, {-0.095, -0.012, -0.07})
+        top_edge: Math.Line.from_points({-0.095, 0.012, -0.04}, {-0.095, -0.012, -0.04})
+        cutting_direction: {0, 0, -1}
+
+    plane4_right is AGX.AGXTerrain.DeformerPlane:
+        cutting_edge: Math.Line.from_points({-0.095, -0.012, -0.07}, {0.194, -0.012, -0.07})
+        top_edge: Math.Line.from_points({-0.095, -0.012, -0.04}, {0.194, -0.012, -0.04})
+        cutting_direction: {0, 0, -1}
+
+UnitreeH1ToolTorqueControlWithDeformers is UnitreeH1ToolTorqueControl:
+    left_ankle_link becomes Physics3D.Bodies.RigidBody with H1FootDeformer
+    right_ankle_link becomes Physics3D.Bodies.RigidBody with H1FootDeformer

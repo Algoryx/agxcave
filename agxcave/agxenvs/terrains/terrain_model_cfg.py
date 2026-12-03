@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from math import isfinite
 from typing import Literal
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from .heightfield_recipes_cfg import FlatCfg
@@ -31,6 +32,11 @@ class TerrainBaseCfg(ConfigBase):
     num_elements_y: int = 300
     element_size: float = 0.1
     seed: int | None = None
+    """Explicit terrain RNG seed, or derive one from the seeded NumPy stream.
+
+    Set the environment seed before terrain construction for repeatable streams
+    across runs. Explicit terrain seeds retain their existing fixed behavior.
+    """
 
     heightfield: HeightfieldSourceCfg = HeightfieldGeneratorCfg(recipe=FlatCfg())
     regenerate_each_episode: bool = False
@@ -48,6 +54,22 @@ class DeformableTerrainCfg(TerrainBaseCfg):
 
     Values below 1.0 target smaller particles without changing terrain grid
     spacing. The default preserves AGX's unscaled particle sizing.
+    """
+
+    initial_compaction: float = 1.0
+    """Positive finite initial density ratio relative to the material's bank state.
+
+    Values below 1.0 author looser soil without changing the material preset.
+    Reapplied after each height reset; compaction can evolve normally during an
+    episode. Initialization preserves heights, so changing density changes the
+    initial soil mass rather than simulating a mass-conserving raking operation.
+    """
+
+    initial_compaction_depth: float | None = None
+    """Depth in metres below the surface to initialize, at voxel resolution.
+
+    None applies the compaction through the whole terrain depth. A positive
+    depth applies it only to a surface layer, leaving deeper soil nominal.
     """
 
     # ----- rendering -----
@@ -68,6 +90,16 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     def validate(self) -> None:
         if self.particle_upsampling_factor < 1:
             raise ValueError("DeformableTerrainCfg.particle_upsampling_factor must be at least 1.")
+        if not isfinite(self.initial_compaction) or self.initial_compaction <= 0.0:
+            raise ValueError("DeformableTerrainCfg.initial_compaction must be positive and finite.")
+        if self.initial_compaction_depth is not None and (
+            not isfinite(self.initial_compaction_depth) or not 0.0 < self.initial_compaction_depth <= self.max_depth
+        ):
+            raise ValueError(
+                "DeformableTerrainCfg.initial_compaction_depth must be positive, finite and no greater than max_depth."
+            )
+        if not isfinite(self.soil_particle_size_scaling) or self.soil_particle_size_scaling <= 0.0:
+            raise ValueError("DeformableTerrainCfg.soil_particle_size_scaling must be positive and finite.")
         if not 0.0 <= self.visual_roughness <= 1.0:
             raise ValueError("DeformableTerrainCfg.visual_roughness must be between 0 and 1.")
         if len(self.shader_diffuse_color) != 3 or any(channel < 0.0 for channel in self.shader_diffuse_color):

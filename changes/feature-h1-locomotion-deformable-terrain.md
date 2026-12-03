@@ -1,0 +1,8 @@
+  - Add Unitree H1 locomotion on deformable terrain with OpenPLX-defined foot deformers, shared rigid locomotion policy definitions, and pretrained sand- and solid-trained checkpoints.
+  - Add configurable initial soil compaction, surface-layer depth and particle sizing with nominal defaults for existing tasks.
+  - Add opt-in live height queries, preserving snapshot defaults and the full native avalanche scan at terrain reset.
+  - Isolate resolved SB3 worker configurations without rerunning task initialization hooks or overwriting construction seeds.
+  - Prevent long reward/curriculum names from colliding in human-readable SB3 logs while preserving full names and episode averages in structured outputs.
+  - Add opt-in blended flat heightfield centers; the new H1 task uses a configurable 0.8 m spawn patch with a 0.25 m transition on each side.
+  - Define task-owned deformable H1 playback settings for the fine paper terrain, fixed difficulty, gait and commands, removing the need for default playback Hydra overrides.
+  - Factor shared H1 locomotion behavior into a common base with rigid/deformable specializations, preserving task IDs, policy definitions and each task's native construction order.

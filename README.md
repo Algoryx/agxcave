@@ -38,6 +38,7 @@ uv run pytest -n 5 # pytest with 5 parallell workers
 
 - [Getting started](docs/getting_started.md)
 - [Unitree H1 locomotion](docs/tasks/unitree_h1_locomotion.md)
+- [Unitree H1 deformable-terrain locomotion](docs/tasks/unitree_h1_locomotion_deformable_terrain.md)
 - [Robotic arm tutorial](docs/tutorials/robotic_arm.md)
 - [Safe RL training guide](docs/safe_rl.md).
 - [Imitation Learning with LeRobot](docs/lerobot_ecosystem.md)
