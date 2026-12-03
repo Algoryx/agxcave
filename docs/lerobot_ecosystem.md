@@ -461,7 +461,8 @@ and policy. First, create `deployment.yaml` from your task and checkpoint:
 
 ```bash
 uv run agxcave play-async lerobot export-contract \
-  agxcave/<task-id> <path>/pretrained_model
+  agxcave/<task-id> <path>/pretrained_model \
+  --deployment my-policy
 ```
 
 Start the server in one terminal:
@@ -480,8 +481,9 @@ uv run agxcave play-async lerobot client \
   --num-episodes 2
 ```
 
-Use the same task ID as in the export command. Replace `my-policy` with a
-deployment name, which is used to organise playback outputs.
+Use the same task ID and deployment name as in the export command. You can
+replace `my-policy` with your own name in both commands; the client must match
+the deployment name stored in `deployment.yaml`.
 
 Each command uses `deployment.yaml` in its current directory by default. To use
 another location, pass `--output` to the export command, `--config` to the server,
