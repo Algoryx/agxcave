@@ -133,3 +133,25 @@ def test_position_curricula_apply_fixed_schedules_to_reset_events(rock_env):
     assert rock_event.params["position_range"]["y"] == (2.5, 6.5)
     assert env.cfg.events.reset_stone.params["position_range"]["y"] == (4, 4)
     assert env.cfg.events.randomize_attachment.params["position_range"] == initial_joints
+
+
+def test_rock_capturing_resets_linked_joints_with_one_target_per_pair(rock_env, monkeypatch):
+    env = rock_env
+    robot = env.scene.articulations["robot"]
+    set_joint_positions = robot.set_joint_positions
+    targets = {}
+
+    def record_targets(joint_positions, rebind=False):
+        targets.update(joint_positions)
+        set_joint_positions(joint_positions, rebind=rebind)
+
+    monkeypatch.setattr(robot, "set_joint_positions", record_targets)
+    env.total_step_count = 300_000
+    env.reset(seed=15)
+
+    names = env.cfg.events.randomize_attachment.params["position_range"]
+    assert targets.keys() == names.keys() - {"boom_right_hinge_joint", "bucket_right_tilt_prismatic_joint"}
+    boom = robot.joint_interface.position("boom_left_hinge_joint")
+    assert 0.6 <= boom <= 1.43
+    assert boom == pytest.approx(targets["boom_left_hinge_joint"], abs=0.03)
+    assert robot.joint_interface.position("boom_right_hinge_joint") == pytest.approx(boom)
