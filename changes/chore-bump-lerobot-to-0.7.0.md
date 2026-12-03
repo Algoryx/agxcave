@@ -1,0 +1,1 @@
+  - Breaking change: Upgrade LeRobot to 0.7.0. Existing configurations and workflows may require migration; see the [LeRobot guide](docs/lerobot_ecosystem.md) for updated setup, training, and playback instructions.

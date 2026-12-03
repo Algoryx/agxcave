@@ -1,1 +1,0 @@
-  - Port LeRobot asynchronous playback to 0.7.0 named remote deployments over Zenoh, with ACT support, deployment contract export, control-rate validation, responsive simulation waits, isolated episode resets, and local playback metadata and video output.
