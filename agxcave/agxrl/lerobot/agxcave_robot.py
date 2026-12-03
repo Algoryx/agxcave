@@ -206,7 +206,7 @@ class AgxCaveRobot(Robot):
         return None
 
     def get_observation(self) -> dict[str, Any]:
-        """Return flat sensory values matching observation_features, without merging vector groups."""
+        """Return flat sensory values with HWC uint8 cameras, without merging vector groups."""
         if not self._is_connected or self._env is None:
             raise RuntimeError("AGXCave robot is not connected.")
         if self.obs is None:
@@ -219,7 +219,11 @@ class AgxCaveRobot(Robot):
             path = name.removeprefix("observation.")
             if feature["dtype"] in {"image", "video"}:
                 group, term = path.split(".", 1)
-                result[name] = self.obs[group][term][0].permute(1, 2, 0).contiguous().cpu().numpy()
+                image = self.obs[group][term][0].permute(1, 2, 0).contiguous().cpu().numpy()
+                if np.issubdtype(image.dtype, np.floating):
+                    # camera_rgb returns normalized [0, 1]; LeRobot cameras use byte pixels.
+                    image = np.rint(image * 255).clip(0, 255).astype(np.uint8)
+                result[name] = image
             else:
                 values = self.obs[path][0].detach().cpu().numpy()
                 for component, value in zip(feature["names"], values, strict=True):

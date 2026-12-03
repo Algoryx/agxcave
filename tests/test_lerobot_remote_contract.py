@@ -13,6 +13,8 @@ import pytest
 import torch
 import gymnasium as gym
 from lerobot.configs import PreTrainedConfig
+from lerobot.remote_inference.codec import RGBImage, decode_message, encode_message
+from lerobot.transport.protocol import Envelope, MessageType
 
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
 from agxcave.agxrl.lerobot.async_inference import prepare_remote_observation
@@ -105,6 +107,33 @@ def test_contract_image_shape_and_vector_component_order():
         "observation.environment_state", {"dtype": "float32", "shape": (2,), "names": ["object", "target"]}, "state-v1"
     )
     assert vector.names == ("object", "target")
+
+
+@pytest.mark.parametrize("image_type", ["image", "video"])
+@pytest.mark.parametrize("normalized", [False, True])
+def test_robot_camera_observations_roundtrip_through_remote_rgb_codec(image_type, normalized):
+    robot = AgxCaveRobot(AgxCaveRobotConfig(task="task", policy_features={}))
+    name = "observation.images.camera"
+    robot.features = {name: {"dtype": image_type, "shape": (3, 2, 4)}}
+    pixels = torch.tensor([0, 1, 127, 128, 254, 255], dtype=torch.uint8).repeat(4).reshape(1, 3, 2, 4)
+    image = pixels.float() / 255 if normalized else pixels
+    robot.obs = {"images": {"camera": image}}
+    robot._env = Mock(spec=gym.Env)
+    robot._is_connected = True
+
+    observation = prepare_remote_observation(robot.get_observation(), robot.features)
+    message = Envelope(
+        MessageType.OBSERVATION,
+        instance_id="instance",
+        session_id="session",
+        request_id="request",
+        body={"features": {name: RGBImage(observation[name], encoding="raw")}},
+    )
+    decoded = decode_message(encode_message(message))
+    expected = pixels[0].permute(1, 2, 0).numpy()
+    np.testing.assert_array_equal(decoded.body["features"][name], expected)
+    assert observation[name].dtype == np.uint8
+    np.testing.assert_array_equal(image, pixels.float() / 255 if normalized else pixels)
 
 
 def test_canonical_observation_preserves_duplicate_component_names_across_groups():
