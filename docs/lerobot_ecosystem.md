@@ -68,7 +68,7 @@ AGXCave task into LeRobot format.
 
 Options:
 
-- `--task`: Required AGXCave task to instantiate.
+- `--task`: AGXCave task to instantiate.
 - `--dataset-id`: LeRobot dataset id. Locally this becomes a path below
   `--dataset-root` (which defaults to `datasets/`).
 - `--dataset-root`: local directory containing dataset-id paths.
