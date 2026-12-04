@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
+import agxSensor
 import pytest
 import torch
 
@@ -155,14 +156,12 @@ def test_sensor_rejects_invalid_period(period):
 
 
 @pytest.mark.parametrize("depth, trailing_channel", [(False, False), (True, False), (True, True)])
-def test_camera_holds_owned_sample_until_due_and_discards_it_on_reset(monkeypatch, depth, trailing_channel):
+def test_camera_holds_owned_sample_until_due_and_discards_it_on_reset(depth, trailing_channel):
     sensor = CameraSensor(CameraSensorCfg(width=2, height=2, depth_camera=depth, update_period=0.1))
     shape, dtype = ((2, 2), np.float32) if depth else ((2, 2, 3), np.uint8)
     image = np.ones(shape, dtype=dtype)
     output = CameraOutput(image[..., None] if trailing_channel else image)
     sensor._output = output
-    sensor._camera_initialized = True
-    monkeypatch.setattr(sensor, "_ensure_camera_created", lambda: None)
 
     np.testing.assert_array_equal(sensor.data, image)
     image.fill(2)
@@ -183,7 +182,7 @@ def test_camera_holds_owned_sample_until_due_and_discards_it_on_reset(monkeypatc
 
 @pytest.mark.parametrize("depth", [False, True])
 @pytest.mark.parametrize("has_image", [False, True])
-def test_camera_observations_preserve_configured_shape_and_validate_mode(monkeypatch, depth, has_image):
+def test_camera_observations_preserve_configured_shape_and_validate_mode(depth, has_image):
     from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
     from agxcave.agxenvs.mdp.observations import camera_depth, camera_rgb
 
@@ -191,8 +190,6 @@ def test_camera_observations_preserve_configured_shape_and_validate_mode(monkeyp
     shape = (3, 5, 1) if depth else (3, 5, 3)
     dtype = np.float32 if depth else np.uint8
     sensor._output = CameraOutput(np.full(shape, 128, dtype=dtype) if has_image else None)
-    sensor._camera_initialized = True
-    monkeypatch.setattr(sensor, "_ensure_camera_created", lambda: None)
     env = SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
     entity = SceneEntityCfg(name="camera")
 
@@ -242,6 +239,140 @@ def test_reset_discards_samples_read_before_relaxation(reset_env):
     obs, _ = reset_env.reset()
     assert manager_baselines == [2]
     assert obs["policy"] == 2
+
+
+@pytest.mark.parametrize("depth", [False, True])
+@pytest.mark.parametrize("render_delay", [1, 3, None])
+@pytest.mark.parametrize("pixel_value", [0, 7])
+def test_reset_camera_observation_waits_for_current_frame_without_physics(
+    reset_env, sim_ctx, monkeypatch, depth, render_delay, pixel_value
+):
+    shape, dtype = ((2, 2), np.float32) if depth else ((2, 2, 3), np.uint8)
+    sensor = CameraSensor(
+        CameraSensorCfg(width=2, height=2, depth_camera=depth, update_period=0.1, show_in_viewer=False)
+    )
+    import agxRender
+
+    monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=True))
+    sensor._ensure_camera_created()
+    original_synchronous = agxRender.getCameraSensorSynchronous(sensor.camera)
+
+    class Output(CameraOutput):
+        unread = True
+        framerate = None
+
+        def hasUnreadData(self, consume):
+            unread = self.unread
+            if consume:
+                self.unread = False
+            return unread
+
+        def setConstantCapture(self, framerate):
+            self.framerate = framerate
+
+    class Environment:
+        def step(self, dt):
+            assert dt == 0
+
+        def fetchStepResults(self):
+            pass
+
+        def updateGraphics(self, render_manager):
+            pass
+
+    monkeypatch.setattr(agxSensor.Environment, "getOrCreate", lambda sim: Environment())
+    output = Output(np.full(shape, 99, dtype=dtype))
+    sensor._output = output
+    renders = []
+
+    def render():
+        renders.append(True)
+        if render_delay is not None and len(renders) % render_delay == 0:
+            output.image = np.full(shape, pixel_value, dtype=dtype)
+            output.unread = True
+
+    reset_env._sim_ctx.render = render
+    reset_env.scene = SimpleNamespace(
+        sensors={"camera": sensor},
+        scene_decorator=None,
+        reset=sensor.reset,
+        post_reset_relaxation=lambda: SimpleNamespace(steps=0, stable=True),
+    )
+
+    def reset_observations():
+        reset_env.observation_manager.observations = {"camera": sensor.data.copy()}
+        return {}
+
+    reset_env.observation_manager = SimpleNamespace(reset=reset_observations)
+    for _ in range(2):
+        output.image = np.full(shape, 99, dtype=dtype)
+        output.unread = True
+        if render_delay is None:
+            with pytest.raises(RuntimeError, match="initial frame"):
+                reset_env.reset()
+            assert len(renders) == 8
+            assert output.framerate == 10
+            assert agxRender.getCameraSensorSynchronous(sensor.camera) == original_synchronous
+            # A failed first read must retry capture, rather than return the zero cache.
+            render_delay = 1
+            np.testing.assert_array_equal(sensor.data, np.full(shape, pixel_value, dtype=dtype))
+            assert len(renders) == 9
+            assert sim_ctx.sim.getTimeStamp() == 0
+            assert output.framerate == 10
+            assert agxRender.getCameraSensorSynchronous(sensor.camera) == original_synchronous
+            return
+        obs, _ = reset_env.reset()
+        np.testing.assert_array_equal(obs["camera"], np.full(shape, pixel_value, dtype=dtype))
+        assert reset_env.step_count == 0
+        np.testing.assert_array_equal(sensor.data, obs["camera"])
+    assert len(renders) == 2 * render_delay
+    assert sim_ctx.sim.getTimeStamp() == 0
+    assert output.framerate == 10
+    assert agxRender.getCameraSensorSynchronous(sensor.camera) == original_synchronous
+
+
+@pytest.mark.parametrize("prepare_initial", [False, True])
+def test_camera_requires_render_context_only_when_data_is_read(sim_ctx, monkeypatch, prepare_initial):
+    import agxRender
+
+    sensor = CameraSensor(CameraSensorCfg(width=2, height=2, show_in_viewer=False))
+    monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=False))
+    if prepare_initial:
+        sensor.prepare_initial_observation(sim_ctx.render)
+    assert sensor._output is None
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="active agxRender session"):
+            _ = sensor.data
+        assert sensor._output is None
+
+
+def test_camera_does_not_recheck_render_context_after_creation(sim_ctx, monkeypatch):
+    import agxRender
+
+    readiness_checks = []
+
+    def render_status():
+        readiness_checks.append(True)
+        return SimpleNamespace(renderContextReady=True)
+
+    monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", render_status)
+    sensor = CameraSensor(CameraSensorCfg(width=2, height=2, show_in_viewer=False))
+    for _ in range(3):
+        sensor.reset()
+        _ = sensor.data
+    assert len(readiness_checks) == 1
+
+
+def test_reset_does_not_initialize_unused_camera(reset_env):
+    sensor = CameraSensor(CameraSensorCfg(width=2, height=2, show_in_viewer=False))
+    reset_env.scene = SimpleNamespace(
+        sensors={"camera": sensor},
+        scene_decorator=None,
+        reset=sensor.reset,
+        post_reset_relaxation=lambda: SimpleNamespace(steps=0, stable=True),
+    )
+    reset_env.reset()
+    assert sensor._output is None
 
 
 @pytest.mark.parametrize("render_interval", [0, 3])

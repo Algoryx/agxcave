@@ -1,0 +1,1 @@
+  - Fix: CameraSensor now makes sure the first frame is valid.

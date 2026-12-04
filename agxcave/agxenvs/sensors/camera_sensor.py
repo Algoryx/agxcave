@@ -1,11 +1,7 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
-# Camera sensor that is either fixed or follows a body.
-
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from typing import TYPE_CHECKING, cast
 
 import agx
@@ -36,9 +32,9 @@ class CameraSensor(Sensor):
     def __init__(self, cfg: CameraSensorCfg):
         super().__init__(cfg)
         self._frame = None
-        self._output = None
+        self._output: agxSensor.ICameraOutput | None = None
         self._preview = None
-        self._camera_initialized = False
+        self._initial_frame_renderer: Callable[[], None] | None = None
 
         self._zero_rgb = np.zeros((cfg.height, cfg.width, 3), np.uint8)
         self._zero_depth = np.zeros((cfg.height, cfg.width), np.float32)
@@ -54,10 +50,15 @@ class CameraSensor(Sensor):
         # observations do not initialize the renderer camera backend.
         pass
 
-    def _ensure_camera_created(self):
-        """Create the native agxSensor camera and its output on first use."""
-        if self._camera_initialized:
-            return
+    def _ensure_camera_created(self) -> agxSensor.ICameraOutput:
+        """Return the camera output, creating the native camera on first use."""
+        if self._output is not None:
+            return self._output
+
+        if not agxRender.getRuntimeFoundationStatus().renderContextReady:
+            raise RuntimeError(
+                "Camera requires an active agxRender session; enable rendering before requesting camera observations."
+            )
 
         sim = simulation()
         frame = self._create_camera_frame(sim)
@@ -94,7 +95,6 @@ class CameraSensor(Sensor):
         )
         self.camera.getOutputHandler().add(1, output)
         self._output = output
-        self._camera_initialized = True
 
         if self.cfg.show_in_viewer:
             position = agx.Vec2f(0.0, 0.7)
@@ -104,6 +104,8 @@ class CameraSensor(Sensor):
                 if self.cfg.depth_camera
                 else agxRender.addColorCameraPreview(output, position, size)
             )
+
+        return output
 
     def _create_camera_frame(self, sim: agxSDK.Simulation) -> agx.Frame:
         if self.cfg.origin_type == "body":
@@ -164,6 +166,11 @@ class CameraSensor(Sensor):
         update_period controls buffer sampling, not rendering. A fresh image
         is only available when the simulation has rendered the camera.
         """
+        if self._initial_frame_renderer is not None:
+            render = self._initial_frame_renderer
+            self._capture_initial_frame(render)
+            self._initial_frame_renderer = None
+            self._is_outdated = False
         self._update_outdated_buffers()
         return self._latest_frame
 
@@ -173,19 +180,47 @@ class CameraSensor(Sensor):
 
     def reset(self) -> None:
         super().reset()
+        self._initial_frame_renderer = None
         self._latest_frame = (self._zero_depth if self.cfg.depth_camera else self._zero_rgb).copy()
+
+    def prepare_initial_observation(self, render: Callable[[], None]) -> None:
+        """Request a fresh reset image on first use, leaving unused cameras lazy."""
+        self._initial_frame_renderer = render
+
+    def _capture_initial_frame(self, render: Callable[[], None]) -> None:
+        output = self._ensure_camera_created()
+        # Discard unread output from before reset, then request the new pose.
+        # Explicit capture works even when simulation time has not advanced.
+        output.hasUnreadData(True)
+        environment = agxSensor.Environment.getOrCreate(simulation())
+        synchronous = agxRender.getCameraSensorSynchronous(self.camera)
+        agxRender.setCameraSensorSynchronous(self.camera, True)
+        output.setManualCapture()
+        try:
+            for _ in range(8):
+                output.capture()
+                environment.step(0.0)
+                environment.fetchStepResults()
+                environment.updateGraphics(simulation().getRenderManager())
+                render()
+                if output.hasUnreadData(False):
+                    self._latest_frame = self._read_frame().copy()
+                    return
+        finally:
+            agxRender.setCameraSensorSynchronous(self.camera, synchronous)
+            output.setConstantCapture(
+                1.0 / self.cfg.update_period if self.cfg.update_period > 0 else 1.0 / simulation().getTimeStep()
+            )
+        raise RuntimeError(
+            "Camera did not produce an initial frame; enable rendering before requesting camera observations."
+        )
 
     def _read_frame(self) -> np.ndarray:
         """Return a copy of the latest frame received from agxRender."""
-        self._ensure_camera_created()
-        assert self._output is not None
-        if not self._output.hasUnreadData(True):
+        output = self._ensure_camera_created()
+        if not output.hasUnreadData(True):
             return self._latest_frame
 
         if self.cfg.depth_camera:
-            return np.frombuffer(self._output.view1F32().buffer(), dtype=np.float32).reshape(
-                self.cfg.height, self.cfg.width
-            )
-        return np.frombuffer(self._output.view3U8().buffer(), dtype=np.uint8).reshape(
-            self.cfg.height, self.cfg.width, 3
-        )
+            return np.frombuffer(output.view1F32().buffer(), dtype=np.float32).reshape(self.cfg.height, self.cfg.width)
+        return np.frombuffer(output.view3U8().buffer(), dtype=np.uint8).reshape(self.cfg.height, self.cfg.width, 3)

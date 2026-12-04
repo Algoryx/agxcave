@@ -12,6 +12,15 @@ class CameraOutput:
     def hasUnreadData(self, _consume: bool) -> bool:
         return self.image is not None
 
+    def capture(self) -> None:
+        """Request a frame; tests supply its pixels from their render callback."""
+
+    def setManualCapture(self) -> None:
+        """Use explicit capture requests during reset."""
+
+    def setConstantCapture(self, framerate: float) -> None:
+        """Resume the configured stream after reset."""
+
     def view1F32(self):
         return SimpleNamespace(buffer=lambda: self.image)
 

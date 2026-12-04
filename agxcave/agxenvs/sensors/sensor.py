@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # avoid circular import at runtime
@@ -75,6 +76,14 @@ class Sensor(ABC):
         """Reset episode-specific sensor state."""
         self._elapsed_since_update = 0.0
         self._is_outdated = True
+
+    def prepare_initial_observation(self, render: Callable[[], None]) -> None:
+        """Prepare sensors to sample the settled state after reset.
+
+        The default implementation does nothing. Camera sensors use this hook
+        to request a fresh image when their data is first read. The render
+        callback draws the current state without advancing physics.
+        """
 
     def close(self) -> None:
         """Release resources that are not automatically garbage collected, e.g. AGX StepEventListeners."""
