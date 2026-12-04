@@ -53,7 +53,7 @@ uv sync --extra lerobot
 ### Hugging Face Authentication
 To access pretrained models from Hugging Face, you need to log in with a Hugging Face access token on the machine that will train or run the policy. Some models also require accepting their license terms on Hugging Face before access is granted.
 ```bash
-huggingface-cli login
+uv run hf auth login
 ```
 
 ## Setting up compatible AGXCave task
@@ -160,7 +160,7 @@ LeRobot provides the option to edit datasets with `lerobot-edit-dataset`. For al
 To delete episodes 0, 2, and 5 in a dataset, use:
 
 ```bash
-lerobot-edit-dataset \
+uv run lerobot-edit-dataset \
   --root datasets/agx/<your_dataset> \
   --repo_id agx/<your_dataset> \
   --new_root datasets/agx/<your_new_dataset> \
@@ -170,7 +170,7 @@ lerobot-edit-dataset \
 
 To create a new dataset without some of the collected features, use:
 ```bash
-lerobot-edit-dataset \
+uv run lerobot-edit-dataset \
   --root datasets/agx/<your_dataset> \
   --repo_id agx/<your_dataset> \
   --new_root datasets/agx/<your_new_dataset> \
@@ -252,6 +252,7 @@ defaults:
 dataset_root: datasets
 dataset_id: ???
 
+device: cuda
 steps: 20_000
 batch_size: 32
 
@@ -303,13 +304,15 @@ uv run scripts/imitation_learning/train_lerobot.py \
   dataset_id=agx/my_dataset
 ```
 
-Override settings from the command line with Hydra dotted syntax:
+Command-line settings override the selected recipe without editing its YAML file.
+For example, this trains Diffusion Policy with a batch size of 16 and a horizon
+of 32. Dots select nested settings such as `policy.horizon`:
 ```bash
 uv run scripts/imitation_learning/train_lerobot.py \
-  --config-name gr00t \
+  --config-name diffusion \
   dataset_id=agx/my_dataset \
-  policy.path=<your_pretrained_path> \
-  batch_size=16
+  batch_size=16 \
+  policy.horizon=32
 ```
 
 For distributed launch, use `torchrun`. Use `--nproc_per_node` to select the number of GPU
@@ -326,16 +329,34 @@ Multi-process training requires an explicit `run_dir` (`sweep_dir` for Hydra swe
 
 See LeRobot's [multi-GPU training guide](https://huggingface.co/docs/lerobot/v0.7.0/multi_gpu_training) for FSDP2 and other distributed training options.
 
-### Resume Training
-To resume training from a saved checkpoint, use the `resume_from` setting, and point to the chekpoint's `train_config.json`:
+### Fine-tuning and Resuming
+
+Fine-tuning starts a new run from saved policy weights, with fresh optimizer state
+and a training step count of zero. Resuming restores the weights, optimizer state,
+and training step to continue an interrupted run.
+
+To fine-tune, use `policy.path` to load a saved policy's configuration and weights:
+```bash
+uv run scripts/imitation_learning/train_lerobot.py \
+  --config-name gr00t \
+  dataset_id=agx/my_dataset \
+  +policy.path=<your_pretrained_path>
+```
+
+To resume, load the original run's saved configuration and point `resume_from` to the
+checkpoint's `train_config.json`. Set `run_dir` to keep writing to the original
+directory:
 ```bash
 uv run scripts/imitation_learning/train_lerobot.py \
   --config-path ../../<run_dir>/.hydra \
   --config-name config \
+  run_dir=<run_dir> \
   +resume_from=<run_dir>/train/checkpoints/last/pretrained_model/train_config.json
 ```
-In this example, `--config-path` and `--config-name` points to the config file saved in the original `run_dir`. This ensures that settings are identical to the original run.
-> **Note**: `resume_from` replaces and combines LeRobot's `--config_path` and `resume=true`. The selected Hydra run determines the destination, including when resuming from a Hub checkpoint. To continue writing into the original run, explicitly set `run_dir=<original-run-dir>`; a timestamp-based recipe otherwise selects a new run. Resume ignores `on_exist` and never deletes the existing training output.
+Here, `<run_dir>` is relative to the project root; Hydra resolves
+`--config-path` relative to the training script, hence the `../../` prefix.
+Resume preserves existing training output regardless of `on_exist`.
+
 ## Inference
 
 Pass the saved `pretrained_model` directory to the playback commands. Playback
