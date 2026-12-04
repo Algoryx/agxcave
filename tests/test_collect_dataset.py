@@ -24,7 +24,7 @@ def test_realtime_option_wraps_collection_environment(monkeypatch, tmp_path):
         (["--realtime", "0.5"], True, wrapped, True, 0.5),
     ]
     for flags, headless, expected, enabled, factor in cases:
-        args = parser.parse_args(["--dataset-id", "test", *flags])
+        args = parser.parse_args(["--task", "agxcave/Wara-Challenge-Task-Space-v0", "--dataset-id", "test", *flags])
         result = collect_dataset.make_env_and_dataset(args, tmp_path, "test", headless=headless)
         assert result == (expected, dataset, features)
         assert calls[-1] == (env, enabled, factor)
