@@ -1,6 +1,7 @@
 name: Publish to PyPI
 
 on:
+  pull_request:
   workflow_dispatch:
     inputs:
       publish:
@@ -42,7 +43,7 @@ jobs:
 
       - name: Build and validate distributions
         env:
-          MAX_FILE_SIZE_MB: ${{ inputs.max_file_size_mb }}
+          MAX_FILE_SIZE_MB: ${{ inputs.max_file_size_mb || 200 }}
         run: >-
           uv run --python 3.12 --script scripts/publish_pypi.py
           --max-file-size-mb "$MAX_FILE_SIZE_MB"
@@ -58,7 +59,7 @@ jobs:
           compression-level: 0
 
   publish:
-    if: ${{ inputs.publish }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
     needs: build
     runs-on: ubuntu-latest
     environment:
