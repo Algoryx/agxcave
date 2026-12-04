@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional
 import logging
 import random
+import time
 
 import agxSDK
 import gymnasium as gym
@@ -237,6 +238,15 @@ class ManagerBasedEnv(gym.Env):
             if action_override is not None:
                 action = action_override
                 action_source = "teleop"
+
+        if info.get("teleop_paused", False):
+            if self.scene.scene_decorator is not None:
+                self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
+            self._sim_ctx.render()
+            # Limit CPU polling while paused, since physics no longer paces the loop.
+            time.sleep(1 / 60)
+            info["action_source"] = "none"
+            return self._last_obs, 0.0, info.get("teleop_terminate_episode", False), False, info
 
         # If no action is provided, we don't need to compute observations, rewards, costs, events
         if action is None:

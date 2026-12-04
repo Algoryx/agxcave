@@ -5,6 +5,7 @@ from typing import Literal, TypeAlias
 from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
 from .control import JoystickControl
+from .buttons import Button
 from .fallback_input_map_cfg import JoystickFallbackInputMapCfg
 from .mapping_cfg import (
     JoystickCylindricalActionMappingCfg,
@@ -55,6 +56,9 @@ class JoystickControlCfg(TeleoperationControlCfg):
 
     fallback_input_map: FallbackInputMapCfg | None = None
     """Input mapping for an unsupported device."""
+
+    pause_button: Button | None = None
+    """Optional pause/resume button, reserved from action and modifier mappings."""
 
     def __post_init__(self):
         super().__post_init__()

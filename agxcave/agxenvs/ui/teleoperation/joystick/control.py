@@ -272,10 +272,13 @@ class JoystickControl(TeleoperationControl):
 
         # Joystick is always enabled.
         self._is_enabled = True
+        self._was_pause_button_pressed = False
 
     @override
     def _create_context(self) -> JoystickMappingContext:
         joystick = Joystick(fallback_input_map=self.cfg.fallback_input_map)
+        if self.cfg.pause_button is not None:
+            joystick.reserve_button(self.cfg.pause_button, self.cfg.joystick_naming_convention)
         return JoystickMappingContext(
             naming_convention=self.cfg.joystick_naming_convention,
             joystick=joystick,
@@ -295,6 +298,12 @@ class JoystickControl(TeleoperationControl):
             elif self._context.joystick.is_terminate_episode_event(event):
                 self._should_terminate_episode = True
 
+        if self.cfg.pause_button is not None:
+            pressed = self._context.joystick.read_button(self.cfg.pause_button)
+            if pressed and not self._was_pause_button_pressed:
+                self._is_paused = not self._is_paused
+            self._was_pause_button_pressed = pressed
+
         # Remaining mappings are handled by superclass.
         return super().get_action()
 
@@ -302,7 +311,15 @@ class JoystickControl(TeleoperationControl):
     def _get_reserved_info(self) -> Sequence[tuple[str, str]]:
         joystick = self._context.joystick
         naming_convention = self.cfg.joystick_naming_convention
-        return [
+        info = [
             ("Close application", joystick.get_close_button_name(naming_convention)),
             ("Terminate episode", joystick.get_terminate_episode_button_name(naming_convention)),
         ]
+        if self.cfg.pause_button is not None:
+            name = (
+                self.cfg.pause_button.get_name(naming_convention)
+                if joystick._is_controller
+                else f"Button {joystick._get_button_index(self.cfg.pause_button)}"
+            )
+            info.append(("Resume simulation" if self._is_paused else "Pause simulation", name))
+        return info

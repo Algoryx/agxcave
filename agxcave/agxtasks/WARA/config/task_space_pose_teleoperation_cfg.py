@@ -26,7 +26,7 @@ class KeyboardTeleoperationCfg(ConfigBase):
     # (as the right stick), Page Up/Page Down turn about the tool axis (as L1/R1), Y/P gripper, 0 slow mode.
     # Keys agxRender does not bind (it takes e play/pause, r step, w wireframe, f fullscreen, c camera,
     # g debug, h help, space, 1-9 scenes, F1-F12). Q, A and T are reserved by the keyboard control
-    # (close, toggle teleoperation, end episode).
+    # (close, toggle teleoperation, end episode); End is the default configurable pause key.
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "arm_action": KeyboardControlCfg.PoseActionMappingCfg(
@@ -58,6 +58,7 @@ class KeyboardTeleoperationCfg(ConfigBase):
 @configclass
 class JoystickTeleoperationCfg(ConfigBase):
     joystick_control = JoystickControlCfg(
+        pause_button=Button.TRIANGLE,
         action_mappings={
             # The action uses relative targets: a magnitude (x the action's scale 0.5) is how far ahead of
             # the measured pose the target is set each action, so it sets the speed (here up to about
