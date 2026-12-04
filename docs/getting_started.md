@@ -3,10 +3,9 @@
 
 ## Prerequisites
 
-- AGX Dynamics == 2.42.3
+- A licensed AGX Dynamics installation (use the compatibility resolver below)
 - Python >= 3.12
 - [uv](https://github.com/astral-sh/uv), Anaconda/Miniconda, or Python venv/virtualenv
-- Git LFS (required for LFS-backed assets, such as WARA assets)
 
 ## Git LFS assets
 
@@ -30,7 +29,7 @@ git lfs pull
 ### 1) Source AGX
 ```bash
 # Adjust the path/version to your local AGX install
-source /opt/Algoryx/AGX-2.42.3.0/setup_env.bash
+source /opt/Algoryx/AGX-2.42.3.1/setup_env.bash
 ```
 
 ### 2a) Create and activate a Python venv using uv (recommended - very fast!)
@@ -82,39 +81,35 @@ Combine extras with `uv sync --extra sb3 --extra lerobot` or `pip install -e ".[
 ---
 
 
+## Create a standalone project
+
+With uvx:
+
+```bash
+uvx --from agxcave create-agxcave-project
+```
+
+With pipx:
+
+```bash
+pipx run --spec agxcave create-agxcave-project
+```
+
 ## Using AGXCave from another repository
-Add a Git depencency in your `pyproject.toml` (change 0.1.7 to your preferred version or main):
+
+Pin a compatible PyPI version in your `pyproject.toml`:
 ```toml
 [project]
 dependencies = [
-  "agxcave @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@0.1.7",
+  "agxcave==0.1.28",
 ]
 ```
 or including learning extras
 ```toml
 [project]
 dependencies = [
-  "agxcave[learn] @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@0.1.7",
+  "agxcave[learn]==0.1.28",
 ]
-```
-If Git LFS assets are to be included, a `lfs = true` flag must be included.
-This can be either enabled globally as
-```bash
-UV_GIT_LFS=true uv sync
-```
-or specified in the `pyproject.toml`
-```toml
-[project]
-dependencies = [
-  "agxcave[learn]",
-]
-
-[tool.uv.sources]
-agxcave = {
-  git = "ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git",
-  tag = "0.1.7",
-  lfs = true,
-}
 ```
 
 ---

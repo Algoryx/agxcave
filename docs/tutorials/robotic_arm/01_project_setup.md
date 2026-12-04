@@ -10,32 +10,19 @@ SB3 PPO training config.
 
 ## Create a Project With the Wizard
 
-Run the wizard using the command for your Python environment.
+Run the wizard from the AGX Cave package.
 
-### 1a) Start the wizard with uv
+### 1a) Start the wizard with uvx
 
-From the agxcave project directory:
+From any directory:
 ```bash
-uv run create-agxcave-project
+uvx --from agxcave create-agxcave-project
 ```
 
-or from anywhere:
-```bash
-uvx --from "git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git" create-agxcave-project
-```
-
-### 1b) Start the wizard from a Conda environment
+### 1b) Start the wizard with pipx
 
 ```bash
-conda activate env_agx
-create-agxcave-project
-```
-
-### 1c) Start the wizard from a Python venv
-
-```bash
-source .venv/bin/activate
-create-agxcave-project
+pipx run --spec agxcave create-agxcave-project
 ```
 
 The wizard asks for three values.
@@ -126,20 +113,10 @@ implement the config template.
 
 ## `pyproject.toml`
 
-Check the generated AGXCave dependency:
-
 ```toml
 dependencies = [
-  "agxcave[learn] @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@main",
+  "agxcave[learn]==0.1.28",
 ]
-```
-
-Use a branch, tag, or commit that your project should depend on. If you generated
-an SB3 config, keep the package data section so the YAML file is included:
-
-```toml
-[tool.setuptools.package-data]
-"excavator_sandbox" = ["*.yaml"]
 ```
 
 ## Package `__init__.py`

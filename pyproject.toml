@@ -10,6 +10,7 @@ readme = "README.md"
 license = { text = "BSD-3-Clause" }
 requires-python = ">=3.12"
 dependencies = [
+    "packaging>=24.2",
     "gymnasium>=1.1.1",
     "numpy>=1.26.0",
     "prettytable>=3.11.0",
@@ -28,6 +29,7 @@ dependencies = [
 [project.scripts]
 agxcave = "agxcave.cli.cli:main"
 create-agxcave-project = "agxcave.cli.create_project_cli:main"
+find-agxcave-version = "agxcave.cli.agxcave_version_cli:main"
 
 [project.optional-dependencies]
 # Stable-Baselines3 training (logging, progress bars, W&B)

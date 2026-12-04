@@ -21,15 +21,11 @@ policy.
 
 ## Before you start
 
-Make sure AGXCave is installed and that you can run the `agxcave` CLI. If you
-need the base installation steps first, see [Getting started](../getting_started.md).
+Install AGX Dynamics and use your preferred Python package manager.
+See [Getting started](../getting_started.md) for AGXCave setup.
 
 This tutorial assumes that you are already familiar with basic reinforcement
 learning terminology, such as agent, policy, observation, action, reward,
 termination, and episode.
-
-The tutorial uses `create-agxcave-project` to generate a standalone AGXCave project
-with its own Python package, Gymnasium task registration, environment config
-template, and SB3 PPO training config.
 
 Start with [Project setup](robotic_arm/01_project_setup.md).

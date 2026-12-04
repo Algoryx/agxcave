@@ -1,4 +1,5 @@
-#!/usr/bin/env python3
+"""Generate a standalone project pinned to a compatible AGXCave PyPI release."""
+
 from __future__ import annotations
 
 import argparse
@@ -9,9 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from textwrap import dedent
 
+from agxcave.cli.agxcave_version_cli import VersionResolutionError, find_agxcave_version, resolve_agx_version
 
-DEFAULT_AGXCAVE_URL = "git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git"
-DEFAULT_AGXCAVE_REF = "main"
 DEFAULT_TASK_NAME = "Custom-Task"
 AGXCAVE_NAMESPACE = "agxcave"
 
@@ -54,8 +54,8 @@ class ProjectSpec:
     env_id: str
     output_dir: Path
     project_dir: Path
-    agxcave_url: str
-    agxcave_ref: str
+    agxcave_version: str
+    agx_version: str
     training_algorithm: str
     force: bool = False
 
@@ -155,13 +155,8 @@ def _validate_toml_string(value: str, name: str) -> str:
     return value
 
 
-def dependency_string(
-    agxcave_url: str = DEFAULT_AGXCAVE_URL,
-    agxcave_ref: str = DEFAULT_AGXCAVE_REF,
-) -> str:
-    url = _validate_toml_string(agxcave_url, "AGXCave URL")
-    ref = _validate_toml_string(agxcave_ref, "AGXCave ref")
-    return f"agxcave[learn] @ {url}@{ref}"
+def dependency_string(agxcave_version: str) -> str:
+    return f"agxcave[learn]=={agxcave_version}"
 
 
 def _has_path_separator(value: str) -> bool:
@@ -191,18 +186,18 @@ def _project_paths(output_dir: Path, project_name: str) -> tuple[Path, Path]:
 def create_project_spec(
     project_name: str,
     *,
-    output_dir: Path | str = Path.cwd(),
+    output_dir: Path | str | None = None,
     package_name: str | None = None,
     task_name: str = DEFAULT_TASK_NAME,
     env_id: str | None = None,
-    agxcave_url: str = DEFAULT_AGXCAVE_URL,
-    agxcave_ref: str = DEFAULT_AGXCAVE_REF,
+    agx_version: str | None = None,
+    prereleases: bool = False,
     training_algorithm: str = DEFAULT_TRAINING_ALGORITHM,
     force: bool = False,
 ) -> ProjectSpec:
     project_name = _require_non_empty(project_name, "project name")
     task_name = _require_non_empty(task_name, "task name")
-    output_dir, project_dir = _project_paths(Path(output_dir), project_name)
+    output_dir, project_dir = _project_paths(Path(output_dir) if output_dir is not None else Path.cwd(), project_name)
     package_name = normalize_package_name(package_name or project_name)
     task_module = normalize_package_name(task_name)
     config_module = f"{task_module}_cfg"
@@ -211,10 +206,9 @@ def create_project_spec(
         env_id.strip() if env_id is not None else default_env_id(project_name, task_name)
     )
     distribution_name = _validate_toml_string(normalize_distribution_name(project_name), "project distribution name")
-    agxcave_url = _validate_toml_string(agxcave_url, "AGXCave URL")
-    agxcave_ref = _validate_toml_string(agxcave_ref, "AGXCave ref")
     training_algorithm = validate_training_algorithm(training_algorithm)
-    dependency_string(agxcave_url, agxcave_ref)
+    agx_version = resolve_agx_version(agx_version)
+    agxcave_version = find_agxcave_version(agx_version, prereleases=prereleases)
 
     return ProjectSpec(
         project_name=project_name,
@@ -227,8 +221,8 @@ def create_project_spec(
         env_id=env_id,
         output_dir=output_dir,
         project_dir=project_dir,
-        agxcave_url=agxcave_url,
-        agxcave_ref=agxcave_ref,
+        agxcave_version=agxcave_version,
+        agx_version=agx_version,
         training_algorithm=training_algorithm,
         force=force,
     )
@@ -241,10 +235,7 @@ def _read_template(path: Path) -> str:
 
 
 def _render_pyproject(spec: ProjectSpec) -> str:
-    dependency = dependency_string(
-        spec.agxcave_url,
-        spec.agxcave_ref,
-    )
+    dependency = dependency_string(spec.agxcave_version)
     pyproject = dedent(
         f"""
         [project]
@@ -253,6 +244,7 @@ def _render_pyproject(spec: ProjectSpec) -> str:
         description = "AGXCave project generated from the starter template"
         readme = "README.md"
         requires-python = ">=3.12"
+        # AGX Dynamics >= {spec.agx_version} must be installed and licensed separately.
         dependencies = [
           "{dependency}",
         ]
@@ -287,7 +279,8 @@ def _render_readme(spec: ProjectSpec) -> str:
         # {spec.project_name}
 
         Standalone AGXCave project generated from the starter template.
-        This project installs AGXCave with the `learn` extra.
+        This project installs AGXCave from PyPI with the `learn` extra.
+        Requires AGX Dynamics {spec.agx_version} or newer, installed and licensed separately.
 
         The placeholder task is registered as:
 
@@ -300,7 +293,8 @@ def _render_readme(spec: ProjectSpec) -> str:
         Source AGX before installing or running the project:
 
         ```bash
-        source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
+        # Adjust the path to your local AGX installation.
+        source /opt/Algoryx/AGX-{spec.agx_version}/setup_env.bash
         ```
 
         Install with uv:
@@ -479,6 +473,8 @@ def _print_summary(spec: ProjectSpec) -> None:
     print(f"Package: {spec.package_name}")
     print(f"Task: {spec.env_id}")
     print(f"Training: {TRAINING_ALGORITHMS[spec.training_algorithm]}")
+    print(f"AGX Dynamics: >= {spec.agx_version}")
+    print(f"AGXCave dependency: {dependency_string(spec.agxcave_version)}")
     print()
     print("Next:")
     print(f"  cd {spec.project_dir}")
@@ -596,14 +592,9 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Gymnasium environment id. Defaults to <ProjectName>-<TaskName>-v0.",
     )
     parser.add_argument(
-        "--agxcave-ref",
-        default=DEFAULT_AGXCAVE_REF,
-        help=f"Git ref for the AGXCave dependency. Defaults to {DEFAULT_AGXCAVE_REF}.",
-    )
-    parser.add_argument(
-        "--agxcave-url",
-        default=DEFAULT_AGXCAVE_URL,
-        help="Git URL for the AGXCave dependency.",
+        "--agx-version",
+        default=None,
+        help="AGX Dynamics version, for example 2.42.3.1. Defaults to detection from AGX_DIR or agxViewer on PATH.",
     )
     parser.add_argument(
         "--training-algorithm",
@@ -626,28 +617,31 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Overwrite generated files in an existing project directory.",
     )
+    parser.add_argument(
+        "--pre", action="store_true", help="Include prereleases when selecting the newest compatible AGXCave release."
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    if args.interactive or args.project_name is None:
-        args = _fill_interactive_args(args)
-
     try:
+        args.agx_version = resolve_agx_version(args.agx_version)
+        if args.interactive or args.project_name is None:
+            args = _fill_interactive_args(args)
         spec = create_project_spec(
             args.project_name,
             output_dir=args.output_dir or Path.cwd(),
             package_name=args.package_name,
             task_name=args.task_name,
             env_id=args.env_id,
-            agxcave_url=args.agxcave_url,
-            agxcave_ref=args.agxcave_ref,
+            agx_version=args.agx_version,
+            prereleases=args.pre,
             training_algorithm=args.training_algorithm,
             force=args.force,
         )
         create_project(spec)
-    except ProjectCreationError as exc:
+    except (ProjectCreationError, VersionResolutionError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
