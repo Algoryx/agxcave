@@ -64,6 +64,12 @@ learn = ["agxcave[sb3,lerobot,saferl]"]
 # Prevent pygame to get installed transitively - collides with pygame-ce
 constraint-dependencies = ["pygame<0"]
 
+[tool.agxcave.release]
+# External requirements use the same syntax as project.dependencies.
+# Informational metadata: users install and license AGX separately.
+external-dependencies = ["agx>=2.42.3.1"]
+exclude-extras = ["saferl"]
+
 [tool.pytest.ini_options]
 addopts = "-ra -n 5 --maxschedchunk=1"
 testpaths = ["tests"]
@@ -132,6 +138,10 @@ build-backend = "setuptools.build_meta"
 
 [dependency-groups]
 dev = [
+    "packaging>=24.2",
+    "setuptools>=77",
+    "tomlkit>=0.13",
+    "twine>=6",
     "pdbpp>=0.11.6",
     "pytest>=7.4",
     "ruff>=0.15.12",
