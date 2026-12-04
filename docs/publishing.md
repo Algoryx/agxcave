@@ -100,8 +100,6 @@ Prepare the release using the repository's release procedure and tag the final
 merged `main` commit. Ensure the GitLab mirror includes tags, or explicitly push
 the release tag to the GitHub remote. Creating a GitHub Release is not required.
 
-GitHub pull requests build and validate distributions without publishing.
-
 For a manual run, open **Actions → Publish to PyPI → Run workflow**, select the release branch or
 tag, and leave **Upload to PyPI** unchecked for a build-only run. Download the
 `pypi-distributions` artifact to inspect the results. Check the upload option to
