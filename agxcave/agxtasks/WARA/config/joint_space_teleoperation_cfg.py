@@ -54,12 +54,9 @@ class KeyboardTeleoperationCfg(ConfigBase):
                 max_value=None,
                 min_value=None,
             ),
-            GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.ScalarActionMappingCfg(
-                key_increase=Key.KEY_O,
-                key_decrease=Key.KEY_P,
-                increment=2.0,
-                max_value=1.0,
-                min_value=-1.0,
+            GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.BinaryActionMappingCfg(
+                key_positive=Key.KEY_O,
+                key_negative=Key.KEY_P,
             ),
         }
     )

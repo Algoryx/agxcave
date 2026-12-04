@@ -4,6 +4,7 @@ from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
+    BinaryActionMappingCfg,
     CylindricalActionMappingCfg,
     PoseActionMappingCfg,
     PositionActionMappingCfg,
@@ -12,6 +13,7 @@ from ..mapping_cfg import (
 )
 from .buttons import Button
 from .mapping import (
+    JoystickBinaryActionMapping,
     JoystickCylindricalActionMapping,
     JoystickPoseMapping,
     JoystickPositionActionMapping,
@@ -22,6 +24,18 @@ from .mapping import (
     JoystickScaleModifierMapping,
 )
 from .thumbsticks import ThumbstickAxis
+
+
+@configclass
+class JoystickBinaryActionMappingCfg(BinaryActionMappingCfg):
+    """Select and retain +1/-1 with separate buttons, ignoring scale modifiers."""
+
+    class_type: type[JoystickBinaryActionMapping] = JoystickBinaryActionMapping
+
+    button_positive: Button = MISSING
+    """Button selecting +1 (open for binary joint actions)."""
+    button_negative: Button = MISSING
+    """Button selecting -1 (close for binary joint actions)."""
 
 
 @configclass

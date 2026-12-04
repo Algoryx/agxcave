@@ -75,6 +75,28 @@ class ScalarActionMapping(ActionMapping):
     """Base class for mapping an input to a scalar action."""
 
 
+class BinaryActionMapping(ActionMapping):
+    """Select and retain -1/+1 commands independently of scale modifiers.
+
+    The initial command is +1 (open for binary joint actions). Positive input
+    selects +1, negative selects -1, and simultaneous inputs select +1.
+    Releasing inputs retains the selected command.
+    """
+
+    @override
+    def reset(self) -> None:
+        self._value = 1.0
+
+    @property
+    @override
+    def values(self) -> Sequence[float]:
+        return (self._value,)
+
+    def _set_inputs(self, positive: bool, negative: bool) -> None:
+        if positive or negative:
+            self._value = -1.0 if negative and not positive else 1.0
+
+
 class PositionActionMapping(ActionMapping):
     """Base class for mapping inputs to a task-space position action.
 

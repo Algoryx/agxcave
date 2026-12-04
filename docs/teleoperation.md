@@ -13,6 +13,7 @@ Each config is further specialized for the intended device, currently either key
 The following mappings are supported and have both keyboard and joystick variants and are explained further in subsections.
 - action mappings
     - scalar action mapping
+    - binary action mapping
     - position action mapping
     - pose action mapping
 - modifier mappings
@@ -87,6 +88,24 @@ A scalar action mapping controls an action with a single action dimension, e.g.,
         )
         ```
 
+### Binary Action Mappings
+
+A binary mapping outputs exactly **-1** or **+1**, starting at +1. For a binary joint action, these mean close and open respectively. Pressing the positive or negative input selects that command, which is retained after release. Repeated presses of the same input keep the command selected. Scale modifiers do not affect binary mappings, so recordings retain -1/+1 even in slow mode. Scalar mappings keep their existing behavior regardless of the action they control.
+
+```python
+KeyboardControlCfg.BinaryActionMappingCfg(
+    key_positive=Key.KEY_Y,  # Open
+    key_negative=Key.KEY_P,  # Close
+)
+
+JoystickControlCfg.BinaryActionMappingCfg(
+    button_positive=Button.SQUARE,  # Open
+    button_negative=Button.CIRCLE,  # Close
+)
+```
+
+If both joystick buttons are held, +1 takes precedence. For keyboard input, the most recent key press selects the command. Reset restores +1. WARA uses these mappings for its gripper.
+
 ### Position/Pose Action mappings
 Position and pose action mappings are similar, but vary in the number of degrees of freedom are controlled. Each degree of freedom is controlled by a scalar action mapping and one must be specified for each. Device-specific variants are available for both position and pose action mappings, and you can mix types of scalar action mappings as long as the device types match.
 
@@ -126,7 +145,7 @@ A position or pose action use either relative or absolute positions and rotation
 ### Modifier Mappings
 Modifier mappings do not control actions directly, instead they modify the behavior of the simulation in other ways.
 - **Scale**  
-    The scale modifier mapping affects all other action mappings by scaling their output. This can be used for example as a boost or slow-motion modifier. Both the keyboard and joystick variants work similar to how button mappings on the joystick work, where the mode can be set to either "hold" or "toggle". A single key or button is specified as well as the scaling to be applied when the modifier is active.
+    The scale modifier mapping affects continuous action mappings by scaling their output; binary mappings ignore it. This can be used for example as a boost or slow-motion modifier. Both the keyboard and joystick variants work similar to how button mappings on the joystick work, where the mode can be set to either "hold" or "toggle". A single key or button is specified as well as the scaling to be applied when the modifier is active.
 
     One difference is how they scale the output. The keyboard variant applies scaling to the increment used to modify the output on subsequent key presses, while the joystick variant applies scaling to the output directly.
 

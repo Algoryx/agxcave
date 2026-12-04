@@ -23,7 +23,7 @@ class MappingContext:
 
     @property
     def scaling(self):
-        """Product of all scaling factors, to be used by all mappings."""
+        """Product of all scaling factors for continuous action mappings."""
 
         return math.prod(self.scale_factors, start=1.0)
 

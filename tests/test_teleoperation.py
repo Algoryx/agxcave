@@ -35,6 +35,7 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
     TaskSpacePositionActionCfg,
 )
 from agxcave.agxenvs.mdp.actions.boom_tip_actions import BoomTipPositionAction, BoomTipVelocityAction
+from agxcave.agxenvs.mdp.actions.binary_joint_actions import BinaryJointAction
 from agxcave.agxenvs.scene.interactive_scene_cfg import InteractiveSceneCfg
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 from agxcave.agxenvs.ui.teleoperation import (
@@ -60,6 +61,7 @@ from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalar
 from agxcave.agxenvs.ui.teleoperation.keyboard.control import KeyboardMappingContext
 from agxcave.agxenvs.ui.teleoperation.keyboard.keys import RESERVED_KEYS
 from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import (
+    KeyboardBinaryActionMapping,
     KeyboardScalarActionMapping,
     KeyboardScaleModifierMapping,
 )
@@ -741,6 +743,117 @@ def test_can_create_joystick_control_with_correct_mappings(env_cfg):
         assert isinstance(control_cfg, JoystickControlCfg)
 
         control_cfg.class_type(env, control_cfg)
+    finally:
+        env.close()
+
+
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
+def test_scalar_gripper_mapping_keeps_zero_input(env_cfg):
+    """Selecting a binary controller must not change a scalar mapping's output."""
+    env = ManagerBasedEnv(cfg=env_cfg)
+    try:
+        control_cfg = OrderedKeyboardTeleoperationCfg().keyboard_control
+        control = control_cfg.class_type(env, control_cfg)
+        assert control.get_action()[-1] == 0.0
+    finally:
+        env.close()
+
+
+def test_keyboard_binary_mapping_reserves_keys():
+    cfg = KeyboardControlCfg.BinaryActionMappingCfg(key_positive=Key.KEY_O, key_negative=Key.KEY_O)
+    with pytest.raises(ValueError, match="key is already mapped"):
+        cfg.class_type(cfg, "binary", KeyboardMappingContext())
+
+
+def test_joystick_binary_mapping_reserves_buttons():
+    cfg = JoystickControlCfg.BinaryActionMappingCfg(button_positive=Button.A, button_negative=Button.A)
+    with pytest.raises(ValueError, match="button is already mapped"):
+        cfg.class_type(cfg, "binary", create_mapping_context_with_fallback())
+
+
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
+@pytest.mark.parametrize("scaling", [1.0, 0.2])
+def test_keyboard_binary_gripper_commands_are_normalized_before_recording(env_cfg, scaling):
+    env = ManagerBasedEnv(cfg=env_cfg)
+    try:
+        control_cfg = OrderedKeyboardTeleoperationCfg().keyboard_control
+        control_cfg.action_mappings["panda_finger_joint1"] = KeyboardControlCfg.BinaryActionMappingCfg(
+            key_positive=Key.KEY_O,
+            key_negative=Key.KEY_P,
+        )
+        control = control_cfg.class_type(env, control_cfg)
+        control._context.scale_factors.append(scaling)
+        mappings = dict(control._action_mappings)
+        arm = mappings["panda_joint1"]
+        gripper = mappings["panda_finger_joint1"]
+        assert isinstance(arm, KeyboardScalarActionMapping)
+        assert isinstance(gripper, KeyboardBinaryActionMapping)
+        down = cast(KeyboardCallback.Data, MockKeyboardEvent(down=True))
+        up = cast(KeyboardCallback.Data, MockKeyboardEvent(down=False))
+        arm._key_callback(down, should_increase=True)
+
+        # Initial command is open; continuous arm values retain their scale.
+        command = control.get_action()
+        assert command[0] == pytest.approx(arm.cfg.increment * scaling)
+        assert command[-1] == 1.0
+
+        for positive, expected, target in [(False, -1.0, 0.0), (False, -1.0, 0.0), (True, 1.0, 0.04)]:
+            gripper._key_callback(down, positive=positive)
+            gripper._key_callback(up, positive=positive)
+            command = control.get_action()
+            assert command[-1] == expected
+            env.action_manager.process_action(torch.from_numpy(command))
+            # The collector records this vector, rather than physical joint targets.
+            assert env.action_manager.action[-1].item() == expected
+            term = cast(BinaryJointAction, env.action_manager.get_term("gripper_action"))
+            assert term.processed_actions.tolist() == pytest.approx([target])
+
+        gripper._key_callback(down, positive=False)
+        assert control.get_action()[-1] == -1.0
+        control.reset()
+        assert control.get_action()[-1] == 1.0
+    finally:
+        env.close()
+
+
+@pytest.mark.parametrize("scaling", [1.0, 0.2])
+def test_joystick_binary_gripper_commands_are_normalized_before_recording(env_cfg, scaling, monkeypatch):
+    env = ManagerBasedEnv(cfg=env_cfg)
+    try:
+        control_cfg = OrderedJoystickTeleoperationCfg().joystick_control
+        control_cfg.action_mappings["panda_finger_joint1"] = JoystickControlCfg.BinaryActionMappingCfg(
+            button_positive=Button.LS,
+            button_negative=Button.RS,
+        )
+        control = control_cfg.class_type(env, control_cfg)
+        control._context.scale_factors.append(scaling)
+        joystick = control._context.joystick
+        monkeypatch.setattr(joystick, "read_thumbstick", lambda _: 0.5)
+        monkeypatch.setattr(joystick, "read_button", lambda _: False)
+        command = control.get_action()
+        assert command[0] == pytest.approx(0.5 * scaling)
+        assert command[-1] == 1.0
+
+        for button, expected, target in [(Button.RS, -1.0, 0.0), (Button.RS, -1.0, 0.0), (Button.LS, 1.0, 0.04)]:
+            monkeypatch.setattr(joystick, "read_button", lambda b: b == button)
+            assert control.get_action()[-1] == expected
+            monkeypatch.setattr(joystick, "read_button", lambda _: False)
+            command = control.get_action()
+            assert command[-1] == expected  # Retained after release, including slow mode.
+            env.action_manager.process_action(torch.from_numpy(command))
+            assert env.action_manager.action[-1].item() == expected
+            term = cast(BinaryJointAction, env.action_manager.get_term("gripper_action"))
+            assert term.processed_actions.tolist() == pytest.approx([target])
+
+        monkeypatch.setattr(joystick, "read_button", lambda b: b == Button.RS)
+        assert control.get_action()[-1] == -1.0
+        monkeypatch.setattr(joystick, "read_button", lambda b: b in (Button.LS, Button.RS))
+        assert control.get_action()[-1] == 1.0
+        monkeypatch.setattr(joystick, "read_button", lambda b: b == Button.RS)
+        assert control.get_action()[-1] == -1.0
+        monkeypatch.setattr(joystick, "read_button", lambda _: False)
+        control.reset()
+        assert control.get_action()[-1] == 1.0
     finally:
         env.close()
 

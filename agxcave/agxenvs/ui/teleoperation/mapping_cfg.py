@@ -6,6 +6,7 @@ from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from .mapping import (
     ActionMapping,
+    BinaryActionMapping,
     CylindricalActionMapping,
     Mapping,
     PoseActionMapping,
@@ -44,6 +45,13 @@ class ScalarActionMappingCfg(ActionMappingCfg):
 
     A scalar action mapping only overrides a single value in the action vector.
     """
+
+
+@configclass
+class BinaryActionMappingCfg(ActionMappingCfg):
+    """Select a latched -1/+1 command, starting at +1 and ignoring scale modifiers."""
+
+    class_type: type[BinaryActionMapping] = BinaryActionMapping
 
 
 @configclass
@@ -96,7 +104,8 @@ class ScaleModifierMappingCfg(MappingCfg):
     """Base configuration for mapping to a scale factor.
 
     A scale modifier mapping does not map to an action directly. Instead it
-    affects a scale factor that is used by all action mappings.
+    affects a scale factor used by continuous action mappings. Binary mappings
+    ignore this factor.
     """
 
     class_type: type[ScaleModifierMapping] = ScaleModifierMapping

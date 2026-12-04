@@ -1,0 +1,1 @@
+  - Add explicit keyboard and joystick binary action mappings that retain -1/+1 commands.
