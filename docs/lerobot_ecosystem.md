@@ -385,16 +385,13 @@ uv run torchrun --standalone --nproc_per_node=1 \
   scripts/imitation_learning/train_lerobot.py \
   --config-name gr00t \
   dataset_id=agx/my_dataset \
+  run_dir=agxcave_outputs/lerobot/gr00t/<my-run> \
   +accelerator.mixed_precision=bf16
 ```
 
+Multi-process training requires an explicit `run_dir` (`sweep_dir` for Hydra sweeps) and does not support `on_exist=overwrite`.
+
 For FSDP2, add `+parallelism.dp_shard=-1` to shard over the available processes.
-Optional sections use Hydra's `+` prefix when adding fields absent from a recipe.
-For example, `+policy.dtype=bfloat16` selects parameter storage precision,
-`+accelerator.gradient_accumulation.steps=2` accumulates two batches, and
-`+ema.type=warmup` enables exponential moving averages. Parameter storage
-precision (`policy.dtype`) and mixed precision (`accelerator.mixed_precision`)
-are separate settings.
 
 ### Trained Model
 

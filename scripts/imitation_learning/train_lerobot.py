@@ -1,5 +1,4 @@
 import logging
-import shutil
 import sys
 from dataclasses import fields
 from pathlib import Path
@@ -20,7 +19,7 @@ from lerobot.scripts.lerobot_train import train
 from lerobot.utils.feature_utils import dataset_to_policy_features
 from omegaconf import OmegaConf
 
-from agxcave.agxrl.lerobot.run_utils import training_hydra_output
+from agxcave.agxrl.lerobot.run_utils import prepare_training_output, training_hydra_output
 
 logger = logging.getLogger(__name__)
 
@@ -59,17 +58,7 @@ def prepare_lerobot_output_dir(cfg, resume: bool) -> Path:
     output_dir = resolve_lerobot_output_dir(cfg)
     if output_dir is None:
         raise ValueError("Could not resolve output directory. Launch training through the LeRobot Hydra entry point.")
-    on_exist = cfg.get("on_exist", "error")
-    exists = output_dir.exists()
-    if exists and not resume:
-        if on_exist == "overwrite":
-            shutil.rmtree(output_dir)
-        else:
-            raise ValueError(
-                f"{output_dir} already exists. Choose another run_dir or set 'on_exist: overwrite' to replace it."
-            )
-
-    return output_dir
+    return prepare_training_output(cfg, output_dir, resume=resume)
 
 
 def flatten_to_cli_args(data: dict, prefix: str = "") -> list[str]:
