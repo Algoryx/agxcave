@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 from typing import cast
 
@@ -39,7 +40,7 @@ from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
+from agxcave.agxenvs.utils.configclass import MISSING, ConfigBase, configclass
 from agxcave.agxtasks.manipulation.lift import mdp
 
 RIGID_CONTACT_YOUNGS_MODULUS = 1.0e9
@@ -494,6 +495,10 @@ class VisualObservationsCfg(ConfigBase):
             func=mdp.joint_vel_rel,
             params={"asset_cfg": SceneEntityCfg("robot")},
         )
+        ee_pose = ObservationTermCfg(
+            func=mdp.end_effector_pose_6d_in_robot_root_frame,
+            params={"robot_cfg": SceneEntityCfg("robot")},
+        )
 
         def __post_init__(self):
             self.concatenate_terms = True
@@ -504,6 +509,27 @@ class VisualObservationsCfg(ConfigBase):
 
         object_position = ObservationTermCfg(
             func=mdp.object_position_in_robot_root_frame,
+            params={
+                "robot_cfg": SceneEntityCfg("robot"),
+                "object_cfg": SceneEntityCfg("part_g"),
+            },
+        )
+        object_rotation = ObservationTermCfg(
+            func=mdp.object_rotation_6d_in_robot_root_frame,
+            params={
+                "robot_cfg": SceneEntityCfg("robot"),
+                "object_cfg": SceneEntityCfg("part_g"),
+            },
+        )
+        object_position_in_ee_frame = ObservationTermCfg(
+            func=mdp.object_position_in_end_effector_frame,
+            params={
+                "robot_cfg": SceneEntityCfg("robot"),
+                "object_cfg": SceneEntityCfg("part_g"),
+            },
+        )
+        object_rotation_in_ee_frame = ObservationTermCfg(
+            func=mdp.object_rotation_6d_in_end_effector_frame,
             params={
                 "robot_cfg": SceneEntityCfg("robot"),
                 "object_cfg": SceneEntityCfg("part_g"),
@@ -536,6 +562,7 @@ class EventsCfg(ConfigBase):
                 ),
                 "z": (WaraChallengeSceneCfg().part_g.init_state.pos[2],) * 2,
             },
+            "orientation_range": {"yaw": (-math.pi, math.pi)},
         },
     )
 
@@ -557,7 +584,7 @@ class TerminationsCfg(ConfigBase):
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,
-        params={"limit": 250},
+        params={"limit": 500},
     )
 
 
@@ -698,6 +725,7 @@ class WaraTaskSpaceActionEnv(WaraBasicEnvCfg):
             scale=0.5,
             action_bounds=(-0.1, 0.1),
             use_relative_targets=True,
+            tilt_frame="base",
         )
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",
