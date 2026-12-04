@@ -100,10 +100,10 @@ Prepare the release using the repository's release procedure and tag the final
 merged `main` commit. Ensure the GitLab mirror includes tags, or explicitly push
 the release tag to the GitHub remote. Creating a GitHub Release is not required.
 
-For a manual run, open **Actions → Publish to PyPI → Run workflow**, select the release branch or
-tag, and leave **Upload to PyPI** unchecked for a build-only run. Download the
-`pypi-distributions` artifact to inspect the results. Check the upload option to
-build, validate, and publish using Trusted Publishing without a stored API token.
+For a manual run, open **Actions → Publish to PyPI → Run workflow**, select the
+release branch or tag, and run it. Every run builds, validates, and publishes
+using Trusted Publishing without a stored API token. The validated distributions
+are also saved as the `pypi-distributions` artifact.
 Manual runs targeting a tag also check that the tag matches the package version.
 
 The workflow tests the release tooling and fetches Git LFS assets. Run the existing
@@ -115,9 +115,10 @@ artifacts and does not rebuild or execute package code with publishing permissio
 
 The command and GitHub workflow report compressed archive sizes and default to
 200 MB per file, matching organization-owned PyPI projects. For a personally
-owned project, use `--max-file-size-mb 100` or set the workflow input to `100`.
-If your project has a different limit, set the option or input to the actual
-limit. The validated files remain available if the size check fails.
+owned project, use `--max-file-size-mb 100` when running the script locally.
+The GitHub workflow uses the script's default limit. If your project has a
+different limit, update that default or pass the option in the workflow command.
+The validated files remain available if the size check fails.
 See [PyPI storage limits](https://docs.pypi.org/project-management/storage-limits/)
 for requesting an increase.
 
