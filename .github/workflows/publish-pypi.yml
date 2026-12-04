@@ -1,6 +1,9 @@
 name: Publish to PyPI
 
 on:
+  push:
+    tags:
+      - "[0-9]*.[0-9]*.[0-9]*"
   pull_request:
   workflow_dispatch:
     inputs:
@@ -44,9 +47,11 @@ jobs:
       - name: Build and validate distributions
         env:
           MAX_FILE_SIZE_MB: ${{ inputs.max_file_size_mb || 200 }}
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: >-
           uv run --python 3.12 --script scripts/publish_pypi.py
           --max-file-size-mb "$MAX_FILE_SIZE_MB"
+          --release-tag "$RELEASE_TAG"
 
       - name: Save distributions
         uses: actions/upload-artifact@v7
@@ -59,7 +64,9 @@ jobs:
           compression-level: 0
 
   publish:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+    if: >-
+      (github.event_name == 'push' && github.ref_type == 'tag') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish)
     needs: build
     runs-on: ubuntu-latest
     environment:

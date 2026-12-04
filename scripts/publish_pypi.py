@@ -212,6 +212,9 @@ def main(argv: list[str] | None = None) -> int:
         "--publish", action="store_true", help="Upload validated artifacts to PyPI (default: build only)."
     )
     parser.add_argument(
+        "--release-tag", default="", help="Require this tag to exactly match the project version (no v prefix)."
+    )
+    parser.add_argument(
         "--max-file-size-mb",
         type=float,
         default=200,
@@ -220,6 +223,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     repo = Path(__file__).resolve().parents[1]
     try:
+        if args.release_tag:
+            config = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))
+            version = config["project"]["version"]
+            if args.release_tag != version:
+                raise ReleaseError(f"Release tag {args.release_tag!r} does not match project version {version!r}.")
         artifacts = build_release(repo)
         oversized = [path for path in artifacts if path.stat().st_size > args.max_file_size_mb * 1_000_000]
         if oversized:

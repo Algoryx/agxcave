@@ -252,3 +252,23 @@ def test_size_failure_prevents_upload_and_keeps_artifacts(monkeypatch, tmp_path)
     assert release.main(["--publish", "--max-file-size-mb", "0"]) == 1
     assert commands == []
     assert artifact.read_bytes() == b"validated"
+
+
+@pytest.mark.parametrize("tag", ["0.1.28a1", "0.1.28", "v0.1.28a1", "terrain-wheel-improvements", ""])
+def test_release_tag_must_match_before_build_or_upload(repo, monkeypatch, capsys, tag):
+    monkeypatch.setattr(release, "__file__", str(repo / "scripts" / "publish_pypi.py"))
+    builds = []
+
+    def build(path):
+        builds.append(path)
+        return []
+
+    monkeypatch.setattr(release, "build_release", build)
+    uploads = []
+    monkeypatch.setattr(release.subprocess, "run", lambda command, **kwargs: uploads.append(command))
+    matches = tag in {"", "0.1.28a1"}
+    assert release.main(["--release-tag", tag, "--publish"]) == (0 if matches else 1)
+    assert builds == ([repo] if matches else [])
+    assert len(uploads) == (1 if matches else 0)
+    if not matches:
+        assert "does not match project version" in capsys.readouterr().err

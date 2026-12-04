@@ -79,22 +79,34 @@ Uploading existing files also needs your PyPI
 token. PyPI does not allow replacing an existing release
 file with different contents; fix errors using a new version.
 
-## Manual GitHub Action
+## GitHub Action
 
 One-time setup:
 
-1. Create a GitHub environment named `pypi`. Restrict it to your release branch
-   and, if desired, require review before publishing.
+1. Create a GitHub environment named `pypi`. If using deployment restrictions,
+   allow your release tags as well as any branches used for manual publishing.
+   If desired, require review before publishing.
 2. Configure a [PyPI Trusted Publisher](https://docs.pypi.org/trusted-publishers/adding-a-publisher/)
    for this repository, workflow filename `publish-pypi.yml`, and environment
    `pypi`. For a first upload, use a
    [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
    with project name `agxcave`.
 
-Open **Actions → Publish to PyPI → Run workflow**, select the release branch or
+Pushing a tag matching `[0-9]*.[0-9]*.[0-9]*` to GitHub automatically builds,
+validates, and publishes the package. Use version tags without a `v` prefix,
+such as `0.1.28` or `0.1.29rc1`. The tag must exactly match `project.version`
+in the tagged commit's `pyproject.toml`; a mismatch fails before building.
+Prepare the release using the repository's release procedure and tag the final
+merged `main` commit. Ensure the GitLab mirror includes tags, or explicitly push
+the release tag to the GitHub remote. Creating a GitHub Release is not required.
+
+GitHub pull requests build and validate distributions without publishing.
+
+For a manual run, open **Actions → Publish to PyPI → Run workflow**, select the release branch or
 tag, and leave **Upload to PyPI** unchecked for a build-only run. Download the
 `pypi-distributions` artifact to inspect the results. Check the upload option to
 build, validate, and publish using Trusted Publishing without a stored API token.
+Manual runs targeting a tag also check that the tag matches the package version.
 
 The workflow tests the release tooling and fetches Git LFS assets. Run the existing
 AGX CI checks on the release commit before publishing; the packaging workflow
