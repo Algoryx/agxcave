@@ -246,7 +246,9 @@ class ManagerBasedEnv(gym.Env):
             # Limit CPU polling while paused, since physics no longer paces the loop.
             time.sleep(1 / 60)
             info["action_source"] = "none"
-            return self._last_obs, 0.0, info.get("teleop_terminate_episode", False), False, info
+            terminated = info.get("teleop_terminate_episode", False)
+            self._update_episode_info(info, terminated=terminated, truncated=False)
+            return self._last_obs, 0.0, terminated, False, info
 
         # If no action is provided, we don't need to compute observations, rewards, costs, events
         if action is None:
@@ -347,6 +349,17 @@ class ManagerBasedEnv(gym.Env):
         # Update total step count for curriculum learning
         self.total_step_count += 1
 
+        self._update_episode_info(info, terminated=terminated, truncated=truncated)
+
+        return self.obs_buf, float(self.reward), terminated, truncated, info
+
+    def _update_episode_info(self, info: dict, *, terminated: bool, truncated: bool) -> None:
+        """Publish episode metadata without advancing simulation or manager state."""
+        teleop_terminated = int(info.get("teleop_terminate_episode", False))
+        self.extras["Episode_Termination/teleoperation"] = teleop_terminated
+        if "log" in self.extras:
+            self.extras["log"]["Episode_Termination/teleoperation"] = teleop_terminated
+
         # Update extras with step-level internal state
         self.extras["episode_length"] = self.step_count
         self.extras["sim_step_count"] = self._sim_step_count
@@ -360,8 +373,6 @@ class ManagerBasedEnv(gym.Env):
 
         # Add extras to info for external access
         info["extras"] = self.extras
-
-        return self.obs_buf, float(self.reward), terminated, truncated, info
 
     def render(self) -> None:
         pass

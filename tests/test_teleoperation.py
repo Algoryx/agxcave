@@ -268,7 +268,7 @@ def test_paused_teleoperation_renders_without_advancing_episode(env_cfg, monkeyp
         )
         env.teleoperation_manager = manager
         render = Mock()
-        monkeypatch.setattr(env, "render", render)
+        monkeypatch.setattr(env._sim_ctx, "render", render)
         before = (env.sim.getTimeStamp(), env.step_count, env._sim_step_count, env.total_step_count)
         for _ in range(3):
             result_obs, reward, done, truncated, info = env.step(None)
@@ -277,12 +277,28 @@ def test_paused_teleoperation_renders_without_advancing_episode(env_cfg, monkeyp
             assert done == terminate
             assert not truncated
             assert info["teleop_paused"]
+            extras = info["extras"]
+            assert extras["terminated"] == terminate
+            assert extras["truncated"] is False
+            assert extras["episode_length"] == before[1]
+            assert extras["sim_step_count"] == before[2]
+            assert extras["total_step_count"] == before[3]
+            # The teleoperation runner reads this when an episode ends.
+            reasons = [k for k, v in extras.items() if k.startswith("Episode_Termination") and v == 1]
+            assert reasons == (["Episode_Termination/teleoperation"] if terminate else [])
         assert render.call_count == 3
         assert (env.sim.getTimeStamp(), env.step_count, env._sim_step_count, env.total_step_count) == before
         paused = False
         env.step(None)
         assert env.sim.getTimeStamp() > before[0]
         assert env.step_count == before[1] + 1
+        env.teleoperation_manager = None
+        env.reset()
+        _, _, done, truncated, info = env.step(torch.zeros(env.action_manager.total_action_dim))
+        assert not done
+        assert not truncated
+        assert not info["extras"]["terminated"]
+        assert info["extras"]["Episode_Termination/teleoperation"] == 0
     finally:
         env.teleoperation_manager = None
         env.close()
