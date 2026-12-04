@@ -25,34 +25,25 @@ if TYPE_CHECKING:
 
 
 class KeyboardBinaryActionMapping(BinaryActionMapping):
-    """Select +1/-1 with separate keys; release and repeated presses retain the command."""
+    """Toggle retained +1/-1 commands with a single key."""
 
     cfg: KeyboardBinaryActionMappingCfg
     _context: KeyboardMappingContext
 
     @override
     def _initialize_impl(self) -> None:
-        self._context.reserve_key(self.cfg.key_positive)
-        self._context.reserve_key(self.cfg.key_negative)
+        super()._initialize_impl()
+        self._context.reserve_key(self.cfg.key)
         KeyboardCallback.bind(
-            name=f"keyboard_{self.name}_positive",
-            key=self.cfg.key_positive.value,
-            callback=lambda event: self._key_callback(event, positive=True),
+            name=f"keyboard_{self.name}_toggle",
+            key=self.cfg.key.value,
+            callback=lambda event: self._set_toggle_input(event.down),
         )
-        KeyboardCallback.bind(
-            name=f"keyboard_{self.name}_negative",
-            key=self.cfg.key_negative.value,
-            callback=lambda event: self._key_callback(event, positive=False),
-        )
-
-    def _key_callback(self, event: KeyboardCallback.Data, positive: bool) -> None:
-        if event.down:
-            self._set_inputs(positive=positive, negative=not positive)
 
     @property
     @override
     def info(self) -> str:
-        return f"-1: {self.cfg.key_negative.name}, +1: {self.cfg.key_positive.name}"
+        return f"Toggle -1/+1: {self.cfg.key.name}"
 
 
 class KeyboardScalarActionMapping(ScalarActionMapping):

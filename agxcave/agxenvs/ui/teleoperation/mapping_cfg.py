@@ -49,9 +49,17 @@ class ScalarActionMappingCfg(ActionMappingCfg):
 
 @configclass
 class BinaryActionMappingCfg(ActionMappingCfg):
-    """Select a latched -1/+1 command, starting at +1 and ignoring scale modifiers."""
+    """Toggle a latched -1/+1 command independently of scale modifiers."""
 
     class_type: type[BinaryActionMapping] = BinaryActionMapping
+
+    initial_value: Literal[-1, 1] = 1
+    """Command used on initialization and reset: -1 (close) or +1 (open)."""
+
+    def validate(self):
+        super().validate()
+        if self.initial_value not in (-1, 1):
+            raise ValueError("initial_value must be -1 or +1.")
 
 
 @configclass

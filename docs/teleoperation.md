@@ -90,21 +90,21 @@ A scalar action mapping controls an action with a single action dimension, e.g.,
 
 ### Binary Action Mappings
 
-A binary mapping outputs exactly **-1** or **+1**, starting at +1. For a binary joint action, these mean close and open respectively. Pressing the positive or negative input selects that command, which is retained after release. Repeated presses of the same input keep the command selected. Scale modifiers do not affect binary mappings, so recordings retain -1/+1 even in slow mode. Scalar mappings keep their existing behavior regardless of the action they control.
+A binary mapping outputs exactly **-1** or **+1**, starting at +1. For a binary joint action, these mean close and open respectively. Each press of a single key or button toggles the command. Holding the input or repeated key-down events do not toggle again until the input is released and pressed again. Release retains the command; reset restores the configured initial value.
 
 ```python
-KeyboardControlCfg.BinaryActionMappingCfg(
-    key_positive=Key.KEY_Y,  # Open
-    key_negative=Key.KEY_P,  # Close
-)
-
-JoystickControlCfg.BinaryActionMappingCfg(
-    button_positive=Button.SQUARE,  # Open
-    button_negative=Button.CIRCLE,  # Close
-)
+KeyboardControlCfg.BinaryActionMappingCfg(key=Key.KEY_Y)
+JoystickControlCfg.BinaryActionMappingCfg(button=Button.SQUARE)
 ```
 
-If both joystick buttons are held, +1 takes precedence. For keyboard input, the most recent key press selects the command. Reset restores +1. WARA uses these mappings for its gripper.
+Set `initial_value` to choose initial value.
+
+```python
+KeyboardControlCfg.BinaryActionMappingCfg(key=Key.KEY_Y, initial_value=-1)
+```
+
+Scale modifiers do not affect binary mappings, so recordings retain -1/+1 even in slow mode. Scalar mappings keep their existing behavior regardless of the action they control.
+
 
 ### Position/Pose Action mappings
 Position and pose action mappings are similar, but vary in the number of degrees of freedom are controlled. Each degree of freedom is controlled by a scalar action mapping and one must be specified for each. Device-specific variants are available for both position and pose action mappings, and you can mix types of scalar action mappings as long as the device types match.

@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from .control import MappingContext
     from .mapping_cfg import (
         MappingCfg,
+        BinaryActionMappingCfg,
         CylindricalActionMappingCfg,
         PoseActionMappingCfg,
         PositionActionMappingCfg,
@@ -76,25 +77,32 @@ class ScalarActionMapping(ActionMapping):
 
 
 class BinaryActionMapping(ActionMapping):
-    """Select and retain -1/+1 commands independently of scale modifiers.
+    """Toggle -1/+1 commands independently of scale modifiers.
 
-    The initial command is +1 (open for binary joint actions). Positive input
-    selects +1, negative selects -1, and simultaneous inputs select +1.
-    Releasing inputs retains the selected command.
+    Start at the configured initial value and invert on each new press.
+    Holding or releasing the input retains the command. Reset restores the
+    configured initial value.
     """
+
+    cfg: BinaryActionMappingCfg
+
+    def _initialize_impl(self) -> None:
+        self.cfg.validate()
 
     @override
     def reset(self) -> None:
-        self._value = 1.0
+        self._value = float(self.cfg.initial_value)
+        self._was_pressed = False
 
     @property
     @override
     def values(self) -> Sequence[float]:
         return (self._value,)
 
-    def _set_inputs(self, positive: bool, negative: bool) -> None:
-        if positive or negative:
-            self._value = -1.0 if negative and not positive else 1.0
+    def _set_toggle_input(self, down: bool) -> None:
+        if down and not self._was_pressed:
+            self._value = -self._value
+        self._was_pressed = down
 
 
 class PositionActionMapping(ActionMapping):

@@ -55,8 +55,7 @@ class KeyboardTeleoperationCfg(ConfigBase):
                 min_value=None,
             ),
             GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.BinaryActionMappingCfg(
-                key_positive=Key.KEY_O,
-                key_negative=Key.KEY_P,
+                key=Key.KEY_O,
             ),
         }
     )

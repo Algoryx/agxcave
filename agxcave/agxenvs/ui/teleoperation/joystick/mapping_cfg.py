@@ -28,14 +28,12 @@ from .thumbsticks import ThumbstickAxis
 
 @configclass
 class JoystickBinaryActionMappingCfg(BinaryActionMappingCfg):
-    """Select and retain +1/-1 with separate buttons, ignoring scale modifiers."""
+    """Toggle retained +1/-1 commands, ignoring scale modifiers."""
 
     class_type: type[JoystickBinaryActionMapping] = JoystickBinaryActionMapping
 
-    button_positive: Button = MISSING
-    """Button selecting +1 (open for binary joint actions)."""
-    button_negative: Button = MISSING
-    """Button selecting -1 (close for binary joint actions)."""
+    button: Button = MISSING
+    """Input that toggles between -1 and +1 on each press."""
 
 
 @configclass

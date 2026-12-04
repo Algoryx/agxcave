@@ -1,1 +1,1 @@
-  - Add explicit keyboard and joystick binary action mappings that retain -1/+1 commands.
+  - Add single-input binary toggles for keyboard and joystick, with configurable initial values and unscaled ±1 output. Use them for WARA gripper teleoperation.

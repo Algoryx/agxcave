@@ -26,31 +26,26 @@ if TYPE_CHECKING:
 
 
 class JoystickBinaryActionMapping(BinaryActionMapping):
-    """Select and retain +1/-1 with separate buttons, ignoring scale modifiers."""
+    """Toggle retained +1/-1 commands with a single button."""
 
     cfg: JoystickBinaryActionMappingCfg
     _context: JoystickMappingContext
 
     @override
     def _initialize_impl(self) -> None:
-        self._context.joystick.reserve_button(self.cfg.button_positive, self._context.naming_convention)
-        self._context.joystick.reserve_button(self.cfg.button_negative, self._context.naming_convention)
+        super()._initialize_impl()
+        self._context.joystick.reserve_button(self.cfg.button, self._context.naming_convention)
 
     @property
     @override
     def values(self) -> Sequence[float]:
-        self._set_inputs(
-            positive=self._context.joystick.read_button(self.cfg.button_positive),
-            negative=self._context.joystick.read_button(self.cfg.button_negative),
-        )
+        self._set_toggle_input(self._context.joystick.read_button(self.cfg.button))
         return super().values
 
     @property
     @override
     def info(self) -> str:
-        positive = self.cfg.button_positive.get_name(self._context.naming_convention)
-        negative = self.cfg.button_negative.get_name(self._context.naming_convention)
-        return f"-1: {negative}, +1: {positive}"
+        return f"Toggle -1/+1: {self.cfg.button.get_name(self._context.naming_convention)}"
 
 
 class JoystickScalarActionThumbstickMapping(ScalarActionMapping):

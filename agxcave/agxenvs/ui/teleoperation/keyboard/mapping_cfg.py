@@ -20,14 +20,12 @@ from .mapping import (
 
 @configclass
 class KeyboardBinaryActionMappingCfg(BinaryActionMappingCfg):
-    """Select and retain +1/-1 with separate keys, ignoring scale modifiers."""
+    """Toggle retained +1/-1 commands, ignoring scale modifiers."""
 
     class_type: type[KeyboardBinaryActionMapping] = KeyboardBinaryActionMapping
 
-    key_positive: Key = MISSING
-    """Key selecting +1 (open for binary joint actions)."""
-    key_negative: Key = MISSING
-    """Key selecting -1 (close for binary joint actions)."""
+    key: Key = MISSING
+    """Input that toggles between -1 and +1 on each press."""
 
 
 @configclass

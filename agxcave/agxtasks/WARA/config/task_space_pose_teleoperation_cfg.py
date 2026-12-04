@@ -38,8 +38,7 @@ class KeyboardTeleoperationCfg(ConfigBase):
                 rot_z=_held(Key.KEY_PAGE_UP, Key.KEY_PAGE_DOWN, 0.05),
             ),
             GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.BinaryActionMappingCfg(
-                key_positive=Key.KEY_Y,
-                key_negative=Key.KEY_P,
+                key=Key.KEY_Y,
             ),
         },
         modifier_mappings={
@@ -89,8 +88,7 @@ class JoystickTeleoperationCfg(ConfigBase):
                 ),
             ),
             GOFA_GRIPPER_JOINT_NAME: JoystickControlCfg.BinaryActionMappingCfg(
-                button_positive=Button.SQUARE,
-                button_negative=Button.CIRCLE,
+                button=Button.CIRCLE,
             ),
         },
         modifier_mappings={
