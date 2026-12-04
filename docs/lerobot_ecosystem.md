@@ -77,54 +77,23 @@ datasets/agx/my_dataset
 Use `scripts/imitation_learning/collect_dataset.py` to record episodes from an
 AGXCave task into LeRobot format.
 
-Options:
+See all collection options with:
 
-- `--task`: AGXCave task to instantiate.
-- `--dataset-id`: LeRobot dataset id. Locally this becomes a path below
-  `--dataset-root` (which defaults to `datasets/`).
-- `--dataset-root`: local directory containing dataset-id paths.
-- `--task-instruction`: natural-language instruction stored with every
-  collected episode. This is relevant for language-conditioned policies.
-- `--teleop-device`: `keyboard` or `joystick`.
-- `--control`: who supplies actions during collection. Use `human` for manual
-  teleoperation, `random` for random actions, or `policy` for a trained SB3
-  policy.
-- `--num-episodes`: number of complete episodes to record (default: `10`).
-- `--num-envs`: number of parallel collection environments. It is supported
-  only with `--control random` or `--control policy`; human control uses one
-  environment.
-- `--fps`: frame rate saved in the dataset metadata (default: `60`).
-- `--realtime`: target simulation speed relative to wall-clock time. The default
-  is `1` for visible runs and `0` for headless runs. Use `0` to disable pacing or
-  `0.5` for half speed. Collection
-  can run slower if simulation or recording is costly; this does not change `--fps`.
-- `--use-videos`: store image observations as MP4 videos rather than image
-  data in Parquet files.
-- `--on-exist`: choose `append` to add more episodes to an existing dataset,
-  `overwrite` to replace it, or `error` to stop if it already exists.
-- `--headless`: run without a visible simulation window. It cannot be used
-  with `--control human`.
-- `--render-interval`: render every N simulation steps (default: `1`).
-- `--max-steps`: override the maximum number of steps per episode.
-- `--keep-task-terminations`: retain task-defined termination conditions.
-  Without this option, collection ends episodes only at the maximum-step
-  timeout.
-- `--keep-infeasible-actions`: retain frames whose task-space actions were
-  rejected by the inverse kinematics solver. Such frames are filtered by default. Datasets collected with
-  this option contain `annotation.action_was_accepted`, where `-1` means not
-  evaluated, `0` means rejected, and `1` means accepted.
-- `--policy-task`: task configuration used by the pretrained policy. It
-  defaults to `--task` and is used only with `--control policy`.
-- `--policy-run-dir`: required for policy collection; the explicit SB3 run
-  directory, such as `agxcave_outputs/sb3/<task>/<experiment>/<timestamp>`.
-- `--checkpoint`: SB3 checkpoint step to load; omit it or use `final` for
-  `final_model.zip`.
-- `--deterministic-policy`: use deterministic actions from the loaded policy.
-- `--device`: Torch device for policy loading: `cpu` (default) or `cuda`.
-- `--image-writer-processes`, `--image-writer-threads`, and
-  `--batch-encoding-size`: tune LeRobot image/video encoding.
-- Arguments after `--` are passed directly to AGX, for example
-  `-- --captureVideo 1`.
+```bash
+uv run scripts/imitation_learning/collect_dataset.py --help
+```
+
+Collection behavior to keep in mind:
+
+- Human control requires one environment and a visible window. Parallel collection
+  (`--num-envs`) supports random or policy control.
+- Episodes end at the maximum-step timeout unless `--keep-task-terminations` is set.
+- Frames with actions rejected by inverse kinematics are filtered by default.
+  `--keep-infeasible-actions` retains them and adds `annotation.action_was_accepted`
+  (`-1`: not evaluated, `0`: rejected, `1`: accepted).
+- `--realtime` controls simulation pacing without changing the recorded `--fps`.
+
+Pass AGX viewer arguments after `--`.
 
 ### Collect data by teleoperating:
 ```bash
@@ -292,64 +261,30 @@ policy:
 
 ```
 
-This is roughly equivalent to:
-
-```bash
-lerobot-train \
---policy.type=groot \
---policy.push_to_hub=false \
---output_dir='agxcave_outputs/lerobot/<policy_type>/<task>/<timestamp>/train' \
---dataset.repo_id=agx/my_dataset \
---dataset.root=datasets/agx/my_dataset \
---steps=20000 \
---batch_size=32
-```
-
-The wrapper derives LeRobot's output directory as `<run_dir>/train` from
-Hydra's runtime output directory; it does not read an `output_dir` setting.
-
-
 ### Output paths
 
-The default save path for runs is
+The default run directory is
 `agxcave_outputs/lerobot/<policy.type>/<task>/<timestamp>/`, relative to the
-directory where the command is launched. LeRobot checkpoints and training state
-are saved in the `train/checkpoints/` subdirectory, and Hydra metadata is saved
-in `.hydra/`.
+launch directory.
 
-Set `run_dir=/path/to/run` to choose a different destination. By default, a new
-training run stops if its `train/` directory already exists, leaving existing
-files unchanged. Set `on_exist=overwrite` to delete and replace that directory.
+- Training output: `<run_dir>/train`
+- Latest model: `<run_dir>/train/checkpoints/last/pretrained_model`
+- Saved configuration: `<run_dir>/.hydra`
 
-Sweep jobs are saved under
+Set `run_dir=/path/to/run` to choose another location; the wrapper does not read
+an `output_dir` setting. New runs stop if `train/` already exists. For
+single-process training, `on_exist=overwrite` replaces it.
+
+Sweep jobs use
 `agxcave_outputs/lerobot/<policy.type>/<task>/sweeps/<timestamp>/<job-number>/`.
-Set `sweep_dir=/path/to/sweep` to choose a different location. When sweeping over
-multiple datasets, pass a shared task ID using `task=<task-id>`, or set
-`sweep_dir=<path>` to choose the sweep directory directly.
+Override the location with `sweep_dir=/path/to/sweep`. When sweeping over multiple
+datasets, supply a shared `task=<task-id>` or an explicit `sweep_dir`.
 
 ### Dataset Image Transforms
 
-LeRobot image transforms can be configured under `dataset.image_transforms`.
-Each transform under `tfs` is converted to LeRobot's `ImageTransformConfig`.
-
-```yaml
-dataset:
-  image_transforms:
-    enable: true
-    max_num_transforms: 2
-    random_order: false
-    tfs:
-      brightness:
-        weight: 1.0
-        type: ColorJitter
-        kwargs:
-          brightness: [0.8, 1.2]
-      sharpness:
-        weight: 0.5
-        type: SharpnessJitter
-        kwargs:
-          sharpness: [0.5, 1.5]
-```
+Configure augmentation under `dataset.image_transforms`; see LeRobot's
+[image transforms documentation](https://huggingface.co/docs/lerobot/v0.7.0/lerobot-dataset-v3#image-transforms)
+for the available settings.
 
 ### Launching training
 
@@ -377,43 +312,19 @@ uv run scripts/imitation_learning/train_lerobot.py \
   batch_size=16
 ```
 
-For distributed launch, use `torchrun` and configure mixed precision through
-LeRobot's `accelerator` section. Use `--nproc_per_node` to select the number of GPU
+For distributed launch, use `torchrun`. Use `--nproc_per_node` to select the number of GPU
 processes; the example below starts one process.
 ```bash
 uv run torchrun --standalone --nproc_per_node=1 \
   scripts/imitation_learning/train_lerobot.py \
-  --config-name gr00t \
+  --config-name act \
   dataset_id=agx/my_dataset \
-  run_dir=agxcave_outputs/lerobot/gr00t/<my-run> \
-  +accelerator.mixed_precision=bf16
+  run_dir=agxcave_outputs/lerobot/act/<my-run>
 ```
 
 Multi-process training requires an explicit `run_dir` (`sweep_dir` for Hydra sweeps) and does not support `on_exist=overwrite`.
 
-For FSDP2, add `+parallelism.dp_shard=-1` to shard over the available processes.
-
-### Trained Model
-
-Training outputs are stored under:
-
-```text
-<run_dir>/train
-```
-
-The value of `<run_dir>` is defined in the Hydra configuration.
-
-The most recent trained model is saved to:
-
-```text
-<run_dir>/train/checkpoints/last/pretrained_model
-```
-
-The Hydra configuration used for the training run is stored in:
-
-```text
-<run_dir>/.hydra
-```
+See LeRobot's [multi-GPU training guide](https://huggingface.co/docs/lerobot/v0.7.0/multi_gpu_training) for FSDP2 and other distributed training options.
 
 ### Resume Training
 To resume training from a saved checkpoint, use the `resume_from` setting, and point to the chekpoint's `train_config.json`:
@@ -427,14 +338,8 @@ In this example, `--config-path` and `--config-name` points to the config file s
 > **Note**: `resume_from` replaces and combines LeRobot's `--config_path` and `resume=true`. The selected Hydra run determines the destination, including when resuming from a Hub checkpoint. To continue writing into the original run, explicitly set `run_dir=<original-run-dir>`; a timestamp-based recipe otherwise selects a new run. Resume ignores `on_exist` and never deletes the existing training output.
 ## Inference
 
-The unified play command requires the full path to a LeRobot `pretrained_model`
-directory. For a training checkpoint, pass its nested model directory directly:
-
-```text
-<run_dir>/train/checkpoints/last/pretrained_model
-```
-
-Playback restores the policy configuration and saved pre/post-processors from that directory.
+Pass the saved `pretrained_model` directory to the playback commands. Playback
+restores its policy configuration and pre/post-processors.
 
 The task environment must expose the same observation and action feature names
 and shapes as the checkpoint. Playback validates this before evaluating the
@@ -443,15 +348,16 @@ policy.
 
 ## Run Synchronous Inference
 
-Synchronous inference runs policy evaluation and simulation in the same process. To run one episode of a trained policy and save it as a video, run:
+Synchronous inference runs policy evaluation and simulation in the same process:
 
 ```bash
 uv run agxcave play lerobot agxcave/<task-id> <path>/pretrained_model
 ```
 
-Additional options are available. See all with 
+See all playback options with:
+
 ```bash
-uv run agxcave play --help
+uv run agxcave play lerobot --help
 ```
 
 ## Run Asynchronous Inference
@@ -464,8 +370,7 @@ Exporting the deployment configuration and running the client require a sourced
 AGX Dynamics environment. The server requires the LeRobot extra and can run
 without AGX.
 
-Both the client and server use a deployment YAML file that describes the task
-and policy. First, create `deployment.yaml` from your task and checkpoint:
+First, create `deployment.yaml` from your task and checkpoint:
 
 ```bash
 uv run agxcave play-async lerobot export-contract \
@@ -485,17 +390,14 @@ directory, and start the client:
 ```bash
 uv run agxcave play-async lerobot client \
   agxcave/<task-id> my-policy \
-  --contract deployment.yaml \
   --num-episodes 2
 ```
 
-Use the same task ID and deployment name as in the export command. You can
-replace `my-policy` with your own name in both commands; the client must match
-the deployment name stored in `deployment.yaml`.
+Use the same task ID and deployment name (`my-policy` in this example) in the
+export and client commands.
 
-Each command uses `deployment.yaml` in its current directory by default. To use
-another location, pass `--output` to the export command, `--config` to the server,
-and `--contract` to the client.
+The commands use `deployment.yaml` by default. For another file, use `--output`
+when exporting, `--config` on the server, and `--contract` on the client.
 
 To run the server on a separate machine:
 
@@ -514,34 +416,14 @@ playback. See each command’s `--help` for additional options.
 
 ## Hydra Sweep
 
-Use `--multirun` to launch a Hydra sweep. This is useful for comparing different hyperparameter configurations. Hydra runs one training job for every combination of comma-separated override values and stores each job under:
+Use `--multirun` with comma-separated values to run every combination. This example
+launches four sequential training jobs:
 
-`<sweep_dir>/<job_number>`,
-
-The wrapper provides the default sweep directory. To choose another folder,
-set `sweep_dir` in your recipe or on the command line, for example:
-```yaml
-sweep_dir: agxcave_outputs/lerobot/my-experiment
-```
-The following command launches four sequential jobs using each combination of specified overrides:
 ```bash
 uv run scripts/imitation_learning/train_lerobot.py \
   --config-name diffusion \
   --multirun \
   dataset_id=agx/my_dataset \
-  steps=10000 \
-  policy.clip_sample=false \
   policy.horizon=16,32 \
-  policy.n_action_steps=8,16 \
-  trackio.enable=true
-```
-If the hyperparameters do not already exist in the hydra config, use a `+` in front of them:
-```bash
-uv run scripts/imitation_learning/train_lerobot.py \
-  --config-name diffusion \
-  --multirun \
-  dataset_id=agx/my_dataset \
-  steps=30000 \
-  +policy.noise_scheduler_type="DDPM" \
-  +policy.num_train_timesteps=1000
+  policy.n_action_steps=8,16
 ```
