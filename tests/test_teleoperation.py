@@ -23,6 +23,7 @@ from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg, TerminationsCfg
+from agxcave.agxenvs.managers.teleoperation_manager import TeleoperationManager
 from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg, TerminationTermCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     BinaryJointActionCfg,
@@ -196,8 +197,6 @@ def test_teleoperation_manager_reports_pause_even_when_human_control_is_disabled
 ):
     from types import SimpleNamespace
 
-    from agxcave.agxenvs.managers.teleoperation_manager import TeleoperationManager
-
     cfg = KeyboardControlCfg(
         action_mappings={
             "action": KeyboardControlCfg.ScalarActionMappingCfg(key_increase=Key.KEY_1, key_decrease=Key.KEY_2)
@@ -208,7 +207,7 @@ def test_teleoperation_manager_reports_pause_even_when_human_control_is_disabled
         app=object(),
         device="cpu",
     )
-    manager = TeleoperationManager(SimpleNamespace(keyboard=cfg), env)
+    manager = TeleoperationManager(SimpleNamespace(keyboard=cfg), cast(ManagerBasedEnv, env))
     control = manager._devices["keyboard"]
     control._on_pause(MockKeyboardEvent(True))
     action, info = manager.compute()
@@ -266,7 +265,7 @@ def test_paused_teleoperation_renders_without_advancing_episode(env_cfg, monkeyp
                 {"teleop_paused": paused, "teleop_terminate_episode": terminate},
             )
         )
-        env.teleoperation_manager = manager
+        env.teleoperation_manager = cast(TeleoperationManager, manager)
         render = Mock()
         monkeypatch.setattr(env._sim_ctx, "render", render)
         before = (env.sim.getTimeStamp(), env.step_count, env._sim_step_count, env.total_step_count)
@@ -585,14 +584,16 @@ class MultiArmKeyboardTeleoperationCfg(ConfigBase):
     )
 
 
-@dataclass
-class MockKeyboardEvent:
+class MockKeyboardEvent(KeyboardCallback.Data):
     def __init__(self, down: bool) -> None:
-        self._down = down
-
-    @property
-    def down(self):
-        return self._down
+        super().__init__(
+            name="test_keyboard_event",
+            key=ord("a"),
+            modKey=0,
+            callback=lambda event: None,
+            mode=KeyboardCallback.Mode.NATIVE,
+        )
+        self.down = down
 
 
 @pytest.fixture()
