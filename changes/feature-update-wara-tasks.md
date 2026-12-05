@@ -1,0 +1,1 @@
+  - Update WARA tasks to -v1
