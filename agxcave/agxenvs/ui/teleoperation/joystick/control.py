@@ -232,6 +232,17 @@ class Joystick:
         down_event = pygame.CONTROLLERBUTTONDOWN if self._is_controller else pygame.JOYBUTTONDOWN
         return event.type == down_event and event.button == self._terminate_episode_button_index
 
+    def is_button_press_event(self, event: pygame.Event, button: Button) -> bool:
+        """Whether the active gamepad pressed the given mapped button."""
+        import pygame
+
+        down_event = pygame.CONTROLLERBUTTONDOWN if self._is_controller else pygame.JOYBUTTONDOWN
+        return (
+            event.type == down_event
+            and event.instance_id == self._joystick.get_instance_id()
+            and event.button == self._get_button_index(button)
+        )
+
     def get_close_button_name(self, naming_convention: NamingConvention) -> str:
         """Returns the close button name used in help text."""
 
@@ -272,7 +283,6 @@ class JoystickControl(TeleoperationControl):
 
         # Joystick is always enabled.
         self._is_enabled = True
-        self._was_pause_button_pressed = False
 
     @override
     def _create_context(self) -> JoystickMappingContext:
@@ -297,12 +307,10 @@ class JoystickControl(TeleoperationControl):
                 self._should_close = True
             elif self._context.joystick.is_terminate_episode_event(event):
                 self._should_terminate_episode = True
-
-        if self.cfg.pause_button is not None:
-            pressed = self._context.joystick.read_button(self.cfg.pause_button)
-            if pressed and not self._was_pause_button_pressed:
+            elif self.cfg.pause_button is not None and self._context.joystick.is_button_press_event(
+                event, self.cfg.pause_button
+            ):
                 self._is_paused = not self._is_paused
-            self._was_pause_button_pressed = pressed
 
         # Remaining mappings are handled by superclass.
         return super().get_action()

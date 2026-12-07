@@ -141,6 +141,36 @@ def test_keyboard_pause_uses_native_events_and_ignores_key_repeat(
 
 
 @pytest.mark.parametrize("mock_controller", [True], indirect=True)
+def test_keyboard_pause_captures_quick_taps_and_held_input(mock_manager_based_env_with_single_action, monkeypatch):
+    dispatcher = KeyboardCallback()
+
+    def bind(name, key, callback, mode=KeyboardCallback.Mode.EXTENDED):
+        dispatcher.bindings[name] = KeyboardCallback.Data(name, key, 0, callback, mode)
+        dispatcher.key_name_bindings[key] = name
+
+    monkeypatch.setattr(KeyboardCallback, "bind", bind)
+    cfg = KeyboardControlCfg(
+        action_mappings={
+            "action": KeyboardControlCfg.ScalarActionMappingCfg(key_increase=Key.KEY_1, key_decrease=Key.KEY_2)
+        }
+    )
+    control = cfg.class_type(mock_manager_based_env_with_single_action, cfg)
+    # Dispatch both events without a simulation update between them.
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, True)
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, False)
+    assert control.is_paused()
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, True)
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, True)
+    assert not control.is_paused()
+    control.reset()
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, True)
+    assert not control.is_paused()
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, False)
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, True)
+    assert control.is_paused()
+
+
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
 @pytest.mark.parametrize("pause_key", [None, Key.KEY_B])
 def test_keyboard_pause_configuration_frees_default_key(
     mock_manager_based_env_with_single_action, monkeypatch, pause_key
@@ -230,18 +260,31 @@ def test_joystick_pause_toggles_once_per_press(mock_manager_based_env_with_singl
     )
     control = cfg.class_type(mock_manager_based_env_with_single_action, cfg)
     joystick = control._context.joystick
-    pressed = False
+    down = pygame.CONTROLLERBUTTONDOWN if joystick._is_controller else pygame.JOYBUTTONDOWN
+    up = pygame.CONTROLLERBUTTONUP if joystick._is_controller else pygame.JOYBUTTONUP
     button_index = joystick._get_button_index(Button.TRIANGLE)
-    backend = joystick._controller if joystick._is_controller else joystick._joystick
-    monkeypatch.setattr(backend, "get_button", lambda index: pressed and index == button_index)
+
+    def event(kind, instance_id=7, button=button_index):
+        return pygame.event.Event(kind, button=button, instance_id=instance_id)
+
     assert not control.is_paused()
-    pressed = True
-    control.get_action()
+    # A complete tap in one SDL batch must still pause.
+    monkeypatch.setattr(pygame.event, "get", lambda: [event(down), event(up)])
     control.get_action()
     assert control.is_paused()
-    pressed = False
+    # Events from another gamepad or another button do not change pause state.
+    monkeypatch.setattr(pygame.event, "get", lambda: [event(down, instance_id=8), event(down, button=123)])
     control.get_action()
-    pressed = True
+    assert control.is_paused()
+    # A held button supplies one down event, not one toggle per update.
+    monkeypatch.setattr(pygame.event, "get", lambda: [event(down)])
+    control.get_action()
+    assert not control.is_paused()
+    monkeypatch.setattr(pygame.event, "get", lambda: [])
+    control.get_action()
+    assert not control.is_paused()
+    # Each separate press in the same batch toggles once.
+    monkeypatch.setattr(pygame.event, "get", lambda: [event(up), event(down), event(up), event(down), event(up)])
     control.get_action()
     assert not control.is_paused()
     with pytest.raises(ValueError, match="already mapped"):
@@ -750,6 +793,9 @@ def mock_controller(monkeypatch, request):
             return False
 
     class MockJoystick:
+        def get_instance_id(self) -> int:
+            return 7
+
         def get_axis(self, _) -> float:
             return 0.0
 
