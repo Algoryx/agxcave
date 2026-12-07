@@ -74,6 +74,8 @@ PALLET_TOP_OFFSET = -0.071717 + PALLET_HEIGHT / 2
 FIXED_CAMERA_POSITION = (0.74252, 0.39614, 1.49402)
 FIXED_CAMERA_ROTATION = Rotation.from_quat((-0.680145, 0.730329, -0.051787, -0.036597))
 
+PART_G_LIFT_MIN_HEIGHT = 0.24
+
 
 def _rack_screens_cfg(rack_cfg: OpenPlxRigidBodyCfg, model_path: Path) -> RigidBodyCollectionCfg:
     """Six touching screens around the rack's left, back, and right sides."""
@@ -642,7 +644,7 @@ class RewardsCfg(ConfigBase):
     lifting_object = RewardTermCfg(
         func=mdp.object_is_lifted,
         weight=15.0,
-        params={"minimal_height": 0.04, "object_cfg": SceneEntityCfg("part_g")},
+        params={"minimal_height": PART_G_LIFT_MIN_HEIGHT, "object_cfg": SceneEntityCfg("part_g")},
     )
 
     tracking_goal_coarse = RewardTermCfg(
@@ -650,7 +652,7 @@ class RewardsCfg(ConfigBase):
         weight=16.0,
         params={
             "std": 0.3,
-            "minimal_height": 0.04,
+            "minimal_height": PART_G_LIFT_MIN_HEIGHT,
             "command_name": "object_goal",
             "object_cfg": SceneEntityCfg("part_g"),
         },
@@ -661,7 +663,7 @@ class RewardsCfg(ConfigBase):
         weight=5.0,
         params={
             "std": 0.05,
-            "minimal_height": 0.04,
+            "minimal_height": PART_G_LIFT_MIN_HEIGHT,
             "command_name": "object_goal",
             "object_cfg": SceneEntityCfg("part_g"),
         },
