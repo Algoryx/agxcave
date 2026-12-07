@@ -269,9 +269,11 @@ In agxRender, release the right mouse button to use A or Q for task
 teleoperation. With the right button held, these keys control the fly camera.
 Shift+Q toggles real-time pacing and can also close the task. Use plain Q to quit.
 
+In WARA joint-space control, press O to toggle the gripper.
+
 In WARA task-space control, hold I/K, J/L and O/U for translation, the arrows
 for tilt and Page Up/Page Down for tool-axis rotation. Release a motion key
-to return its input to zero. Use V/B for the gripper and 0 to toggle slow mode.
+to return its input to zero. Press Y to toggle the gripper and 0 to toggle slow mode.
 Toggle teleoperation off before using the viewer's Shift+L, Shift+O, Alt+0
 or Ctrl+L with left drag to keep those shortcuts from also driving the robot.
 

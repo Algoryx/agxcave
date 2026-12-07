@@ -60,7 +60,7 @@ Keyboard controls:
 - `x`: set all commanded velocities to zero.
 - `n`: reset the episode.
 - `e`: pause or resume simulation stepping.
-- `PageUp`: advance one step while paused.
+- `r`: advance one step while paused.
 
 In agxRender, release the right mouse button to use A/D for H1. Holding it gives those keys to the fly camera.
 

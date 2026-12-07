@@ -23,8 +23,8 @@ def _held(increase: Key, decrease: Key, increment: float) -> KeyboardControlCfg.
 @configclass
 class KeyboardTeleoperationCfg(ConfigBase):
     # Hold I/K, J/L and O/U to translate, the arrows to tilt and
-    # Page Up/Page Down to turn about the tool axis. Use V/B for the
-    # gripper and 0 to toggle slow mode.
+    # Page Up/Page Down to turn about the tool axis. Press Y to toggle
+    # the gripper and 0 to toggle slow mode.
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "arm_action": KeyboardControlCfg.PoseActionMappingCfg(

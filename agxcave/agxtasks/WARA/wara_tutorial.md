@@ -35,10 +35,9 @@ python scripts/teleoperation_agent.py \
 ```
 
 For joint-space control, the increase/decrease pairs for joints 1 through 6
-are **1/2**, **3/4**, **5/6**, **7/8**, **U/I**, and **J/K**. Use **O/P** for
-the gripper. In agxRender, use these keys without modifiers during
-teleoperation. Alt+digit changes the thread count, and Shift+O/P can trigger
-scene export actions.
+are **1/2**, **3/4**, **5/6**, **7/8**, **U/I**, and **J/K**. Press **O** to
+toggle the gripper. In agxRender, use these keys without modifiers.
+Alt+digit changes the thread count, and Shift+O can export the scene.
 
 You can also control it in task space / end effector space. To try this using a gamepad, run:
 ```bash
@@ -46,6 +45,8 @@ python scripts/teleoperation_agent.py \
     --task agxcave/Wara-Challenge-Task-Space-v0 \
     --device joystick
 ```
+
+For keyboard task-space control, use `--device keyboard` with the same task and press **Y** to toggle the gripper.
 
 ### 3a. Understand the WARA Scene Configuration
 
