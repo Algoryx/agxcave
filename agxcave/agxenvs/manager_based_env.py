@@ -287,8 +287,6 @@ class ManagerBasedEnv(gym.Env):
                 )
 
         self.step_count += 1
-        # Post‐step: recompute observations, rewards, costs, events
-        self.obs_buf = self.observation_manager.compute()
 
         # Termination check
         terminated = False
@@ -309,7 +307,7 @@ class ManagerBasedEnv(gym.Env):
         if info.get("teleop_terminate_episode", False):
             terminated = True
 
-        # Reward/cost computations
+        # Score the transition using the command that the policy observed.
         if self.reward_manager:
             self.reward = self.reward_manager.compute(dt=self.step_dt)
         if self.cost_manager:
@@ -318,6 +316,8 @@ class ManagerBasedEnv(gym.Env):
         if self.command_manager:
             self.command_manager.compute(dt=self.step_dt)
 
+        # The next action should see the updated command in its observation.
+        self.obs_buf = self.observation_manager.compute()
         self._last_obs = self.obs_buf
         info["action_source"] = action_source
 
