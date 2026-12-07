@@ -37,8 +37,13 @@ class KeyboardBinaryActionMapping(BinaryActionMapping):
         KeyboardCallback.bind(
             name=f"keyboard_{self.name}_toggle",
             key=self.cfg.key.value,
-            callback=lambda event: self._set_toggle_input(event.down),
+            callback=self._on_key_event,
+            mode=KeyboardCallback.Mode.NATIVE,
         )
+
+    def _on_key_event(self, event: KeyboardCallback.Data) -> None:
+        if event.isKeyDown:
+            self._toggle()
 
     @property
     @override

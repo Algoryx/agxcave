@@ -35,12 +35,7 @@ class JoystickBinaryActionMapping(BinaryActionMapping):
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
         self._context.joystick.reserve_button(self.cfg.button, self._context.naming_convention)
-
-    @property
-    @override
-    def values(self) -> Sequence[float]:
-        self._set_toggle_input(self._context.joystick.read_button(self.cfg.button))
-        return super().values
+        self._context.joystick.bind_button_press(self.cfg.button, self._toggle)
 
     @property
     @override

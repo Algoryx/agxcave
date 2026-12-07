@@ -92,17 +92,15 @@ class BinaryActionMapping(ActionMapping):
     @override
     def reset(self) -> None:
         self._value = float(self.cfg.initial_value)
-        self._was_pressed = False
 
     @property
     @override
     def values(self) -> Sequence[float]:
         return (self._value,)
 
-    def _set_toggle_input(self, down: bool) -> None:
-        if down and not self._was_pressed:
-            self._value = -self._value
-        self._was_pressed = down
+    def _toggle(self) -> None:
+        """Invert the retained command once per input press event."""
+        self._value = -self._value
 
 
 class PositionActionMapping(ActionMapping):

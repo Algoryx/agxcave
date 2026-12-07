@@ -547,6 +547,9 @@ def mock_controller(monkeypatch, request):
             return False
 
     class MockJoystick:
+        def get_instance_id(self) -> int:
+            return 7
+
         def get_axis(self, _) -> float:
             return 0.0
 
@@ -573,6 +576,58 @@ def mock_keyboard(monkeypatch):
 
 def create_mapping_context_with_fallback() -> JoystickMappingContext:
     return JoystickMappingContext(joystick=Joystick(JoystickControlCfg.FallbackInputMapCfg()))
+
+
+@pytest.fixture()
+def keyboard_dispatcher(monkeypatch):
+    dispatcher = KeyboardCallback()
+
+    def bind(name, key, callback, mode=KeyboardCallback.Mode.EXTENDED):
+        dispatcher.bindings[name] = KeyboardCallback.Data(name, key, 0, callback, mode)
+        dispatcher.key_name_bindings[key] = name
+
+    monkeypatch.setattr(KeyboardCallback, "bind", bind)
+    return dispatcher
+
+
+def post_button_event(joystick: Joystick, button: Button, down: bool, instance_id: int = 7) -> None:
+    if joystick._is_controller:
+        kind = pygame.CONTROLLERBUTTONDOWN if down else pygame.CONTROLLERBUTTONUP
+    else:
+        kind = pygame.JOYBUTTONDOWN if down else pygame.JOYBUTTONUP
+    pygame.event.post(pygame.event.Event(kind, button=joystick._get_button_index(button), instance_id=instance_id))
+
+
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
+def test_keyboard_binary_toggle_captures_quick_taps(keyboard_dispatcher):
+    cfg = KeyboardControlCfg.BinaryActionMappingCfg(key=Key.KEY_O)
+    mapping = cfg.class_type(cfg, "gripper", KeyboardMappingContext())
+    keyboard_dispatcher.keyboard(Key.KEY_O.value, 0, 0, 0, True)
+    keyboard_dispatcher.keyboard(Key.KEY_O.value, 0, 0, 0, False)
+    assert mapping.values == (-1.0,)
+
+
+def test_joystick_binary_toggle_captures_quick_taps(mock_manager_based_env_with_single_action):
+    cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(button_a=40),
+        action_mappings={"action": JoystickControlCfg.BinaryActionMappingCfg(button=Button.A)},
+    )
+    control = cfg.class_type(mock_manager_based_env_with_single_action, cfg)
+    joystick = control._context.joystick
+    post_button_event(joystick, Button.A, True)
+    post_button_event(joystick, Button.A, False)
+    assert control.get_action() == (-1.0,)
+    # Ignore other devices, unmapped buttons, and the duplicate SDL backend stream.
+    post_button_event(joystick, Button.A, True, instance_id=8)
+    post_button_event(joystick, Button.B, True)
+    other_stream = pygame.JOYBUTTONDOWN if joystick._is_controller else pygame.CONTROLLERBUTTONDOWN
+    pygame.event.post(pygame.event.Event(other_stream, button=joystick._get_button_index(Button.A), instance_id=7))
+    assert control.get_action() == (-1.0,)
+    # Preserve every distinct tap, even when several arrive in one update.
+    for _ in range(3):
+        post_button_event(joystick, Button.A, True)
+        post_button_event(joystick, Button.A, False)
+    assert control.get_action() == (1.0,)
 
 
 @pytest.fixture()
@@ -777,7 +832,7 @@ def test_joystick_binary_mapping_reserves_buttons():
 
 @pytest.mark.parametrize("mock_controller", [True], indirect=True)
 @pytest.mark.parametrize("scaling", [1.0, 0.2])
-def test_keyboard_binary_gripper_commands_are_normalized_before_recording(env_cfg, scaling):
+def test_keyboard_binary_gripper_commands_are_normalized_before_recording(env_cfg, scaling, keyboard_dispatcher):
     env = ManagerBasedEnv(cfg=env_cfg)
     try:
         control_cfg = OrderedKeyboardTeleoperationCfg().keyboard_control
@@ -792,7 +847,6 @@ def test_keyboard_binary_gripper_commands_are_normalized_before_recording(env_cf
         assert isinstance(arm, KeyboardScalarActionMapping)
         assert isinstance(gripper, KeyboardBinaryActionMapping)
         down = cast(KeyboardCallback.Data, MockKeyboardEvent(down=True))
-        up = cast(KeyboardCallback.Data, MockKeyboardEvent(down=False))
         arm._key_callback(down, should_increase=True)
 
         # Initial command is open; continuous arm values retain their scale.
@@ -801,9 +855,9 @@ def test_keyboard_binary_gripper_commands_are_normalized_before_recording(env_cf
         assert command[-1] == 1.0
 
         for expected, target in [(-1.0, 0.0), (1.0, 0.04), (-1.0, 0.0)]:
-            gripper._set_toggle_input(down.down)
-            gripper._set_toggle_input(down.down)
-            gripper._set_toggle_input(up.down)
+            keyboard_dispatcher.keyboard(Key.KEY_O.value, 0, 0, 0, True)
+            keyboard_dispatcher.keyboard(Key.KEY_O.value, 0, 0, 0, True)
+            keyboard_dispatcher.keyboard(Key.KEY_O.value, 0, 0, 0, False)
             command = control.get_action()
             assert command[-1] == expected
             env.action_manager.process_action(torch.from_numpy(command))
@@ -837,10 +891,10 @@ def test_joystick_binary_gripper_commands_are_normalized_before_recording(env_cf
         assert command[-1] == 1.0
 
         for expected, target in [(-1.0, 0.0), (1.0, 0.04), (-1.0, 0.0)]:
-            monkeypatch.setattr(joystick, "read_button", lambda b: b == Button.RS)
+            post_button_event(joystick, Button.RS, True)
             assert control.get_action()[-1] == expected
             assert control.get_action()[-1] == expected
-            monkeypatch.setattr(joystick, "read_button", lambda _: False)
+            post_button_event(joystick, Button.RS, False)
             command = control.get_action()
             assert command[-1] == expected  # Retained after release, including slow mode.
             env.action_manager.process_action(torch.from_numpy(command))
@@ -2304,25 +2358,27 @@ def test_cylindrical_mapping_rejects_cartesian_action(panda_action_env):
 @pytest.mark.parametrize("mock_controller", [True], indirect=True)
 @pytest.mark.parametrize("scaling", [1.0, 0.2])
 @pytest.mark.parametrize("initial_value", [-1, 1])
-def test_keyboard_binary_toggle_changes_once_per_press(monkeypatch, scaling, initial_value):
-    callbacks = {}
-    monkeypatch.setattr(
-        KeyboardCallback, "bind", lambda **kwargs: callbacks.update({kwargs["name"]: kwargs["callback"]})
-    )
+def test_keyboard_binary_toggle_changes_once_per_press(keyboard_dispatcher, scaling, initial_value):
     cfg = KeyboardControlCfg.BinaryActionMappingCfg(key=Key.KEY_O, initial_value=initial_value)
     context = KeyboardMappingContext()
     context.scale_factors.append(scaling)
     mapping = cfg.class_type(cfg, "gripper", context)
-    callback = callbacks["keyboard_gripper_toggle"]
     assert mapping.values == (initial_value,)
     assert mapping.info == "Toggle -1/+1: O"
     for expected in [-initial_value, initial_value, -initial_value]:
-        callback(MockKeyboardEvent(down=True))
+        keyboard_dispatcher.keyboard(Key.KEY_O.value, 0, 0, 0, True)
         assert mapping.values == (expected,)
-        callback(MockKeyboardEvent(down=True))
+        keyboard_dispatcher.keyboard(Key.KEY_O.value, 0, 0, 0, True)
         assert mapping.values == (expected,)
-        callback(MockKeyboardEvent(down=False))
+        keyboard_dispatcher.keyboard(Key.KEY_O.value, 0, 0, 0, False)
         assert mapping.values == (expected,)
+    keyboard_dispatcher.keyboard(Key.KEY_O.value, 0, 0, 0, True)
+    mapping.reset()
+    keyboard_dispatcher.keyboard(Key.KEY_O.value, 0, 0, 0, True)
+    assert mapping.values == (initial_value,)
+    keyboard_dispatcher.keyboard(Key.KEY_O.value, 0, 0, 0, False)
+    keyboard_dispatcher.keyboard(Key.KEY_O.value, 0, 0, 0, True)
+    assert mapping.values == (-initial_value,)
     mapping.reset()
     assert mapping.values == (initial_value,)
     with pytest.raises(ValueError, match="key is already mapped"):
@@ -2331,20 +2387,35 @@ def test_keyboard_binary_toggle_changes_once_per_press(monkeypatch, scaling, ini
 
 @pytest.mark.parametrize("scaling", [1.0, 0.2])
 @pytest.mark.parametrize("initial_value", [-1, 1])
-def test_joystick_binary_toggle_changes_once_per_press(monkeypatch, scaling, initial_value):
+def test_joystick_binary_toggle_changes_once_per_press(
+    mock_manager_based_env_with_single_action, scaling, initial_value
+):
     cfg = JoystickControlCfg.BinaryActionMappingCfg(button=Button.A, initial_value=initial_value)
-    context = create_mapping_context_with_fallback()
+    control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(), action_mappings={"action": cfg}
+    )
+    control = control_cfg.class_type(mock_manager_based_env_with_single_action, control_cfg)
+    context = control._context
     context.scale_factors.append(scaling)
-    mapping = cfg.class_type(cfg, "gripper", context)
-    monkeypatch.setattr(context.joystick, "read_button", lambda _: False)
+    mapping = dict(control._action_mappings)["action"]
     assert mapping.values == (initial_value,)
     assert "Toggle" in mapping.info
     for expected in [-initial_value, initial_value, -initial_value]:
-        monkeypatch.setattr(context.joystick, "read_button", lambda button: button == Button.A)
+        post_button_event(context.joystick, Button.A, True)
+        control.get_action()
         assert mapping.values == (expected,)
         assert mapping.values == (expected,)
-        monkeypatch.setattr(context.joystick, "read_button", lambda _: False)
+        control.get_action()
+        post_button_event(context.joystick, Button.A, False)
+        control.get_action()
         assert mapping.values == (expected,)
+    post_button_event(context.joystick, Button.A, True)
+    control.get_action()
+    control.reset()
+    assert control.get_action() == (initial_value,)
+    post_button_event(context.joystick, Button.A, False)
+    post_button_event(context.joystick, Button.A, True)
+    assert control.get_action() == (-initial_value,)
     mapping.reset()
     assert mapping.values == (initial_value,)
     with pytest.raises(ValueError, match="button is already mapped"):

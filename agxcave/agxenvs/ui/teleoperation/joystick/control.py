@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal, Sequence, override
+from typing import TYPE_CHECKING, Callable, Literal, Sequence, override
 
 import numpy as np
 
@@ -115,6 +115,7 @@ class Joystick:
         self._mapped_axis_indices: set[int] = set()
         self._mapped_hats: set[Literal["x", "y"]] = set()
         self._mapped_button_indices: set[int] = set()
+        self._button_press_callbacks: dict[int, Callable[[], None]] = {}
 
         # Ensure device info is up-to-date before initializing mappings.
         pygame.event.pump()
@@ -158,6 +159,21 @@ class Joystick:
             raise ValueError(f"Cannot map button {name!r}: button is already mapped")
 
         self._mapped_button_indices.add(button_index)
+
+    def bind_button_press(self, button: Button, callback: Callable[[], None]) -> None:
+        """Bind a press callback for a button reserved by its mapping."""
+        self._button_press_callbacks[self._get_button_index(button)] = callback
+
+    def handle_button_event(self, event: pygame.Event) -> None:
+        """Route mapped presses from this device to their callbacks."""
+        import pygame
+
+        down_event = pygame.CONTROLLERBUTTONDOWN if self._is_controller else pygame.JOYBUTTONDOWN
+        if event.type != down_event or event.instance_id != self._joystick.get_instance_id():
+            return
+        callback = self._button_press_callbacks.get(event.button)
+        if callback is not None:
+            callback()
 
     def read_thumbstick(self, axis: ThumbstickAxis) -> float:
         """Returns the state of the thumbstick axis."""
@@ -294,6 +310,8 @@ class JoystickControl(TeleoperationControl):
                 self._should_close = True
             elif self._context.joystick.is_terminate_episode_event(event):
                 self._should_terminate_episode = True
+            else:
+                self._context.joystick.handle_button_event(event)
 
         # Remaining mappings are handled by superclass.
         return super().get_action()
