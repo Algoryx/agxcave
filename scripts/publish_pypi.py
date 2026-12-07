@@ -10,6 +10,7 @@ the learning dependencies. Only tracked working-tree files enter the build.
 Work around two dependency packaging limitations in a temporary source copy:
 exclude SafeRL's Git URL dependency, which PyPI rejects, and select pypi_workaround_requires_external.py
 to emit the external AGX requirement, which setuptools cannot configure directly.
+Rewrite relative README links to public GitHub URLs pinned to the release tag.
 """
 
 import argparse
@@ -17,6 +18,7 @@ import base64
 import csv
 import hashlib
 import io
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +29,7 @@ import zipfile
 from email.message import Message
 from email.parser import BytesParser
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 
 import tomlkit
 from packaging.requirements import Requirement
@@ -37,6 +40,35 @@ from pypi_workaround_requires_external import external_requirements
 
 class ReleaseError(Exception):
     """The checkout or artifacts are not ready for PyPI."""
+
+
+def rewrite_readme_links(text: str, version: str) -> str:
+    """Rewrite inline Markdown links, preserving code examples and external URLs."""
+    repository = "Algoryx/agxcave"
+    pattern = re.compile(
+        r"(?P<fence>^```[^\n]*\n.*?^```[ \t]*$|^~~~[^\n]*\n.*?^~~~[ \t]*$)"
+        r"|(?P<ticks>`+)[^`]*?(?P=ticks)"
+        r"|(?P<label>!?\[[^\]\n]*\]\(\s*)(?P<target><[^>\n]+>|[^\s)]+)",
+        re.MULTILINE | re.DOTALL,
+    )
+
+    def replace(match: re.Match[str]) -> str:
+        if match.group("label") is None:
+            return match.group()
+        target = match.group("target")
+        angled = target.startswith("<")
+        url = target[1:-1] if angled else target
+        parts = urlsplit(url)
+        if parts.scheme or parts.netloc or not parts.path:
+            return match.group()
+        if match.group("label").startswith("!"):
+            base = f"https://raw.githubusercontent.com/{repository}/{version}/"
+        else:
+            base = f"https://github.com/{repository}/blob/{version}/"
+        absolute = urljoin(base, url.lstrip("/"))
+        return match.group("label") + (f"<{absolute}>" if angled else absolute)
+
+    return pattern.sub(replace, text)
 
 
 def prepare_source(repo: Path, destination: Path) -> dict:
@@ -64,6 +96,8 @@ def prepare_source(repo: Path, destination: Path) -> dict:
     config = tomlkit.parse(project_file.read_text(encoding="utf-8"))
     project = config["project"]
     Version(project["version"])
+    readme = destination / project["readme"]
+    readme.write_text(rewrite_readme_links(readme.read_text(encoding="utf-8"), project["version"]), encoding="utf-8")
     release = config["tool"]["agxcave"]["release"]
     external_requirements(config)
     excluded = set(release["exclude-extras"])

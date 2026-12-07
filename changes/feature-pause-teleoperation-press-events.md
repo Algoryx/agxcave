@@ -1,0 +1,1 @@
+  - Capture gamepad pause button presses directly from SDL events so quick taps between updates are not missed.

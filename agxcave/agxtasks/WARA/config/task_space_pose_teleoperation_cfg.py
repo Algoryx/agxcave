@@ -52,6 +52,7 @@ class KeyboardTeleoperationCfg(ConfigBase):
 @configclass
 class JoystickTeleoperationCfg(ConfigBase):
     joystick_control = JoystickControlCfg(
+        pause_button=Button.TRIANGLE,
         action_mappings={
             # The action uses relative targets: a magnitude (x the action's scale 0.5) is how far ahead of
             # the measured pose the target is set each action, so it sets the speed (here up to about

@@ -1,16 +1,19 @@
 # Teleoperation
+
 Teleoperation is used to override actions with the help of a physical device. Currently keyboard and joystick (gamepad) teleoperation is supported. **NOTE:** If multiple joysticks are connected, only one will be used and it is not possible to specify which one.
 
 **NOTE:** Teleoperation was updated with breaking changes in version 0.1.20 and 0.1.22. See [Migration](#migration) if you have old teleoperation configs.
 
 Teleoperation is exposed primarily in the form of two types of config classes: _control_ configs and _mapping_ configs. A control config contains multiple mapping configs, with at least one mapping for each action defined in the task.
 
-There are two types of mappings, each stored in a separate dict: action mappings and modifier mappings. An action mapping directly controls an action, and the mapping must be assigned to a dict key that matches the name of the action to be recognized. **NOTE:** "Action name" can refer to either the name of the action term or to a name in the action term's `action_names` property. See notes in [Action Mapping Names](#action-mapping-names). A modifier mapping does not directly control an action but instead affects something else. Currently multiple type of action mappings are supported and one type of modifier mapping.
+There are two types of mappings, each stored in a separate dict: action mappings and modifier mappings. An action mapping directly controls an action, and the mapping must be assigned to a dict key that matches the name of the action to be recognized. **NOTE:** "Action name" can refer to either the name of the action term or to a name in the action term's `action_names` property. See notes in [Action Mapping Names](#action-mapping-names). A modifier mapping does not directly control an action but instead affects something else. Several action mapping types and one modifier mapping type are supported.
 
 Each config is further specialized for the intended device, currently either keyboard or joystick. A device specific control config can only contain mappings for the same device, i.e. a joystick control config can only contain joystick mappings, etc.
 
 ## Mapping Types
+
 The following mappings are supported and have both keyboard and joystick variants and are explained further in subsections.
+
 - action mappings
     - scalar action mapping
     - binary action mapping
@@ -20,7 +23,8 @@ The following mappings are supported and have both keyboard and joystick variant
     - scale modifier mapping
 
 ### Scalar Action Mappings
-A scalar action mapping controls an action with a single action dimension, e.g., a joint or vehicle action, and comes in one variant for the keyboard and three for the joystick.
+
+A scalar action mapping controls a single action dimension, such as a joint or vehicle action. Keyboard mappings use a pair of keys; joystick mappings support thumbsticks, triggers, hats, and buttons.
 
 - **Keyboard**  
     Two keys must be specified. Each key press either increments or decrements the scalar by an amount optionally set. Clamping can also optionally be set or disabled.
@@ -35,8 +39,14 @@ A scalar action mapping controls an action with a single action dimension, e.g.,
         max_value=None,
     )
     ```
+
+    Set `hold=True` to output `+increment` or `-increment` while a key is held,
+    returning to zero when released. Holding both keys also outputs zero. In this
+    mode, `min_value` and `max_value` do not apply. This is useful for relative
+    task-space commands, where holding a key should keep the robot moving.
+
 - **Joystick**
-    Controlling a scalar can be done in three ways on a joystick, depending on the input type. By default all raw joystick input is in the range [-1.0, 1.0], except for triggers that are [0.0, 1.0], but common for all three mappings is the option to scale the magnitude of the input.
+    Joystick scalar mappings share a `magnitude` setting that scales their output. Thumbsticks and hats provide values in [-1.0, 1.0]; each trigger contributes a value in [0.0, 1.0] before its sign is applied.
 
     - **Thumbstick**  
         A thumbstick outputs a continuous value depending on the position of the stick. The input axis must be specified, but you can also specify if the output should be inverted and a deadzone to mitigate stick drift.
@@ -54,7 +64,7 @@ A scalar action mapping controls an action with a single action dimension, e.g.,
         )
         ```
     - **Trigger**  
-        We assume a gamepad only has two triggers, therefore you can only have one of these mappings. One trigger applies a positive contribution [0.0, +1.0] to the output and the other applies a negative contribution [-1.0, 0.0]. Which trigger is positive can be changes and the total output is the sum of both contributions.
+        We assume a gamepad only has two triggers, therefore you can only have one of these mappings. One trigger applies a positive contribution [0.0, +1.0] to the output and the other applies a negative contribution [-1.0, 0.0]. `is_right_positive` selects which trigger is positive; the output is the sum of both contributions.
 
         ```python
         from agxcave.agxenvs.ui.teleoperation import JoystickControlCfg, Trigger
@@ -107,9 +117,9 @@ Scale modifiers do not affect binary mappings, so recordings retain -1/+1 even i
 
 
 ### Position/Pose Action mappings
-Position and pose action mappings are similar, but vary in the number of degrees of freedom are controlled. Each degree of freedom is controlled by a scalar action mapping and one must be specified for each. Device-specific variants are available for both position and pose action mappings, and you can mix types of scalar action mappings as long as the device types match.
+Position and pose action mappings differ in the number of degrees of freedom they control. Each degree of freedom is controlled by a scalar action mapping and one must be specified for each. Device-specific variants are available for both position and pose action mappings, and you can mix types of scalar action mappings as long as the device types match.
 
-A position action mapping should only be used with a `TaskSpacePositionAction` and a pose action mapping with a `TaskSpacePoseAction`, to match the three respective six action dimensions controlled.
+A position action mapping should only be used with a `TaskSpacePositionAction` and a pose action mapping with a `TaskSpacePoseAction`, to match the three and six action dimensions respectively.
 
 A position or pose action use either relative or absolute positions and rotations based on the value of its `use_relative_targets` property. However, the mapping automatically converts to either relative or absolute values depending on how the action is configured.
 
@@ -143,11 +153,24 @@ A position or pose action use either relative or absolute positions and rotation
     ```
 
 ### Modifier Mappings
-Modifier mappings do not control actions directly, instead they modify the behavior of the simulation in other ways.
-- **Scale**  
-    The scale modifier mapping affects continuous action mappings by scaling their output; binary mappings ignore it. This can be used for example as a boost or slow-motion modifier. Both the keyboard and joystick variants work similar to how button mappings on the joystick work, where the mode can be set to either "hold" or "toggle". A single key or button is specified as well as the scaling to be applied when the modifier is active.
 
-    One difference is how they scale the output. The keyboard variant applies scaling to the increment used to modify the output on subsequent key presses, while the joystick variant applies scaling to the output directly.
+Modifier mappings adjust how device input produces actions. Their inputs are configured
+per task; there is no globally reserved slow-motion key or button. Once assigned,
+a modifier's input cannot be reused by another mapping in the same control config.
+
+- **Scale**  
+    A scale modifier adjusts control sensitivity, for example for a boost or precision mode.
+    Some task configs call this `slow_motion`, but it does not change the physics
+    timestep, simulation speed, or episode timers. With `scaling=0.2`, affected
+    commands are 20% of their normal size.
+
+    Use `mode="hold"` to apply the scale while an input is held, or `mode="toggle"`
+    to switch it on and off with successive presses. Resetting the episode clears
+    the modifier. Multiple active scale modifiers multiply together.
+
+    Keyboard mappings with `hold=False` scale future increments without changing
+    the stored value. Keyboard mappings with `hold=True` and joystick mappings
+    scale their current output. Binary mappings ignore scale modifiers.
 
     ```python
     from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg
@@ -156,7 +179,7 @@ Modifier mappings do not control actions directly, instead they modify the behav
     KeyboardControlCfg.ScaleModifierMappingCfg(
         mode="toggle",
         scaling=0.5,
-        key=Key.KEY_B,
+        key=Key.KEY_0,
     )
 
     # Joystick
@@ -249,10 +272,20 @@ class JoystickTeleoperationCfg(ConfigBase):
 ```
 
 ## Reserved Inputs
-Reserved input cannot be used in mappings. You can also not reuse the same input for multiple mappings. The following inputs are reserved:
-- close application: **Q** (keyboard) or **Start/Menu/Options**, e.g., `Button.START` (joystick)
-- terminate episode: **T** (keyboard) or **Back/View/Share/Create**, e.g, `Button.BACK` (joystick)
-- toggle teleoperation: **A** (keyboard). Keyboard starts disabled and joystick is always enabled
+
+Reserved inputs cannot be used in action or modifier mappings. Each mapped input
+can also be used only once within a control config.
+
+| Operation | Keyboard control | Joystick control |
+| --- | --- | --- |
+| Close application | **Q** | **Start/Menu/Options** (`Button.START`) |
+| Terminate episode | **T** | **Back/View/Share/Create** (`Button.BACK`) |
+| Toggle action override | **A** | Always enabled |
+| Pause/resume simulation | **End** by default (`pause_key`) | Keyboard `pause_key`, plus optional `pause_button` |
+
+Keyboard action override starts disabled; press **A** to enable it. Configured
+keyboard pause works even when action override is disabled. See
+[Pause Simulation](#pause-simulation) to remap or disable pause inputs.
 
 **NOTE:** If you are using an unsupported gamepad and these actions are on the wrong physical buttons, configure `button_start` and `button_back` in the [Fallback Input Map](#fallback-input-map).
 
@@ -304,6 +337,16 @@ In GoFa task-space control, use 1/2, 3/4, and 5/6 for X, Y, and Z. The
 higher number increases the command. Use O/P for the gripper. Pose control
 adds U/I, J/K, and V/B for X, Y, and Z rotation, with I, K, and B increasing
 their respective commands. Press 0 to toggle slow mode.
+## Pause Simulation
+
+Press **End** on the keyboard to pause or resume, including when using joystick
+control. Both control configs default to `pause_key=Key.KEY_END`. Set `pause_key`
+to another `Key` to remap it, or to `None` to disable keyboard pause.
+
+For gamepad pause, set `JoystickControlCfg.pause_button` to an unused `Button`.
+
+While paused, the viewer and camera controls remain responsive. Physics, episode counters,
+and observation history do not advance. LeRobot collection omits paused frames. Resetting the episode resumes simulation.
 
 ## Fallback Input Map
 pygame provides a standardized controller interface for supported gamepads. If pygame does not recognize a device as a controller, AGXCave instead uses pygame's lower-level joystick interface, where button and axes can depend on the device, driver, and operating system.

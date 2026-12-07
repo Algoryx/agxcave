@@ -1,6 +1,6 @@
 # Releases
 
-0.1.30a1 (2026-12-07):
+0.1.30 (2026-12-07):
   - Add named rectangular area lights to SceneDecoratorCfg for broad indoor lighting. SceneDecorator creates the configured lights and releases them when the scene closes. Light configurations support YAML round-tripping and overrides without changing default scene lighting when no extra lights are configured.
   - Share sandy worksite environment lighting with the sun direction aligned to the environment map's visible sun and rendering effects across excavator tasks, with finer-grained sand texture scaling configured directly in each task. Add peripheral hills using the native Donut heightfield recipe while retaining existing terrain curricula. Refine the base Komatsu model with muted matte mustard paint and a weathering texture on CAD meshes with existing UVs, blue-green window tint and a worn-steel bucket finish with distinct dark-painted frames, dusty rollers, worn sprockets and separate inner-link and ground-pad materials. Keep camera positions and excavator mechanics unchanged. Update the terrain guide for agxRender, particle rendering options and shared excavator appearance settings.
   - Refine default GoFa and Schunk OpenPLX finishes with grey/white robot paint, separate joint and flange materials, a satin metallic gripper housing, bright steel fingers and a matte camera bracket. Preserve existing detail colours, robot mechanics and finger geometry across control and tool variants.

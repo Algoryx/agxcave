@@ -1,10 +1,9 @@
 [project]
 name = "agxcave"
-version = "0.1.30a1"
+version = "0.1.30"
 description = "AGX-based simulation tools for the XsCave project"
 authors = [
-    { name = "Karam Daaboul", email = "daaboul@fzi.de" },
-    { name = "Viktor Wiberg", email = "viktor.wiberg@algoryx.com" },
+    { name = "AGX Cave contributors" },
 ]
 readme = "README.md"
 license = { text = "BSD-3-Clause" }
