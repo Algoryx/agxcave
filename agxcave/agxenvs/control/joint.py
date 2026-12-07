@@ -4,11 +4,6 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 
 import agx
-from agxPythonModules.agxRender.environment import simulation
-from agxUtil import (
-    convertAttenuationToDampingCoefficient,
-    convertDampingCoefficientToAttenuation,
-)
 
 
 AGXActuator = agx.Motor1D | agx.LockController
@@ -146,11 +141,6 @@ class Joint:
     def actuator_stiffness(self) -> float:
         return self.actuator.getStiffness()
 
-    @property
-    def actuator_damping(self) -> float:
-        attenuation = self.actuator.getAttenuation()
-        return convertAttenuationToDampingCoefficient(attenuation, self.actuator_stiffness, simulation().getTimeStep())
-
     @actuator_stiffness.setter
     def actuator_stiffness(
         self,
@@ -158,14 +148,13 @@ class Joint:
     ) -> None:
         self.actuator.setStiffness(stiffness)
 
-    @actuator_damping.setter
-    def actuator_damping(
-        self,
-        damping: float,
-    ) -> None:
-        attenuation = convertDampingCoefficientToAttenuation(
-            damping, self.actuator_stiffness, simulation().getTimeStep()
-        )
+    @property
+    def actuator_attenuation(self) -> float:
+        """Actuator relaxation time measured in physics time steps."""
+        return self.actuator.getAttenuation()
+
+    @actuator_attenuation.setter
+    def actuator_attenuation(self, attenuation: float) -> None:
         self.actuator.setAttenuation(attenuation)
 
     @property

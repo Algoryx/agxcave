@@ -25,8 +25,9 @@ provide upstream context.
   `ContactMaterialParametersCfg` and update the Komatsu and Unitree H1
   configurations. Apply the new field through AGX's `setFrictionCompliance`
   using the existing config setter.
-- Use the AGX environment's simulation accessor for the existing joint damping
-  conversion and remove the local simulation helper.
+- Expose AGX attenuation through `Joint.actuator_attenuation`. Convert
+  configured damping in the implicit controller using actuator stiffness and
+  the simulation time step. Mimic controllers copy the source attenuation.
 - Use `agx.Color` in scene rendering and scripts, and update the AGX Python type
   stubs for the rendering and actuator APIs.
 - Update the getting-started prerequisites and AGX setup command.
@@ -38,6 +39,8 @@ provide upstream context.
   OpenPLX fixtures.
 - Check that the Panda hand lock joins the wrist to the gripper palm and
   retain motor parameter coverage across construction and reset.
+- Verify that the implicit controller converts damping to attenuation and
+  that the mimic controller inherits the native attenuation.
 - Verify that the contact material setter passes attenuation and both
   friction compliance directions to AGX at two simulation time steps.
   Verify that playback restores the friction directions from saved configs.

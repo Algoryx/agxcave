@@ -87,7 +87,7 @@ def test_motor_parameters_survive_construction_and_reset(sim_ctx, configured):
         assert joint.range_limit == (-0.2, 0.3)
         assert motor.getStiffness() == pytest.approx(2e6)
         assert motor.getAttenuation() == pytest.approx(0.07 / sim_ctx.dt)
-        assert joint.actuator_damping == pytest.approx(cfg.damping)
+        assert joint.actuator_attenuation == motor.getAttenuation()
         assert cfg.velocity_limits == (-0.5, 0.5)
         controller.reset()
     assert body is not None

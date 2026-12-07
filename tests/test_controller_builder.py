@@ -84,6 +84,7 @@ def test_setup(sim_ctx) -> tuple[Joint, Joint, Signals, ArticulationCfg]:
 
 
 def test_joint_with_mimic_controller_should_inherit_joint_properties(
+    joint_controller_simulation,
     test_setup: tuple[Joint, Joint, Signals, ArticulationCfg],
 ):
     source_joint, mimic_joint, signals, cfg = test_setup
@@ -95,7 +96,8 @@ def test_joint_with_mimic_controller_should_inherit_joint_properties(
     )
 
     assert mimic_joint.actuator_stiffness == source_joint.actuator_stiffness == 10.0
-    assert mimic_joint.actuator_damping == source_joint.actuator_damping == 2.0
+    assert source_joint.actuator_attenuation == pytest.approx(2.0 / (10.0 * joint_controller_simulation.getTimeStep()))
+    assert mimic_joint.actuator_attenuation == source_joint.actuator_attenuation
     assert mimic_joint.actuator_locked_at_zero_speed is True
 
 
