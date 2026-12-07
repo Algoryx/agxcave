@@ -1,0 +1,1 @@
+  - Move task teleoperation controls off function keys used by agxRender and use X to zero H1 keyboard commands.

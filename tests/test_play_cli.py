@@ -219,6 +219,15 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
     assert env.closed
 
 
+def test_play_prints_agxrender_keyboard_playback_controls(capsys):
+    from agxcave.agxtasks.locomotion.config.unitree_h1.command_play_cfg import CommandPlayCfg
+
+    _print_command_bindings("keyboard", CommandPlayCfg().keyboard_command_control)
+
+    output = capsys.readouterr().out
+    assert "e=pause/resume, r=single-step while paused, n=reset episode" in output
+
+
 def test_play_prints_joystick_axis_and_button_command_bindings(capsys):
     command_cfg = cast(
         JoystickCommandControlCfg,

@@ -1,3 +1,4 @@
+import importlib
 import subprocess
 import sys
 from dataclasses import dataclass, fields
@@ -77,6 +78,118 @@ from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg imp
     FRANKA_ARM_DEFAULTS,
     FRANKA_ARM_JOINTS,
 )
+
+
+# The installed agxRender dispatcher consumes these letters and function keys,
+# including its modifier shortcuts and mouse-assisted controls.
+_AGX_RENDER_SHORTCUT_KEYS = {
+    "a",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "l",
+    "m",
+    "o",
+    "p",
+    "q",
+    "r",
+    "s",
+    "w",
+    "z",
+    *(str(number) for number in range(10)),
+    KeyboardCallback.KEY_F1,
+    KeyboardCallback.KEY_F2,
+    KeyboardCallback.KEY_F3,
+    KeyboardCallback.KEY_F4,
+    KeyboardCallback.KEY_F5,
+    KeyboardCallback.KEY_F6,
+    KeyboardCallback.KEY_F7,
+    KeyboardCallback.KEY_F10,
+    KeyboardCallback.KEY_F12,
+}
+
+
+def test_default_task_keyboard_mappings_avoid_viewer_shortcuts():
+    import agxcave.agxtasks  # noqa: F401
+    from agxcave.agxtasks.registry import iter_registered_task_specs
+
+    entry_points = {
+        spec.kwargs["teleoperation_cfg_entry_point"]
+        for spec in iter_registered_task_specs()
+        if "teleoperation_cfg_entry_point" in spec.kwargs
+    }
+    # Exercise the available Cartesian log-grasping config as well as the
+    # registered boom-tip variant.
+    entry_points.add("agxcave.agxtasks.forwarder.log_grasping.config.task_space_teleoperation_cfg")
+    assert len(entry_points) >= 10
+
+    def mapping_keys(mapping):
+        if isinstance(mapping, KeyboardControlCfg.ScalarActionMappingCfg):
+            yield mapping.key_increase
+            yield mapping.key_decrease
+        elif isinstance(
+            mapping, (KeyboardControlCfg.BinaryActionMappingCfg, KeyboardControlCfg.ScaleModifierMappingCfg)
+        ):
+            yield mapping.key
+        else:
+            for value in vars(mapping).values():
+                if isinstance(value, KeyboardControlCfg.ScalarActionMappingCfg):
+                    yield from mapping_keys(value)
+
+    # Preserve approved plain-key layouts in the default embedded viewer.
+    # The default viewer has no scene-file list. Its modifier shortcuts can still fire.
+    accepted_overlaps = {
+        "agxcave.agxtasks.WARA.config.joint_space_teleoperation_cfg": set("12345678o"),
+        "agxcave.agxtasks.WARA.config.task_space_pose_teleoperation_cfg": set("lo0"),
+        "agxcave.agxtasks.excavator.teleoperation_cfg": set("1234567890"),
+        "agxcave.agxtasks.forwarder.teleoperation_cfg": set("12345678"),
+        "agxcave.agxtasks.forwarder.log_grasping.config.boom_tip_teleoperation_cfg": set("123456"),
+        "agxcave.agxtasks.forwarder.log_grasping.config.task_space_teleoperation_cfg": set("123456"),
+        "agxcave.agxtasks.manipulation.lift.config.franka.teleoperation_cfg": set("12345678op"),
+        "agxcave.agxtasks.manipulation.lift.config.gofa.joint_space_teleoperation_cfg": set("12345678op"),
+        "agxcave.agxtasks.manipulation.lift.config.gofa.task_space_position_teleoperation_cfg": set("123456op"),
+        "agxcave.agxtasks.manipulation.lift.config.gofa.task_space_pose_teleoperation_cfg": set("0123456op"),
+    }
+    # Keep the shared A/Q/T controls. Right-mouse flight claims A/Q and
+    # Shift+Q can still reach the quit binding until AGX fixes its event routing.
+    assert {key.value for key in RESERVED_KEYS} == {"a", "q", "t"}
+    arrow_owners = set()
+    for entry_point in sorted(entry_points):
+        cfg = importlib.import_module(entry_point).KeyboardTeleoperationCfg().keyboard_control
+        context = KeyboardMappingContext()
+        blocked_keys = _AGX_RENDER_SHORTCUT_KEYS - accepted_overlaps.get(entry_point, set())
+        for mapping in (*cfg.action_mappings.values(), *cfg.modifier_mappings.values()):
+            keys = list(mapping_keys(mapping))
+            assert keys, (entry_point, mapping)
+            for key in keys:
+                assert key.value not in blocked_keys, (entry_point, key)
+                context.reserve_key(key)
+                if key in (Key.KEY_UP, Key.KEY_DOWN):
+                    arrow_owners.add(entry_point)
+
+    assert arrow_owners == {
+        "agxcave.agxtasks.WARA.config.task_space_pose_teleoperation_cfg",
+        "agxcave.agxtasks.forwarder.teleoperation_cfg",
+    }
+
+
+def test_h1_keyboard_command_defaults_avoid_simultaneous_viewer_shortcuts():
+    from agxcave.agxtasks.locomotion.config.unitree_h1.command_play_cfg import CommandPlayCfg
+
+    cfg = CommandPlayCfg().keyboard_command_control
+    keys = [
+        cfg.reset_key,
+        *(key for mapping in cfg.command_mappings.values() for key in (mapping.key_positive, mapping.key_negative)),
+    ]
+    assert len(keys) == len(set(keys))
+    # agxRender uses A/D for camera flight while right mouse is held and
+    # suppresses forwarding those keys to the task for that mouse state.
+    lateral = cfg.command_mappings["lin_vel_y"]
+    assert (lateral.key_positive, lateral.key_negative) == ("a", "d")
+    assert _AGX_RENDER_SHORTCUT_KEYS.isdisjoint(set(keys) - {"a", "d"})
 
 
 @pytest.mark.parametrize("mock_controller", [True], indirect=True)
