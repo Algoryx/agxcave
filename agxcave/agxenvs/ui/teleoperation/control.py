@@ -6,6 +6,7 @@ import math
 from typing import TYPE_CHECKING, Sequence
 
 import numpy as np
+from agxPythonModules.utils.callbacks import KeyboardCallback
 
 from .mapping import ActionMapping, ScaleModifierMapping
 
@@ -56,12 +57,23 @@ class TeleoperationControl(ABC):
         self._is_enabled = False
         self._should_close = False
         self._should_terminate_episode = False
+        self._is_paused = False
+        self._was_pause_pressed = False
 
         self._context = self._create_context()
         self._create_mappings()
+        # Native callbacks keep working when physics and simulation callbacks stop.
+        if self.cfg.pause_key is not None:
+            KeyboardCallback.bind(
+                name="pause_simulation",
+                key=self.cfg.pause_key.value,
+                callback=self._on_pause,
+                mode=KeyboardCallback.Mode.NATIVE,
+            )
 
     def reset(self):
         self._should_terminate_episode = False
+        self._is_paused = False
 
         self._context.reset()
         for _, mapping in (*self._action_mappings, *self._modifier_mappings):
@@ -94,6 +106,11 @@ class TeleoperationControl(ABC):
         modifier_mappings_info = [(name, mapping.info) for name, mapping in self._modifier_mappings]
         mapped_info = action_mappings_info + modifier_mappings_info
         reserved_info = self._get_reserved_info()
+        if self.cfg.pause_key is not None:
+            reserved_info = [
+                *reserved_info,
+                ("Resume simulation" if self._is_paused else "Pause simulation", self.cfg.pause_key.name),
+            ]
 
         min_mapped_padding = max(len(name) for name, _ in mapped_info)
         min_reserved_padding = max(len(name) for name, _ in reserved_info)
@@ -121,6 +138,18 @@ class TeleoperationControl(ABC):
         """Returns True if teleoperation should override actions."""
 
         return self._is_enabled
+
+    def is_paused(self) -> bool:
+        """Whether physics and episode progression should stop while rendering continues."""
+        return self._is_paused
+
+    def _on_pause(self, event: KeyboardCallback.Data) -> None:
+        if event.down and not self._was_pause_pressed:
+            self._toggle_pause()
+        self._was_pause_pressed = event.down
+
+    def _toggle_pause(self) -> None:
+        self._is_paused = not self._is_paused
 
     def should_close(self) -> bool:
         """Returns True if the simulation should close."""

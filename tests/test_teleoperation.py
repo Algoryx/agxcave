@@ -23,6 +23,7 @@ from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg, TerminationsCfg
+from agxcave.agxenvs.managers.teleoperation_manager import TeleoperationManager
 from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg, TerminationTermCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     BinaryJointActionCfg,
@@ -100,6 +101,332 @@ assert "pygame" in sys.modules
 """
 
     subprocess.run([sys.executable, "-c", script], check=True)
+
+
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
+@pytest.mark.parametrize("pause_key", [Key.KEY_END, Key.KEY_B])
+def test_keyboard_pause_uses_native_events_and_ignores_key_repeat(
+    mock_manager_based_env_with_single_action, monkeypatch, pause_key
+):
+    bindings = {}
+
+    def bind(name, key, callback, mode=None):
+        bindings[name] = (key, callback, mode)
+
+    monkeypatch.setattr(KeyboardCallback, "bind", bind)
+    cfg = KeyboardControlCfg(
+        pause_key=pause_key,
+        action_mappings={
+            "action": KeyboardControlCfg.ScalarActionMappingCfg(key_increase=Key.KEY_1, key_decrease=Key.KEY_2)
+        },
+    )
+    control = cfg.class_type(mock_manager_based_env_with_single_action, cfg)
+    key, callback, mode = bindings["pause_simulation"]
+    assert key == pause_key.value
+    assert mode == KeyboardCallback.Mode.NATIVE
+    assert bindings["close_app"][2] == KeyboardCallback.Mode.NATIVE
+    assert bindings["terminate_episode"][2] == KeyboardCallback.Mode.NATIVE
+    assert not control.is_paused()
+    callback(MockKeyboardEvent(True))
+    callback(MockKeyboardEvent(True))
+    assert control.is_paused()
+    assert any("Resume simulation" in line for line in control.get_info())
+    control._on_toggle_enabled(MockKeyboardEvent(True))
+    assert control.is_paused()
+    callback(MockKeyboardEvent(False))
+    callback(MockKeyboardEvent(True))
+    assert not control.is_paused()
+    callback(MockKeyboardEvent(False))
+    callback(MockKeyboardEvent(True))
+    control.reset()
+    assert not control.is_paused()
+
+
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
+def test_keyboard_pause_captures_quick_taps_and_held_input(mock_manager_based_env_with_single_action, monkeypatch):
+    dispatcher = KeyboardCallback()
+
+    def bind(name, key, callback, mode=KeyboardCallback.Mode.EXTENDED):
+        dispatcher.bindings[name] = KeyboardCallback.Data(name, key, 0, callback, mode)
+        dispatcher.key_name_bindings[key] = name
+
+    monkeypatch.setattr(KeyboardCallback, "bind", bind)
+    cfg = KeyboardControlCfg(
+        action_mappings={
+            "action": KeyboardControlCfg.ScalarActionMappingCfg(key_increase=Key.KEY_1, key_decrease=Key.KEY_2)
+        }
+    )
+    control = cfg.class_type(mock_manager_based_env_with_single_action, cfg)
+    # Dispatch both events without a simulation update between them.
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, True)
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, False)
+    assert control.is_paused()
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, True)
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, True)
+    assert not control.is_paused()
+    control.reset()
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, True)
+    assert not control.is_paused()
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, False)
+    dispatcher.keyboard(Key.KEY_END.value, 0, 0, 0, True)
+    assert control.is_paused()
+
+
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
+@pytest.mark.parametrize("pause_key", [None, Key.KEY_B])
+def test_keyboard_pause_configuration_frees_default_key(
+    mock_manager_based_env_with_single_action, monkeypatch, pause_key
+):
+    bindings = {}
+
+    def bind(name, key, callback, mode=None):
+        bindings[name] = (key, callback, mode)
+
+    monkeypatch.setattr(KeyboardCallback, "bind", bind)
+    assert TeleoperationControlCfg().pause_key == Key.KEY_END
+    cfg = KeyboardControlCfg(
+        pause_key=pause_key,
+        action_mappings={
+            "action": KeyboardControlCfg.ScalarActionMappingCfg(key_increase=Key.KEY_END, key_decrease=Key.KEY_Z)
+        },
+    )
+    control = cfg.class_type(mock_manager_based_env_with_single_action, cfg)
+    pause_info = [line for line in control.get_info() if "Pause simulation" in line]
+    if pause_key is None:
+        assert "pause_simulation" not in bindings
+        assert not pause_info
+    else:
+        assert bindings["pause_simulation"][0] == pause_key.value
+        assert len(pause_info) == 1
+        assert pause_info[0].endswith(pause_key.name)
+
+
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
+@pytest.mark.parametrize("pause_key", [Key.KEY_END, Key.KEY_B])
+@pytest.mark.parametrize("mapping_kind", ["action", "modifier"])
+def test_configured_pause_key_cannot_be_mapped(mock_manager_based_env_with_single_action, pause_key, mapping_kind):
+    cfg = KeyboardControlCfg(
+        pause_key=pause_key,
+        action_mappings={
+            "action": KeyboardControlCfg.ScalarActionMappingCfg(
+                key_increase=pause_key if mapping_kind == "action" else Key.KEY_1,
+                key_decrease=Key.KEY_2,
+            )
+        },
+        modifier_mappings=(
+            {"slow_motion": KeyboardControlCfg.ScaleModifierMappingCfg(key=pause_key)}
+            if mapping_kind == "modifier"
+            else {}
+        ),
+    )
+    with pytest.raises(ValueError, match="already mapped"):
+        cfg.class_type(mock_manager_based_env_with_single_action, cfg)
+
+
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
+def test_teleoperation_manager_reports_pause_even_when_human_control_is_disabled(
+    mock_manager_based_env_with_single_action,
+):
+    from types import SimpleNamespace
+
+    cfg = KeyboardControlCfg(
+        action_mappings={
+            "action": KeyboardControlCfg.ScalarActionMappingCfg(key_increase=Key.KEY_1, key_decrease=Key.KEY_2)
+        }
+    )
+    env = SimpleNamespace(
+        action_manager=mock_manager_based_env_with_single_action.action_manager,
+        app=object(),
+        device="cpu",
+    )
+    manager = TeleoperationManager(SimpleNamespace(keyboard=cfg), cast(ManagerBasedEnv, env))
+    control = manager._devices["keyboard"]
+    control._on_pause(MockKeyboardEvent(True))
+    action, info = manager.compute()
+    assert action is None
+    assert info["teleop_paused"]
+    assert any("Resume simulation" in line for line in info["keybind_info"])
+    control._on_pause(MockKeyboardEvent(False))
+    control._on_pause(MockKeyboardEvent(True))
+    _, info = manager.compute()
+    assert not info["teleop_paused"]
+
+
+@pytest.mark.parametrize("pause_key", [None, Key.KEY_END])
+def test_joystick_pause_toggles_once_per_press(mock_manager_based_env_with_single_action, monkeypatch, pause_key):
+    cfg = JoystickControlCfg(
+        pause_key=pause_key,
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(button_y=40),
+        pause_button=Button.TRIANGLE,
+        action_mappings={"action": JoystickControlCfg.ScalarActionThumbstickMappingCfg(axis=ThumbstickAxis.LS_X)},
+    )
+    control = cfg.class_type(mock_manager_based_env_with_single_action, cfg)
+    joystick = control._context.joystick
+    down = pygame.CONTROLLERBUTTONDOWN if joystick._is_controller else pygame.JOYBUTTONDOWN
+    up = pygame.CONTROLLERBUTTONUP if joystick._is_controller else pygame.JOYBUTTONUP
+    button_index = joystick._get_button_index(Button.TRIANGLE)
+
+    def event(kind, instance_id=7, button=button_index):
+        return pygame.event.Event(kind, button=button, instance_id=instance_id)
+
+    assert not control.is_paused()
+    # A complete tap in one SDL batch must still pause.
+    monkeypatch.setattr(pygame.event, "get", lambda: [event(down), event(up)])
+    control.get_action()
+    assert control.is_paused()
+    # Events from another gamepad or another button do not change pause state.
+    monkeypatch.setattr(pygame.event, "get", lambda: [event(down, instance_id=8), event(down, button=123)])
+    control.get_action()
+    assert control.is_paused()
+    # A held button supplies one down event, not one toggle per update.
+    monkeypatch.setattr(pygame.event, "get", lambda: [event(down)])
+    control.get_action()
+    assert not control.is_paused()
+    monkeypatch.setattr(pygame.event, "get", lambda: [])
+    control.get_action()
+    assert not control.is_paused()
+    # Each separate press in the same batch toggles once.
+    monkeypatch.setattr(pygame.event, "get", lambda: [event(up), event(down), event(up), event(down), event(up)])
+    control.get_action()
+    assert not control.is_paused()
+    with pytest.raises(ValueError, match="already mapped"):
+        joystick.reserve_button(Button.Y, cfg.joystick_naming_convention)
+
+
+@pytest.mark.parametrize(
+    "device,mock_controller",
+    [("keyboard", True), ("joystick", True), ("joystick", False)],
+    indirect=["mock_controller"],
+)
+@pytest.mark.parametrize("mapping_kind", ["binary", "scalar"])
+def test_mapped_quick_taps_work_while_paused(
+    mock_manager_based_env_with_single_action, keyboard_dispatcher, device, mapping_kind
+):
+    from types import SimpleNamespace
+
+    if device == "keyboard":
+        action_cfg = (
+            KeyboardControlCfg.BinaryActionMappingCfg(key=Key.KEY_1)
+            if mapping_kind == "binary"
+            else KeyboardControlCfg.ScalarActionMappingCfg(
+                key_increase=Key.KEY_1, key_decrease=Key.KEY_2, increment=1.0
+            )
+        )
+        cfg = KeyboardControlCfg(
+            action_mappings={"action": action_cfg},
+            modifier_mappings={
+                "slow": KeyboardControlCfg.ScaleModifierMappingCfg(key=Key.KEY_3, mode="toggle", scaling=0.2)
+            },
+        )
+    else:
+        action_cfg = (
+            JoystickControlCfg.BinaryActionMappingCfg(button=Button.A)
+            if mapping_kind == "binary"
+            else JoystickControlCfg.ScalarActionButtonMappingCfg(
+                button_positive=Button.A, button_negative=Button.B, mode="toggle", magnitude=1.0
+            )
+        )
+        cfg = JoystickControlCfg(
+            fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
+            pause_button=Button.Y,
+            action_mappings={"action": action_cfg},
+            modifier_mappings={
+                "slow": JoystickControlCfg.ScaleModifierMappingCfg(button=Button.X, mode="toggle", scaling=0.2)
+            },
+        )
+    env = SimpleNamespace(
+        action_manager=mock_manager_based_env_with_single_action.action_manager, app=object(), device="cpu"
+    )
+    manager = TeleoperationManager(SimpleNamespace(inputs=cfg), cast(ManagerBasedEnv, env))
+    control = manager._devices["inputs"]
+
+    def tap(key: Key, button: Button):
+        if device == "keyboard":
+            keyboard_dispatcher.keyboard(key.value, 0, 0, 0, True)
+            keyboard_dispatcher.keyboard(key.value, 0, 0, 0, False)
+        else:
+            joystick = cast(JoystickMappingContext, control._context).joystick
+            post_button_event(joystick, button, True)
+            post_button_event(joystick, button, False)
+
+    if device == "keyboard":
+        tap(Key.KEY_A, Button.A)
+    tap(Key.KEY_END, Button.Y)
+    _, info = manager.compute()
+    assert info["teleop_paused"]
+    tap(Key.KEY_3, Button.X)
+    tap(Key.KEY_1, Button.A)
+    _, info = manager.compute()
+    assert info["teleop_paused"]
+    expected = (-1.0,) if mapping_kind == "binary" else (0.2,)
+    assert info["teleop_action"] == pytest.approx(expected)
+    tap(Key.KEY_END, Button.Y)
+    _, info = manager.compute()
+    assert not info["teleop_paused"]
+    assert info["teleop_action"] == pytest.approx(expected)
+    # Reset clears a queued pause press from the preceding episode.
+    tap(Key.KEY_END, Button.Y)
+    manager.reset()
+    _, info = manager.compute()
+    assert not info["teleop_paused"]
+    tap(Key.KEY_END, Button.Y)
+    _, info = manager.compute()
+    assert info["teleop_paused"]
+
+
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
+@pytest.mark.parametrize("terminate", [False, True])
+def test_paused_teleoperation_renders_without_advancing_episode(env_cfg, monkeypatch, terminate):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    monkeypatch.setattr("agxcave.agxenvs.manager_based_env.time.sleep", lambda _: None)
+    env = ManagerBasedEnv(cfg=env_cfg)
+    try:
+        obs, _ = env.reset()
+        paused = True
+        manager = SimpleNamespace(
+            compute=lambda: (
+                torch.zeros(env.action_manager.total_action_dim),
+                {"teleop_paused": paused, "teleop_terminate_episode": terminate},
+            )
+        )
+        env.teleoperation_manager = cast(TeleoperationManager, manager)
+        render = Mock()
+        monkeypatch.setattr(env._sim_ctx, "render", render)
+        before = (env.sim.getTimeStamp(), env.step_count, env._sim_step_count, env.total_step_count)
+        for _ in range(3):
+            result_obs, reward, done, truncated, info = env.step(None)
+            assert result_obs is obs
+            assert reward == 0.0
+            assert done == terminate
+            assert not truncated
+            assert info["teleop_paused"]
+            extras = info["extras"]
+            assert extras["terminated"] == terminate
+            assert extras["truncated"] is False
+            assert extras["episode_length"] == before[1]
+            assert extras["sim_step_count"] == before[2]
+            assert extras["total_step_count"] == before[3]
+            # The teleoperation runner reads this when an episode ends.
+            reasons = [k for k, v in extras.items() if k.startswith("Episode_Termination") and v == 1]
+            assert reasons == (["Episode_Termination/teleoperation"] if terminate else [])
+        assert render.call_count == 3
+        assert (env.sim.getTimeStamp(), env.step_count, env._sim_step_count, env.total_step_count) == before
+        paused = False
+        env.step(None)
+        assert env.sim.getTimeStamp() > before[0]
+        assert env.step_count == before[1] + 1
+        env.teleoperation_manager = None
+        env.reset()
+        _, _, done, truncated, info = env.step(torch.zeros(env.action_manager.total_action_dim))
+        assert not done
+        assert not truncated
+        assert not info["extras"]["terminated"]
+        assert info["extras"]["Episode_Termination/teleoperation"] == 0
+    finally:
+        env.teleoperation_manager = None
+        env.close()
 
 
 @configclass
@@ -383,15 +710,17 @@ class MultiArmKeyboardTeleoperationCfg(ConfigBase):
     )
 
 
-@dataclass
-class MockKeyboardEvent:
+class MockKeyboardEvent(KeyboardCallback.Data):
     def __init__(self, down: bool) -> None:
-        self._down = down
+        super().__init__(
+            name="test_keyboard_event",
+            key=ord("a"),
+            modKey=0,
+            callback=lambda event: None,
+            mode=KeyboardCallback.Mode.NATIVE,
+        )
+        self.down = down
         self.isKeyDown = down
-
-    @property
-    def down(self):
-        return self._down
 
 
 @pytest.fixture()
