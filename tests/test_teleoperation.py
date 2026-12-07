@@ -387,6 +387,7 @@ class MultiArmKeyboardTeleoperationCfg(ConfigBase):
 class MockKeyboardEvent:
     def __init__(self, down: bool) -> None:
         self._down = down
+        self.isKeyDown = down
 
     @property
     def down(self):
@@ -535,6 +536,17 @@ def mock_controller(monkeypatch, request):
     # These mocked gamepad tests do not exercise audio. Avoid retrying unavailable
     # host audio hardware on every pygame.init() call.
     monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
+    button_states: dict[int, bool] = {}
+    post_event = pygame.event.post
+
+    def post_with_button_state(event):
+        down = pygame.CONTROLLERBUTTONDOWN if request.param else pygame.JOYBUTTONDOWN
+        up = pygame.CONTROLLERBUTTONUP if request.param else pygame.JOYBUTTONUP
+        if event.type in (down, up) and event.instance_id == 7:
+            button_states[event.button] = event.type == down
+        return post_event(event)
+
+    monkeypatch.setattr(pygame.event, "post", post_with_button_state)
 
     class MockController:
         def get_axis(self, _) -> float:
@@ -543,8 +555,8 @@ def mock_controller(monkeypatch, request):
         def get_hat(self, _) -> tuple[float, float]:
             return 0.0, 0.0
 
-        def get_button(self, _) -> bool:
-            return False
+        def get_button(self, index) -> bool:
+            return button_states.get(index, False)
 
     class MockJoystick:
         def get_instance_id(self) -> int:
@@ -556,8 +568,8 @@ def mock_controller(monkeypatch, request):
         def get_hat(self, _) -> tuple[float, float]:
             return 0.0, 0.0
 
-        def get_button(self, _) -> bool:
-            return False
+        def get_button(self, index) -> bool:
+            return button_states.get(index, False)
 
     # Mock that one joystick is connected.
     monkeypatch.setattr(pygame.joystick, "get_count", lambda: 1)
@@ -596,6 +608,207 @@ def post_button_event(joystick: Joystick, button: Button, down: bool, instance_i
     else:
         kind = pygame.JOYBUTTONDOWN if down else pygame.JOYBUTTONUP
     pygame.event.post(pygame.event.Event(kind, button=joystick._get_button_index(button), instance_id=instance_id))
+
+
+@pytest.mark.parametrize("mode", ["hold", "toggle"])
+def test_scalar_button_values_change_only_on_update(mode):
+    context = create_mapping_context_with_fallback()
+    cfg = JoystickControlCfg.ScalarActionButtonMappingCfg(
+        button_positive=Button.A, button_negative=Button.B, mode=mode, magnitude=1.0
+    )
+    mapping = cfg.class_type(cfg, "action", context)
+
+    def dispatch():
+        for event in pygame.event.get():
+            context.joystick.handle_button_event(event)
+
+    post_button_event(context.joystick, Button.A, True)
+    dispatch()
+    assert mapping.values == (0.0,)
+    mapping.update()
+    assert mapping.values == (1.0,)
+    assert mapping.values == (1.0,)
+
+    post_button_event(context.joystick, Button.A, False)
+    post_button_event(context.joystick, Button.B, True)
+    dispatch()
+    assert mapping.values == (1.0,)
+    mapping.update()
+    assert mapping.values == (-1.0,)
+    assert mapping.values == (-1.0,)
+
+
+@pytest.mark.parametrize("kind", ["position", "pose"])
+@pytest.mark.parametrize("mode", ["hold", "toggle"])
+def test_composite_mapping_updates_button_inputs(mock_manager_based_env_with_relative_task_space_action, kind, mode):
+    position = {
+        "x": JoystickControlCfg.ScalarActionButtonMappingCfg(
+            button_positive=Button.A, button_negative=Button.B, mode=mode, magnitude=2.0
+        ),
+        "y": JoystickControlCfg.ScalarActionThumbstickMappingCfg(axis=ThumbstickAxis.LS_X),
+        "z": JoystickControlCfg.ScalarActionThumbstickMappingCfg(axis=ThumbstickAxis.LS_Y),
+    }
+    if kind == "pose":
+        mapping_cfg = JoystickControlCfg.PoseActionMappingCfg(
+            **position,
+            rot_x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(axis=ThumbstickAxis.RS_X),
+            rot_y=JoystickControlCfg.ScalarActionThumbstickMappingCfg(axis=ThumbstickAxis.RS_Y),
+            rot_z=JoystickControlCfg.ScalarActionButtonMappingCfg(
+                button_positive=Button.X, button_negative=Button.Y, mode=mode, magnitude=3.0
+            ),
+        )
+        buttons = (Button.A, Button.X)
+        expected = (2.0, 0.0, 0.0, 0.0, 0.0, 3.0)
+    else:
+        mapping_cfg = JoystickControlCfg.PositionActionMappingCfg(**position)
+        buttons = (Button.A,)
+        expected = (2.0, 0.0, 0.0)
+    cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(), action_mappings={"action_term": mapping_cfg}
+    )
+    control = cfg.class_type(mock_manager_based_env_with_relative_task_space_action, cfg)
+    for button in buttons:
+        post_button_event(control._context.joystick, button, True)
+        if mode == "toggle":
+            post_button_event(control._context.joystick, button, False)
+    assert control.get_action() == pytest.approx(expected)
+    assert control.get_action() == pytest.approx(expected)
+    if mode == "hold":
+        for button in buttons:
+            post_button_event(control._context.joystick, button, False)
+        assert control.get_action() == pytest.approx((0.0,) * len(expected))
+
+
+def test_cylindrical_mapping_updates_button_inputs(panda_action_env):
+    action_cfg = BoomTipVelocityActionCfg(asset_name="robot", chain_name="arm", slew_joint_name="panda_joint3")
+    action = BoomTipVelocityAction(action_cfg, panda_action_env)
+    cfg = JoystickControlCfg.CylindricalActionMappingCfg(
+        r=JoystickControlCfg.ScalarActionButtonMappingCfg(
+            button_positive=Button.A, button_negative=Button.B, mode="toggle"
+        ),
+        theta=JoystickControlCfg.ScalarActionButtonMappingCfg(
+            button_positive=Button.X, button_negative=Button.Y, mode="toggle"
+        ),
+        z=JoystickControlCfg.ScalarActionButtonMappingCfg(
+            button_positive=Button.LB, button_negative=Button.RB, mode="toggle"
+        ),
+    )
+    context = create_mapping_context_with_fallback()
+    mapping = cfg.class_type(cfg, "tip", context, action)
+    for button in (Button.A, Button.X, Button.LB):
+        post_button_event(context.joystick, button, True)
+        post_button_event(context.joystick, button, False)
+    for event in pygame.event.get():
+        context.joystick.handle_button_event(event)
+    assert mapping.values == (0.0, 0.0, 0.0)
+    mapping.update()
+    assert mapping.values == (1.0, 1.0, 1.0)
+    mapping.update()
+    assert mapping.values == (1.0, 1.0, 1.0)
+
+
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
+@pytest.mark.parametrize("hold", [False, True])
+def test_keyboard_scalar_quick_taps_and_repeats(keyboard_dispatcher, hold):
+    cfg = KeyboardControlCfg.ScalarActionMappingCfg(
+        key_increase=Key.KEY_1, key_decrease=Key.KEY_2, increment=1.0, min_value=None, max_value=None, hold=hold
+    )
+    mapping = cfg.class_type(cfg, "action", KeyboardMappingContext())
+    keyboard_dispatcher.keyboard(Key.KEY_1.value, 0, 0, 0, True)
+    keyboard_dispatcher.keyboard(Key.KEY_1.value, 0, 0, 0, False)
+    assert mapping.values == ((0.0,) if hold else (1.0,))
+    keyboard_dispatcher.keyboard(Key.KEY_1.value, 0, 0, 0, True)
+    keyboard_dispatcher.keyboard(Key.KEY_1.value, 0, 0, 0, True)
+    assert mapping.values == ((1.0,) if hold else (2.0,))
+    # Each key has its own press edge, even while the other remains held.
+    keyboard_dispatcher.keyboard(Key.KEY_2.value, 0, 0, 0, True)
+    assert mapping.values == ((0.0,) if hold else (1.0,))
+    if not hold:
+        mapping.reset()
+        keyboard_dispatcher.keyboard(Key.KEY_2.value, 0, 0, 0, True)
+        assert mapping.values == (0.0,)
+
+
+@pytest.mark.parametrize("mock_controller", [True], indirect=True)
+@pytest.mark.parametrize("mode", ["hold", "toggle"])
+def test_keyboard_modifier_captures_quick_taps(keyboard_dispatcher, mode):
+    cfg = KeyboardControlCfg.ScaleModifierMappingCfg(key=Key.KEY_0, mode=mode, scaling=0.2)
+    context = KeyboardMappingContext()
+    mapping = cfg.class_type(cfg, "slow", context)
+    keyboard_dispatcher.keyboard(Key.KEY_0.value, 0, 0, 0, True)
+    keyboard_dispatcher.keyboard(Key.KEY_0.value, 0, 0, 0, False)
+    assert context.scaling == pytest.approx(0.2 if mode == "toggle" else 1.0)
+    keyboard_dispatcher.keyboard(Key.KEY_0.value, 0, 0, 0, True)
+    keyboard_dispatcher.keyboard(Key.KEY_0.value, 0, 0, 0, True)
+    assert context.scaling == pytest.approx(1.0 if mode == "toggle" else 0.2)
+    if mode == "toggle":
+        context.reset()
+        mapping.reset()
+        keyboard_dispatcher.keyboard(Key.KEY_0.value, 0, 0, 0, True)
+        assert context.scaling == 1.0
+        keyboard_dispatcher.keyboard(Key.KEY_0.value, 0, 0, 0, False)
+        keyboard_dispatcher.keyboard(Key.KEY_0.value, 0, 0, 0, True)
+        assert context.scaling == pytest.approx(0.2)
+
+
+def test_joystick_scalar_toggle_captures_quick_taps(mock_manager_based_env_with_single_action):
+    cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
+        action_mappings={
+            "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
+                button_positive=Button.A, button_negative=Button.B, mode="toggle", magnitude=1.0
+            )
+        },
+    )
+    control = cfg.class_type(mock_manager_based_env_with_single_action, cfg)
+    joystick = control._context.joystick
+    post_button_event(joystick, Button.A, True)
+    post_button_event(joystick, Button.A, False)
+    assert control.get_action() == (1.0,)
+    assert control.get_action() == (1.0,)
+    # Preserve the order of separate positive and negative taps in one update.
+    control.reset()
+    for button in (Button.B, Button.A):
+        post_button_event(joystick, button, True)
+        post_button_event(joystick, button, False)
+    assert control.get_action() == (1.0,)
+    post_button_event(joystick, Button.A, True)
+    assert control.get_action() == (0.0,)
+    control.reset()
+    assert control.get_action() == (0.0,)
+
+
+@pytest.mark.parametrize("mode", ["hold", "toggle"])
+def test_joystick_modifier_captures_quick_taps(mock_manager_based_env_with_single_action, monkeypatch, mode):
+    cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
+        action_mappings={"action": JoystickControlCfg.ScalarActionThumbstickMappingCfg(axis=ThumbstickAxis.LS_X)},
+        modifier_mappings={"slow": JoystickControlCfg.ScaleModifierMappingCfg(button=Button.A, mode=mode, scaling=0.2)},
+    )
+    control = cfg.class_type(mock_manager_based_env_with_single_action, cfg)
+    joystick = control._context.joystick
+    monkeypatch.setattr(joystick, "read_thumbstick", lambda _: 1.0)
+    post_button_event(joystick, Button.A, True)
+    post_button_event(joystick, Button.A, False)
+    assert control.get_action() == pytest.approx((0.2 if mode == "toggle" else 1.0,))
+    assert control.get_action() == pytest.approx((0.2 if mode == "toggle" else 1.0,))
+    control.reset()
+    assert control.get_action() == (1.0,)
+    if mode == "toggle":
+        post_button_event(joystick, Button.A, True)
+        assert control.get_action() == pytest.approx((0.2,))
+        control.reset()
+        # A held input after reset must wait for another physical press.
+        assert control.get_action() == (1.0,)
+        post_button_event(joystick, Button.A, True, instance_id=8)
+        assert control.get_action() == (1.0,)
+        post_button_event(joystick, Button.A, False)
+        post_button_event(joystick, Button.A, True)
+        assert control.get_action() == pytest.approx((0.2,))
+        for _ in range(3):
+            post_button_event(joystick, Button.A, False)
+            post_button_event(joystick, Button.A, True)
+        assert control.get_action() == (1.0,)
 
 
 @pytest.mark.parametrize("mock_controller", [True], indirect=True)
@@ -1423,7 +1636,7 @@ def test_cannot_map_cross_convention_button_synonyms(button, button_synonym):
         context.joystick.reserve_button(button_synonym, context.naming_convention)
 
 
-def test_toggle_button_is_latching(mock_manager_based_env_with_single_action, monkeypatch):
+def test_toggle_button_is_latching(mock_manager_based_env_with_single_action):
     """Ensures button in toggle mode is latched after button release."""
 
     env = mock_manager_based_env_with_single_action
@@ -1449,11 +1662,12 @@ def test_toggle_button_is_latching(mock_manager_based_env_with_single_action, mo
     assert control.get_action() == (0.0,)
 
     # Assert output during button press.
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
+    post_button_event(scalar_mapping._context.joystick, Button.A, True)
     assert control.get_action() == (1.0,)
 
     # Assert output after button release.
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
+    post_button_event(scalar_mapping._context.joystick, Button.A, False)
+    post_button_event(scalar_mapping._context.joystick, Button.B, False)
     assert control.get_action() == (1.0,)
 
 
@@ -1491,7 +1705,7 @@ def test_hold_button_is_not_latching(mock_manager_based_env_with_single_action, 
     assert control.get_action() == (0.0,)
 
 
-def test_toggle_button_presses_reset_output(mock_manager_based_env_with_single_action, monkeypatch):
+def test_toggle_button_presses_reset_output(mock_manager_based_env_with_single_action):
     """Asserts output of button in hold mode is reset after two button presses."""
 
     env = mock_manager_based_env_with_single_action
@@ -1517,19 +1731,21 @@ def test_toggle_button_presses_reset_output(mock_manager_based_env_with_single_a
     assert control.get_action() == (0.0,)
 
     # Assert output after press and release release.
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
+    post_button_event(scalar_mapping._context.joystick, Button.A, True)
     assert control.get_action() == (1.0,)
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
+    post_button_event(scalar_mapping._context.joystick, Button.A, False)
+    post_button_event(scalar_mapping._context.joystick, Button.B, False)
     assert control.get_action() == (1.0,)
 
     # Assert no output after second press and release release.
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
+    post_button_event(scalar_mapping._context.joystick, Button.A, True)
     assert control.get_action() == (0.0,)
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
+    post_button_event(scalar_mapping._context.joystick, Button.A, False)
+    post_button_event(scalar_mapping._context.joystick, Button.B, False)
     assert control.get_action() == (0.0,)
 
 
-def test_joystick_magnitude_is_used(mock_manager_based_env_with_single_action, monkeypatch):
+def test_joystick_magnitude_is_used(mock_manager_based_env_with_single_action):
     """Asserts joystick mapping output is scaled to the correct magnitude."""
 
     env = mock_manager_based_env_with_single_action
@@ -1555,23 +1771,25 @@ def test_joystick_magnitude_is_used(mock_manager_based_env_with_single_action, m
     assert control.get_action() == (0.0,)
 
     # Assert positive scaled output during positive button press.
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
+    post_button_event(scalar_mapping._context.joystick, Button.A, True)
     assert control.get_action() == pytest.approx(3.14)
 
     # Reset output.
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
+    post_button_event(scalar_mapping._context.joystick, Button.A, False)
+    post_button_event(scalar_mapping._context.joystick, Button.B, False)
     control.get_action()
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
+    post_button_event(scalar_mapping._context.joystick, Button.A, True)
     control.get_action()
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
+    post_button_event(scalar_mapping._context.joystick, Button.A, False)
+    post_button_event(scalar_mapping._context.joystick, Button.B, False)
     assert control.get_action() == (0.0,)
 
     # Assert negative scaled output during negative button press.
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.B)
+    post_button_event(scalar_mapping._context.joystick, Button.B, True)
     assert control.get_action() == pytest.approx(-3.14)
 
 
-def test_toggle_buttons_can_switch_output_sign_without_reset(mock_manager_based_env_with_single_action, monkeypatch):
+def test_toggle_buttons_can_switch_output_sign_without_reset(mock_manager_based_env_with_single_action):
     """Ensure pressing the alternating buttons changes output."""
 
     env = mock_manager_based_env_with_single_action
@@ -1597,27 +1815,31 @@ def test_toggle_buttons_can_switch_output_sign_without_reset(mock_manager_based_
     assert control.get_action() == (0.0,)
 
     # Assert positive output after positive button press.
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
+    post_button_event(scalar_mapping._context.joystick, Button.A, True)
     assert control.get_action() == pytest.approx(1.23)
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
+    post_button_event(scalar_mapping._context.joystick, Button.A, False)
+    post_button_event(scalar_mapping._context.joystick, Button.B, False)
     assert control.get_action() == pytest.approx(1.23)
 
     # Assert negative output after negative button press.
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.B)
+    post_button_event(scalar_mapping._context.joystick, Button.B, True)
     assert control.get_action() == pytest.approx(-1.23)
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
+    post_button_event(scalar_mapping._context.joystick, Button.A, False)
+    post_button_event(scalar_mapping._context.joystick, Button.B, False)
     assert control.get_action() == pytest.approx(-1.23)
 
     # Assert positive output again after positive button press.
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
+    post_button_event(scalar_mapping._context.joystick, Button.A, True)
     assert control.get_action() == pytest.approx(1.23)
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
+    post_button_event(scalar_mapping._context.joystick, Button.A, False)
+    post_button_event(scalar_mapping._context.joystick, Button.B, False)
     assert control.get_action() == pytest.approx(1.23)
 
     # Assert no output after positive button press.
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
+    post_button_event(scalar_mapping._context.joystick, Button.A, True)
     assert control.get_action() == (0.0,)
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
+    post_button_event(scalar_mapping._context.joystick, Button.A, False)
+    post_button_event(scalar_mapping._context.joystick, Button.B, False)
     assert control.get_action() == (0.0,)
 
 
@@ -1653,7 +1875,7 @@ def test_hold_both_buttons_in_hold_mode_results_in_no_output(mock_manager_based_
     assert control.get_action() == (0.0,)
 
 
-def test_hold_both_buttons_in_toggle_mode_results_in_no_output(mock_manager_based_env_with_single_action, monkeypatch):
+def test_hold_both_buttons_in_toggle_mode_results_in_no_output(mock_manager_based_env_with_single_action):
     """Asserts holding both buttons cancel out in toggle mode."""
 
     env = mock_manager_based_env_with_single_action
@@ -1679,9 +1901,11 @@ def test_hold_both_buttons_in_toggle_mode_results_in_no_output(mock_manager_base
     assert control.get_action() == (0.0,)
 
     # Assert no output when both are pressed.
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: True)
+    post_button_event(scalar_mapping._context.joystick, Button.A, True)
+    post_button_event(scalar_mapping._context.joystick, Button.B, True)
     assert control.get_action() == (0.0,)
-    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
+    post_button_event(scalar_mapping._context.joystick, Button.A, False)
+    post_button_event(scalar_mapping._context.joystick, Button.B, False)
     assert control.get_action() == (0.0,)
 
 

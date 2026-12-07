@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Sequence, override
 
-
 from ..mapping import (
     BinaryActionMapping,
     CylindricalActionMapping,
@@ -165,50 +164,45 @@ class JoystickScalarActionButtonMapping(ScalarActionMapping):
         # Ensure buttons are not already in use.
         self._context.joystick.reserve_button(self.cfg.button_positive, self._context.naming_convention)
         self._context.joystick.reserve_button(self.cfg.button_negative, self._context.naming_convention)
+        if self.cfg.mode == "toggle":
+            self._context.joystick.bind_button_press(self.cfg.button_positive, lambda: self._pending_presses.append(1))
+            self._context.joystick.bind_button_press(self.cfg.button_negative, lambda: self._pending_presses.append(-1))
 
     @override
     def reset(self) -> None:
-        self._is_positive_active = False
-        self._is_negative_active = False
-        self._was_positive_pressed = False
-        self._was_negative_pressed = False
+        self._direction = 0
+        self._pending_presses: list[int] = []
 
-    @property
     @override
-    def values(self) -> Sequence[float]:
-        is_positive_pressed = self._context.joystick.read_button(self.cfg.button_positive)
-        is_negative_pressed = self._context.joystick.read_button(self.cfg.button_negative)
-
+    def update(self) -> None:
         match self.cfg.mode:
             case "hold":
-                self._is_positive_active = is_positive_pressed
-                self._is_negative_active = is_negative_pressed
+                self._direction = int(self._context.joystick.read_button(self.cfg.button_positive)) - int(
+                    self._context.joystick.read_button(self.cfg.button_negative)
+                )
 
             case "toggle":
-                should_toggle_positive = is_positive_pressed and not self._was_positive_pressed
-                should_toggle_negative = is_negative_pressed and not self._was_negative_pressed
-
-                # Toggling both cancels them both out.
-                if should_toggle_positive and should_toggle_negative:
-                    self._is_positive_active = False
-                    self._is_negative_active = False
-                # Toggling one cancels the other.
-                elif should_toggle_positive:
-                    self._is_positive_active = not self._is_positive_active
-                    self._is_negative_active = False
-                elif should_toggle_negative:
-                    self._is_negative_active = not self._is_negative_active
-                    self._is_positive_active = False
-
-                self._was_positive_pressed = is_positive_pressed
-                self._was_negative_pressed = is_negative_pressed
+                # Both newly pressed and still held at this update cancel out.
+                # Separate taps in the same batch retain their event order.
+                if (
+                    1 in self._pending_presses
+                    and -1 in self._pending_presses
+                    and self._context.joystick.read_button(self.cfg.button_positive)
+                    and self._context.joystick.read_button(self.cfg.button_negative)
+                ):
+                    self._direction = 0
+                else:
+                    for direction in self._pending_presses:
+                        self._direction = 0 if self._direction == direction else direction
+                self._pending_presses.clear()
 
             case _:
                 raise ValueError(f"Unknown button mode: {self.cfg.mode}")
 
-        # +1 if positive pressed, -1 if negative pressed, 0 if none/both
-        value_unscaled = float(self._is_positive_active) - float(self._is_negative_active)
-        value_scaled = float(value_unscaled * self.cfg.magnitude * self._context.scaling)
+    @property
+    @override
+    def values(self) -> Sequence[float]:
+        value_scaled = float(self._direction * self.cfg.magnitude * self._context.scaling)
         return (value_scaled,)
 
     @property
@@ -242,11 +236,18 @@ class JoystickScaleModifierMapping(ScaleModifierMapping):
 
         # Ensure button is not already in use.
         self._context.joystick.reserve_button(self.cfg.button, self._context.naming_convention)
+        if self.cfg.mode == "toggle":
+            self._context.joystick.bind_button_press(self.cfg.button, self._toggle)
 
     @override
     def update(self) -> None:
-        is_pressed = self._context.joystick.read_button(self.cfg.button)
-        self._update(is_pressed)
+        match self.cfg.mode:
+            case "hold":
+                self._set_active(self._context.joystick.read_button(self.cfg.button))
+            case "toggle":
+                return
+            case _:
+                raise ValueError(f"Invalid mode: {self.cfg.mode}")
 
     @property
     @override

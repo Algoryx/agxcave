@@ -11,6 +11,7 @@ from .mapping import ActionMapping, ScaleModifierMapping
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+
     from .control_cfg import TeleoperationControlCfg
 
 
@@ -79,6 +80,7 @@ class TeleoperationControl(ABC):
 
         values: list[float] = []
         for _, mapping in self._action_mappings:
+            mapping.update()
             values.extend(mapping.values)
         return np.asarray(values, dtype=np.float32)
 
