@@ -99,6 +99,42 @@ def test_staging_rejects_lfs_pointers(repo, tmp_path):
         _stage(repo, tmp_path)
 
 
+def test_staging_rewrites_readme_links_without_changing_checkout(repo, tmp_path):
+    original = "[Getting started](docs/getting_started.md#installation)\n![Overview](docs/figs/agxcave3.svg)\n"
+    (repo / "README.md").write_text(original, encoding="utf-8")
+    source, _ = _stage(repo, tmp_path)
+
+    assert (repo / "README.md").read_text(encoding="utf-8") == original
+    assert (source / "README.md").read_text(encoding="utf-8") == (
+        "[Getting started](https://github.com/Algoryx/agxcave/blob/0.1.28a1/docs/getting_started.md#installation)\n"
+        "![Overview](https://raw.githubusercontent.com/Algoryx/agxcave/0.1.28a1/docs/figs/agxcave3.svg)\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("markdown", "expected"),
+    [
+        ("[Guide](./docs/guide.md)", "[Guide](https://github.com/Algoryx/agxcave/blob/0.1.28a1/docs/guide.md)"),
+        (
+            '[Guide](<docs/guide.md#setup> "Guide title")',
+            '[Guide](<https://github.com/Algoryx/agxcave/blob/0.1.28a1/docs/guide.md#setup> "Guide title")',
+        ),
+        ("[AGX](https://www.algoryx.se/technology/)", None),
+        ("![Image](https://example.com/image.png)", None),
+        ("[Contact](mailto:team@example.com)", None),
+        ("[Host](//example.com/docs)", None),
+        ("[Section](#resources)", None),
+        ("`[Example](docs/example.md)`", None),
+        ("```markdown\n[Example](docs/example.md)\n```", None),
+        ("~~~markdown\n![Example](docs/example.png)\n~~~", None),
+    ],
+)
+def test_readme_link_rewriting_preserves_markdown(markdown, expected):
+    result = release.rewrite_readme_links(markdown, "0.1.28a1")
+    assert result == (markdown if expected is None else expected)
+    assert release.rewrite_readme_links(result, "0.1.28a1") == result
+
+
 def test_staging_rejects_other_direct_url_dependencies(repo, tmp_path):
     path = repo / "pyproject.toml"
     path.write_text(PROJECT.replace('"numpy>=1.26"', '"numpy @ https://example.com/numpy.whl"'), encoding="utf-8")
@@ -144,7 +180,10 @@ def _run_hook(source, hook, output, *extra):
 
 
 def test_source_wheel_prepared_metadata_and_rebuilt_wheel_keep_release_contract(repo, tmp_path):
+    (repo / "README.md").write_text("[Guide](docs/getting_started.md)\n", encoding="utf-8")
     source, config = _stage(repo, tmp_path)
+    expected_readme = (source / "README.md").read_text(encoding="utf-8").strip()
+    assert expected_readme == "[Guide](https://github.com/Algoryx/agxcave/blob/0.1.28a1/docs/getting_started.md)"
     dist = tmp_path / "dist"
     dist.mkdir()
     _run_hook(source, "build_sdist", dist)
@@ -155,13 +194,16 @@ def test_source_wheel_prepared_metadata_and_rebuilt_wheel_keep_release_contract(
     prepared.mkdir()
     _run_hook(source, "prepare_metadata_for_build_wheel", prepared)
     prepared_path = next(prepared.glob("*.dist-info/METADATA"))
-    release.validate_metadata(prepared_path.read_bytes(), config)
+    metadata = release.validate_metadata(prepared_path.read_bytes(), config)
+    assert metadata.get_payload().strip() == expected_readme
     _run_hook(source, "build_wheel", dist)
     wheel = next(dist.glob("*.whl"))
     release.validate_wheel(wheel, config)
     # Modifying METADATA after building must be detected through RECORD.
     with zipfile.ZipFile(wheel) as archive:
         members = [(member, archive.read(member.filename)) for member in archive.infolist()]
+        metadata_name = next(name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
+        assert BytesParser().parsebytes(archive.read(metadata_name)).get_payload().strip() == expected_readme
     with zipfile.ZipFile(wheel, "w") as archive:
         for member, data in members:
             if member.filename.endswith(".dist-info/METADATA"):
@@ -173,10 +215,14 @@ def test_source_wheel_prepared_metadata_and_rebuilt_wheel_keep_release_contract(
     extracted = tmp_path / "extracted"
     with tarfile.open(sdist) as archive:
         archive.extractall(extracted, filter="data")
+    assert (next(extracted.iterdir()) / "README.md").read_text(encoding="utf-8").strip() == expected_readme
     rebuilt = tmp_path / "rebuilt"
     rebuilt.mkdir()
     _run_hook(next(extracted.iterdir()), "build_wheel", rebuilt)
-    release.validate_wheel(next(rebuilt.glob("*.whl")), config)
+    rebuilt_wheel = next(rebuilt.glob("*.whl"))
+    release.validate_wheel(rebuilt_wheel, config)
+    with zipfile.ZipFile(rebuilt_wheel) as archive:
+        assert BytesParser().parsebytes(archive.read(metadata_name)).get_payload().strip() == expected_readme
 
 
 @pytest.mark.parametrize("failure", [None, "build", "validation"])
