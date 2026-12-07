@@ -34,7 +34,7 @@ clip_obs: 10.0
 clip_rewards: 20.0
 
 # Logging and saving
-experiment_name: "trenching_sb3_sac"
+experiment_name: "bucket_filling_sb3_sac"
 save_freq: 2000
 log_interval: 5000
 

@@ -9,15 +9,9 @@ from agxcave.agxenvs.managers import CurriculumManager
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndSetDifficulty, CombinedHeightfieldRecipeCfg
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldGenerator
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
-from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import ObservationsCfg, TrenchingEnvCfg
-from agxcave.agxtasks.excavator.trenching.config.trenching_easy_cfg import TrenchingEasyEnvCfg
-from agxcave.agxtasks.excavator.trenching.config.trenching_test_cfg import TrenchingTestEnvCfg
-from agxcave.agxtasks.excavator.trenching.config.trenching_vision_cfg import TrenchingVisionEnvCfg
-from agxcave.agxtasks.excavator.trenching.config.trenching_vision_easy_cfg import TrenchingVisionEasyEnvCfg
-
-
-DIFFICULTY_VARIANTS = [TrenchingEnvCfg, TrenchingEasyEnvCfg, TrenchingTestEnvCfg, TrenchingVisionEnvCfg]
-ALL_VARIANTS = [*DIFFICULTY_VARIANTS, TrenchingVisionEasyEnvCfg]
+from agxcave.agxtasks.excavator.bucket_filling.config.bucket_filling_cfg import BucketFillingEnvCfg
+from agxcave.agxtasks.excavator.bucket_filling.config.bucket_filling_easy_cfg import BucketFillingEasyEnvCfg
+from agxcave.agxtasks.excavator.mdp.curriculums import BucketFillingDifficultyCurriculum
 
 
 def difficulty_in_recipe(recipe):
@@ -29,8 +23,18 @@ def difficulty_in_recipe(recipe):
     return None
 
 
-def test_trenching_curriculum_updates_terrain_recipe_before_generation(reset_env):
-    cfg = TrenchingEnvCfg()
+def test_bucket_filling_curriculum_uses_new_serialized_name():
+    cfg = BucketFillingEnvCfg()
+    curriculums = cfg.to_dict()["curriculums"]
+    assert curriculums["difficulty"]["func"] == (
+        "agxcave.agxtasks.excavator.mdp.curriculums:BucketFillingDifficultyCurriculum"
+    )
+    cfg.from_dict({"curriculums": curriculums})
+    assert cfg.curriculums.difficulty.func is BucketFillingDifficultyCurriculum
+
+
+def test_bucket_filling_curriculum_updates_terrain_recipe_before_generation(reset_env):
+    cfg = BucketFillingEnvCfg()
     cfg.curriculums.difficulty.params["maxlen"] = 1
     reset_env.scene.terrain = SimpleNamespace(cfg=cfg.scene.terrain)
     reset_env.curriculum_manager = CurriculumManager(cfg.curriculums, reset_env)
@@ -50,16 +54,12 @@ def headless_cfg(cfg_type, tmp_path):
     cfg.sim.render_interval = 0
     cfg.scene.reset_relaxation.render_relaxation = False
     cfg.scene.viewer = None
-    if isinstance(cfg, TrenchingVisionEnvCfg):
-        vision_cfg = cast(Any, cfg)
-        vision_cfg.scene.cabin_camera = None
-        vision_cfg.observations = ObservationsCfg()
     cfg.curriculums.difficulty.params["maxlen"] = 1
     return cfg
 
 
-@pytest.mark.parametrize("cfg_type", DIFFICULTY_VARIANTS, ids=lambda cfg: cfg.__name__)
-def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_type, monkeypatch, tmp_path):
+@pytest.mark.parametrize("cfg_type", [BucketFillingEnvCfg, BucketFillingEasyEnvCfg], ids=lambda cfg: cfg.__name__)
+def test_bucket_filling_reset_generates_terrain_with_current_episode_difficulty(cfg_type, monkeypatch, tmp_path):
     generations = []
     sequence = []
     original_generate = HeightfieldGenerator.generate
@@ -106,8 +106,8 @@ def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_t
                 SimulationContext._singleton.close()
 
 
-def test_trenching_reset_creates_renderer_for_headless_session(tmp_path):
-    cfg = headless_cfg(TrenchingEnvCfg, tmp_path)
+def test_bucket_filling_reset_creates_renderer_for_headless_session(tmp_path):
+    cfg = headless_cfg(BucketFillingEnvCfg, tmp_path)
     cfg.sim.render_interval = 1
     env = ManagerBasedEnv(cfg)
     try:

@@ -18,16 +18,16 @@ from visual_material_utils import ASSETS, load_asset, materials
 
 
 @pytest.mark.parametrize(
-    "task_id",
+    ("task_id", "environment_map_intensity", "fill_intensity"),
     [
-        "agxcave/Wara-Challenge-Task-Space-v0",
-        "agxcave/Wara-Challenge-Joint-Space-v0",
-        "agxcave/Wara-Lift-Part-Easy-Task-Space-v0",
-        "agxcave/Wara-Lift-Part-Easy-Joint-Space-v0",
-        "agxcave/Wara-Lift-Part-Easy-Policy-v0",
+        ("agxcave/Wara-Challenge-Task-Space-v0", 1.0, 4.0),
+        ("agxcave/Wara-Challenge-Joint-Space-v0", 1.0, 4.0),
+        ("agxcave/Wara-Lift-Part-Easy-Task-Space-v0", 1.75, 6.0),
+        ("agxcave/Wara-Lift-Part-Easy-Joint-Space-v0", 1.75, 6.0),
+        ("agxcave/Wara-Lift-Part-Easy-Policy-v0", 1.75, 6.0),
     ],
 )
-def test_wara_tasks_use_neutral_workshop_lighting(task_id):
+def test_wara_tasks_use_neutral_workshop_lighting(task_id, environment_map_intensity, fill_intensity):
     import agxcave.agxtasks  # noqa: F401 - register tasks
     from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
@@ -36,10 +36,10 @@ def test_wara_tasks_use_neutral_workshop_lighting(task_id):
     assert decorator.sun_color == (1.0, 1.0, 1.0, 1.0)
     assert decorator.sun_direction == (-0.15, 0.15, 1.0)
     assert decorator.sun_intensity == 0.35
-    assert decorator.environment_map_intensity == 1.75
+    assert decorator.environment_map_intensity == environment_map_intensity
     assert set(decorator.rectangular_lights) == {"ceiling_key", "ceiling_fill"}
     assert decorator.rectangular_lights["ceiling_key"].intensity == 10.0
-    assert decorator.rectangular_lights["ceiling_fill"].intensity == 6.0
+    assert decorator.rectangular_lights["ceiling_fill"].intensity == fill_intensity
     assert decorator.enable_ssgi and not decorator.enable_ssr
     assert not decorator.enable_bloom and not decorator.enable_fog
     assert decorator.shadow_map_resolution == 2048

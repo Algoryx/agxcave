@@ -4,6 +4,7 @@ from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
+    BinaryActionMappingCfg,
     CylindricalActionMappingCfg,
     PoseActionMappingCfg,
     PositionActionMappingCfg,
@@ -12,6 +13,7 @@ from ..mapping_cfg import (
 )
 from .buttons import Button
 from .mapping import (
+    JoystickBinaryActionMapping,
     JoystickCylindricalActionMapping,
     JoystickPoseMapping,
     JoystickPositionActionMapping,
@@ -22,6 +24,16 @@ from .mapping import (
     JoystickScaleModifierMapping,
 )
 from .thumbsticks import ThumbstickAxis
+
+
+@configclass
+class JoystickBinaryActionMappingCfg(BinaryActionMappingCfg):
+    """Toggle retained +1/-1 commands, ignoring scale modifiers."""
+
+    class_type: type[JoystickBinaryActionMapping] = JoystickBinaryActionMapping
+
+    button: Button = MISSING
+    """Input that toggles between -1 and +1 on each press."""
 
 
 @configclass
