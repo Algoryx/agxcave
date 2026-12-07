@@ -88,5 +88,12 @@ To prepare a release
 6. Commit with message "Prepare release x.x.x" where x.x.x is the actual version.
 7. Tell user to push
 8. Before tagging, check out the final merged `main` and verify that `changes/` contains only `.gitkeep`. MRs merged while the release was in review bring back their change files. If any are present, move their entries into the release's section in `releaselog.md` (the script refuses an existing version), `git rm` the files, and commit with the message "Add late changes to release x.x.x".
-9. If the user confirms everything looks good, tag the final main commit with exactly the version in `pyproject.toml`.
+9. If the user confirms everything looks good, create an annotated tag on the final main commit with exactly the version in `pyproject.toml`. Copy the matching release section from `releaselog.md` verbatim into the tag message: start with `x.x.x (YYYY-MM-DD):`, followed by all release-note bullets, preserving their indentation and nested bullets. Include only that version's section. For example:
+
+   ```text
+   0.1.28 (2026-11-23):
+     - Release AGXCave under the BSD 3-Clause license.
+     - GoFa: Lower the arm joints' controller damping.
+   ```
+
 10. Let the user push the tag themselves, as this will trigger the PyPi publish action automatically.
