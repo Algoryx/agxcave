@@ -88,6 +88,12 @@ def lidar_scene(sim_ctx, request):
         scene.close()
 
 
+@pytest.fixture(scope="module")
+def require_raytrace():
+    if not agxSensor.RtConfig.verifyRaytraceSupported():
+        pytest.skip("AGX GPU ray tracing is required for lidar data.")
+
+
 @pytest.mark.parametrize(
     ("lidar_scene", "origin_type"),
     [
@@ -152,6 +158,7 @@ def test_lidar_reports_missing_attachment(sim_ctx, origin_type, attachment_kind)
             scene.close()
 
 
+@pytest.mark.usefixtures("require_raytrace")
 @pytest.mark.parametrize(
     "lidar_scene",
     [LidarSceneCfg(lidar=replace(LidarSceneCfg().lidar, model="OusterOS1", origin_offset=(0, 0, 1)))],
@@ -159,8 +166,6 @@ def test_lidar_reports_missing_attachment(sim_ctx, origin_type, attachment_kind)
 )
 def test_lidar_detects_deformable_terrain_and_rigid_body(lidar_scene):
     """Ensure both a deformable terrain and a rigid body is detectable."""
-    if not agxSensor.RtConfig.verifyRaytraceSupported():
-        pytest.skip("AGX GPU ray tracing is required for lidar data.")
     lidar = cast(Lidar, lidar_scene.sensors["lidar"])
     assert lidar.data is None
 
@@ -181,11 +186,10 @@ def test_lidar_detects_deformable_terrain_and_rigid_body(lidar_scene):
     assert np.any(np.isclose(points[:, 2], -1, atol=0.02)), "Expected terrain hits one metre below the lidar"
 
 
+@pytest.mark.usefixtures("require_raytrace")
 @pytest.mark.parametrize("lidar_scene", [PandaLidarSceneCfg()], indirect=True)
 def test_lidar_detects_panda(lidar_scene):
     """Ensure the Panda robot is detectable."""
-    if not agxSensor.RtConfig.verifyRaytraceSupported():
-        pytest.skip("AGX GPU ray tracing is required for lidar data.")
     lidar = cast(Lidar, lidar_scene.sensors["lidar"])
     assert lidar.data is None
 
@@ -208,6 +212,15 @@ def test_lidar_detects_panda(lidar_scene):
     assert np.any(panda_hits), "Expected hits on Panda above the terrain near the robot's base"
 
 
+@pytest.mark.parametrize("lidar_scene", [RigidTerrainLidarSceneCfg()], indirect=True)
+def test_lidar_environment_contains_rigid_terrain(lidar_scene):
+    lidar = cast(Lidar, lidar_scene.sensors["lidar"])
+    terrain = lidar_scene.terrain
+    assert terrain is not None
+    assert lidar.environment.remove(terrain.geometry), "Rigid terrain height field was not registered"
+
+
+@pytest.mark.usefixtures("require_raytrace")
 @pytest.mark.parametrize("lidar_scene", [RigidTerrainLidarSceneCfg()], indirect=True)
 def test_lidar_detects_rigid_terrain(lidar_scene, sim_ctx):
     """Ensure a rigid terrain is detectable."""
