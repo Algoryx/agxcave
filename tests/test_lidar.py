@@ -14,6 +14,7 @@ from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.sensors.lidar import Lidar
 from agxcave.agxenvs.sensors.lidar_cfg import LidarCfg
+from agxcave.agxenvs.terrains.heightfield_source_cfg import NpzHeightfieldCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg
 from agxcave.agxenvs.utils.configclass import configclass
 
@@ -220,12 +221,7 @@ def test_lidar_environment_contains_rigid_terrain(lidar_scene):
     assert lidar.environment.remove(terrain.geometry), "Rigid terrain height field was not registered"
 
 
-@pytest.mark.usefixtures("require_raytrace")
-@pytest.mark.parametrize("lidar_scene", [RigidTerrainLidarSceneCfg()], indirect=True)
-def test_lidar_detects_rigid_terrain(lidar_scene, sim_ctx):
-    """Ensure a rigid terrain is detectable."""
-    lidar = cast(Lidar, lidar_scene.sensors["lidar"])
-    assert lidar.data is None
+def _scan_rigid_terrain(lidar, sim_ctx):
     returns = []
     # Allow a full second of simulation for the rotating lidar to scan.
     for _ in range(int(np.ceil(1.0 / sim_ctx.dt))):
@@ -236,9 +232,47 @@ def test_lidar_detects_rigid_terrain(lidar_scene, sim_ctx):
             returns.append(points.copy())
 
     assert returns, "Lidar produced no returns from the rigid terrain height field."
-    points = np.concatenate(returns)
+    return np.concatenate(returns)
+
+
+@pytest.mark.usefixtures("require_raytrace")
+@pytest.mark.parametrize("lidar_scene", [RigidTerrainLidarSceneCfg()], indirect=True)
+def test_lidar_detects_rigid_terrain(lidar_scene, sim_ctx):
+    """Ensure a rigid terrain is detectable."""
+    lidar = cast(Lidar, lidar_scene.sensors["lidar"])
+    assert lidar.data is None
+    points = _scan_rigid_terrain(lidar, sim_ctx)
     assert points.shape[1] == 4
     assert np.isfinite(points).all()
     # XYZ is relative to the unrotated sensor, two metres above z=0.
     assert points[:, 2] == pytest.approx(-2.0, abs=1e-3)
     assert np.all(np.abs(points[:, :2]) <= 20.0 + 1e-3)
+
+
+@pytest.mark.usefixtures("require_raytrace")
+def test_lidar_detects_regenerated_rigid_terrain(sim_ctx, tmp_path):
+    heightfield_file = tmp_path / "heightfield.npz"
+    cfg = RigidTerrainLidarSceneCfg()
+    cfg.terrain.heightfield = NpzHeightfieldCfg(filename=str(heightfield_file))
+    cfg.terrain.regenerate_each_episode = True
+    resolution = (cfg.terrain.num_elements_x, cfg.terrain.num_elements_y)
+    extent = np.array([-20.0, 20.0, -20.0, 20.0])
+    np.savez(heightfield_file, heights=np.zeros(resolution), extent=extent)
+
+    scene = InteractiveScene(cfg, sim_ctx)
+    try:
+        lidar = cast(Lidar, scene.sensors["lidar"])
+        initial_points = _scan_rigid_terrain(lidar, sim_ctx)
+        np.testing.assert_allclose(initial_points[:, 2], -2.0, atol=1e-3, rtol=0)
+
+        # Raise only the height-field vertices. The geometry and lidar poses stay fixed.
+        np.savez(heightfield_file, heights=np.ones(resolution), extent=extent)
+        scene.reset()
+        terrain = scene.terrain
+        assert terrain is not None
+        assert terrain.height_field.getHeight(0, 0) == pytest.approx(1.0)
+
+        regenerated_points = _scan_rigid_terrain(lidar, sim_ctx)
+        np.testing.assert_allclose(regenerated_points[:, 2], -1.0, atol=1e-3, rtol=0)
+    finally:
+        scene.close()

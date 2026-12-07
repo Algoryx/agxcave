@@ -294,12 +294,22 @@ class MeshRigidBody(RigidBody):
     cfg: MeshRigidBodyCfg
 
     def replace_mesh(self, mesh_file: Path, visual_mesh_file: Path, scale: tuple[float, float, float]) -> None:
-        """Replace the collision and visual mesh
+        """Replace the collision and visual mesh.
 
-        Geometry settings are retained and the mass properties are updated.
+        Geometry settings are retained, the mass properties are updated, and the
+        geometry is re-registered to the sensor environment.
         """
         shape = self._build_mesh(mesh_file, visual_mesh_file, scale)
-        self._body.getGeometries()[0].replace(0, shape)
+        geometry = self._body.getGeometries()[0]
+        environment = agxSensor.Environment.getOrCreate(self.sim)
+        # AGX snapshots mesh vertices when the geometry is added to the sensor environment.
+        # We therefore need to re-add the geometry each time the mesh is potentially updated.
+        was_registered = environment.remove(geometry)
+        try:
+            geometry.replace(0, shape)
+        finally:
+            if was_registered:
+                environment.add(geometry)
         self._body.updateMassProperties()
 
     @override

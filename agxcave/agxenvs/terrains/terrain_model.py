@@ -130,6 +130,11 @@ class RigidTerrain(TerrainBase):
     def reset(self) -> None:
         if self.cfg.regenerate_each_episode:
             self._regenerate()
+            # AGX snapshots mesh vertices when the geometry is added to the sensor environment.
+            # We therefore need to re-add the geometry each time the mesh is potentially updated.
+            environment = agxSensor.Environment.getOrCreate(self.sim)
+            environment.remove(self._geometry)
+            environment.add(self._geometry)
 
     @override
     def get_material(
@@ -146,7 +151,7 @@ class RigidTerrain(TerrainBase):
 
     @override
     def _add_to_sensor_environment(self):
-        environment = agxSensor.Environment.getOrCreate(simulation())
+        environment = agxSensor.Environment.getOrCreate(self.sim)
         environment.add(self._geometry)
 
     def _create_height_field(self) -> agxCollide.HeightField:
