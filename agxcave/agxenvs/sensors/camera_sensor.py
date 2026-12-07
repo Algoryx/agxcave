@@ -1,8 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
-# Camera sensor that is either fixed or follows a body.
-
 from __future__ import annotations
 
 import math
@@ -12,7 +7,6 @@ import agx
 import agxRender
 import agxSensor
 import agxSDK
-import agxTerrain
 from agxPythonModules.agxRender.environment import simulation
 import numpy as np
 from agxcave.agxenvs.sensors.sensor import Sensor
@@ -73,12 +67,7 @@ class CameraSensor(Sensor):
         )
         self.camera = agxSensor.Camera(frame, model)
 
-        environment = agxSensor.Environment.getOrCreate(sim)
-        for terrain in agxTerrain.Terrain.findAll(sim):
-            environment.add(terrain)
-        for body in sim.getRigidBodies():
-            environment.add(body)
-        environment.add(self.camera)
+        agxSensor.Environment.getOrCreate(sim).add(self.camera)
 
         if self.cfg.depth_camera:
             output = agxSensor.CameraDepthOutput()

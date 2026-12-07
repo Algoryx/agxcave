@@ -12,9 +12,11 @@ from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.rigid_body import BoxRigidBody, RigidBody
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg
 from agxcave.agxenvs.sensors.lidar import Lidar
 from agxcave.agxenvs.sensors.lidar_cfg import LidarCfg
 from agxcave.agxenvs.terrains.heightfield_source_cfg import NpzHeightfieldCfg
+from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg
 from agxcave.agxenvs.utils.configclass import configclass
 
@@ -219,6 +221,23 @@ def test_lidar_environment_contains_rigid_terrain(lidar_scene):
     terrain = lidar_scene.terrain
     assert terrain is not None
     assert lidar.environment.remove(terrain.geometry), "Rigid terrain height field was not registered"
+
+
+@pytest.mark.parametrize("lidar_scene", [LidarSceneCfg()], indirect=True)
+def test_camera_read_preserves_lidar_environment_registration(lidar_scene):
+    target = cast(RigidBody, lidar_scene.assets["target"])
+    disabled_target = BoxRigidBody(BoxRigidBodyCfg(name="disabled_target", enable_collisions=False))
+    lidar = cast(Lidar, lidar_scene.sensors["lidar"])
+    terrain = cast(DeformableTerrain, lidar_scene.terrain)
+    # Leave the terrain in the simulation but exclude it from the sensor environment.
+    assert lidar.environment.remove(terrain.terrain)
+
+    camera = CameraSensor(CameraSensorCfg(width=4, height=3, show_in_viewer=False))
+    assert camera.data.shape == (3, 4, 3)
+
+    assert lidar.environment.remove(target.body.getGeometries()[0])
+    assert not lidar.environment.remove(disabled_target.body.getGeometries()[0])
+    assert not lidar.environment.remove(terrain.terrain)
 
 
 def _scan_rigid_terrain(lidar, sim_ctx):
