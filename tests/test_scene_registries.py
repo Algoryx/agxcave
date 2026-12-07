@@ -56,7 +56,7 @@ def test_wara_policy_observations_preserve_inherited_action_initialization():
 
 @pytest.mark.parametrize(
     "task_id",
-    ["agxcave/Wara-Challenge-Joint-Space-v0", "agxcave/Wara-Lift-Part-Easy-Policy-v0"],
+    ["agxcave/Wara-Challenge-Joint-Space-v1", "agxcave/Wara-Lift-Part-Easy-Policy-v0"],
 )
 def test_wara_scene_configs_do_not_contain_resource_path_helpers(task_id):
     cfg = load_cfg_from_registry(task_id, "env_cfg_entry_point")

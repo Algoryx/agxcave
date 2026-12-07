@@ -30,14 +30,14 @@ A template for a WARA scene with one ABB GoFa robot in a Volvo workshop can be f
 To open it and joint-wise teleoperate the GoFa with your keyboard, run
 ```bash
 python scripts/teleoperation_agent.py \
-    --task agxcave/Wara-Challenge-Joint-Space-v0 \
+    --task agxcave/Wara-Challenge-Joint-Space-v1 \
     --device keyboard
 ```
 
 You can also control it in task space / end effector space. To try this using a gamepad, run:
 ```bash
 python scripts/teleoperation_agent.py \
-    --task agxcave/Wara-Challenge-Task-Space-v0 \
+    --task agxcave/Wara-Challenge-Task-Space-v1 \
     --device joystick
 ```
 
