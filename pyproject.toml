@@ -109,6 +109,8 @@ include = ["agxcave*"]
     "**/*.obj",
     "**/*.mtl",
     "**/*.png",
+    "**/*.jpg",
+    "**/*.hdr",
     "**/*.stl",
     "**/*.urdf",
     "**/*.yaml",

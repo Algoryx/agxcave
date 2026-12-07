@@ -147125,7 +147125,7 @@ o Shoe\body_par (2)
 g Shoe\body_par (2)
 s off
 
-usemtl c_0
+usemtl track_pad
 
 # face 0
 f 27766/27766/27766 27767/27767/27767 27765/27765/27765

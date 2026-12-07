@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-import os
 import math
 import logging
+import os
 from typing import TYPE_CHECKING, override
 
 import agx
-import agxOSG
+import agxRender
 import agxVehicle
 
-from agxPythonModules.utils.environment import application, root
 from agxcave.agxenvs.assets.articulation import Articulation
 
 if TYPE_CHECKING:
@@ -80,36 +79,25 @@ class KomatsuExcavator(Articulation):
         Replaces the track geometries with obj and returns the tracks
         """
         tracks = self._collect_tracks()
-
-        if not application().getEnableOSGRenderer():
-            print("Skipping track visuals - no OSG Renderer")
-            return tracks
-
-        # [0.001].scale in the name scales the obj mesh
-        shoe_visual_data = agxOSG.readNodeFile(
-            os.path.join(os.path.dirname(__file__), "excavator_shoe.obj.[0.001].scale"),
-            False,
-        )
-        shoe_visual_transform = agxOSG.Transform()
-        shoe_visual_transform.addChild(shoe_visual_data)
+        shoe_model = os.path.join(os.path.dirname(__file__), "excavator_shoe.obj")
+        shoe_model_scale = agx.Vec3f(0.001, 0.001, 0.001)  # The mesh is in millimeters.
+        # The OBJ importer assumes Y-up; restore this mesh's original AGX axes.
+        shoe_model_transform = agx.AffineMatrix4x4.rotate(-math.pi / 2, agx.Vec3.X_AXIS())
 
         for track in tracks:
             it = track.nodes().begin()
             while it != track.nodes().end():
                 node = it.get()
                 geom = node.getRigidBody().getGeometries()[0]
-                # Remove the box visual create by plx
-                old_gn = agxOSG.findGeometryNode(geom, root())
-                if old_gn:
-                    old_gn.removeFromParents()
-                else:
+                visual = agxRender.findVisual(geom)
+                if not visual.isValid():
                     logger.warning(
-                        "Skipping removal of track shoe visuals since there were no such visuals - are you missing a visual trait in LinkDescription?"
+                        "Track shoe has no visual from OpenPLX - are you missing a visual trait in LinkDescription?"
                     )
-                # Add new visual, using obj-file
-                gn = agxOSG.GeometryNode(geom)
-                gn.addChild(shoe_visual_transform)
-                root().addChild(gn)
+                    visual = agxRender.createVisual(geom)
+                # Replace the box visual while preserving the collision geometry.
+                if not agxRender.attachModel(visual, shoe_model, shoe_model_scale, shoe_model_transform, True):
+                    raise FileNotFoundError(f"Unable to attach track shoe model {shoe_model}")
 
                 it.inc()
 

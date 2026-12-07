@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Sequence
 import agx
 import agxCollide
 import numpy as np
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from .sensor import Sensor
 

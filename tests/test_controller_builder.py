@@ -56,7 +56,7 @@ def make_signals(*aliases: str, signal_type: type = LinearVelocity1DInput, signa
 
 
 @pytest.fixture()
-def test_setup() -> tuple[Joint, Joint, Signals, ArticulationCfg]:
+def test_setup(sim_ctx) -> tuple[Joint, Joint, Signals, ArticulationCfg]:
     source_joint = make_joint("source_joint")
     mimic_joint = make_joint("mimic_joint")
 

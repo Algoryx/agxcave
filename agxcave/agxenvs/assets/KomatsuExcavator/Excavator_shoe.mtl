@@ -1,11 +1,20 @@
-#
-# Material file
-# Created by SpaceClaim
-#
+# Track links: dark steel beneath the exposed, sand-worn track pad.
+# The shoe mesh has separate inner-link and wide-pad groups.
 
 newmtl c_0
-Kd 0.3764706 0.3764706 0.3764706
-Ks 0.8 0.8 0.8
-Ka 0.2 0.2 0.2
+Kd 0.15 0.125 0.09
+Ks 0.22 0.20 0.16
+Ka 0.06 0.05 0.04
 illum 2
-Ns 40
+Ns 12
+Pr 0.82
+Pm 0.25
+
+newmtl track_pad
+Kd 0.30 0.27 0.22
+Ks 0.35 0.32 0.27
+Ka 0.08 0.07 0.05
+illum 2
+Ns 25
+Pr 0.62
+Pm 0.70

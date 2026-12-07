@@ -6,7 +6,7 @@ const Aluminium is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.Roughness
 	with Visuals.Materials.SurfaceFeatures.Metallic
 	base_color_tint: { 0.434154, 0.434154, 0.434154, 1.0}
-	roughness: 0.6
+	roughness: 0.42
 	metallic: 1
 
 trait part_b_001Body:
