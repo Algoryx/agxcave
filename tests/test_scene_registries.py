@@ -22,7 +22,11 @@ from agxcave.agxenvs.assets import (
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    BinaryJointPositionActionCfg,
+    JointPositionActionCfg,
+    TaskSpacePoseActionCfg,
+)
 from agxcave.agxenvs.mdp.events import sample_reach_target_pos
 from agxcave.agxenvs.scene import FrameCfg, InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
@@ -34,29 +38,31 @@ from agxcave.agxenvs.sensors import Sensor, SensorCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
 from agxcave.agxtasks import get_registered_task_ids
-from agxcave.agxtasks.WARA.config.lift_part_easy_cfg import (
-    JointSpaceActionEnv,
-    LiftPartPolicyEnv,
-    ObservationsCfg,
-    PolicyObservationsCfg,
+from agxcave.agxtasks.WARA.config.wara_task_cfg import (
+    VisualObservationsCfg,
+    WaraJointSpaceActionEnv,
+    WaraTaskSpaceActionEnv,
 )
 
 
-def test_wara_policy_observations_preserve_inherited_action_initialization():
-    cfg = LiftPartPolicyEnv()
-    assert isinstance(cfg.observations, PolicyObservationsCfg)
-    assert isinstance(cfg.actions.arm_action, JointPositionActionCfg)
+@pytest.mark.parametrize(
+    ("cfg_type", "arm_action_type"),
+    [(WaraJointSpaceActionEnv, JointPositionActionCfg), (WaraTaskSpaceActionEnv, TaskSpacePoseActionCfg)],
+)
+def test_wara_observations_preserve_action_initialization(cfg_type, arm_action_type):
+    cfg = cfg_type()
+    assert isinstance(cfg.observations, VisualObservationsCfg)
+    assert isinstance(cfg.actions.arm_action, arm_action_type)
     assert isinstance(cfg.actions.gripper_action, BinaryJointPositionActionCfg)
-    assert isinstance(JointSpaceActionEnv().observations, ObservationsCfg)
 
-    other = LiftPartPolicyEnv()
+    other = cfg_type()
     assert other.observations is not cfg.observations
     assert other.actions is not cfg.actions
 
 
 @pytest.mark.parametrize(
     "task_id",
-    ["agxcave/Wara-Challenge-Joint-Space-v1", "agxcave/Wara-Lift-Part-Easy-Policy-v0"],
+    ["agxcave/Wara-Challenge-Joint-Space-v1", "agxcave/Wara-Challenge-Task-Space-v1"],
 )
 def test_wara_scene_configs_do_not_contain_resource_path_helpers(task_id):
     cfg = load_cfg_from_registry(task_id, "env_cfg_entry_point")

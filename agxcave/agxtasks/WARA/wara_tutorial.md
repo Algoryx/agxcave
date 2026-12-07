@@ -60,7 +60,7 @@ Each camera's placement and resolution are configured using `CameraSensorCfg`.
 
 The other classes in the file configure the remaining parts of the environment. 
 
-* **`ObservationsCfg`** defines the observations available to the agent, such as camera images, robot state, and object position. These observations, together with the corresponding actions, are recorded when collecting a dataset and are later used to train the agent.
+* **`VisualObservationsCfg`** defines the observations available to the agent, such as camera images, robot state, and object position. These observations, together with the corresponding actions, are recorded when collecting a dataset and are later used to train the agent.
 * **`EventsCfg`** defines events that modify the environment at reset.
 * **`RewardsCfg`** defines the reward terms used when training a reinforcement learning agent. For imitation learning, rewards are not used, but this configuration is still required by the environment.
 * **`WaraBasicEnvCfg`** ties all these components together and configures the environment that owns and manages the simulation.
@@ -70,8 +70,8 @@ The other classes in the file configure the remaining parts of the environment.
 
 ### 3c. Customizing the Scene
 
-To create your own variation of the WARA challenge task, modify or extend `WaraChallengeSceneCfg`. To customize the
-single-part lifting task, use `LiftPartSceneCfg` in [`config/lift_part_easy_cfg.py`](config/lift_part_easy_cfg.py).
+To create your own variation of the WARA challenge task, modify or extend `WaraChallengeSceneCfg` in
+[`config/wara_task_cfg.py`](config/wara_task_cfg.py).
 For example, you can:
 
 * Change an asset's `init_state` to modify its initial pose.
@@ -87,19 +87,20 @@ To collect simulated data and train a policy, follow the [AgxCave LeRobot guide]
 
 ## 6. Train a Reinforcement Learning policy
 
-An easy single-part lifting task is defined in [`lift_part_easy_cfg.py`](config/lift_part_easy_cfg.py). The goal is for
-the robot to pick up a Volvo part and hold it at a specified position above the table.
+The WARA Challenge task is defined in [`config/wara_task_cfg.py`](config/wara_task_cfg.py). Its rewards encourage
+the robot to pick up an industrial part from the left table box and move it to the commanded goal position.
 
 You can train an RL policy using environment-state observations by running:
 
 ```bash
-uv run agxcave train agxcave/Wara-Lift-Part-Easy-Policy-v0 --headless --render-interval 0
+uv run agxcave train agxcave/Wara-Challenge-Joint-Space-v1 \
+    --headless --render-interval 0 \
+    --hydra-override 'env.observations.images=null'
 ```
 
-`agxcave/Wara-Lift-Part-Easy-Policy-v0` is defined with the single observation group `policy`, which is necessary for
-the Stable-Baselines3 training pipeline.
+The SB3 agent configuration selects the `state`, `environment_state`, `commands`, and `action_history`
+observation groups using `MultiInputPolicy`. The override disables unused image observations during training.
 
 For more information on training Reinforcement-learning policies within AgxCave, see [getting_started.md](../../../docs/getting_started.md).
 
-The `agxcave/Wara-Lift-Part-Easy-Joint-Space-v0` environment provides the same task with camera, robot-state, and
-environment-state observations. it can be used to collect LeRobot training data from the part-lifting task.
+Use the WARA Challenge environments with image observations enabled to collect LeRobot training data.
