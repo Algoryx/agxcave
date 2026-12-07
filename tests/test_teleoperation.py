@@ -820,6 +820,70 @@ def test_keyboard_binary_toggle_captures_quick_taps(keyboard_dispatcher):
     assert mapping.values == (-1.0,)
 
 
+@pytest.mark.parametrize("mapping_kind", ["binary", "scalar", "modifier"])
+@pytest.mark.parametrize("released_before_reset", [False, True])
+def test_joystick_reset_discards_queued_presses(
+    mock_manager_based_env_with_single_action, monkeypatch, mapping_kind, released_before_reset
+):
+    cfg = JoystickControlCfg(fallback_input_map=JoystickControlCfg.FallbackInputMapCfg())
+    if mapping_kind == "binary":
+        cfg.action_mappings = {"action": JoystickControlCfg.BinaryActionMappingCfg(button=Button.A)}
+        initial, toggled = 1.0, -1.0
+    elif mapping_kind == "scalar":
+        cfg.action_mappings = {
+            "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
+                button_positive=Button.A, button_negative=Button.B, mode="toggle"
+            )
+        }
+        initial, toggled = 0.0, 1.0
+    else:
+        cfg.action_mappings = {"action": JoystickControlCfg.ScalarActionThumbstickMappingCfg(axis=ThumbstickAxis.LS_X)}
+        cfg.modifier_mappings = {
+            "slow": JoystickControlCfg.ScaleModifierMappingCfg(button=Button.A, mode="toggle", scaling=0.2)
+        }
+        initial, toggled = 1.0, 0.2
+    control = cfg.class_type(mock_manager_based_env_with_single_action, cfg)
+    joystick = control._context.joystick
+    monkeypatch.setattr(joystick, "read_thumbstick", lambda _: 1.0)
+    post_button_event(joystick, Button.A, True)
+    if released_before_reset:
+        post_button_event(joystick, Button.A, False)
+
+    # Reset before get_action has consumed the press from the previous episode.
+    control.reset()
+    assert control.get_action() == pytest.approx((initial,))
+    assert control.get_action() == pytest.approx((initial,))
+    if not released_before_reset:
+        post_button_event(joystick, Button.A, False)
+        assert control.get_action() == pytest.approx((initial,))
+    post_button_event(joystick, Button.A, True)
+    assert control.get_action() == pytest.approx((toggled,))
+
+
+def test_joystick_reset_preserves_unrelated_events(mock_manager_based_env_with_single_action):
+    cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
+        action_mappings={"action": JoystickControlCfg.BinaryActionMappingCfg(button=Button.A)},
+    )
+    control = cfg.class_type(mock_manager_based_env_with_single_action, cfg)
+    joystick = control._context.joystick
+    down_event = pygame.CONTROLLERBUTTONDOWN if joystick._is_controller else pygame.JOYBUTTONDOWN
+    other_stream = pygame.JOYBUTTONDOWN if joystick._is_controller else pygame.CONTROLLERBUTTONDOWN
+    retained = [
+        pygame.event.Event(pygame.QUIT),
+        pygame.event.Event(down_event, button=joystick._get_button_index(Button.B), instance_id=7),
+        pygame.event.Event(down_event, button=joystick._get_button_index(Button.A), instance_id=8),
+        pygame.event.Event(other_stream, button=joystick._get_button_index(Button.A), instance_id=7),
+        pygame.event.Event(down_event, button=joystick._terminate_episode_button_index, instance_id=7),
+    ]
+    pygame.event.clear()
+    for event in retained:
+        pygame.event.post(event)
+        post_button_event(joystick, Button.A, True)
+    control.reset()
+    assert pygame.event.get() == retained
+
+
 def test_joystick_binary_toggle_captures_quick_taps(mock_manager_based_env_with_single_action):
     cfg = JoystickControlCfg(
         fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(button_a=40),

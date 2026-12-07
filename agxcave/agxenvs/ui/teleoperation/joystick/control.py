@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     import pygame
 
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+
     from .control_cfg import JoystickControlCfg, NamingConvention
 
 
@@ -164,6 +165,20 @@ class Joystick:
         """Bind a press callback for a button reserved by its mapping."""
         self._button_press_callbacks[self._get_button_index(button)] = callback
 
+    def discard_pending_button_presses(self) -> None:
+        """Discard old mapped presses while preserving other queued events in order."""
+        import pygame
+
+        down_event = pygame.CONTROLLERBUTTONDOWN if self._is_controller else pygame.JOYBUTTONDOWN
+        instance_id = self._joystick.get_instance_id()
+        for event in pygame.event.get():
+            if not (
+                event.type == down_event
+                and event.instance_id == instance_id
+                and event.button in self._button_press_callbacks
+            ):
+                pygame.event.post(event)
+
     def handle_button_event(self, event: pygame.Event) -> None:
         """Route mapped presses from this device to their callbacks."""
         import pygame
@@ -296,6 +311,13 @@ class JoystickControl(TeleoperationControl):
             naming_convention=self.cfg.joystick_naming_convention,
             joystick=joystick,
         )
+
+    @override
+    def reset(self) -> None:
+        # A press queued before reset belongs to the previous episode. SDL
+        # emits another button-down only after a release and a fresh press.
+        self._context.joystick.discard_pending_button_presses()
+        super().reset()
 
     @override
     def get_action(self) -> np.ndarray:
