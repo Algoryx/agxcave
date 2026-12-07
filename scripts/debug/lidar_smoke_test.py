@@ -6,7 +6,6 @@ from pathlib import Path
 
 import agx
 import agxOSG
-import agxRender
 from agxPythonModules.utils.callbacks import StepEventCallback as sec
 from agxPythonModules.utils.environment import application, init_app, root, simulation
 
@@ -73,7 +72,7 @@ def build_scene():
 
     sec.postCallback(_cb)
 
-    application().getSceneDecorator().setBackgroundColor(agxRender.Color.LightSkyBlue().asVec4f())
+    application().getSceneDecorator().setBackgroundColor(agx.Color.LightSkyBlue().asVec4f())
 
 
 def setup_camera(app: agxOSG.ExampleApplication):

@@ -64,11 +64,11 @@ class SceneDecorator:
             agxRender.setEnvironmentMapIntensity(self.cfg.environment_map_intensity)
 
         # simple colors
-        self.c_header = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
-        self.c_act = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
-        self.c_obs = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
-        self.c_rew = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
-        self.c_info = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
+        self.c_header = agx.Color.OrangeRed()
+        self.c_act = agx.Color.OrangeRed()
+        self.c_obs = agx.Color.OrangeRed()
+        self.c_rew = agx.Color.OrangeRed()
+        self.c_info = agx.Color.OrangeRed()
         self._hud = agxRender.createHudText("", agx.Vec2f(0.02, 0.02), self.cfg.font_size, self.c_header)
 
     def close(self) -> None:

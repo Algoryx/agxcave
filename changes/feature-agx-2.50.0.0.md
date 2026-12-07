@@ -1,0 +1,2 @@
+  - Fix Panda root placement for OpenPLX 0.35.5 by anchoring the imported URDF world at the origin.
+  - Breaking change: replace surface viscosity with friction compliance for contact materials.

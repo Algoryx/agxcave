@@ -4,7 +4,6 @@ from typing import cast
 
 import agx
 import pytest
-from agxUtil import convertSpookDampingToDampingCoefficient
 
 from agxcave.agxenvs.control.controllers.controller_base import CommandMode
 from agxcave.agxenvs.control.controllers.controller_base_cfg import JointControllerBaseCfg
@@ -76,7 +75,7 @@ def test_motor_parameters_survive_construction_and_reset(sim_ctx, configured):
     cfg = ImplicitJointControllerCfg(
         locked_at_zero_speed=configured,
         stiffness=2e6,
-        damping=convertSpookDampingToDampingCoefficient(0.07, 2e6),
+        damping=0.07 * 2e6,
         velocity_limits=(-0.5, 0.5),
     )
     controller = ImplicitJointController(cfg, joint, "slide_input", CommandMode.VELOCITY)

@@ -334,4 +334,4 @@ class HeightScanner(Sensor):
         agxRender.createVisual(assembly)
         for body in assembly.getRigidBodies():
             for geometry in body.getGeometries():
-                agxRender.setBaseColor(agxRender.findVisual(geometry), agx.Vec4f(1.0, 0.0, 0.0, 1.0))
+                agxRender.setBaseColor(agxRender.findVisual(geometry), agx.Color.Red())
