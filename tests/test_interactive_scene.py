@@ -314,10 +314,6 @@ def test_interactive_scene_rejects_second_terrain(sim_ctx):
 def test_interactive_scene_close_continues_close_callchain():
     calls: list[str] = []
 
-    class Sim:
-        def remove(self, obj):
-            calls.append(f"sim.remove:{obj}")
-
     class Closable:
         def __init__(self, name: str):
             self.name = name
@@ -330,21 +326,24 @@ def test_interactive_scene_close_continues_close_callchain():
 
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene._viewer = Closable("viewer")
-    scene._sim_ctx = SimpleNamespace(sim=Sim())
+    scene._sim_ctx = SimpleNamespace(viewer=scene._viewer)
     scene._assets = {"asset": Closable("asset")}
     scene._sensors = {"sensor": Closable("sensor")}
     scene._terrain = Closable("terrain")
     scene._contact_materials = {"contact": object()}
     scene._frames = {"frame": Closable("frame")}
+    scene.scene_decorator = Closable("decorator")
 
     scene.close()
 
+    assert scene._sim_ctx.viewer is None
     assert calls == [
         "viewer.close",
         "sensor.close",
         "frame.debug_vis:False",
         "asset.close",
         "terrain.close",
+        "decorator.close",
     ]
 
 

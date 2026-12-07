@@ -1,2 +1,0 @@
-  - Breaking change: Rename `agxcave/Trenching-v0` and `agxcave/Trenching-Easy-v0` to `agxcave/BucketFilling-v0` and `agxcave/BucketFilling-Easy-v0`. Remove the Trenching Test, Basic Flat, Vision, and Vision Easy tasks.
-    - In saved `env.yaml` files for the two renamed tasks, set `curriculums.difficulty.func` to `agxcave.agxtasks.excavator.mdp.curriculums:BucketFillingDifficultyCurriculum` before playback.

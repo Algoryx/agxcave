@@ -8,8 +8,8 @@ from functools import singledispatchmethod
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-import agxOSG
 import agxSDK
+import agxRender
 
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.asset_base import AssetBase
@@ -89,6 +89,7 @@ class InteractiveScene:
         self._build_scene()
 
         self._viewer: Viewer | None = self._create_viewer()
+        self._sim_ctx.viewer = self._viewer
 
     @property
     def assets(self) -> Mapping[str, AssetBase]:
@@ -141,14 +142,14 @@ class InteractiveScene:
         return self._sim_ctx.sim
 
     @property
-    def app(self) -> agxOSG.ExampleApplication | None:
+    def app(self) -> agxRender.Application | None:
         """Application owned by the simulation context."""
         return self._sim_ctx.app
 
     @property
-    def root(self) -> agxOSG.osg.Group | None:
-        """Scene root owned by the simulation context."""
-        return self._sim_ctx.root
+    def root(self) -> None:
+        """agxRender visuals are global and do not use a scene root."""
+        return None
 
     def _build_scene(self) -> None:
         """Build enabled entity config fields in dependency phases.
@@ -276,13 +277,14 @@ class InteractiveScene:
             sensor.reset()
 
     def close(self) -> None:
-        """Close the camera controller and sensors, hide frames, then close assets and terrain.
+        """Close the viewer and sensors, hide frame axes, then close assets, terrain and decorator.
 
         Simulation teardown handles remaining AGX objects. If a close() call
         raises, subsequent objects are not closed.
         """
         if self._viewer is not None:
             self._viewer.close()
+            self._sim_ctx.viewer = None
         for sensor in self.sensors.values():
             sensor.close()
 
@@ -294,6 +296,7 @@ class InteractiveScene:
 
         if self.terrain is not None:
             self.terrain.close()
+        self.scene_decorator.close()
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
         """Step the simulation to settle participating assets after reset events.

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from typing import cast
 
 import agx
-import agxOSG
+import agxRender
 import pytest
 import torch
 
@@ -97,16 +97,17 @@ def test_multiple_frames_reset_before_events_and_follow_simulation_lifetime():
 
 @pytest.mark.parametrize("debug_vis", [False, True])
 def test_frame_visual_toggle_detaches_axes_and_keeps_native_observer(sim_ctx, debug_vis):
-    root = sim_ctx.root
-    initial_children = root.getNumChildren()
     frame = Frame(FrameCfg(name="visual_frame", debug_vis=debug_vis))
     try:
-        assert root.getNumChildren() == initial_children + int(debug_vis)
+        assert (frame._axes is not None) is debug_vis
         for _ in range(3):
             frame.set_debug_vis(True)
-            assert root.getNumChildren() == initial_children + 1
+            axes = frame._axes
+            assert axes is not None and agxRender.hasAxes(axes)
+            frame.set_debug_vis(True)
+            assert frame._axes is axes
             frame.set_debug_vis(False)
-            assert root.getNumChildren() == initial_children
+            assert not agxRender.hasAxes(axes)
             frame.set_position((3.0, 2.0, 1.0))
             assert tuple(frame.get_position()) == pytest.approx((3.0, 2.0, 1.0))
             frame.set_debug_vis(True)
@@ -114,7 +115,7 @@ def test_frame_visual_toggle_detaches_axes_and_keeps_native_observer(sim_ctx, de
         frame.set_debug_vis(False)
     frame.set_debug_vis(False)
     assert sim_ctx.sim.getObserverFrame("visual_frame") == frame.observer_frame
-    assert root.getNumChildren() == initial_children
+    assert frame._axes is None
 
 
 @pytest.mark.parametrize(
@@ -168,8 +169,18 @@ def test_stone_consumers_follow_live_named_target_and_preserve_distance_math(sim
 
 
 def test_command_markers_are_private_and_hidden_for_teardown(sim_ctx, monkeypatch):
-    root = agxOSG.osg.Group()
-    monkeypatch.setattr(frame_module, "root", lambda: root)
+    create_axes = agxRender.createAxes
+    handles = []
+
+    def record_axes(frame, scale):
+        handle = create_axes(frame, scale)
+        handles.append(handle)
+        return handle
+
+    def active_axes():
+        return sum(agxRender.hasAxes(handle) for handle in handles)
+
+    monkeypatch.setattr(agxRender, "createAxes", record_axes)
     measured = Frame(FrameCfg(name="ee_frame"))
     scene = InteractiveScene(_FramesSceneCfg(), sim_ctx)
     env = cast(ManagerBasedEnv, SimpleNamespace(scene=scene, device="cpu"))
@@ -180,19 +191,19 @@ def test_command_markers_are_private_and_hidden_for_teardown(sim_ctx, monkeypatc
         markers = [sim_ctx.sim.getObserverFrame(name) for name in marker_names]
         assert all(marker is not None for marker in markers)
         assert markers[0] != markers[1]
-        assert root.getNumChildren() == 2
+        assert active_axes() == 2
         manager.set_debug_vis(False)
-        assert root.getNumChildren() == 0
+        assert active_axes() == 0
         manager.set_override("first", torch.tensor([10.0, 11.0, 12.0]))
         assert tuple(markers[0].getPosition()) == pytest.approx((10.0, 11.0, 12.0))
         assert tuple(scene.frames["target"].get_position()) == pytest.approx((1.0, 2.0, 3.0))
         manager.set_debug_vis(True)
         manager.set_debug_vis(True)
-        assert root.getNumChildren() == 2
+        assert active_axes() == 2
     finally:
         manager.set_debug_vis(False)
         scene.close()
-    assert root.getNumChildren() == 0
+    assert active_axes() == 0
     assert sim_ctx.sim.getObserverFrame("ee_frame") == measured.observer_frame
     for name in marker_names:
         assert sim_ctx.sim.getObserverFrame(name) is not None

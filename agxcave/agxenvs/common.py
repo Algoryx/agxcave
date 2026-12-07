@@ -15,7 +15,10 @@ class ViewerCfg(ConfigBase):
     """Name of the viewer."""
 
     camera_mode: Literal["auto", "free", "orbit"] = "auto"
-    """Camera behavior: automatic by origin type, explicitly free, or explicitly orbiting."""
+    """Free uses the origin for the initial pose. Orbit follows the origin's translation.
+
+    Auto selects free for a world origin and orbit for a body or observer.
+    """
 
     eye: tuple[float, float, float] = (1.0, -7.0, 2.0)
     """Camera eye point in world coordinates or relative to the configured origin."""

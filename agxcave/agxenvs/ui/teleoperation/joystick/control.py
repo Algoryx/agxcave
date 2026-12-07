@@ -307,6 +307,9 @@ class JoystickControl(TeleoperationControl):
     @override
     def _create_context(self) -> JoystickMappingContext:
         joystick = Joystick(fallback_input_map=self.cfg.fallback_input_map)
+        if self.cfg.pause_button is not None:
+            joystick.reserve_button(self.cfg.pause_button, self.cfg.joystick_naming_convention)
+            joystick.bind_button_press(self.cfg.pause_button, self._toggle_pause)
         return JoystickMappingContext(
             naming_convention=self.cfg.joystick_naming_convention,
             joystick=joystick,
@@ -342,7 +345,15 @@ class JoystickControl(TeleoperationControl):
     def _get_reserved_info(self) -> Sequence[tuple[str, str]]:
         joystick = self._context.joystick
         naming_convention = self.cfg.joystick_naming_convention
-        return [
+        info = [
             ("Close application", joystick.get_close_button_name(naming_convention)),
             ("Terminate episode", joystick.get_terminate_episode_button_name(naming_convention)),
         ]
+        if self.cfg.pause_button is not None:
+            name = (
+                self.cfg.pause_button.get_name(naming_convention)
+                if joystick._is_controller
+                else f"Button {joystick._get_button_index(self.cfg.pause_button)}"
+            )
+            info.append(("Resume simulation" if self._is_paused else "Pause simulation", name))
+        return info

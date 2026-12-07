@@ -8,8 +8,6 @@ import pytest
 import torch
 
 try:
-    from agxCollide import Geometry
-    from agxOSG import GeometryNode
     from agxcave.agxenvs import ManagerBasedEnv
     from agxcave.agxenvs.managers.manager_base import ManagerTermBase
     from agxcave.agxenvs.ui import Viewer
@@ -67,13 +65,15 @@ def test_manager_based_env_close_continues_close_callchain():
 
 def test_viewer_close_releases_orbit_target_references():
     viewer = Viewer.__new__(Viewer)
-    viewer._orbit_marker = cast(Geometry, object())
-    viewer._orbit_marker_node = GeometryNode()
+    import agx
+    from agxcave.agxenvs.ui.viewer import _OrbitSubmission
+
+    viewer._last_orbit_submission = _OrbitSubmission(agx.Vec3(), agx.Vec3(), agx.Vec3(), agx.Vec3())
+    viewer._tracked_orbit = None
 
     Viewer.close(viewer)
 
-    assert viewer._orbit_marker is None
-    assert viewer._orbit_marker_node is None
+    assert viewer._last_orbit_submission is None
 
 
 def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():

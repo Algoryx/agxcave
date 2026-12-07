@@ -5,7 +5,7 @@ from collections import deque
 from dataclasses import replace
 from typing import TYPE_CHECKING, override
 
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.control.controllers.controller_base_cfg import JointControllerBaseCfg
 from agxcave.agxenvs.control.joint import Joint

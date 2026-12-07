@@ -5,7 +5,7 @@ Change files are concatenated in alphabetical order under a `<version> (<date>):
 inserted at the top of `releaselog.md`, and removed with `git rm`. `releaselog.md` is staged.
 
 Usage:
-    uv run python scripts/update_releaselog.py [--version X.Y.Z] [--dry-run]
+    uv run python scripts/update_releaselog.py [--version X.Y.Z[aN]] [--dry-run]
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from pathlib import Path
 
 RELEASELOG_HEADER = "# Releases\n"
 VERSION_PATTERN = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+ALPHA_VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+a\d+$")
 
 
 class UpdateReleaselogError(RuntimeError):
@@ -40,10 +41,15 @@ def _version_key(version: str) -> tuple[int, int, int]:
 
 
 def release_tags(repo_root: Path) -> list[str]:
-    return [tag for tag in _git(repo_root, "tag", "--list").split() if VERSION_PATTERN.match(tag)]
+    return [
+        tag
+        for tag in _git(repo_root, "tag", "--list").split()
+        if VERSION_PATTERN.fullmatch(tag) or ALPHA_VERSION_PATTERN.fullmatch(tag)
+    ]
 
 
 def next_patch_version(tags: list[str]) -> str:
+    tags = [tag for tag in tags if VERSION_PATTERN.fullmatch(tag)]
     if not tags:
         raise UpdateReleaselogError("No X.Y.Z git tags found; pass --version explicitly")
     major, minor, patch = max(_version_key(tag) for tag in tags)
@@ -102,7 +108,8 @@ def update_releaselog(
     if version is None:
         version = next_patch_version(tags)
     else:
-        _version_key(version)
+        if not (VERSION_PATTERN.fullmatch(version) or ALPHA_VERSION_PATTERN.fullmatch(version)):
+            raise UpdateReleaselogError(f"Invalid version {version!r}; expected X.Y.Z or X.Y.ZaN")
     if version in tags:
         raise UpdateReleaselogError(f"Git tag {version} already exists")
 
@@ -135,7 +142,9 @@ def update_releaselog(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--version", help="Release version X.Y.Z (default: latest X.Y.Z git tag with patch bumped)")
+    parser.add_argument(
+        "--version", help="Release version X.Y.Z or X.Y.ZaN (default: latest stable tag with patch bumped)"
+    )
     parser.add_argument("--dry-run", action="store_true", help="Print the release entry without changing any files")
     args = parser.parse_args(argv)
 
