@@ -129,7 +129,9 @@ def test_default_task_keyboard_mappings_avoid_viewer_shortcuts():
         if isinstance(mapping, KeyboardControlCfg.ScalarActionMappingCfg):
             yield mapping.key_increase
             yield mapping.key_decrease
-        elif isinstance(mapping, KeyboardControlCfg.ScaleModifierMappingCfg):
+        elif isinstance(
+            mapping, (KeyboardControlCfg.BinaryActionMappingCfg, KeyboardControlCfg.ScaleModifierMappingCfg)
+        ):
             yield mapping.key
         else:
             for value in vars(mapping).values():
@@ -139,7 +141,7 @@ def test_default_task_keyboard_mappings_avoid_viewer_shortcuts():
     # Preserve approved plain-key layouts in the default embedded viewer.
     # The default viewer has no scene-file list. Its modifier shortcuts can still fire.
     accepted_overlaps = {
-        "agxcave.agxtasks.WARA.config.joint_space_teleoperation_cfg": set("12345678op"),
+        "agxcave.agxtasks.WARA.config.joint_space_teleoperation_cfg": set("12345678o"),
         "agxcave.agxtasks.WARA.config.task_space_pose_teleoperation_cfg": set("lo0"),
         "agxcave.agxtasks.excavator.teleoperation_cfg": set("1234567890"),
         "agxcave.agxtasks.forwarder.teleoperation_cfg": set("12345678"),
