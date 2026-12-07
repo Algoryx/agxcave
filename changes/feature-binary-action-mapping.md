@@ -1,2 +1,0 @@
-  - Add single-input binary toggles for keyboard and joystick, with configurable initial values and unscaled ±1 output. Use them for WARA gripper teleoperation.
-  - Fix missed quick taps and held-input retriggering in teleoperation controls.
