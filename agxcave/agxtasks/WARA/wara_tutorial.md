@@ -90,16 +90,7 @@ To collect simulated data and train a policy, follow the [AgxCave LeRobot guide]
 The WARA Challenge task is defined in [`config/wara_task_cfg.py`](config/wara_task_cfg.py). Its rewards encourage
 the robot to pick up an industrial part from the left table box and move it to the commanded goal position.
 
-You can train an RL policy using environment-state observations by running:
-
-```bash
-uv run agxcave train agxcave/Wara-Challenge-Joint-Space-v1 \
-    --headless --render-interval 0 \
-    --hydra-override 'env.observations.images=null'
-```
-
-The SB3 agent configuration selects the `state`, `environment_state`, `commands`, and `action_history`
-observation groups using `MultiInputPolicy`. The override disables unused image observations during training.
+A validated SB3 training configuration is not included for these tasks yet.
 
 For more information on training Reinforcement-learning policies within AgxCave, see [getting_started.md](../../../docs/getting_started.md).
 

@@ -14,7 +14,6 @@ gym.register(
     kwargs={
         "env_cfg_entry_point": f"{BASE_ENV}:WaraJointSpaceActionEnv",
         "teleoperation_cfg_entry_point": f"{BASE}.joint_space_teleoperation_cfg",
-        "sb3_ppo_cfg_entry_point": f"{BASE}.agents:sb3_ppo_cfg.yaml",
     },
 )
 
