@@ -84,6 +84,37 @@ def test_rejects_existing_tag(repo: Path):
         update_releaselog(repo, version="0.1.26", date=DATE)
 
 
+def test_alpha_release(repo: Path):
+    entry = update_releaselog(repo, version="0.1.27a1", date=DATE)
+
+    assert entry.startswith("0.1.27a1 (2026-11-18):\n")
+    assert entry in (repo / "releaselog.md").read_text()
+    assert sorted(p.name for p in (repo / "changes").iterdir()) == [".gitkeep"]
+
+
+def test_rejects_existing_alpha_tag(repo: Path):
+    _git(repo, "tag", "0.1.27a1")
+
+    with pytest.raises(UpdateReleaselogError, match="already exists"):
+        update_releaselog(repo, version="0.1.27a1", date=DATE)
+    assert (repo / "releaselog.md").read_text() == OLD_RELEASELOG
+
+
+def test_default_version_ignores_alpha_tags(repo: Path):
+    _git(repo, "tag", "0.2.0a1")
+
+    entry = update_releaselog(repo, date=DATE, dry_run=True)
+
+    assert entry.startswith("0.1.27 (2026-11-18):\n")
+
+
+@pytest.mark.parametrize("version", ["0.1", "0.1.27alpha1", "0.1.27a", "0.1.27a-1", "0.1.27a1\n"])
+def test_rejects_invalid_versions(repo: Path, version: str):
+    with pytest.raises(UpdateReleaselogError, match="Invalid version"):
+        update_releaselog(repo, version=version, date=DATE)
+    assert _git(repo, "status", "--porcelain") == ""
+
+
 def test_rejects_unindented_entry_without_modifying_files(repo: Path):
     (repo / "changes" / "feature-bad.md").write_text("- Missing indent.\n    - nested\n")
     _git(repo, "add", ".")

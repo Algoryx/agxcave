@@ -27,7 +27,73 @@ GroundPlane is Physics3D.Bodies.RigidBody:
     kinematics.local_transform.position.z: -1.074 # Debug ground offset: approximately foot-to-pelvis height.
 
 
+# Finishes for the imported visual meshes. Contact materials are defined separately.
+const H1SatinHousing is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.062, 0.069, 0.077, 1.0}
+    roughness: 0.44
+    metallic: 0.0
+
+const H1FootFinish is H1SatinHousing:
+    base_color_tint: {0.045, 0.048, 0.051, 1.0}
+    roughness: 0.78
+
+const H1LogoFinish is H1SatinHousing:
+    base_color_tint: {0.90, 0.90, 0.90, 1.0}
+    roughness: 0.50
+
+trait H1VisualFinishes:
+    pelvis.visual_geometry becomes humanoid.UnitreeH1Visuals.pelvis.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    torso_link.visual_geometry becomes humanoid.UnitreeH1Visuals.torso_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    left_hip_yaw_link.visual_geometry becomes humanoid.UnitreeH1Visuals.left_hip_yaw_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    left_hip_pitch_link.visual_geometry becomes humanoid.UnitreeH1Visuals.left_hip_pitch_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    left_shoulder_pitch_link.visual_geometry becomes humanoid.UnitreeH1Visuals.left_shoulder_pitch_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    left_shoulder_yaw_link.visual_geometry becomes humanoid.UnitreeH1Visuals.left_shoulder_yaw_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    left_elbow_link.visual_geometry becomes humanoid.UnitreeH1Visuals.left_elbow_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    right_hip_yaw_link.visual_geometry becomes humanoid.UnitreeH1Visuals.right_hip_yaw_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    right_hip_pitch_link.visual_geometry becomes humanoid.UnitreeH1Visuals.right_hip_pitch_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    right_shoulder_pitch_link.visual_geometry becomes humanoid.UnitreeH1Visuals.right_shoulder_pitch_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    right_shoulder_yaw_link.visual_geometry becomes humanoid.UnitreeH1Visuals.right_shoulder_yaw_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    right_elbow_link.visual_geometry becomes humanoid.UnitreeH1Visuals.right_elbow_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+
+    left_hip_roll_link.visual_geometry becomes humanoid.UnitreeH1Visuals.left_hip_roll_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    left_knee_link.visual_geometry becomes humanoid.UnitreeH1Visuals.left_knee_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    left_shoulder_roll_link.visual_geometry becomes humanoid.UnitreeH1Visuals.left_shoulder_roll_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    right_hip_roll_link.visual_geometry becomes humanoid.UnitreeH1Visuals.right_hip_roll_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    right_knee_link.visual_geometry becomes humanoid.UnitreeH1Visuals.right_knee_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+    right_shoulder_roll_link.visual_geometry becomes humanoid.UnitreeH1Visuals.right_shoulder_roll_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1SatinHousing
+
+    left_ankle_link.visual_geometry becomes humanoid.UnitreeH1Visuals.left_ankle_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1FootFinish
+    right_ankle_link.visual_geometry becomes humanoid.UnitreeH1Visuals.right_ankle_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1FootFinish
+
+    logo_link.visual_geometry becomes humanoid.UnitreeH1Visuals.logo_link.visual_geometry with Visuals.Materials.VisualMaterialOverrideTrait:
+        material_override: H1LogoFinish
+
+
 UnitreeH1Tool is humanoid.UnitreeH1:
+    with H1VisualFinishes
     surface_contact_model is FootFloorModel
     # Anchor the imported URDF at its declared root. Without this, SNAP chooses
     # an arbitrary valid pose for the underconstrained joint graph.

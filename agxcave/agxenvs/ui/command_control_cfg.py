@@ -18,6 +18,10 @@ class KeyboardCommandControlCfg(ConfigBase):
         key_positive: str | int = MISSING
         key_negative: str | int = MISSING
         doc: str = MISSING
+        label: str = ""
+        """Short name used in the keyboard command overlay."""
+        unit: str = ""
+        """Optional unit displayed after the command value."""
         increment: float = 0.1
         max_value: float = 1.0
         min_value: float = -1.0

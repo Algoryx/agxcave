@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import agx
 import numpy as np
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from .sensor import Sensor
 

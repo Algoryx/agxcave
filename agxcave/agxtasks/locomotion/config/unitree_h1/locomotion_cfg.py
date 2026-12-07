@@ -88,7 +88,8 @@ class SceneCfg(InteractiveSceneCfg):
         entity1=AssetMaterialRef(asset_name="robot", material_name="UnitreeH1.FootMaterial"),
         entity2=TerrainMaterialRef(variant="terrain"),
         parameters=ContactMaterialParametersCfg(
-            damping=0.075,
+            # Steps to settle; equals the former 0.075 s contact damping at dt=0.002.
+            attenuation=37.5,
             youngs_modulus=2.0e8,
             restitution=0.0,
             tangential_restitution=0.0,

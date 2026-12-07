@@ -7,10 +7,10 @@ from itertools import count
 import numpy as np
 
 import agx
-import agxOSG
+import agxRender
 import agxSensor
 import agxTerrain
-from agxPythonModules.utils.environment import simulation, root
+from agxPythonModules.agxRender.environment import simulation
 from agxPythonModules.utils.numpy_utils import create_numpy_array
 
 
@@ -34,7 +34,7 @@ class Lidar(Sensor):
 
         self._sensor: None | agxSensor.Lidar = None
         self._environment: None | agxSensor.Environment = None
-        self._renderer: None | agxOSG.LidarOutputRenderer = None
+        self._renderer: agxRender.LidarVisualizationHandle | None = None
         self._output: None | agxSensor.RtOutputVec4f = None
         self._data: np.ndarray | None = None
 
@@ -93,9 +93,7 @@ class Lidar(Sensor):
         return self._environment
 
     def _start_rendering(self):
-        renderer = agxOSG.LidarOutputRenderer(self.sensor)
-        root().addChild(renderer)
-        self._renderer = renderer
+        self._renderer = agxRender.addLidarVisualization(self.sensor)
 
     def _create_lidar(self) -> agxSensor.Lidar:
         cfg = self.cfg
@@ -139,7 +137,7 @@ class Lidar(Sensor):
             raise RuntimeError(f"Unsupported origin type: {cfg.origin_type}")
 
         if cfg.debug_vis:
-            agxOSG.createVisual(lidar_observer, root(), 0.2)
+            agxRender.createAxes(lidar_observer.getFrame(), 0.2)
 
         frame = lidar_observer.getFrame()
         model = self._resolve_model()

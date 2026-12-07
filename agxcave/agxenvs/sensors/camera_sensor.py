@@ -5,13 +5,15 @@
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING, cast
+
 import agx
-from agxPythonModules.sensors.camera_sensors import (
-    VirtualCameraSensor,
-    VirtualCameraSensorRBFollower,
-)
-from agxPythonModules.utils.environment import simulation
+import agxRender
+import agxSensor
+import agxSDK
+import agxTerrain
+from agxPythonModules.agxRender.environment import simulation
 import numpy as np
 from agxcave.agxenvs.sensors.sensor import Sensor
 
@@ -29,13 +31,13 @@ class CameraSensor(Sensor):
     """
 
     cfg: CameraSensorCfg
-    camera: VirtualCameraSensor
+    camera: agxSensor.Camera
 
     def __init__(self, cfg: CameraSensorCfg):
         super().__init__(cfg)
         self._frame = None
-        self.follower = None
-        self._frame_initialized = False
+        self._output = None
+        self._preview = None
         self._camera_initialized = False
 
         self._zero_rgb = np.zeros((cfg.height, cfg.width, 3), np.uint8)
@@ -48,79 +50,112 @@ class CameraSensor(Sensor):
         self._up_local = agx.Vec3(*cfg.up)
 
     def _initialize_impl(self):
-        # Don't create the VirtualCameraSensor immediately - defer until first access
-        # Defer rigid body following setup until later
+        # Creating a camera is deferred until first access so scenes without camera
+        # observations do not initialize the renderer camera backend.
         pass
 
     def _ensure_camera_created(self):
-        """Create the VirtualCameraSensor if not already created"""
+        """Create the native agxSensor camera and its output on first use."""
         if self._camera_initialized:
             return
 
-            # Create the virtual camera with initial position
-        self.camera = VirtualCameraSensor(
-            width=self.cfg.width,
-            height=self.cfg.height,
-            eye=self._eye_local,
-            center=self._center_local,
-            up=self._up_local,
-            fovy=self.cfg.fovy,
-            near=self.cfg.near,
-            far=self.cfg.far,
-            depth_camera=self.cfg.depth_camera,
+        sim = simulation()
+        frame = self._create_camera_frame(sim)
+        agxRender.registerCameraSensorBackend()
+
+        resolution = agx.Vec2i(self.cfg.width, self.cfg.height)
+        sensor_width = 6.4e-3
+        sensor_height = sensor_width * self.cfg.height / self.cfg.width
+        focal_length = sensor_height / (2.0 * math.tan(math.radians(self.cfg.fovy) / 2.0))
+        model = agxSensor.CameraModel(
+            agxSensor.CameraLensSingleElement(focal_length, 2.8, self.cfg.near),
+            agxSensor.CameraCMOSSensor(agx.Vec2(sensor_width, sensor_height), resolution),
         )
+        self.camera = agxSensor.Camera(frame, model)
+
+        environment = agxSensor.Environment.getOrCreate(sim)
+        for terrain in agxTerrain.Terrain.findAll(sim):
+            environment.add(terrain)
+        for body in sim.getRigidBodies():
+            environment.add(body)
+        environment.add(self.camera)
+
+        if self.cfg.depth_camera:
+            output = agxSensor.CameraDepthOutput()
+            output.setChannelType(agxSensor.CameraDepthOutput.F32)
+        else:
+            output = agxSensor.CameraColorOutput()
+            output.setChannelType(agxSensor.CameraColorOutput.U8)
+            output.setChannelCount(3)
+            output.setColorMappingMatrix(agxSensor.CameraColorOutput.makeRGBColorMappingMatrix())
+        output.setResolution(resolution)
+        output.setConstantCapture(
+            1.0 / self.cfg.update_period if self.cfg.update_period > 0.0 else 1.0 / sim.getTimeStep()
+        )
+        self.camera.getOutputHandler().add(1, output)
+        self._output = output
         self._camera_initialized = True
 
-        # create hud
-        if getattr(self.cfg, "show_in_viewer", False):
-            self.camera.create_hud_for_camera_image()
+        if self.cfg.show_in_viewer:
+            position = agx.Vec2f(0.0, 0.7)
+            size = agx.Vec2f(0.3, 0.3)
+            self._preview = (
+                agxRender.addDepthCameraPreview(output, position, size, True, self.cfg.far)
+                if self.cfg.depth_camera
+                else agxRender.addColorCameraPreview(output, position, size)
+            )
 
-    def _setup_frame_following(self):
-        """Setup frame following after the simulation is fully initialized"""
-        if self._frame_initialized:
-            return
-
-        sim = simulation()
-
+    def _create_camera_frame(self, sim: agxSDK.Simulation) -> agx.Frame:
         if self.cfg.origin_type == "body":
-            # Get the rigid body to follow
             src = sim.getRigidBody(cast(str, self.cfg.origin_name))
             if src is None:
                 raise ValueError(f"Rigid body '{self.cfg.origin_name}' not found in the simulation. ")
-            rigid_body = src
-
         elif self.cfg.origin_type == "observer":
             src = sim.getObserverFrame(cast(str, self.cfg.origin_name))
             if src is None:
                 raise RuntimeError(f"Observer frame: {self.cfg.origin_name} not in simulation")
-            rigid_body = src.getRigidBody()
-            if rigid_body is None:
-                raise RuntimeError(f"Observer frame: {self.cfg.origin_name} is not attached to a rigid body")
-
-        else:
+        elif self.cfg.origin_type == "world":
+            src = None
+        else:  # pragma: no cover - validated by CameraSensorCfg
             raise RuntimeError(f"Unsupported origin type: {self.cfg.origin_type}")
 
-        # Get the frame to compute initial world positions
-        frame = src.getFrame()
+        look = self._center_local - self._eye_local
+        if look.length() == 0.0 or self._up_local.length() == 0.0:
+            raise ValueError("Camera eye, center, and up must define a non-zero look direction and up vector.")
+        x_axis = agx.Vec3(look)
+        x_axis.normalize()
+        y_axis = self._up_local.cross(x_axis)
+        if y_axis.length() == 0.0:
+            raise ValueError("Camera up vector must not be parallel to its look direction.")
+        y_axis.normalize()
+        z_axis = x_axis.cross(y_axis)
 
-        # Transform relative positions to world coordinates for
-        # initial setup
-        eye_world = frame.transformPointToWorld(self._eye_local)
-        center_world = frame.transformPointToWorld(self._center_local)
-        up_world = frame.transformVectorToWorld(self._up_local)
-
-        # Create the follower that will update camera position each frame
-        self.follower = VirtualCameraSensorRBFollower(
-            self.camera,
-            eye=eye_world,
-            center=center_world,
-            up=up_world,
-            rb_follow=rigid_body,
+        frame = agx.Frame()
+        frame.setLocalTranslate(self._eye_local)
+        frame.setLocalRotate(
+            agx.AffineMatrix4x4(
+                x_axis.x(),
+                x_axis.y(),
+                x_axis.z(),
+                0.0,
+                y_axis.x(),
+                y_axis.y(),
+                y_axis.z(),
+                0.0,
+                z_axis.x(),
+                z_axis.y(),
+                z_axis.z(),
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+            ).getRotate()
         )
-
-        # Add the follower to the simulation as a step event listener
-        simulation().add(self.follower)
-        self._frame_initialized = True
+        if src is not None:
+            frame.setParent(src.getFrame())
+        self._frame = frame
+        return frame
 
     @property
     def data(self) -> np.ndarray:
@@ -136,22 +171,21 @@ class CameraSensor(Sensor):
         # AGX may reuse its image memory between renders. Own the cached sample.
         self._latest_frame = self._read_frame().copy()
 
+    def reset(self) -> None:
+        super().reset()
+        self._latest_frame = (self._zero_depth if self.cfg.depth_camera else self._zero_rgb).copy()
+
     def _read_frame(self) -> np.ndarray:
-        """
-        Return latest RGB or depth frame
-        """
+        """Return a copy of the latest frame received from agxRender."""
         self._ensure_camera_created()
-        if self.cfg.origin_type in {"body", "observer"}:
-            self._setup_frame_following()
+        assert self._output is not None
+        if not self._output.hasUnreadData(True):
+            return self._latest_frame
 
-        if not self._camera_initialized:
-            return self._zero_depth if self.cfg.depth_camera else self._zero_rgb
-
-        img = self.camera.image
-        if img is None or getattr(img, "size", 0) == 0:
-            return self._zero_depth if self.cfg.depth_camera else self._zero_rgb
-
-        # AGX exposes depth with a trailing singleton channel; our API is (H, W).
-        if self.cfg.depth_camera and img.ndim == 3:
-            return img[..., 0]
-        return img
+        if self.cfg.depth_camera:
+            return np.frombuffer(self._output.view1F32().buffer(), dtype=np.float32).reshape(
+                self.cfg.height, self.cfg.width
+            )
+        return np.frombuffer(self._output.view3U8().buffer(), dtype=np.uint8).reshape(
+            self.cfg.height, self.cfg.width, 3
+        )

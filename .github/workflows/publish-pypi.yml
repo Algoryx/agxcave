@@ -1,0 +1,75 @@
+name: Publish to PyPI
+
+on:
+  push:
+    tags:
+      - "[0-9]*.[0-9]*.[0-9]*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-pypi
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source and Git LFS assets
+        uses: actions/checkout@v7
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.12"
+
+      - name: Test release tooling
+        run: >-
+          uv run --no-project --python 3.12
+          --with pytest --with pytest-xdist --with setuptools --with packaging --with tomlkit --with twine
+          pytest tests/test_publish_pypi.py -n 0
+
+      - name: Build and validate distributions
+        env:
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: >-
+          uv run --python 3.12 --script scripts/publish_pypi.py
+          --release-tag "$RELEASE_TAG"
+
+      - name: Save distributions
+        uses: actions/upload-artifact@v7
+        with:
+          name: pypi-distributions
+          path: |
+            dist/pypi/*.whl
+            dist/pypi/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/agxcave/
+    permissions:
+      id-token: write
+    steps:
+      - name: Download validated distributions
+        uses: actions/download-artifact@v8
+        with:
+          name: pypi-distributions
+          path: dist
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.12"
+
+      - name: Publish using PyPI Trusted Publishing
+        run: uv publish --trusted-publishing always --publish-url https://upload.pypi.org/legacy/ dist/*.whl dist/*.tar.gz

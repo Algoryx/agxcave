@@ -1,6 +1,6 @@
 from functools import wraps
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -8,6 +8,7 @@ from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers import CurriculumManager
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndSetDifficulty, CombinedHeightfieldRecipeCfg
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldGenerator
+from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxtasks.excavator.bucket_filling.config.bucket_filling_cfg import BucketFillingEnvCfg
 from agxcave.agxtasks.excavator.bucket_filling.config.bucket_filling_easy_cfg import BucketFillingEasyEnvCfg
 from agxcave.agxtasks.excavator.mdp.curriculums import BucketFillingDifficultyCurriculum
@@ -93,7 +94,7 @@ def test_bucket_filling_reset_generates_terrain_with_current_episode_difficulty(
             env.reset()
             assert generations[start:] == pytest.approx([expected])
             assert env.difficulty == pytest.approx(expected)
-            assert not hasattr(env.scene.terrain, "_renderer")
+            assert cast(DeformableTerrain, env.scene.terrain).renderer.isValid()
             assert sequence == (["generate", "attachment"] if attachment is not None else ["generate"])
     finally:
         if env is not None:
@@ -105,13 +106,14 @@ def test_bucket_filling_reset_generates_terrain_with_current_episode_difficulty(
                 SimulationContext._singleton.close()
 
 
-def test_bucket_filling_reset_skips_renderer_when_agx_disables_render_context(tmp_path):
+def test_bucket_filling_reset_creates_renderer_for_headless_session(tmp_path):
     cfg = headless_cfg(BucketFillingEnvCfg, tmp_path)
     cfg.sim.render_interval = 1
-    env = ManagerBasedEnv(cfg, agx_args=["-a"])
+    env = ManagerBasedEnv(cfg)
     try:
-        assert not env.app.hasRenderContext()
+        assert env.app is not None, "A positive render interval must create an application"
+        assert env.app.options().headless
         env.reset()
-        assert not hasattr(env.scene.terrain, "_renderer")
+        assert cast(DeformableTerrain, env.scene.terrain).renderer.isValid()
     finally:
         env.close()
