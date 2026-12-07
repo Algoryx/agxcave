@@ -6,7 +6,7 @@ from collections import deque
 from typing import TYPE_CHECKING, Any, Dict, Optional, cast
 
 import gymnasium as gym
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv

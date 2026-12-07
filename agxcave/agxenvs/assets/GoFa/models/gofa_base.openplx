@@ -94,3 +94,30 @@ trait GoFaPositionControl:
         joint4_input is Physics.Signals.Input: joint_4_actuator.target_angle_input
         joint5_input is Physics.Signals.Input: joint_5_actuator.target_angle_input
         joint6_input is Physics.Signals.Input: joint_6_actuator.target_angle_input
+
+
+# Base robot models own their finishes; control/tool models inherit them.
+GoFa12 is gofa12_basic.gofa:
+    with GoFaBaseTrait
+    base_link.visual_geometry.scene.base_link_body1_Mesh.material: GoFaGreyPaint
+    link_1.visual_geometry.scene.link_1_body1_Mesh.material: GoFaGreyPaint
+    link_2.visual_geometry.link_2_body1.link_2_body1_Mesh_1.material: GoFaGreyPaint
+    link_2.visual_geometry.link_2_body1_1.link_2_body1_Mesh_2.material: GoFaGreyPaint
+    link_3.visual_geometry.scene.link_3_body1_Mesh.material: GoFaGreyPaint
+    link_4.visual_geometry.link_4_body1.link_4_body1_Mesh_1.material: GoFaPaint
+    link_5.visual_geometry.link_5_body1_1.link_5_body1_Mesh_2.material: GoFaPaint
+    link_5.visual_geometry.link_5_body1_2.link_5_body1_Mesh_3.material: GoFaGreyPaint
+    link_6.visual_geometry.scene.link_6_body1_Mesh.material: GoFaFlange
+
+GoFa5 is gofa5_basic.gofa:
+    with GoFaBaseTrait
+    base_link.visual_geometry.scene.base_link_body4452_Mesh.material: GoFaJointCover
+    link_1.visual_geometry.scene.link_1_body4689_Mesh.material: GoFaJointCover
+    link_2.visual_geometry.link_2_body4046.link_2_body4046_Mesh_1.material: GoFaPaint
+    link_2.visual_geometry.link_2_body4046_1.link_2_body4046_Mesh_2.material: GoFaJointCover
+    link_3.visual_geometry.scene.link_3_body4749_Mesh.material: GoFaJointCover
+    link_4.visual_geometry.link_4_body4828.link_4_body4828_Mesh_1.material: GoFaJointCover
+    link_4.visual_geometry.link_4_body4828_1.link_4_body4828_Mesh_2.material: GoFaPaint
+    link_5.visual_geometry.link_5_body5290.link_5_body5290_Mesh_1.material: GoFaPaint
+    link_5.visual_geometry.link_5_body5290_2.link_5_body5290_Mesh_3.material: GoFaJointCover
+    link_6.visual_geometry.scene.link_6_body5442_Mesh.material: GoFaFlange

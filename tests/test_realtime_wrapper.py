@@ -64,12 +64,12 @@ def install_clock(monkeypatch, wrappers, clock_values):
 @pytest.fixture()
 def realtime_module(monkeypatch):
     sim = FakeSimulation()
-    for name in ("agxPythonModules", "agxPythonModules.utils"):
+    for name in ("agxPythonModules", "agxPythonModules.agxRender"):
         parent = types.ModuleType(name)
         parent.__path__ = []
         monkeypatch.setitem(sys.modules, name, parent)
 
-    environment = types.ModuleType("agxPythonModules.utils.environment")
+    environment = types.ModuleType("agxPythonModules.agxRender.environment")
     environment.__dict__["simulation"] = lambda: sim
     monkeypatch.setitem(sys.modules, environment.__name__, environment)
 

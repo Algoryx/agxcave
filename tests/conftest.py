@@ -104,12 +104,6 @@ def forwarder_action_env(sim_ctx) -> Generator["ManagerBasedEnv", None, None]:
 
 
 @pytest.fixture()
-def joint_controller_simulation(monkeypatch: pytest.MonkeyPatch):
-    """Provide an isolated native simulation clock for standalone controller tests."""
-    import agxSDK
-
-    import agxcave.agxenvs.control.controllers.controller_pd as controller_module
-
-    sim = agxSDK.Simulation()
-    monkeypatch.setattr(controller_module, "simulation", lambda: sim)
-    return sim
+def joint_controller_simulation(sim_ctx):
+    """Provide one simulation context for joint damping and command timing."""
+    return sim_ctx.sim

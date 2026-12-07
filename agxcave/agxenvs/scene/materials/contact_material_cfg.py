@@ -51,7 +51,7 @@ class ContactMaterialParametersCfg(ConfigBase):
 
     adhesion: Tuple[float, float] | None = None
     contact_reduction_mode: ContactReductionMode | None = None
-    damping: float | None = None
+    attenuation: float | None = None
     enable_surface_friction: bool | None = None
     friction_coefficient: float | DirectionalParamType | None = None
     impact_compliance: float | None = None

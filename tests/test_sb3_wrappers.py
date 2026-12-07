@@ -60,6 +60,7 @@ class DummyEnv(gym.Env):
         self.sim = sim
         self.advances = advances
         self.step_count = 0
+        self.render_count = 0
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
@@ -71,6 +72,9 @@ class DummyEnv(gym.Env):
         if self.advances:
             self.sim.timestamp += self.sim.dt
         return self.step_count, 1.0, False, False, {}
+
+    def render(self):
+        self.render_count += 1
 
 
 def test_selected_observation_groups(wrappers_module):
@@ -256,6 +260,9 @@ def wrappers_module(monkeypatch):
     app = FakeApplication()
     binds = []
 
+    def unbind(name):
+        binds[:] = [binding for binding in binds if binding["name"] != name]
+
     class HighAccuracyTimer:
         def __init__(self, enabled):
             self.enabled = enabled
@@ -268,7 +275,7 @@ def wrappers_module(monkeypatch):
     )
 
     environment_module = _make_module(
-        "agxPythonModules.utils.environment",
+        "agxPythonModules.agxRender.environment",
         simulation=lambda: sim,
         application=lambda: app,
     )
@@ -277,8 +284,14 @@ def wrappers_module(monkeypatch):
         "agxPythonModules.utils.callbacks",
         KeyboardCallback=types.SimpleNamespace(
             Mode=types.SimpleNamespace(NATIVE="native"),
+            KEY_Up="up",
+            KEY_Down="down",
+            KEY_Left="left",
+            KEY_Right="right",
             KEY_Page_Up="page_up",
+            KEY_Page_Down="page_down",
             bind=lambda **kwargs: binds.append(kwargs),
+            unbind=unbind,
         ),
     )
 
@@ -361,6 +374,7 @@ def wrappers_module(monkeypatch):
 
     parent_modules = [
         "agxPythonModules",
+        "agxPythonModules.agxRender",
         "agxPythonModules.utils",
         "agxcave.agxenvs",
         "agxcave.agxenvs.sim",
@@ -375,8 +389,16 @@ def wrappers_module(monkeypatch):
         monkeypatch.setitem(sys.modules, module_name, parent_module)
 
     monkeypatch.setitem(sys.modules, "agx", agx_module)
+    monkeypatch.setitem(
+        sys.modules,
+        "agxRender",
+        _make_module(
+            "agxRender",
+            viewerSessionShouldStep=lambda: True,
+        ),
+    )
     monkeypatch.setitem(sys.modules, "agxOSG", agx_osg_module)
-    monkeypatch.setitem(sys.modules, "agxPythonModules.utils.environment", environment_module)
+    monkeypatch.setitem(sys.modules, "agxPythonModules.agxRender.environment", environment_module)
     monkeypatch.setitem(sys.modules, "agxPythonModules.utils.callbacks", callback_module)
     monkeypatch.setitem(sys.modules, "agxcave.agxenvs.sim.simulation_context", sim_context_module)
     monkeypatch.setitem(sys.modules, "agxcave.agxenvs.ui.command_control_cfg", command_control_cfg_module)
@@ -429,7 +451,7 @@ def test_keyboard_listener_wrapper_does_not_use_wall_clock(wrappers_module, monk
     wrapper = wrappers.KeyBoardListenerWrapper(env)
     obs, reward, done, truncated, info = wrapper.step(0)
 
-    assert len(wrappers_module.binds) == 3
+    assert [binding["key"] for binding in wrappers_module.binds] == ["n"]
     assert obs == 1
     assert reward == 1.0
     assert done is False
@@ -441,7 +463,8 @@ def test_keyboard_listener_wrapper_does_not_use_wall_clock(wrappers_module, monk
 
 def test_keyboard_listener_wrapper_can_pause_before_the_first_step(wrappers_module):
     wrappers = wrappers_module.module
-    wrapper = wrappers.KeyBoardListenerWrapper(DummyEnv(wrappers_module.sim))
+    env = DummyEnv(wrappers_module.sim)
+    wrapper = wrappers.KeyBoardListenerWrapper(env)
 
     assert wrapper.reset() == (0, {})
     wrapper.toggle_stepping()
@@ -450,9 +473,83 @@ def test_keyboard_listener_wrapper_can_pause_before_the_first_step(wrappers_modu
     # resumes, rather than returning the uninitialized ``None`` cache.
     assert wrapper.step(0) == (0, 0, False, False, {})
     assert wrapper.step(0) == (0, 0, False, False, {})
+    assert env.render_count == 2
 
     wrapper.toggle_stepping()
     assert wrapper.step(0) == (1, 1.0, False, False, {})
+
+
+@pytest.mark.parametrize("paused", [False, True])
+def test_keyboard_listener_restarts_one_episode_per_key_press(wrappers_module, monkeypatch, paused):
+    wrappers = wrappers_module.module
+    wrapper = wrappers.KeyBoardListenerWrapper(DummyEnv(wrappers_module.sim))
+    (binding,) = wrappers_module.binds
+    assert binding["key"] == "n"
+    callback = binding["callback"]
+    monkeypatch.setattr(wrappers.agxRender, "viewerSessionShouldStep", lambda: not paused)
+    wrapper.reset()
+
+    callback(types.SimpleNamespace(isKeyDown=True))
+    assert wrapper.step(0)[2:4] == (True, True)
+    wrapper.reset()
+
+    callback(types.SimpleNamespace(isKeyDown=False))
+    assert wrapper.step(0)[2:4] == (False, False)
+
+    wrapper.close()
+    assert wrappers_module.binds == []
+
+
+def test_command_control_hud_has_its_own_position_and_color(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.module
+    env = CommandDummyEnv(wrappers_module.sim)
+    decorator_cfg = types.SimpleNamespace(info_to_screen=True, font_size=18.0)
+    env.scene.scene_decorator = types.SimpleNamespace(cfg=decorator_cfg)
+
+    label = object()
+    created = []
+    updates = []
+    destroyed = []
+
+    def create_label(text, position, size, color):
+        created.append((text, position, size, color))
+        return label
+
+    monkeypatch.setattr(wrappers.agx, "Vec2f", lambda *values: values, raising=False)
+    monkeypatch.setattr(wrappers.agx, "Vec4f", lambda *values: values, raising=False)
+    monkeypatch.setattr(wrappers.agxRender, "createHudText", create_label, raising=False)
+    monkeypatch.setattr(wrappers.agxRender, "setHudText", lambda *args: updates.append(args), raising=False)
+    monkeypatch.setattr(wrappers.agxRender, "destroyHudText", destroyed.append, raising=False)
+
+    mapping = types.SimpleNamespace(
+        index=0,
+        key_positive=wrappers.kc.KEY_Up,
+        key_negative=wrappers.kc.KEY_Down,
+        label="Forward",
+        unit="m/s",
+        increment=0.1,
+        min_value=-1.0,
+        max_value=2.0,
+    )
+    cfg = types.SimpleNamespace(
+        command_term_name="base_velocity", command_mappings={"lin_vel_x": mapping}, reset_key="z"
+    )
+    wrapper = wrappers.KeyboardCommandControlWrapper(env, cfg)
+    wrapper.reset()
+    initial_text = "Command targets\n\nForward   +0.00 m/s   ·   ↑ / ↓\n\nz Zero commands   ·   e Pause / resume   ·   n New episode"
+    assert created == [(initial_text, (0.006, 0.02), 18.0, (0.0, 0.0, 0.0, 1.0))]
+
+    wrapper.current_command[0] = 0.5
+    wrapper.step(0)
+    assert updates == [(label, initial_text.replace("+0.00", "+0.50"))]
+
+    decorator_cfg.info_to_screen = False
+    wrapper.step(0)
+    assert updates[-1] == (label, "")
+    torch.testing.assert_close(env.command_manager.override, torch.tensor([0.5, 0.0, 0.0]))
+
+    wrapper.close()
+    assert destroyed == [label]
 
 
 def test_joystick_command_control_sets_direct_values_and_resets(wrappers_module):
@@ -619,8 +716,7 @@ def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappe
     joystick.axis_values["right-x"] = 0.5
     joystick.axis_values["right-y"] = -0.5
     joystick.hat_values["y"] = 1.0
-    wrappers_module.app.render_frame()
-    wrappers_module.app.render_frame()
+    wrapper.step(0)
     wrapper.step(0)
 
     assert (
@@ -684,11 +780,12 @@ def test_joystick_camera_listener_releases_references_on_close(wrappers_module, 
     viewer_ref = weakref.ref(viewer)
     joystick_ref = weakref.ref(joystick)
 
-    wrappers_module.app.render_frame()
+    listener = wrapper._camera_listener
+    wrapper.step(0)
     assert len(camera_updates) == 1
 
     wrapper.close()
-    wrappers_module.app.render_frame()
+    listener.update()
     assert len(camera_updates) == 1
 
     wrappers_module.joystick.latest = None
@@ -761,10 +858,10 @@ def test_joystick_camera_listener_updates_on_every_jittered_60hz_frame(wrappers_
     )
     command_wrapper = wrappers.JoystickCommandControlWrapper(env, cfg)
     keyboard_wrapper = wrappers.KeyBoardListenerWrapper(command_wrapper)
-    wrappers.JoystickPlayControlWrapper(keyboard_wrapper, cfg)
+    wrapper = wrappers.JoystickPlayControlWrapper(keyboard_wrapper, cfg)
 
     for _ in range(4):
-        wrappers_module.app.render_frame()
+        wrapper.step(0)
 
     # Frames slightly under 1/60 s apart are applied; a back-to-back redraw is skipped.
     assert [update["dt"] for update in camera_updates] == pytest.approx([0.0165, 0.017, 0.0165])

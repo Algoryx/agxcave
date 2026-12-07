@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 import agx
 import numpy as np
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.utils.agx_math import transform_vector_to_local
 
