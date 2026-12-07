@@ -556,10 +556,20 @@ class VisualObservationsCfg(ConfigBase):
         def __post_init__(self):
             self.concatenate_terms = True
 
+    @configclass
+    class ActionHistoryCfg(ObservationGroupCfg):
+        """Most recent input action, available to the next policy decision."""
+
+        last_action = ObservationTermCfg(func=mdp.last_action)
+
+        def __post_init__(self):
+            self.concatenate_terms = True
+
     images: CameraCfg = CameraCfg()
     state: StateCfg = StateCfg()
     environment_state: EnvironmentStateCfg = EnvironmentStateCfg()
     commands: CommandsCfg = CommandsCfg()
+    action_history: ActionHistoryCfg = ActionHistoryCfg()
 
 
 @configclass
