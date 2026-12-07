@@ -634,7 +634,9 @@ class LiftCommandsCfg(ConfigBase):
         position_range={
             "x": (0.40, 0.60),
             "y": (-0.25, 0.25),
-            "z": (0.25, 0.50),
+            # Table-box rims reach about 0.333 m world Z. Keep goals above
+            # them with at least 0.25 m clearance for the part and gripper.
+            "z": (0.60, 0.70),
         },
     )
 
