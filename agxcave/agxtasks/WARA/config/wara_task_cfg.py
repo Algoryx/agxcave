@@ -539,9 +539,25 @@ class VisualObservationsCfg(ConfigBase):
         def __post_init__(self):
             self.concatenate_terms = True
 
+    @configclass
+    class CommandsCfg(ObservationGroupCfg):
+        """Commanded object goal expressed in the robot root frame."""
+
+        target_object_position = ObservationTermCfg(
+            func=mdp.goal_position_in_robot_root_frame,
+            params={
+                "robot_cfg": SceneEntityCfg("robot"),
+                "command_name": "object_goal",
+            },
+        )
+
+        def __post_init__(self):
+            self.concatenate_terms = True
+
     images: CameraCfg = CameraCfg()
     state: StateCfg = StateCfg()
     environment_state: EnvironmentStateCfg = EnvironmentStateCfg()
+    commands: CommandsCfg = CommandsCfg()
 
 
 @configclass
