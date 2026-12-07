@@ -166,6 +166,8 @@ class ManagerBasedEnv(gym.Env):
         if self.curriculum_manager is not None:
             self.curriculum_manager.compute()
 
+        self.extras.pop("termination_reason", None)
+
         self.scene.reset()
         if self.event_manager is not None:
             self.event_manager.apply(mode="reset")
@@ -298,16 +300,17 @@ class ManagerBasedEnv(gym.Env):
             terminated = self.termination_manager.terminated
             truncated = self.termination_manager.time_outs
 
-            if terminated or truncated:
-                for name, flag in self.termination_manager._term_dones.items():
-                    value = int(flag)
-                    self.extras[f"Episode_Termination/{name}"] = value
-                    if "log" in self.extras:
-                        self.extras["log"][f"Episode_Termination/{name}"] = value
-
         # Check for teleoperation episode termination
         if info.get("teleop_terminate_episode", False):
             terminated = True
+
+        # Replace the previous episode's logged flags on manual stops too.
+        if (terminated or truncated) and self.termination_manager is not None:
+            for name, flag in self.termination_manager._term_dones.items():
+                value = int(flag)
+                self.extras[f"Episode_Termination/{name}"] = value
+                if "log" in self.extras:
+                    self.extras["log"][f"Episode_Termination/{name}"] = value
 
         # Reward/cost computations
         if self.reward_manager:
