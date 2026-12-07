@@ -216,6 +216,10 @@ class EventsCfg(ConfigBase):
                 "bucket_right_tilt_prismatic_joint": (0, 0),
                 "bucket_rot_hinge_joint": (0, 0),
             },
+            "dependent_joints": {
+                "boom_right_hinge_joint": "boom_left_hinge_joint",
+                "bucket_right_tilt_prismatic_joint": "bucket_left_tilt_prismatic_joint",
+            },
         },
     )
     reset_stone = EventTermCfg(

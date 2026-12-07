@@ -1,5 +1,18 @@
 # Releases
 
+0.1.29 (2026-12-07):
+  - Fix reduced render FPS in `realtimeWrapper` caused by waiting a full frame period after each render finishes.
+  - Add single-input binary toggles for keyboard and joystick, with configurable initial values and unscaled ±1 output. Use them for WARA gripper teleoperation.
+  - Fix missed quick taps and held-input retriggering in teleoperation controls.
+  - Add an ideal force/torque sensor that reports a native lock joint's reaction on a configured body in observer axes.
+  - Add rendering without advancing physics and use it in RealtimeWrapper to keep the viewer responsive during slow simulation playback.
+  - Breaking change: `DelayedImplicitJointControllerCfg.delay` is now a duration in seconds, in order to be independent of command frequency and physics timestep.
+  - Assets can now respond to clock changes outside of physics stepping.
+  - Seed managed environment RNGs at reset and give each SB3 worker a reproducible, distinct random stream.
+    Resumed SB3 training uses the current `agent.seed` for the training process and worker seed calculation.
+  - Breaking change: Rename `agxcave/Trenching-v0` and `agxcave/Trenching-Easy-v0` to `agxcave/BucketFilling-v0` and `agxcave/BucketFilling-Easy-v0`. Remove the Trenching Test, Basic Flat, Vision, and Vision Easy tasks.
+    - In saved `env.yaml` files for the two renamed tasks, set `curriculums.difficulty.func` to `agxcave.agxtasks.excavator.mdp.curriculums:BucketFillingDifficultyCurriculum` before playback.
+
 0.1.28 (2026-11-23):
   - Release AGXCave under the BSD 3-Clause license.
   - GoFa: Lower the arm joints' controller damping.

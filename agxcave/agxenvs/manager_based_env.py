@@ -41,8 +41,9 @@ class ManagerBasedEnv(gym.Env):
         super().__init__()
         cfg.validate()
         self.cfg = cfg
+        self._pending_gymnasium_seed = cfg.seed
 
-        # Seed all RNGs used by reset randomization and policies.
+        # Seed the global RNGs before building the scene and managers.
         if cfg.seed is not None:
             ManagerBasedEnv.seed(cfg.seed)
 
@@ -152,7 +153,9 @@ class ManagerBasedEnv(gym.Env):
     #  Required Gym API
     # ────────────────────────────────────────────────────────────────────────────
     def reset(self, *, seed: Optional[int] = None, options=None):
-        # 1) Seed the RNG if provided
+        gymnasium_seed = seed if seed is not None else self._pending_gymnasium_seed
+        super().reset(seed=gymnasium_seed)
+        self._pending_gymnasium_seed = None
         if seed is not None:
             ManagerBasedEnv.seed(seed)
 
@@ -171,7 +174,7 @@ class ManagerBasedEnv(gym.Env):
         # Reset setup may have queried sensors before the physical state settled.
         # Initial observations and manager baselines must sample the settled state.
         for sensor in self.scene.sensors.values():
-            sensor.reset()
+            sensor.reset_after_relaxation(relaxation_result.steps)
         self.extras["log"].update(
             {
                 "ResetRelaxation/steps": relaxation_result.steps,

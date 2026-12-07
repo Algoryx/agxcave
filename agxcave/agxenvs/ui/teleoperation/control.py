@@ -11,6 +11,7 @@ from .mapping import ActionMapping, ScaleModifierMapping
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+
     from .control_cfg import TeleoperationControlCfg
 
 
@@ -23,7 +24,7 @@ class MappingContext:
 
     @property
     def scaling(self):
-        """Product of all scaling factors, to be used by all mappings."""
+        """Product of all scaling factors for continuous action mappings."""
 
         return math.prod(self.scale_factors, start=1.0)
 
@@ -79,6 +80,7 @@ class TeleoperationControl(ABC):
 
         values: list[float] = []
         for _, mapping in self._action_mappings:
+            mapping.update()
             values.extend(mapping.values)
         return np.asarray(values, dtype=np.float32)
 
