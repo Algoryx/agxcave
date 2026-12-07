@@ -1,6 +1,6 @@
 [project]
 name = "agxcave"
-version = "0.1.30a1"
+version = "0.1.30a2"
 description = "AGX-based simulation tools for the XsCave project"
 authors = [
     { name = "AGX Cave contributors" },

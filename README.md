@@ -14,7 +14,7 @@ Comes with [stable-baselines3](https://pypi.org/project/stable-baselines3/) and 
 
 AGXCave Version | Recommended AGX Versions
 ----------------|-------------------------
-0.1.30a1 | 2.50.0.0
+0.1.30a2 | 2.50.0.0
 0.1.26 - 0.1.29 | 2.42.3.1 - 2.42.3.2
 0.1.23 - 0.1.25 | 2.42.3.0
 0.1.18 - 0.1.22 | 2.42.2.0
