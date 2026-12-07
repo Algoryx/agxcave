@@ -16,6 +16,7 @@ The following mappings are supported and have both keyboard and joystick variant
 
 - action mappings
     - scalar action mapping
+    - binary action mapping
     - position action mapping
     - pose action mapping
 - modifier mappings
@@ -97,6 +98,24 @@ A scalar action mapping controls a single action dimension, such as a joint or v
         )
         ```
 
+### Binary Action Mappings
+
+A binary mapping outputs exactly **-1** or **+1**, starting at +1. For a binary joint action, these mean close and open respectively. Each press of a single key or button toggles the command. Holding the input or repeated key-down events do not toggle again until the input is released and pressed again. Release retains the command; reset restores the configured initial value.
+
+```python
+KeyboardControlCfg.BinaryActionMappingCfg(key=Key.KEY_Y)
+JoystickControlCfg.BinaryActionMappingCfg(button=Button.SQUARE)
+```
+
+Set `initial_value` to choose initial value.
+
+```python
+KeyboardControlCfg.BinaryActionMappingCfg(key=Key.KEY_Y, initial_value=-1)
+```
+
+Scale modifiers do not affect binary mappings, so recordings retain -1/+1 even in slow mode. Scalar mappings keep their existing behavior regardless of the action they control.
+
+
 ### Position/Pose Action mappings
 Position and pose action mappings differ in the number of degrees of freedom they control. Each degree of freedom is controlled by a scalar action mapping and one must be specified for each. Device-specific variants are available for both position and pose action mappings, and you can mix types of scalar action mappings as long as the device types match.
 
@@ -151,7 +170,7 @@ a modifier's input cannot be reused by another mapping in the same control confi
 
     Keyboard mappings with `hold=False` scale future increments without changing
     the stored value. Keyboard mappings with `hold=True` and joystick mappings
-    scale their current output.
+    scale their current output. Binary mappings ignore scale modifiers.
 
     ```python
     from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg

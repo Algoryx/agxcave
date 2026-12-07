@@ -8,6 +8,7 @@ from .control import JoystickControl
 from .buttons import Button
 from .fallback_input_map_cfg import JoystickFallbackInputMapCfg
 from .mapping_cfg import (
+    JoystickBinaryActionMappingCfg,
     JoystickCylindricalActionMappingCfg,
     JoystickPoseActionMappingCfg,
     JoystickPositionActionMappingCfg,
@@ -24,6 +25,7 @@ JoystickActionMappingCfg: TypeAlias = (
     | JoystickPositionActionMappingCfg
     | JoystickCylindricalActionMappingCfg
     | JoystickScalarActionMappingCfg
+    | JoystickBinaryActionMappingCfg
 )
 
 NamingConvention = Literal["Xbox 360", "Xbox Series X", "Playstation 4", "Playstation 5"]
@@ -41,6 +43,7 @@ class JoystickControlCfg(TeleoperationControlCfg):
     PositionActionMappingCfg = JoystickPositionActionMappingCfg
     CylindricalActionMappingCfg = JoystickCylindricalActionMappingCfg
     ScalarActionButtonMappingCfg = JoystickScalarActionButtonMappingCfg
+    BinaryActionMappingCfg = JoystickBinaryActionMappingCfg
     ScalarActionHatMappingCfg = JoystickScalarActionHatMappingCfg
     ScalarActionThumbstickMappingCfg = JoystickScalarActionThumbstickMappingCfg
     ScalarActionTriggerMappingCfg = JoystickScalarActionTriggerMappingCfg

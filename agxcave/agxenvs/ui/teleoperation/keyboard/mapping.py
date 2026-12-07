@@ -7,6 +7,7 @@ import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
 from ..mapping import (
+    BinaryActionMapping,
     CylindricalActionMapping,
     PoseActionMapping,
     PositionActionMapping,
@@ -17,9 +18,37 @@ from .control import KeyboardMappingContext
 
 if TYPE_CHECKING:
     from .mapping_cfg import (
+        KeyboardBinaryActionMappingCfg,
         KeyboardScalarActionMappingCfg,
         KeyboardScaleModifierMappingCfg,
     )
+
+
+class KeyboardBinaryActionMapping(BinaryActionMapping):
+    """Toggle retained +1/-1 commands with a single key."""
+
+    cfg: KeyboardBinaryActionMappingCfg
+    _context: KeyboardMappingContext
+
+    @override
+    def _initialize_impl(self) -> None:
+        super()._initialize_impl()
+        self._context.reserve_key(self.cfg.key)
+        KeyboardCallback.bind(
+            name=f"keyboard_{self.name}_toggle",
+            key=self.cfg.key.value,
+            callback=self._on_key_event,
+            mode=KeyboardCallback.Mode.NATIVE,
+        )
+
+    def _on_key_event(self, event: KeyboardCallback.Data) -> None:
+        if event.isKeyDown:
+            self._toggle()
+
+    @property
+    @override
+    def info(self) -> str:
+        return f"Toggle -1/+1: {self.cfg.key.name}"
 
 
 class KeyboardScalarActionMapping(ScalarActionMapping):
@@ -37,7 +66,6 @@ class KeyboardScalarActionMapping(ScalarActionMapping):
     @override
     def reset(self) -> None:
         self._value = 0.0
-        self._was_pressed = False
         self._increase_held = False
         self._decrease_held = False
 
@@ -71,11 +99,13 @@ class KeyboardScalarActionMapping(ScalarActionMapping):
             name=f"keyboard_{self.name}_increase",
             key=self.cfg.key_increase.value,
             callback=increase_callback,
+            mode=KeyboardCallback.Mode.NATIVE,
         )
         KeyboardCallback.bind(
             name=f"keyboard_{self.name}_decrease",
             key=self.cfg.key_decrease.value,
             callback=decrease_callback,
+            mode=KeyboardCallback.Mode.NATIVE,
         )
 
     def _key_callback(self, event: KeyboardCallback.Data, should_increase: bool) -> None:
@@ -85,17 +115,12 @@ class KeyboardScalarActionMapping(ScalarActionMapping):
             else:
                 self._decrease_held = event.down
             return
-        if event.down:
-            if not self._was_pressed:
-                direction = +1.0 if should_increase else -1.0
-                value_unclipped = self._value + direction * self.cfg.increment * self._context.scaling
-                min_value = self.cfg.min_value if self.cfg.min_value is not None else -math.inf
-                max_value = self.cfg.max_value if self.cfg.max_value is not None else math.inf
-                value_clipped = float(np.clip(value_unclipped, min_value, max_value))
-                self._value = value_clipped
-                self._was_pressed = True
-        else:
-            self._was_pressed = False
+        if event.isKeyDown:
+            direction = +1.0 if should_increase else -1.0
+            value_unclipped = self._value + direction * self.cfg.increment * self._context.scaling
+            min_value = self.cfg.min_value if self.cfg.min_value is not None else -math.inf
+            max_value = self.cfg.max_value if self.cfg.max_value is not None else math.inf
+            self._value = float(np.clip(value_unclipped, min_value, max_value))
 
 
 class KeyboardPositionActionMapping(PositionActionMapping):
@@ -137,10 +162,17 @@ class KeyboardScaleModifierMapping(ScaleModifierMapping):
             name=f"keyboard_{self.name}_increase",
             key=self.cfg.key.value,
             callback=self._key_callback,
+            mode=KeyboardCallback.Mode.NATIVE,
         )
 
     def _key_callback(self, event: KeyboardCallback.Data) -> None:
         """Updates the state of the modifier."""
 
-        is_pressed = event.down
-        self._update(is_pressed)
+        match self.cfg.mode:
+            case "hold":
+                self._set_active(event.down)
+            case "toggle":
+                if event.isKeyDown:
+                    self._toggle()
+            case _:
+                raise ValueError(f"Invalid mode: {self.cfg.mode}")
