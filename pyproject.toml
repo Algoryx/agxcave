@@ -1,6 +1,6 @@
 [project]
 name = "agxcave"
-version = "0.1.29"
+version = "0.1.30a1"
 description = "AGX-based simulation tools for the XsCave project"
 authors = [
     { name = "Karam Daaboul", email = "daaboul@fzi.de" },
@@ -65,7 +65,7 @@ constraint-dependencies = ["pygame<0"]
 [tool.agxcave.release]
 # External requirements use the same syntax as project.dependencies.
 # Informational metadata: users install and license AGX separately.
-external-dependencies = ["agx>=2.42.3.1"]
+external-dependencies = ["agx>=2.50.0.0"]
 exclude-extras = ["saferl"]
 
 [tool.pytest.ini_options]
