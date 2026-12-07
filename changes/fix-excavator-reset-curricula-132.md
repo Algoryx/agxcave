@@ -1,0 +1,1 @@
+  - Fix the Rock Capturing curricula so episode resets use the scheduled rock and excavator starting ranges.
