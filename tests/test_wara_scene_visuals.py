@@ -19,8 +19,8 @@ from visual_material_utils import ASSETS, load_asset, materials
 @pytest.mark.parametrize(
     ("task_id", "environment_map_intensity", "fill_intensity"),
     [
-        ("agxcave/Wara-Challenge-Task-Space-v0", 1.0, 4.0),
-        ("agxcave/Wara-Challenge-Joint-Space-v0", 1.0, 4.0),
+        ("agxcave/Wara-Challenge-Task-Space-v1", 1.0, 4.0),
+        ("agxcave/Wara-Challenge-Joint-Space-v1", 1.0, 4.0),
     ],
 )
 def test_wara_tasks_use_neutral_workshop_lighting(task_id, environment_map_intensity, fill_intensity):
