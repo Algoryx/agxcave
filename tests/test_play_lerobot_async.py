@@ -238,15 +238,12 @@ def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error
             "policy",
             keep_only_max_steps=True,
             max_steps=20,
-            agx_args=["--rcs"],
+            agx_args=["--rcs", "--captureVideo", "1", "--videoName", "test.webm"],
             headless=True,
             render_interval=2,
             apply_play_mode=apply_play_mode,
         )
         env.reset.assert_called_once_with(seed=7)
-        capture = env.unwrapped.app.getVideoServerCapture.return_value
-        capture.setFilename.assert_called_once_with("test.mp4")
-        capture.startCapture.assert_called_once()
         from agxcave.agxenvs.sim.simulation_context import ExitException
 
         env.step.side_effect = ExitException("agxRender viewer session ended")
@@ -254,7 +251,6 @@ def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error
             robot.send_action({"motor": 0.0})
     finally:
         robot.disconnect()
-    capture.stopProcess.assert_called_once()
     env.close.assert_called_once()
 
 

@@ -82,7 +82,7 @@ def run_client(args: argparse.Namespace) -> None:
             agx_args=build_agx_args(args.agx_args, rcs=args.rcs),
             apply_play_mode=True,
             capture_eval_video=args.video,
-            captured_eval_video_path=str(output_dir / "video.mp4") if args.video else None,
+            captured_eval_video_path=str(output_dir / "video.webm") if args.video else None,
         )
     )
     client = AgxCaveRobotClient(config, robot, contract, num_episodes=args.num_episodes)

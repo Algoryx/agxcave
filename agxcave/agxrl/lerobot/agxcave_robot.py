@@ -14,6 +14,7 @@ from lerobot.robots.robot import Robot
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxrl.lerobot.dataset_utils import get_features_from_env
 from agxcave.agxrl.lerobot.environment import create_env
+from agxcave.agxrl.playback import playback_capture_args
 
 if TYPE_CHECKING:
     import gymnasium as gym
@@ -71,7 +72,6 @@ class AgxCaveRobot(Robot):
         self.last_truncated = False
         self._is_connected = False
         self._episode_index = 0
-        self._video_capture = None
 
         self.features: dict[str, dict] = {}
         self.action_names: list[str] = []
@@ -97,26 +97,6 @@ class AgxCaveRobot(Robot):
                     raise ValueError(f"Checkpoint feature {key!r} is incompatible with the task environment.")
         self.features = {key: available_features[key] for key in keys}
         self.action_names = [name for key in outputs for name in self.features[key]["names"]]
-
-    def _configure_video_capture(self) -> None:
-        if not self.config.capture_eval_video or self._env is None:
-            return
-        app = cast(ManagerBasedEnv, self.env.unwrapped).app
-        if app is None:
-            raise RuntimeError(
-                "Cannot capture evaluation video because no AGX OSG application is available. "
-                "Enable rendering or set capture_eval_video=False."
-            )
-        app.setupVideoCaptureRenderTotexture()
-        app.setAllowWindowResizing(False)
-        self._video_capture = app.getVideoServerCapture()
-        if self.config.captured_eval_video_path is not None:
-            file_name = self.config.captured_eval_video_path
-            if not file_name.endswith(".mp4"):
-                file_name += ".mp4"
-            self._video_capture.setFilename(file_name)
-        self._video_capture.setEnableSyncWithSimulation(False)
-        self._video_capture.startCapture()
 
     @property
     def observation_features(self) -> dict[str, type | tuple[int, int, int]]:
@@ -170,7 +150,12 @@ class AgxCaveRobot(Robot):
             "policy",
             keep_only_max_steps=True,
             max_steps=self.config.max_steps,
-            agx_args=self.config.agx_args,
+            agx_args=playback_capture_args(
+                self.config.agx_args,
+                capture_video=self.config.capture_eval_video,
+                video_path=self.config.captured_eval_video_path,
+                render_interval=self.config.render_interval,
+            ),
             headless=self.config.headless,
             render_interval=self.config.render_interval,
             apply_play_mode=self.config.apply_play_mode,
@@ -178,7 +163,6 @@ class AgxCaveRobot(Robot):
         try:
             if self.config.policy_features is not None:
                 self._configure_features(get_features_from_env(self.env))
-            self._configure_video_capture()
             self.obs, self.info = self.env.reset(seed=self.config.seed)
         except Exception:
             self.disconnect()
@@ -256,10 +240,6 @@ class AgxCaveRobot(Robot):
         return action
 
     def disconnect(self) -> None:
-        if self._video_capture is not None:
-            self._video_capture.stopProcess()
-            logger.info(f"Saved captured video to: {self._video_capture.getFilename()}")
-
         if self._env is not None:
             self._env.close()
         self._env = None

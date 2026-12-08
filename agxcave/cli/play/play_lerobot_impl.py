@@ -5,7 +5,7 @@ import json
 import logging
 import time
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import torch
@@ -13,10 +13,10 @@ from lerobot.policies.factory import get_policy_class, make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame
 from lerobot.processor.converters import policy_output_to_transition, transition_to_policy_action
 
-from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxrl.lerobot.dataset_utils import get_features_from_env, prepare_obs_for_lerobot
 from agxcave.agxrl.lerobot.environment import create_env
+from agxcave.agxrl.playback import playback_capture_args
 
 from ..argparse_helper import build_agx_args
 
@@ -106,7 +106,6 @@ class _CheckpointPlaybackEnvironment:
         self.last_terminated = False
         self.last_truncated = False
         self._env = None
-        self._video_capture = None
 
     def connect(self) -> None:
         self._env = create_env(
@@ -116,7 +115,12 @@ class _CheckpointPlaybackEnvironment:
             max_steps=self.max_steps,
             headless=self.headless,
             render_interval=self.render_interval,
-            agx_args=self.agx_args,
+            agx_args=playback_capture_args(
+                self.agx_args,
+                capture_video=self.capture_video,
+                video_path=self.video_path,
+                render_interval=self.render_interval,
+            ),
             apply_play_mode=True,
         )
         try:
@@ -124,31 +128,10 @@ class _CheckpointPlaybackEnvironment:
             _validate_checkpoint_features(self.policy_features, available_features)
             self.features = {name: available_features[name] for name in [*self.input_features, *self.output_features]}
             self.action_size = sum(int(np.prod(self.features[name]["shape"])) for name in self.output_features)
-            self._configure_video_capture()
             self.reset(seed=self.seed)
         except Exception:
             self.disconnect()
             raise
-
-    def _configure_video_capture(self) -> None:
-        if not self.capture_video or self._env is None:
-            return
-        app = cast(ManagerBasedEnv, self._env.unwrapped).app
-        if app is None:
-            raise RuntimeError(
-                "Cannot capture evaluation video because no AGX OSG application is available. "
-                "Enable rendering or set capture_eval_video=False."
-            )
-        app.setupVideoCaptureRenderTotexture()
-        app.setAllowWindowResizing(False)
-        self._video_capture = app.getVideoServerCapture()
-        if self.video_path is not None:
-            file_name = self.video_path
-            if not file_name.endswith(".mp4"):
-                file_name += ".mp4"
-            self._video_capture.setFilename(file_name)
-        self._video_capture.setEnableSyncWithSimulation(False)
-        self._video_capture.startCapture()
 
     def reset(self, seed: int) -> None:
         if self._env is None:
@@ -172,9 +155,6 @@ class _CheckpointPlaybackEnvironment:
         self.obs, self.last_reward, self.last_terminated, self.last_truncated, self.info = self._env.step(action_array)
 
     def disconnect(self) -> None:
-        if self._video_capture is not None:
-            self._video_capture.stopProcess()
-            log.info("Saved captured video to: %s", self._video_capture.getFilename())
         if self._env is not None:
             self._env.close()
         self._env = None

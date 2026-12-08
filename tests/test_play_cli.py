@@ -446,7 +446,8 @@ def test_lerobot_play_rejects_incompatible_checkpoint_feature_shapes():
         )
 
 
-def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
+@pytest.mark.parametrize("capture_video", [False, True])
+def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch, capture_video):
     from agxcave.cli.play import play_lerobot_impl as lerobot_playback
 
     class FakeApplication:
@@ -498,8 +499,8 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
         agx_args=[],
         headless=True,
         render_interval=5,
-        capture_video=False,
-        video_path=None,
+        capture_video=capture_video,
+        video_path="playback.webm" if capture_video else None,
     )
 
     playback_environment.connect()
@@ -517,7 +518,7 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
                 "max_steps": None,
                 "headless": True,
                 "render_interval": 5,
-                "agx_args": [],
+                "agx_args": ["--captureVideo", "1", "--videoName", "playback.webm"] if capture_video else [],
                 "apply_play_mode": True,
             },
         )
@@ -1027,6 +1028,7 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
         assert cfg.sim.headless is args_cli.headless
         assert cfg.sim.render_interval == expected_render_interval
         assert ("--captureVideo" in agx_args) is args_cli.video
+        assert "--synchronize" not in agx_args
         gym_make_calls.append(cfg)
         if not args_cli.video:
             return env
