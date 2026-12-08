@@ -38,6 +38,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 )
 from agxcave.agxenvs.scene.scene_decorator_cfg import RectangularLightCfg, SceneDecoratorCfg
 from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
+from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, RelaxedBodyCfg, ResetRelaxationCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.utils.configclass import MISSING, ConfigBase, configclass
@@ -115,6 +116,8 @@ def _rack_screens_cfg(rack_cfg: OpenPlxRigidBodyCfg, model_path: Path) -> RigidB
 
 @configclass
 class WaraChallengeSceneCfg(InteractiveSceneCfg):
+    reset_relaxation: ResetRelaxationCfg = ResetRelaxationCfg(max_steps=2000, stable_steps=50)
+
     # ----- Assets ------
     robot: ArticulationCfg = GOFA_12_WARA_SCHUNK_EGU_60_CFG
 
@@ -271,7 +274,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         position_bounds=((-0.1, 0.1), (-0.03, 0.03), (0.0, 0.0)),
     )
 
-    # Easy-lift task part in the left table box; the right box is empty.
+    # Part in the left table box; the right box is empty.
     part_g = OpenPlxRigidBodyCfg(
         name="part_g",
         plx_cfg=OpenPLXLoadCfg(
@@ -280,6 +283,9 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         body_name="part_g_001",
         material_name="HardPlasticMaterial",
         motion_control="dynamics",
+        relaxation=RelaxationCfg(
+            bodies=(RelaxedBodyCfg(body="part_g", max_linear_velocity=0.01, max_angular_velocity=0.05),)
+        ),
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
             pos=(
                 box_table_left.init_state.pos[0],
