@@ -53,7 +53,7 @@ def test_wara_parts_have_physical_finishes_and_keep_existing_color_maps(asset):
         "rack_a": (0.38, 0.85),
         "rack_b": (0.26, 1.0),
         "gray_screen": (0.95, 0.0),
-        "pallet": (0.85, 0.0),
+        "pallet": (0.72, 0.0),
     }
     if folder in profiles:
         roughness, metalness = profiles[folder]

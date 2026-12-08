@@ -219,6 +219,15 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
     assert env.closed
 
 
+def test_play_prints_agxrender_keyboard_playback_controls(capsys):
+    from agxcave.agxtasks.locomotion.config.unitree_h1.command_play_cfg import CommandPlayCfg
+
+    _print_command_bindings("keyboard", CommandPlayCfg().keyboard_command_control)
+
+    output = capsys.readouterr().out
+    assert "e=pause/resume, r=single-step while paused, n=reset episode" in output
+
+
 def test_play_prints_joystick_axis_and_button_command_bindings(capsys):
     command_cfg = cast(
         JoystickCommandControlCfg,
@@ -367,10 +376,15 @@ def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_p
         calls.append(("processors", config, kwargs["pretrained_path"]))
         return (lambda frame: frame), (lambda action: action)
 
+    from agxcave.agxenvs.sim.simulation_context import ExitException
+
+    def closed_viewer():
+        raise ExitException("agxRender viewer session ended")
+
     robot = SimpleNamespace(
         connect=lambda: calls.append("connect"),
         disconnect=lambda: calls.append("disconnect"),
-        viewer_has_closed=lambda: True,
+        get_observation=closed_viewer,
         last_terminated=False,
         last_truncated=False,
     )
@@ -439,9 +453,6 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
         def __init__(self):
             self.closed = False
 
-        def done(self):
-            return self.closed
-
     class FakeEnvironment:
         def __init__(self):
             self.actions = []
@@ -493,11 +504,6 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
 
     playback_environment.connect()
     assert playback_environment.get_observation() == {"joint_0": "initial"}
-    assert not playback_environment.viewer_has_closed()
-
-    environment.app.closed = True
-    assert playback_environment.viewer_has_closed()
-
     playback_environment.send_action(np.array([[0.25, -0.5]], dtype=np.float32))
     assert playback_environment.get_observation() == {"joint_0": "next"}
     playback_environment.disconnect()
@@ -813,6 +819,34 @@ def test_play_resolves_packaged_asset_paths_in_saved_environment_config(tmp_path
     assert isinstance(env_cfg.loaded_model_path, Path)
 
 
+@pytest.mark.parametrize("packaged", [False, True])
+def test_play_restores_mesh_paths_and_reapplies_overrides(tmp_path, packaged):
+    from agxcave.agxenvs.assets import MeshRigidBodyCfg
+    from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+
+    @configclass
+    class MeshEnvCfg(ConfigBase):
+        stone: MeshRigidBodyCfg = MeshRigidBodyCfg(mesh_file=Path("default.obj"))
+
+    mesh_path = (
+        Path(play_sb3_impl.__file__).resolve().parents[2] / "agxenvs/assets/convex_stones/convex_rock2.obj"
+        if packaged
+        else tmp_path / "mesh.obj"
+    )
+    saved_cfg = MeshEnvCfg(stone=MeshRigidBodyCfg(mesh_file=mesh_path, visual_mesh_file=mesh_path))
+    (tmp_path / "env.yaml").write_text(yaml.safe_dump(train_impl._yaml_safe_data(saved_cfg.to_dict())))
+    cfg = MeshEnvCfg()
+
+    _load_play_env_cfg(str(tmp_path / "model.zip"), cfg, "agxcave/Task-v0")
+
+    assert cfg.stone.mesh_file == mesh_path
+    assert cfg.stone.visual_mesh_file == mesh_path
+
+    _apply_play_hydra_overrides(cfg, {}, ["env.stone.mesh_file=collision.obj", "env.stone.visual_mesh_file=visual.obj"])
+    assert cfg.stone.mesh_file == Path("collision.obj")
+    assert cfg.stone.visual_mesh_file == Path("visual.obj")
+
+
 def test_play_falls_back_to_registered_environment_config_without_saved_env_config(tmp_path, capsys):
     env_cfg = _RestorableEnvCfg()
 
@@ -951,7 +985,14 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
 )
 @pytest.mark.parametrize("saved_headless", [False, True])
 def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
-    monkeypatch, tmp_path, saved_render_interval, options, expected_render_interval, expected_realtime, saved_headless
+    monkeypatch,
+    tmp_path,
+    capsys,
+    saved_render_interval,
+    options,
+    expected_render_interval,
+    expected_realtime,
+    saved_headless,
 ):
     model_path = tmp_path / "final_model.zip"
     model_path.touch()
@@ -964,25 +1005,36 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
     gym_make_calls = []
     keyboard_calls = []
     realtime_calls = []
-    video_stops = []
+    video_path = None
     monkeypatch.setattr(play_sb3_impl, "build_agx_args", lambda *_args, **_kwargs: [])
     monkeypatch.setattr(play_sb3_impl, "_resolve_model_path", lambda _path: str(model_path))
     monkeypatch.setattr(play_sb3_impl, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
 
-    def stop_video():
-        assert not env.closed
-        video_stops.append(True)
-        return True
+    close_env = env.close
 
-    capture = SimpleNamespace(stopProcess=stop_video)
-    app = SimpleNamespace(getVideoServerCapture=lambda: capture)
+    def close_and_finalize_capture():
+        assert not env.closed
+        assert "Video saved to:" not in capsys.readouterr().out
+        close_env()
+        if video_path is not None:
+            video_path.write_bytes(b"finalized capture")
+
+    monkeypatch.setattr(env, "close", close_and_finalize_capture)
 
     def make_env(_task, *, cfg, agx_args):
+        nonlocal video_path
         assert cfg.marker == "saved"
         assert cfg.sim.headless is args_cli.headless
         assert cfg.sim.render_interval == expected_render_interval
         assert ("--captureVideo" in agx_args) is args_cli.video
         gym_make_calls.append(cfg)
+        if not args_cli.video:
+            return env
+        video_path = Path(agx_args[agx_args.index("--videoName") + 1])
+        assert video_path.parent == tmp_path / "video"
+        assert video_path.suffix == ".webm"
+        capture_options = SimpleNamespace(captureVideo=True, videoName=str(video_path))
+        app = SimpleNamespace(options=lambda: capture_options)
         return SimpleNamespace(get_wrapper_attr=lambda _name: app)
 
     monkeypatch.setattr(play_sb3_impl.gym, "make", make_env)
@@ -1016,8 +1068,13 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
     assert env_cfg.sim.render_interval == expected_render_interval
     assert keyboard_calls == ([] if args_cli.headless else [True])
     assert realtime_calls == [expected_realtime]
-    assert video_stops == ([True] if args_cli.video else [])
     assert env.closed
+    output = capsys.readouterr().out
+    if video_path is not None:
+        assert video_path.is_file()
+        assert f"Video saved to: {video_path}" in output
+    else:
+        assert "Video saved to:" not in output
 
 
 @pytest.mark.parametrize(

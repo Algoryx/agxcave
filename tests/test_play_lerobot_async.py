@@ -212,7 +212,6 @@ def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error
     )
     env = Mock()
     env.reset.return_value = ({}, {})
-    env.unwrapped.app.done.return_value = False
     create_env = Mock(return_value=env)
     monkeypatch.setattr(agxcave_robot, "create_env", create_env)
     monkeypatch.setattr(
@@ -245,18 +244,38 @@ def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error
         capture = env.unwrapped.app.getVideoServerCapture.return_value
         capture.setFilename.assert_called_once_with("test.mp4")
         capture.startCapture.assert_called_once()
-        assert not robot.viewer_has_closed()
-        env.unwrapped.app.done.return_value = True
-        assert robot.viewer_has_closed()
+        from agxcave.agxenvs.sim.simulation_context import ExitException
+
+        env.step.side_effect = ExitException("agxRender viewer session ended")
+        with pytest.raises(ExitException, match="viewer session ended"):
+            robot.send_action({"motor": 0.0})
     finally:
         robot.disconnect()
     capture.stopProcess.assert_called_once()
     env.close.assert_called_once()
 
 
-def test_async_client_stops_when_viewer_closes():
-    client = object.__new__(AgxCaveRobotClient)
-    client.robot = cast(AgxCaveRobot, SimpleNamespace(viewer_has_closed=lambda: True))
-    client.shutdown_event = threading.Event()
-    assert not client.actions_available()
-    assert not client.running
+def test_async_client_stops_when_viewer_closes(monkeypatch, tmp_path):
+    from agxcave.agxenvs.sim.simulation_context import ExitException
+
+    model_path = tmp_path / "pretrained_model"
+    model_path.mkdir()
+    (model_path / "model.safetensors").touch()
+    (model_path / "config.json").write_text(json.dumps({"type": "act", "input_features": {}, "output_features": {}}))
+    client = Mock()
+    client.robot.env.unwrapped.step_dt = 0.02
+    client.control_loop.side_effect = ExitException("agxRender viewer session ended")
+    monkeypatch.setattr(play_lerobot_async, "AgxCaveRobotClient", Mock(return_value=client))
+    receiver_thread = Mock()
+    monkeypatch.setattr(play_lerobot_async.threading, "Thread", Mock(return_value=receiver_thread))
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["lerobot", "client", "agxcave/task", str(model_path), "--device", "cpu"]
+    )
+    args.agx_args = []
+
+    args.func(args)
+
+    client.control_loop.assert_called_once_with(task="")
+    client.stop.assert_called_once_with()
+    receiver_thread.start.assert_called_once_with()
+    receiver_thread.join.assert_called_once_with(timeout=2)

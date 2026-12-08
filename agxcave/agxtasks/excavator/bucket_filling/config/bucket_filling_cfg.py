@@ -1,5 +1,3 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 import numpy as np
 
 from agxcave.agxenvs import ManagerBasedEnvCfg, mdp
@@ -49,7 +47,7 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 # does not become a scene configuration field.
 for _controller in KOMATSU_EXCAVATOR_CFG.controllers.values():
     if isinstance(_controller, DelayedImplicitJointControllerCfg):
-        _controller.delay = 0
+        _controller.delay = 0.0
 
 
 @configclass
@@ -404,7 +402,7 @@ class TerminationsCfg(ConfigBase):
 class CurriculumCfg(ConfigBase):
     # Update difficulty parameter depending on success rate
     difficulty = CurriculumTermCfg(
-        func=excavator_mdp.TrenchingDifficultyCurriculum,
+        func=excavator_mdp.BucketFillingDifficultyCurriculum,
         params={
             "downgrade_level": 0.3,
             "upgrade_level": 0.7,
@@ -416,7 +414,7 @@ class CurriculumCfg(ConfigBase):
 
 
 @configclass
-class TrenchingEnvCfg(ManagerBasedEnvCfg):
+class BucketFillingEnvCfg(ManagerBasedEnvCfg):
     sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
     scene: SceneCfg = SceneCfg()
     actions: ActionCfg = ActionCfg()

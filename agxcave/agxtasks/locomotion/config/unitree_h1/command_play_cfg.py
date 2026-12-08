@@ -48,7 +48,7 @@ class CommandPlayCfg:
                 max_value=1.0,
             ),
         },
-        reset_key="z",
+        reset_key="x",
     )
 
     joystick_command_control = JoystickCommandControlCfg(

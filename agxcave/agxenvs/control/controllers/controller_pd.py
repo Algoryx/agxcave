@@ -3,7 +3,9 @@ from __future__ import annotations
 import math
 from collections import deque
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
+
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.control.controllers.controller_base_cfg import JointControllerBaseCfg
 from agxcave.agxenvs.control.joint import Joint
@@ -66,8 +68,10 @@ class ImplicitJointController(JointControllerBase):
         if cfg.damping is not None:
             self.joint.actuator_damping = cfg.damping
 
-        if self.joint.has_motor_actuator or cfg.locked_at_zero_speed:
-            self.joint.actuator_locked_at_zero_speed = cfg.locked_at_zero_speed
+        self._model_locked_at_zero_speed = self.joint.has_motor_actuator and self.joint.actuator_locked_at_zero_speed
+        locked_at_zero_speed = cfg.locked_at_zero_speed
+        if locked_at_zero_speed is not None and (self.joint.has_motor_actuator or locked_at_zero_speed):
+            self.joint.actuator_locked_at_zero_speed = locked_at_zero_speed
 
         if (
             any(bound is not None for bound in cfg.velocity_limits)
@@ -79,9 +83,12 @@ class ImplicitJointController(JointControllerBase):
     def reset(self) -> None:
         super().reset()
         if self.joint.has_motor_actuator:
+            locked_at_zero_speed = self.cfg.locked_at_zero_speed
+            if locked_at_zero_speed is None:
+                locked_at_zero_speed = self._model_locked_at_zero_speed
             # Disable first to release the previously held position.
             self.joint.actuator_locked_at_zero_speed = False
-            self.joint.actuator_locked_at_zero_speed = self.cfg.locked_at_zero_speed
+            self.joint.actuator_locked_at_zero_speed = locked_at_zero_speed
 
     def compute(self) -> float:
         target = self._effective_target
@@ -137,7 +144,7 @@ class ImplicitJointController(JointControllerBase):
 
 
 class DelayedImplicitJointController(ImplicitJointController):
-    """Implicit controller that applies a fixed target delay in steps."""
+    """Implicit controller that applies a fixed target delay in simulation seconds."""
 
     cfg: DelayedImplicitJointControllerCfg
 
@@ -149,12 +156,19 @@ class DelayedImplicitJointController(ImplicitJointController):
         command_mode: CommandMode,
     ):
         super().__init__(cfg, joint, signal_alias, command_mode)
-        self._target_history: deque[JointState] = deque(maxlen=cfg.delay + 1)
-        self._initialize_target_history()
+        self._pending_targets: deque[tuple[float, JointState]] = deque()
+        """Pending joint targets in submission order.
+
+        Stored along with the simulation time when the target should be
+        activated.
+        """
+        self._delayed_target: JointState = replace(self.target)
+        """Most recently activated target, or the initial/reset target."""
 
     def reset(self) -> None:
         super().reset()
-        self._initialize_target_history()
+        self._pending_targets.clear()
+        self._delayed_target = replace(self.target)
 
     def set_target(
         self,
@@ -164,13 +178,19 @@ class DelayedImplicitJointController(ImplicitJointController):
         effort: float | None = None,
     ) -> None:
         super().set_target(position=position, velocity=velocity, effort=effort)
-        self._target_history.append(replace(self.target))
+        self._pending_targets.append((simulation().getTimeStamp() + self.cfg.delay, replace(self.target)))
+
+    def compute(self) -> float:
+        time = simulation().getTimeStamp()
+        while self._pending_targets and self._pending_targets[0][0] <= time + 1e-12:
+            _, self._delayed_target = self._pending_targets.popleft()
+        return super().compute()
+
+    @override
+    def on_simulation_time_changed(self, time_shift: float) -> None:
+        """Shift all pending target deadlines."""
+        self._pending_targets = deque((deadline + time_shift, target) for deadline, target in self._pending_targets)
 
     @property
     def _effective_target(self) -> JointState:
-        return self._target_history[0]
-
-    def _initialize_target_history(self) -> None:
-        self._target_history.clear()
-        for _ in range(self.cfg.delay + 1):
-            self._target_history.append(replace(self.target))
+        return self._delayed_target

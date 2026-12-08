@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 import gymnasium as gym
 import pytest
@@ -9,6 +10,7 @@ from hydra.core.config_store import ConfigStore
 from omegaconf import OmegaConf
 
 try:
+    from agxcave.agxenvs.assets import MeshRigidBodyCfg
     from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactReductionMode, ParamDirection
     from agxcave.agxenvs.terrains.terrain_model import ParticleMaterialMode, ParticleUpsamplingMode
     from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
@@ -127,3 +129,52 @@ def test_hydra_terrain_particle_enum_overrides_and_yaml_roundtrip(monkeypatch, t
     assert restored.particle_material_mode is material
     assert restored.particle_upsampling_mode is upsampling
     assert restored.particle_upsampling_factor == 8
+
+
+@configclass
+class _MeshSceneCfg(ConfigBase):
+    stone: MeshRigidBodyCfg = MeshRigidBodyCfg(mesh_file=Path("collision.obj"))
+
+
+@configclass
+class _MeshEnvCfg(ConfigBase):
+    scene: _MeshSceneCfg = _MeshSceneCfg()
+
+
+def test_hydra_overrides_mesh_paths_including_unset_visual(monkeypatch, tmp_path):
+    task_name = "HydraMeshOverrideTest-v0"
+    monkeypatch.setitem(
+        gym.registry,
+        task_name,
+        EnvSpec(
+            id=task_name,
+            entry_point="agxcave.agxenvs:ManagerBasedEnv",
+            kwargs={"env_cfg_entry_point": f"{__name__}:_MeshEnvCfg"},
+        ),
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "test",
+            "env.scene.stone.mesh_file=other.obj",
+            "env.scene.stone.visual_mesh_file=visual.obj",
+            f"hydra.run.dir={tmp_path}",
+            "hydra.output_subdir=null",
+            "hydra.job.chdir=false",
+        ],
+    )
+    resolved_configs = []
+
+    @hydra_task_config(task_name, "")
+    def run(env_cfg, _agent_cfg):
+        resolved_configs.append(env_cfg)
+
+    try:
+        run()
+    finally:
+        ConfigStore.instance().repo.pop(f"{task_name}.yaml", None)
+
+    assert len(resolved_configs) == 1
+    assert resolved_configs[0].scene.stone.mesh_file == Path("other.obj")
+    assert resolved_configs[0].scene.stone.visual_mesh_file == Path("visual.obj")

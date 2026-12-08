@@ -40,7 +40,10 @@ class KeyboardControl(TeleoperationControl):
 
     @override
     def _create_context(self) -> KeyboardMappingContext:
-        return KeyboardMappingContext()
+        context = KeyboardMappingContext()
+        if self.cfg.pause_key is not None:
+            context.reserve_key(self.cfg.pause_key)
+        return context
 
     @override
     def _create_mappings(self) -> None:
@@ -53,9 +56,17 @@ class KeyboardControl(TeleoperationControl):
             callback=self._on_toggle_enabled,
             mode=KeyboardCallback.Mode.NATIVE,
         )
-        KeyboardCallback.bind(name="close_app", key=CLOSE_KEY.value, callback=self._on_close)
         KeyboardCallback.bind(
-            name="terminate_episode", key=TERMINATE_EPISODE_KEY.value, callback=self._on_terminate_episode
+            name="close_app",
+            key=CLOSE_KEY.value,
+            callback=self._on_close,
+            mode=KeyboardCallback.Mode.NATIVE,
+        )
+        KeyboardCallback.bind(
+            name="terminate_episode",
+            key=TERMINATE_EPISODE_KEY.value,
+            callback=self._on_terminate_episode,
+            mode=KeyboardCallback.Mode.NATIVE,
         )
 
     @override
@@ -75,7 +86,9 @@ class KeyboardControl(TeleoperationControl):
         if event.down:
             self._is_enabled = not self._is_enabled
             # Avoid stale key states.
+            paused = self._is_paused
             self.reset()
+            self._is_paused = paused
 
     def _on_close(self, evt) -> None:
         """Callback for the reserved close key."""

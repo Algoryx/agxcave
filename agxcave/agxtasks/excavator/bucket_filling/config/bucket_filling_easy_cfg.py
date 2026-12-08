@@ -1,7 +1,5 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
-from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import TrenchingEnvCfg
+from agxcave.agxtasks.excavator.bucket_filling.config.bucket_filling_cfg import BucketFillingEnvCfg
 from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
     ExcavatorJointVelocityActionCfg,
 )
@@ -29,7 +27,7 @@ class ActionCfg(ConfigBase):
 
 
 @configclass
-class TrenchingEasyEnvCfg(TrenchingEnvCfg):
+class BucketFillingEasyEnvCfg(BucketFillingEnvCfg):
     """
     Class that removes changes attributes from parent to make the task easier.
     """

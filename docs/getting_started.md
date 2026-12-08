@@ -275,8 +275,9 @@ Useful options:
 - `--deterministic`: Use deterministic actions during evaluation.
 - `--device`: Inference device, either `cpu` or `cuda`.
 - `--video`: Record a video into the model directory.
-- `--headless`: Play without a visible window. Real-time pacing is off by default;
-  use `--realtime 1` to enable it. Keyboard command control requires a visible window.
+- `--headless`: Play without a visible window.
+- `--realtime`: Target simulation speed relative to wall-clock time, such as `0.5`
+  for half speed. Set `0` to run as fast as possible.
 - `--render-interval`: Simulation steps between rendered frames. Overrides the saved
   configuration and Hydra settings. Use `0` with `--headless` to disable graphics;
   video recording requires a positive interval.
@@ -549,53 +550,57 @@ AGXCave supports Safe RL training using constrained optimization algorithms (PPO
 
 ### Imitation Learning: Diffusion Policy
 
-AGXCave integrates with `LeRobot` to collect demonstration, store them in the `LeRobotDataset` format, and train Diffusion Policies.
+AGXCave integrates with `LeRobot` to collect demonstrations, store them in the `LeRobotDataset` format, and train Diffusion Policies.
 
 A *Diffusion Policy* is a generative model that predicts actions by iteratively denoising action trajectories.
 
 #### Data collection and visualization
-To collect a dataset using human demonstrations via gamepad control:
+
+Collect demonstrations for WARA Challenge in task space using a gamepad and the task's camera observations.
+
 ```bash
-python scripts/imitation_learning/collect_dataset.py \
-    --task agxcave/Trenching-Vision-Easy-v0 \
-    --dataset-id agx/teleop_trenching_vision \
-    --teleop-device  joystick \
+uv run scripts/imitation_learning/collect_dataset.py \
+    --task agxcave/Wara-Challenge-Task-Space-v0 \
+    --dataset-id agx/teleop_wara_challenge \
+    --task-instruction "Lift the part" \
+    --teleop-device joystick \
     --control human \
     --num-episodes 10 \
     --on-exist append
 ```
 
-You can visualize an episode using the LeRobot dataset viewer:
+Use the LeRobot dataset viewer to inspect an episode.
+
 ```bash
-lerobot-dataset-viz \
+uv run lerobot-dataset-viz \
     --mode local \
-    --root datasets/agx/teleop_trenching_vision \
-    --repo-id agx/teleop_trenching_vision \
+    --root datasets/agx/teleop_wara_challenge \
+    --repo-id agx/teleop_wara_challenge \
     --episode-index 0
 ```
 
 #### Training
-To train a Diffusion policy on the collected dataset:
+
+Train a Diffusion Policy on the collected dataset using the bundled recipe.
+
 ```bash
-python scripts/imitation_learning/train_diffusion.py \
-    --dataset-id agx/teleop_trenching_vision \
-    --batch-size 64 \
-    --epochs 10 \
-    --output-dir outputs/lerobot/trenching_diffusion
+uv run scripts/imitation_learning/train_lerobot.py \
+    --config-name diffusion \
+    task=agxcave/Wara-Challenge-Task-Space-v0 \
+    dataset_id=agx/teleop_wara_challenge \
+    run_dir=outputs/lerobot/wara_challenge_diffusion
 ```
 Training requires a GPU for reasonable speed, especially when using visual observations.
 
 #### Inference
-To evaluate or "play" a trained policy:
-```bash
-python scripts/imitation_learning/play_diffusion.py \
-    --task agxcave/Trenching-Vision-Easy-v0 \
-    --dataset-id agx/teleop_trenching_vision \
-    --ckpt-dir outputs/lerobot/trenching_diffusion \
-    -- --captureVideo 1
-```
 
-which also records a video `agx_mov.mp4` in the current working directory, since the `--` forwards `--captureVideo 1` directly to the AGX application.
+Evaluate the latest checkpoint on the same task used for collection.
+
+```bash
+uv run agxcave play lerobot agxcave/Wara-Challenge-Task-Space-v0 \
+    outputs/lerobot/wara_challenge_diffusion/train/checkpoints/last/pretrained_model \
+    --num-episodes 1
+```
 
 You may notice that the simulation slows down significantly.
 This is expected because Diffusion Policies require multiple denoising steps per action, making synchronous inference slower than real time.

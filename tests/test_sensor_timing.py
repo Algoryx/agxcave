@@ -8,6 +8,8 @@ import torch
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, Lidar, LidarCfg, Sensor, SensorCfg
 
+from camera_output_utils import CameraOutput
+
 
 class RecordingSensor(Sensor):
     def _initialize_impl(self):
@@ -20,22 +22,6 @@ class RecordingSensor(Sensor):
     def data(self):
         self._update_outdated_buffers()
         return self.samples
-
-
-class CameraOutput:
-    """Small fake implementing the native camera output interface used by CameraSensor."""
-
-    def __init__(self, image: np.ndarray | None):
-        self.image = image
-
-    def hasUnreadData(self, _consume: bool) -> bool:
-        return self.image is not None
-
-    def view1F32(self):
-        return SimpleNamespace(buffer=lambda: self.image)
-
-    def view3U8(self):
-        return SimpleNamespace(buffer=lambda: self.image)
 
 
 def test_sensor_period_remains_effective_after_first_sample_and_reset():

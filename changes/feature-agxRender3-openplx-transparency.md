@@ -1,1 +1,0 @@
-  - Honor partial transparency authored in OpenPLX materials by selecting alpha blending when loading their visuals with agxRender, while leaving opaque materials unchanged. This restores the Komatsu cabin window transparency. Keep the application workaround temporary pending native material-mapping support for constant opacity and alpha maps by default.

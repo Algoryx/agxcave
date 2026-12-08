@@ -1,11 +1,12 @@
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
+from .controller_base import JointControllerBase
 
 
 @configclass
 class JointControllerBaseCfg(ConfigBase):
     """Configuration for default actuators in an articulation."""
 
-    class_type: type = MISSING
+    class_type: type[JointControllerBase] = MISSING
 
     stiffness: float | None = None
     """Stiffness gains (also known as p-gain) of the joints in the group.

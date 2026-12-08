@@ -1,5 +1,5 @@
 # CI image: AGX image plus the tools CI needs.
-ARG AGX_IMAGE=registry.algoryx.se/algoryx/external/agx-docker/agx-ubuntu24.04:2.42.3.1
+ARG AGX_IMAGE=registry.algoryx.se/algoryx/external/agx-docker/agx-ubuntu24.04:2.42.3.2
 FROM ${AGX_IMAGE}
 
 # git:     actions/checkout and git dependencies in uv.lock

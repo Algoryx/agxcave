@@ -152,7 +152,9 @@ def test_deformable_terrain_cfg_uses_calibrated_visual_material_by_default():
 
 
 def test_default_terrain_material_is_bundled_with_terrain():
-    path = Path(DeformableTerrainCfg().visual_material)
+    material = DeformableTerrainCfg().visual_material
+    assert material is not None, "Default terrain must configure a bundled visual material"
+    path = Path(material)
     assert path.is_absolute()
     assert path.parent == Path(terrain_model_module.__file__).parent / "textures"
     with zipfile.ZipFile(path) as archive:

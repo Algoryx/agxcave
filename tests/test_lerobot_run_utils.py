@@ -9,9 +9,9 @@ from agxcave.agxrl.training_paths import task_output_path
 @pytest.mark.parametrize(
     ("task", "expected"),
     [
-        ("agxcave/Trenching-v1", "agxcave/Trenching-v1"),
-        ("custom/Trenching-v1", "custom/Trenching-v1"),
-        ("custom.registration:agxcave/Trenching-v1", "agxcave/Trenching-v1"),
+        ("agxcave/BucketFilling-v0", "agxcave/BucketFilling-v0"),
+        ("custom/BucketFilling-v0", "custom/BucketFilling-v0"),
+        ("custom.registration:agxcave/BucketFilling-v0", "agxcave/BucketFilling-v0"),
     ],
 )
 def test_resolve_dataset_task_reads_collected_task_without_loading_dataset(monkeypatch, tmp_path, task, expected):

@@ -84,6 +84,14 @@ class JointInterface(DeallocateableStepEventListener):
         for controller in self._controllers.values():
             controller.reset()
 
+    def on_simulation_time_changed(self, time_shift: float) -> None:
+        """Handle a clock change outside physics stepping, in seconds.
+
+        `time_shift` is defined as new time minus old time.
+        """
+        for controller in self._controllers.values():
+            controller.on_simulation_time_changed(time_shift)
+
     def position(
         self,
         name: str,

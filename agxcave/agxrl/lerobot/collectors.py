@@ -93,12 +93,18 @@ class LeRobotCollector:
         done = truncated = False
         env_steps = 0
         recorded_frames = 0
+        action_cmd = None
 
         while not (done or truncated):
-            action_cmd = self._propose_action(obs, info, env_steps)
+            if not info.get("teleop_paused", False):
+                action_cmd = self._propose_action(obs, info, env_steps)
 
             # Let env step and if the proposed action is None teleop is in control
             obs_new, _, done, truncated, info = self.env.step(action_cmd)
+
+            if info.get("teleop_paused", False):
+                # No transition occurred: preserve observation/action alignment and policy state.
+                continue
 
             # Since no observations are being updated in ManagerBasedEnv when action is None, do it manually
             if info.get("action_source") == "none":

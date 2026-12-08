@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import cast
 
 import agx
+import agxCollide
 import agxRender
 import numpy as np
 import pytest
@@ -365,8 +366,8 @@ def test_from_properties_restores_mesh_source_and_geometry(application, tmp_path
     assert type(restored) is MeshLog
     assert type(restored.cfg) is MeshLogCfg
     assert restored.get_properties() == properties
-    original_mesh = _shapes(original)[0].asTrimesh()
-    restored_mesh = _shapes(restored)[0].asTrimesh()
+    original_mesh = cast(agxCollide.Trimesh, _shapes(original)[0].asTrimesh())
+    restored_mesh = cast(agxCollide.Trimesh, _shapes(restored)[0].asTrimesh())
     vertices = np.array([tuple(original_mesh.getVertex(index)) for index in range(original_mesh.getNumVertices())])
     assert np.ptp(vertices, axis=0) == pytest.approx((0.4, 2.0, 0.4))
     assert [tuple(point) for point in original.get_endpoints()] == pytest.approx([(0, 1, 0), (0, -1, 0)])
@@ -394,7 +395,7 @@ def test_explicit_mapping_keys_identify_assets_independently_of_body_names(appli
     assert pile.logs == list(pile.assets.values())
     assert [type(log) for log in pile] == [HexagonalLog, OctagonalLog]
     assert [len(_shapes(log)) for log in pile] == [6, 12]
-    assert all(log.body.getGeometries()[0].getMaterial().getName() == "LogMaterial" for log in pile)
+    assert all(cast(agx.Material, log.body.getGeometries()[0].getMaterial()).getName() == "LogMaterial" for log in pile)
     assert [log.length for log in pile] == [2.0, 3.0]
     expected_names = ["hex", "a_second"]
     assert [log.body.getName() for log in pile] == expected_names

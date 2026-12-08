@@ -37,7 +37,7 @@ clip_obs: 10.0
 clip_rewards: 20.0        # If you have large penalties, give more room.
 
 # Logging and saving - more frequent for monitoring
-experiment_name: "trenching_sb3"
+experiment_name: "bucket_filling_sb3"
 save_freq: 2000         # More frequent saves
 log_interval: 5000       # More frequent logging for better monitoring
 

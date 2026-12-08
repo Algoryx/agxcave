@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
+    BinaryActionMappingCfg,
     CylindricalActionMappingCfg,
     PoseActionMappingCfg,
     PositionActionMappingCfg,
@@ -10,10 +11,21 @@ from ..mapping_cfg import (
 )
 from .keys import Key
 from .mapping import (
+    KeyboardBinaryActionMapping,
     KeyboardCylindricalActionMapping,
     KeyboardScalarActionMapping,
     KeyboardScaleModifierMapping,
 )
+
+
+@configclass
+class KeyboardBinaryActionMappingCfg(BinaryActionMappingCfg):
+    """Toggle retained +1/-1 commands, ignoring scale modifiers."""
+
+    class_type: type[KeyboardBinaryActionMapping] = KeyboardBinaryActionMapping
+
+    key: Key = MISSING
+    """Input that toggles between -1 and +1 on each press."""
 
 
 @configclass
@@ -36,6 +48,9 @@ class KeyboardScalarActionMappingCfg(ScalarActionMappingCfg):
     """Clamping upper bound. Disabled if None."""
     increment: float = 0.1
     """How much to each key should increment or decrement when pressed."""
+    hold: bool = False
+    """If True, the output is +increment or -increment while a key is held and 0 when released
+    (a speed), instead of stepping per press. min_value and max_value do not apply."""
 
 
 @configclass
