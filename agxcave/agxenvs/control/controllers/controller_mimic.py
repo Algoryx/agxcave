@@ -25,7 +25,7 @@ class MimicJointController(JointControllerBase):
         self.source_controller = source
 
         self.joint.actuator_stiffness = source.joint.actuator_stiffness
-        self.joint.actuator_damping = source.joint.actuator_damping
+        self.joint.actuator_attenuation = source.joint.actuator_attenuation
         if self.joint.has_motor_actuator:
             self.joint.actuator_locked_at_zero_speed = source.joint.actuator_locked_at_zero_speed
 

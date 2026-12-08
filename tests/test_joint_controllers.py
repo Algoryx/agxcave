@@ -18,9 +18,6 @@ from agxcave.agxenvs.control.joint import AGXConstraints, Joint, JointType
 from agxcave.agxenvs.utils.configclass import MISSING
 
 
-pytestmark = pytest.mark.usefixtures("joint_controller_simulation")
-
-
 def make_joint(name: str) -> Joint:
     hinge = agx.Hinge()
     return Joint(
@@ -107,22 +104,20 @@ def test_delayed_implicit_controller_exposes_cfg():
     ("command_mode", "target_field"),
     [(CommandMode.POSITION, "position"), (CommandMode.VELOCITY, "velocity"), (CommandMode.EFFORT, "effort")],
 )
-def test_delayed_implicit_controller_uses_duration_after_creation_and_reset(
-    joint_controller_simulation, delay, command_mode, target_field
-):
+def test_delayed_implicit_controller_uses_duration_after_creation_and_reset(sim_ctx, delay, command_mode, target_field):
     controller = DelayedImplicitJointController(
         DelayedImplicitJointControllerCfg(delay=delay), make_joint("joint"), "joint_input", command_mode
     )
 
     for _ in range(3):
-        joint_controller_simulation.setTimeStamp(0.0)
+        sim_ctx.sim.setTimeStamp(0.0)
         assert controller.compute() == pytest.approx(0.0)
         for step in range(1, 12):
             timestamp = step * 0.1
-            joint_controller_simulation.setTimeStamp(timestamp)
+            sim_ctx.sim.setTimeStamp(timestamp)
             controller.set_target(**{target_field: float(step)})
             expected = max(0.0, step - round(delay / 0.1))
-            joint_controller_simulation.setTimeStamp(timestamp)
+            sim_ctx.sim.setTimeStamp(timestamp)
             assert controller.compute() == pytest.approx(expected)
             # Reading the output must not advance pending commands.
             assert controller.compute() == pytest.approx(expected)
@@ -249,7 +244,7 @@ def test_velocity_deadband_precedes_limit_and_preserves_target():
 
 
 @pytest.mark.parametrize("mode", [CommandMode.VELOCITY, CommandMode.EFFORT])
-def test_delayed_deadband_filters_effective_target_and_mimic(joint_controller_simulation, mode):
+def test_delayed_deadband_filters_effective_target_and_mimic(sim_ctx, mode):
     cfg = DelayedImplicitJointControllerCfg(velocity_deadband=(-0.2, 0.2), effort_deadband=(-0.2, 0.2), delay=0.1)
     source = DelayedImplicitJointController(cfg, make_joint("source"), "source_input", mode)
     mimic = MimicJointController(
@@ -260,14 +255,14 @@ def test_delayed_deadband_filters_effective_target_and_mimic(joint_controller_si
     )
     for step, (command, expected) in enumerate([(0.1, 0.0), (0.3, 0.0), (-0.3, 0.3), (0.1, -0.3)]):
         if mode == CommandMode.VELOCITY:
-            joint_controller_simulation.setTimeStamp(step * 0.1)
+            sim_ctx.sim.setTimeStamp(step * 0.1)
             source.set_target(velocity=command)
         else:
-            joint_controller_simulation.setTimeStamp(step * 0.1)
+            sim_ctx.sim.setTimeStamp(step * 0.1)
             source.set_target(effort=command)
-        joint_controller_simulation.setTimeStamp(step * 0.1)
+        sim_ctx.sim.setTimeStamp(step * 0.1)
         assert source.compute() == pytest.approx(expected)
-        joint_controller_simulation.setTimeStamp(step * 0.1)
+        sim_ctx.sim.setTimeStamp(step * 0.1)
         assert mimic.compute() == pytest.approx(-expected)
 
     source.reset()
@@ -346,6 +341,7 @@ def test_velocity_limits_reject_invalid_interval_lengths(cfg_type, bounds):
         cfg_type(velocity_limits=bounds).validate()
 
 
+@pytest.mark.usefixtures("sim_ctx")
 @pytest.mark.parametrize("cfg_type", [ImplicitJointControllerCfg, DelayedImplicitJointControllerCfg])
 @pytest.mark.parametrize("bounds", [(-0.2, 0.5), (None, 0.5), (-0.2, None), (0.0, None), (None, 0.0), (0.0, 0.0)])
 def test_velocity_bounds_preserve_deadband_stop_command(cfg_type, bounds):
@@ -372,26 +368,26 @@ def test_velocity_bounds_clip_independently(bounds, command):
 
 @pytest.mark.parametrize("mode", list(CommandMode))
 @pytest.mark.parametrize("delay", [0.0, 0.237])
-def test_single_delayed_command_activates_without_later_input(joint_controller_simulation, mode, delay):
+def test_single_delayed_command_activates_without_later_input(sim_ctx, mode, delay):
     controller = DelayedImplicitJointController(
         DelayedImplicitJointControllerCfg(delay=delay), make_joint("joint"), "input", mode
     )
     field = mode.name.lower()
-    joint_controller_simulation.setTimeStamp(2.0)
+    sim_ctx.sim.setTimeStamp(2.0)
     controller.set_target(**{field: 0.7})
     due = 2.0 + delay
-    joint_controller_simulation.setTimeStamp(due - 1e-8)
+    sim_ctx.sim.setTimeStamp(due - 1e-8)
     assert controller.compute() == 0.0
-    joint_controller_simulation.setTimeStamp(due)
+    sim_ctx.sim.setTimeStamp(due)
     assert controller.compute() == pytest.approx(0.7)
     assert controller.compute() == pytest.approx(0.7)
-    joint_controller_simulation.setTimeStamp(due + 1.0)
+    sim_ctx.sim.setTimeStamp(due + 1.0)
     assert controller.compute() == pytest.approx(0.7)
 
 
 @pytest.mark.parametrize("dt", [0.01, 1 / 60, 0.04])
 @pytest.mark.parametrize("command_interval", [1, 3, 7])
-def test_delay_is_independent_of_physics_timestep_and_command_rate(joint_controller_simulation, dt, command_interval):
+def test_delay_is_independent_of_physics_timestep_and_command_rate(sim_ctx, dt, command_interval):
     delay = 0.237
     controller = DelayedImplicitJointController(
         DelayedImplicitJointControllerCfg(delay=delay), make_joint("joint"), "input", CommandMode.VELOCITY
@@ -402,71 +398,69 @@ def test_delay_is_independent_of_physics_timestep_and_command_rate(joint_control
         if step % command_interval == 0:
             command = float(step + 1)
             submitted.append((timestamp + delay, command))
-            joint_controller_simulation.setTimeStamp(timestamp)
+            sim_ctx.sim.setTimeStamp(timestamp)
             controller.set_target(velocity=command)
         expected = next((value for due, value in reversed(submitted) if due <= timestamp + 1e-12), 0.0)
-        joint_controller_simulation.setTimeStamp(timestamp)
+        sim_ctx.sim.setTimeStamp(timestamp)
         assert controller.compute() == expected
 
 
 @pytest.mark.parametrize("start", [0.0, 1e6])
-def test_delay_boundary_tolerance_is_absolute(joint_controller_simulation, start):
+def test_delay_boundary_tolerance_is_absolute(sim_ctx, start):
     controller = DelayedImplicitJointController(
         DelayedImplicitJointControllerCfg(delay=0.3 + 5e-13), make_joint("joint"), "input", CommandMode.VELOCITY
     )
-    joint_controller_simulation.setTimeStamp(start)
+    sim_ctx.sim.setTimeStamp(start)
     controller.set_target(velocity=1.0)
-    joint_controller_simulation.setTimeStamp(start + 0.3 - 1e-8)
+    sim_ctx.sim.setTimeStamp(start + 0.3 - 1e-8)
     assert controller.compute() == 0.0
-    joint_controller_simulation.setTimeStamp(start + 0.3)
+    sim_ctx.sim.setTimeStamp(start + 0.3)
     assert controller.compute() == 1.0
 
 
 @pytest.mark.parametrize("mode", list(CommandMode))
-def test_delayed_snapshots_preserve_order_and_mimic_output_after_reset_and_clock_rewind(
-    joint_controller_simulation, mode
-):
+def test_delayed_snapshots_preserve_order_and_mimic_output_after_reset_and_clock_rewind(sim_ctx, mode):
     joint = make_joint("source")
     source = DelayedImplicitJointController(DelayedImplicitJointControllerCfg(delay=0.2), joint, "input", mode)
     mimic = MimicJointController(
         MimicJointControllerCfg(mimic="source", control_sign=-1.0), make_joint("mimic"), "mimic_input", source
     )
     field = mode.name.lower()
-    joint_controller_simulation.setTimeStamp(9.0)
+    sim_ctx.sim.setTimeStamp(9.0)
     mimic.set_target(**{field: 0.3})
-    joint_controller_simulation.setTimeStamp(9.1)
+    sim_ctx.sim.setTimeStamp(9.1)
     mimic.set_target(**{field: 0.5})
-    joint_controller_simulation.setTimeStamp(9.1)
+    sim_ctx.sim.setTimeStamp(9.1)
     mimic.set_target(**{field: 0.7})
     # A future snapshot must not mutate the effective target or earlier snapshots.
-    joint_controller_simulation.setTimeStamp(10.0)
+    sim_ctx.sim.setTimeStamp(10.0)
     mimic.set_target(**{field: 0.9})
-    joint_controller_simulation.setTimeStamp(9.2)
+    sim_ctx.sim.setTimeStamp(9.2)
     assert mimic.compute() == pytest.approx(-0.3)
     assert source.compute() == pytest.approx(0.3)
-    joint_controller_simulation.setTimeStamp(9.3)
+    sim_ctx.sim.setTimeStamp(9.3)
     assert mimic.compute() == pytest.approx(-0.7)
     assert source.compute() == pytest.approx(0.7)
     source.reset()
     mimic.reset()
     reset_target = joint.position if mode == CommandMode.POSITION else 0.0
-    joint_controller_simulation.setTimeStamp(0.0)
+    sim_ctx.sim.setTimeStamp(0.0)
     assert source.compute() == pytest.approx(reset_target)
     source.set_target(**{field: 0.4})
-    joint_controller_simulation.setTimeStamp(0.199)
+    sim_ctx.sim.setTimeStamp(0.199)
     assert source.compute() == pytest.approx(reset_target)
-    joint_controller_simulation.setTimeStamp(0.2)
+    sim_ctx.sim.setTimeStamp(0.2)
     assert mimic.compute() == pytest.approx(-0.4)
-    joint_controller_simulation.setTimeStamp(11.0)
+    sim_ctx.sim.setTimeStamp(11.0)
     assert source.compute() == pytest.approx(0.4)
 
 
-def test_multiple_eligible_commands_use_latest_submission(joint_controller_simulation):
+def test_multiple_eligible_commands_use_latest_submission(sim_ctx):
     controller = DelayedImplicitJointController(
         DelayedImplicitJointControllerCfg(delay=0.2), make_joint("joint"), "input", CommandMode.VELOCITY
     )
     for timestamp, value in [(0.0, 0.3), (0.1, 0.5), (0.1, 0.7)]:
-        joint_controller_simulation.setTimeStamp(timestamp)
+        sim_ctx.sim.setTimeStamp(timestamp)
         controller.set_target(velocity=value)
-    joint_controller_simulation.setTimeStamp(1.0)
+    sim_ctx.sim.setTimeStamp(1.0)
     assert controller.compute() == 0.7

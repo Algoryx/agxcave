@@ -4,7 +4,6 @@ from typing import cast
 
 import agx
 import pytest
-from agxUtil import convertSpookDampingToDampingCoefficient
 
 from agxcave.agxenvs.control.controllers.controller_base import CommandMode
 from agxcave.agxenvs.control.controllers.controller_base_cfg import JointControllerBaseCfg
@@ -19,9 +18,6 @@ from agxcave.agxenvs.control.controllers.controller_pd_cfg import (
 from agxcave.agxenvs.control.joint import AGXConstraints, Joint, JointType
 
 
-pytestmark = pytest.mark.usefixtures("joint_controller_simulation")
-
-
 def native_joint(*, position=False):
     body = agx.RigidBody()
     constraint = agx.Prismatic(agx.Vec3(0, 0, 1), body)
@@ -34,9 +30,7 @@ def native_joint(*, position=False):
 @pytest.mark.parametrize("configured", [None, False, True])
 @pytest.mark.parametrize("native", [False, True])
 @pytest.mark.parametrize("delayed", [False, True])
-def test_controller_preserves_native_motor_flag_unless_overridden(
-    joint_controller_simulation, configured, native, delayed
-):
+def test_controller_preserves_native_motor_flag_unless_overridden(sim_ctx, configured, native, delayed):
     body, joint = native_joint()
     motor = joint.motor_actuator
     motor.setLockedAtZeroSpeed(native)
@@ -49,7 +43,7 @@ def test_controller_preserves_native_motor_flag_unless_overridden(
     assert motor.getLockedAtZeroSpeed() == expected
 
     for _ in range(3):
-        joint_controller_simulation.setTimeStamp(0.0)
+        sim_ctx.sim.setTimeStamp(0.0)
         controller.set_target(velocity=0.4)
         motor.setLockedAtZeroSpeed(not expected)
         controller.reset()
@@ -58,7 +52,7 @@ def test_controller_preserves_native_motor_flag_unless_overridden(
         assert controller.compute() == 0.0
         if isinstance(controller, DelayedImplicitJointController):
             assert not controller._pending_targets
-            joint_controller_simulation.setTimeStamp(1.0)
+            sim_ctx.sim.setTimeStamp(1.0)
             assert controller.compute() == 0.0
             assert controller.cfg.delay == 0.2
     assert body is not None
@@ -76,7 +70,7 @@ def test_motor_parameters_survive_construction_and_reset(sim_ctx, configured):
     cfg = ImplicitJointControllerCfg(
         locked_at_zero_speed=configured,
         stiffness=2e6,
-        damping=convertSpookDampingToDampingCoefficient(0.07, 2e6),
+        damping=0.07 * 2e6,
         velocity_limits=(-0.5, 0.5),
     )
     controller = ImplicitJointController(cfg, joint, "slide_input", CommandMode.VELOCITY)
@@ -88,7 +82,7 @@ def test_motor_parameters_survive_construction_and_reset(sim_ctx, configured):
         assert joint.range_limit == (-0.2, 0.3)
         assert motor.getStiffness() == pytest.approx(2e6)
         assert motor.getAttenuation() == pytest.approx(0.07 / sim_ctx.dt)
-        assert joint.actuator_damping == pytest.approx(cfg.damping)
+        assert joint.actuator_attenuation == motor.getAttenuation()
         assert cfg.velocity_limits == (-0.5, 0.5)
         controller.reset()
     assert body is not None

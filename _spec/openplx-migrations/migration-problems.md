@@ -1,5 +1,45 @@
 # OpenPLX Migration Problems
 
+## 2026-12-07 OpenPLX 0.35.5 validation
+
+Environment: AGX 2.50.0.0, OpenPLX 0.35.5, and Python 3.12.10.
+
+- The redirected mate connector was already present on main. The new hand
+  lock regression test checks that the lock joins the Panda wrist to the
+  gripper palm.
+- With the imported Panda world pose unspecified, SNAP placed the robot
+  from the hand end. Configured joint initialization then aborted inside
+  `agxModel.ReconfigureRequest.computeTransforms` with a nonfinite linear
+  velocity. Anchoring the imported world at the origin fixed initialization.
+- The migration updates rendering callers to use `agx.Color`. Main already
+  uses `attenuation` in the contact material config. Komatsu still supplied
+  `surface_viscosity` after the field was removed, so contact material tests
+  failed during collection. The Komatsu and Unitree H1 configs now use
+  `friction_compliance`, and the regression test uses `attenuation` in place
+  of the obsolete `damping` argument.
+
+Verification on AGX 2.50.0.0 with the compatibility changes applied to main.
+
+- The Panda hand lock test and both motor parameter test cases passed.
+- All 116 tests in `tests/test_named_contact_materials.py` and
+  `tests/test_play_cli.py` passed. The contact regression verifies attenuation
+  and both friction compliance directions at time steps of 0.01 and 0.02
+  seconds.
+- The full suite with SDL's dummy video driver reported 2,215 passed, one
+  skipped, and ten failures. All ten failures passed on rerun with the
+  local X11 display and loopback sockets available.
+
+Earlier migration validation on AGX 2.50.0.0.
+
+- 82 OpenPLX model selections loaded, including all 24 WARA models,
+  standalone Schunk models, and robot and vehicle variants.
+- 55 focused tests passed.
+- `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy uv run pytest -q --tb=short`
+  reported 1,986 passed, one skipped, and one failure. The sandbox denied a
+  loopback socket for the LeRobot policy-server startup test. That test passed
+  when rerun separately with localhost access.
+- `uv run ruff check`, `uv run ruff format`, and `git diff --check` passed.
+
 ## 2026-09-28 OpenPLX 0.30.3 Validation
 
 Environment: AGX 2.42.3.0 and OpenPLX 0.30.3.

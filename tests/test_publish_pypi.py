@@ -6,6 +6,7 @@ import sys
 import tarfile
 import tomllib
 import zipfile
+from email.message import Message
 from email.parser import BytesParser
 from pathlib import Path
 
@@ -179,6 +180,13 @@ def _run_hook(source, hook, output, *extra):
     )
 
 
+def _text_payload(metadata: Message) -> str:
+    payload = metadata.get_payload()
+    if not isinstance(payload, str):
+        pytest.fail("Package metadata payload must be text")
+    return payload.strip()
+
+
 def test_source_wheel_prepared_metadata_and_rebuilt_wheel_keep_release_contract(repo, tmp_path):
     (repo / "README.md").write_text("[Guide](docs/getting_started.md)\n", encoding="utf-8")
     source, config = _stage(repo, tmp_path)
@@ -195,7 +203,7 @@ def test_source_wheel_prepared_metadata_and_rebuilt_wheel_keep_release_contract(
     _run_hook(source, "prepare_metadata_for_build_wheel", prepared)
     prepared_path = next(prepared.glob("*.dist-info/METADATA"))
     metadata = release.validate_metadata(prepared_path.read_bytes(), config)
-    assert metadata.get_payload().strip() == expected_readme
+    assert _text_payload(metadata) == expected_readme
     _run_hook(source, "build_wheel", dist)
     wheel = next(dist.glob("*.whl"))
     release.validate_wheel(wheel, config)
@@ -203,7 +211,7 @@ def test_source_wheel_prepared_metadata_and_rebuilt_wheel_keep_release_contract(
     with zipfile.ZipFile(wheel) as archive:
         members = [(member, archive.read(member.filename)) for member in archive.infolist()]
         metadata_name = next(name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
-        assert BytesParser().parsebytes(archive.read(metadata_name)).get_payload().strip() == expected_readme
+        assert _text_payload(BytesParser().parsebytes(archive.read(metadata_name))) == expected_readme
     with zipfile.ZipFile(wheel, "w") as archive:
         for member, data in members:
             if member.filename.endswith(".dist-info/METADATA"):
@@ -222,7 +230,7 @@ def test_source_wheel_prepared_metadata_and_rebuilt_wheel_keep_release_contract(
     rebuilt_wheel = next(rebuilt.glob("*.whl"))
     release.validate_wheel(rebuilt_wheel, config)
     with zipfile.ZipFile(rebuilt_wheel) as archive:
-        assert BytesParser().parsebytes(archive.read(metadata_name)).get_payload().strip() == expected_readme
+        assert _text_payload(BytesParser().parsebytes(archive.read(metadata_name))) == expected_readme
 
 
 @pytest.mark.parametrize("failure", [None, "build", "validation"])

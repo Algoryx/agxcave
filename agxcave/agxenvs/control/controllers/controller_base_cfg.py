@@ -23,7 +23,8 @@ class JointControllerBaseCfg(ConfigBase):
     """Damping gains (also known as d-gain) of the joints in the group.
 
     The behavior of the damping is different for implicit and explicit actuators.
-    For implicit actuators, the damping gets set into the physics engine directly.
+    For implicit actuators, the controller converts the damping coefficient
+    to AGX attenuation using the actuator stiffness and physics time step.
     For explicit actuators, the damping gain is used by the actuator model to compute the joint
     efforts.
 
