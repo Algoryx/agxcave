@@ -210,6 +210,7 @@ class Log(RigidBody):
         visual = agxRender.createMeshVisual(
             _build_cut_end_mesh(length, diameter, sign), self.body.getFrame(), transform
         )
+        # The mesh owns the wood tones; avoid multiplying them by another brown tint.
         agxRender.setBaseColor(visual, agx.Vec4f(1, 1, 1, 1))
         agxRender.setRoughness(visual, 0.95)
         agxRender.setMetalness(visual, 0.0)
@@ -516,18 +517,31 @@ def _build_cylinder_visual_mesh(length: float, diameter: float, sides: int = 32)
 
 
 def _build_cut_end_mesh(
-    length: float, diameter: float, sign: int, sides: int = 32, rings: int = 40
+    length: float, diameter: float, sign: int, sides: int = 32, rings: int = 80
 ) -> agxRender.MeshData:
-    """Create a pale cut face with subtle concentric growth rings."""
+    """Create honey-colored heartwood, lighter sapwood and fine, uneven growth rings."""
     vertices, normals, colors, indices = agx.Vec3Vector(), agx.Vec3Vector(), agx.Vec4fVector(), agx.UInt32Vector()
     for ring in range(rings + 1):
-        radius = diameter / 2 * ring / rings
-        shade = 0.80 if ring % 4 == 0 else 1.0
+        # Increase ring spacing toward the bark, keeping more rings near the pith.
+        fraction = (ring / rings) ** 1.5
+        radius = diameter / 2 * fraction
+        sapwood = min(1.0, max(0.0, (fraction - 0.50) / 0.35))
+        sapwood = sapwood * sapwood * (3 - 2 * sapwood)
+        shade = 0.88 if ring % 4 == 1 else 1.0
+        wood_color = (
+            0.50 + 0.18 * sapwood,
+            0.32 + 0.21 * sapwood,
+            0.17 + 0.17 * sapwood,
+        )
         for i in range(sides + 1):
             angle = 2 * np.pi * i / sides
-            vertices.append(agx.Vec3(radius * np.cos(angle), sign * length / 2, radius * np.sin(angle)))
+            # Gentle waviness breaks the perfect target pattern without moving the bark seam.
+            waviness = 1 + 0.018 * (1 - fraction) * (np.sin(3 * angle) + 0.4 * np.sin(7 * angle))
+            vertices.append(
+                agx.Vec3(radius * waviness * np.cos(angle), sign * length / 2, radius * waviness * np.sin(angle))
+            )
             normals.append(agx.Vec3(0, sign, 0))
-            colors.append(agx.Vec4f(0.72 * shade, 0.55 * shade, 0.34 * shade, 1))
+            colors.append(agx.Vec4f(*(channel * shade for channel in wood_color), 1))
             if ring < rings and i < sides:
                 a = ring * (sides + 1) + i
                 b = a + sides + 1

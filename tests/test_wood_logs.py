@@ -30,6 +30,7 @@ from agxcave.agxenvs.assets.wood_logs.wood_log import (
     MeshLog,
     MultiSquareLog,
     SquareLog,
+    _build_cut_end_mesh,
 )
 from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
     LOG_CFG_TYPES,
@@ -85,6 +86,8 @@ def test_log_bark_maps_load_on_native_visuals(application, monkeypatch):
         scale = agxRender.getTextureScale(bark)
         assert (scale.x(), scale.y()) == pytest.approx(cfg.texture_scale)
         for end in ends:
+            color = agxRender.getBaseColor(end)
+            assert tuple(color) == pytest.approx((1, 1, 1, 1))
             assert not agxRender.getNormalTexturePath(end)
             assert not agxRender.getSurfaceTexturePath(end)
     finally:
@@ -210,7 +213,7 @@ def test_cylinder_visuals_follow_segmented_collision_geometry(application, monke
         assert all(normal.y() == sign for normal in mesh.normals)
         assert all(vertex.y() == sign for vertex in mesh.vertices)
         assert len(mesh.colors) == len(mesh.vertices)
-        assert len({tuple(color) for color in mesh.colors}) == 2
+        assert len({tuple(color) for color in mesh.colors}) > 2
     textures.clear()
     normal_textures.clear()
     surface_textures.clear()
