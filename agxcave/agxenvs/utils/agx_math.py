@@ -62,6 +62,18 @@ def angle_axis_from(quat: agx.Quat) -> tuple[float, agx.Vec3]:
     return angle, axis
 
 
+def rotation_6d_from(rotation: agx.Quat) -> tuple[float, float, float, float, float, float]:
+    """Concatenate the first two columns of the active rotation matrix.
+
+    Order is ``[R00, R10, R20, R01, R11, R21]``: the rotated X axis followed
+    by the rotated Y axis. Unit quaternions ``q`` and ``-q`` give identical
+    features, including at the quaternion sign boundary around 180 degrees.
+    """
+    x_axis = rotation * agx.Vec3(1.0, 0.0, 0.0)
+    y_axis = rotation * agx.Vec3(0.0, 1.0, 0.0)
+    return x_axis.x(), x_axis.y(), x_axis.z(), y_axis.x(), y_axis.y(), y_axis.z()
+
+
 def transform_point_to_local(point: agx.Vec3, frame: agx.ObserverFrame) -> agx.Vec3:
     """Return a world-space point in ``frame`` coordinates.
 

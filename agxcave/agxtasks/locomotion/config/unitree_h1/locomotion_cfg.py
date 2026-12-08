@@ -94,7 +94,7 @@ class SceneCfg(InteractiveSceneCfg):
             restitution=0.0,
             tangential_restitution=0.0,
             friction_coefficient=0.6,
-            surface_viscosity=1.0e-5,
+            friction_compliance=1.0e-5,
             use_contact_area_approach=False,
             impact_compliance=0.0,
         ),

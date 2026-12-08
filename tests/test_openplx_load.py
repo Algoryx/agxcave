@@ -20,6 +20,7 @@ from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_CFG
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
+from agxcave.agxenvs.utils.openplx import get_agx_name
 
 
 OPENPLX_TEST_DATA = Path(__file__).parent / "data/openplx"
@@ -105,6 +106,44 @@ def test_openplx_load_rejects_incorrect_namespace(application):
 
     with pytest.raises(ValueError, match="does not match loaded namespace"):
         OpenPLXArticulation(cfg).load()
+
+
+def test_panda_snap_uses_authored_world_anchor(simulation):
+    """This test fails if the pandas world is not anchored to the origin."""
+    cfg = FRANKA_PANDA_CFG.plx_cfg.copy()
+    cfg.visible = False
+    result, _ = OpenPLXArticulation(cfg).load()
+
+    world_position = result.scene().getObject("world.kinematics.local_transform.position")
+    # SNAP can compute the same position, but its generated value has no owner.
+    assert world_position.getOwner() is not None, "Panda's URDF world must have an authored SNAP anchor"
+    assert tuple(world_position.getNumber(axis) for axis in "xyz") == pytest.approx((0.0, 0.0, 0.0))
+
+    base = simulation.getRigidBody(get_agx_name(result, "panda_link0"))
+    first_link = simulation.getRigidBody(get_agx_name(result, "panda_link1"))
+    assert base is not None
+    assert first_link is not None
+
+    assert tuple(base.getPosition()) == pytest.approx((0.0, 0.0, 0.0))
+    # The Panda URDF places the first joint 333 mm above the base.
+    assert tuple(first_link.getPosition() - base.getPosition()) == pytest.approx((0.0, 0.0, 0.333))
+
+
+def test_panda_hand_lock_attaches_to_gripper_palm(sim_ctx):
+    cfg = OpenPLXLoadCfg(
+        namespace="Panda.Variants",
+        model_name="PandaWithHand",
+        model_path=FRANKA_PANDA_CFG.plx_cfg.model_path.with_name("PandaHand.openplx"),
+        visible=False,
+    )
+    result, _ = OpenPLXLoad(cfg).load()
+
+    lock = sim_ctx.sim.getConstraint(get_agx_name(result, "hand_lock"))
+    assert lock is not None
+    assert {lock.getBodyAt(i).getName() for i in range(lock.getNumBodies())} == {
+        get_agx_name(result, "panda.panda_link7"),
+        get_agx_name(result, "hand.palm"),
+    }
 
 
 def test_openplx_rigid_body_uses_configured_load_class(application):

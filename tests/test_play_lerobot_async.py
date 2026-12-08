@@ -21,7 +21,7 @@ from agxcave.cli.play_async.play_async_cli import add_client_options, configure_
 
 def test_lerobot_factory_discovers_agxcave_robot():
     config = AgxCaveRobotConfig(
-        task="agxcave/Wara-Challenge-Task-Space-v0",
+        task="agxcave/Wara-Challenge-Task-Space-v1",
         policy_features={
             "observation.state": PolicyFeature(type=FeatureType.STATE, shape=(14,)),
             "action": PolicyFeature(type=FeatureType.ACTION, shape=(7,)),
