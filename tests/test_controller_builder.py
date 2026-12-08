@@ -22,6 +22,9 @@ from agxcave.agxenvs.control.joint import Affine, AGXConstraints, Joint, JointTy
 from agxcave.agxenvs.control.signals import Signals
 
 
+pytestmark = pytest.mark.usefixtures("sim_ctx")
+
+
 def make_joint(name: str) -> Joint:
     sim = simulation()
     body = agx.RigidBody()
@@ -305,7 +308,6 @@ def test_velocity_controller_limits_output_and_preserves_target(
     assert controller.target.velocity == target
 
 
-@pytest.mark.usefixtures("sim_ctx")
 @pytest.mark.parametrize(
     ("signal_type", "controller_cfg", "expected_attr", "expected_value"),
     [

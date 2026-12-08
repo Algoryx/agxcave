@@ -19,6 +19,9 @@ from agxcave.agxenvs.control.joint import AGXConstraints, Joint, JointType
 from agxcave.agxenvs.utils.configclass import MISSING
 
 
+pytestmark = pytest.mark.usefixtures("sim_ctx")
+
+
 def make_joint(name: str) -> Joint:
     sim = simulation()
     body = agx.RigidBody()
@@ -347,7 +350,6 @@ def test_velocity_limits_reject_invalid_interval_lengths(cfg_type, bounds):
         cfg_type(velocity_limits=bounds).validate()
 
 
-@pytest.mark.usefixtures("sim_ctx")
 @pytest.mark.parametrize("cfg_type", [ImplicitJointControllerCfg, DelayedImplicitJointControllerCfg])
 @pytest.mark.parametrize("bounds", [(-0.2, 0.5), (None, 0.5), (-0.2, None), (0.0, None), (None, 0.0), (0.0, 0.0)])
 def test_velocity_bounds_preserve_deadband_stop_command(cfg_type, bounds):
