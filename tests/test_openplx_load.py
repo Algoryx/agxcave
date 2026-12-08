@@ -307,8 +307,9 @@ def test_articulation_registers_only_collision_enabled_physical_geometries(sim_c
     cfg.plx_cfg.class_type = ConfiguredOpenPLXArticulation
     robot = Articulation(cfg)
     try:
-        environment = agxSensor.Environment.get(sim_ctx.sim)
+        environment = agxSensor.Environment.getOrCreate(sim_ctx.sim)
         assert environment is not None
+        robot.add_to_sensor_environment(environment)
         physical_count = visual_count = disabled_count = 0
         for body in robot.assembly.getRigidBodies():
             for geometry in body.getGeometries():

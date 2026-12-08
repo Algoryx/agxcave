@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # avoid circular import at runtime
+    import agxSensor
+
     from .sensor_cfg import SensorCfg
 
 
@@ -33,6 +36,14 @@ class Sensor(ABC):
         handles they need (e.g. `self._sensor = VirtualCameraSensor(...)`).
         """
         raise NotImplementedError
+
+    def attach_scene_geometry(self, register_geometry: Callable[[agxSensor.Environment], None]) -> None:
+        """Supply the owning scene's geometry registration.
+
+        Sensors that use the sensor environment should call the supplied
+        callback before using the sensor environment to ensure all geometry is
+        visible to it.
+        """
 
     def update(self, dt: float = 0.0, force_recompute: bool = False) -> None:
         """Advance simulation time and mark buffers due for a lazy refresh.

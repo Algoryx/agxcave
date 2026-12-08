@@ -7,7 +7,6 @@ import agx
 import agxIO
 import agxModel
 import agxSDK
-import agxSensor
 import agxVehicle
 import agxPowerLine
 import agxOpenPLX
@@ -22,6 +21,8 @@ from agxcave.agxenvs.utils.openplx import get_agx_name
 from .kinematic_chain import KinematicChain
 
 if TYPE_CHECKING:
+    import agxSensor
+
     from .articulation_cfg import ArticulationCfg
 
 logger = logging.getLogger(__name__)
@@ -165,8 +166,7 @@ class Articulation(AssetBase):
         pass
 
     @override
-    def _add_collision_geometries_to_sensor_environment(self) -> None:
-        environment = agxSensor.Environment.getOrCreate(self.sim)
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
         for body in self._bodies:
             for geometry in body.getGeometries():
                 # Only add collision geometries.

@@ -34,8 +34,9 @@ def test_openplx_rigid_body_registers_only_collision_enabled_physical_geometries
         )
     )
     try:
-        environment = agxSensor.Environment.get(sim_ctx.sim)
+        environment = agxSensor.Environment.getOrCreate(sim_ctx.sim)
         assert environment is not None
+        asset.add_to_sensor_environment(environment)
         geometries = {geometry.getName().rsplit(".", 1)[-1]: geometry for geometry in asset.body.getGeometries()}
         assert geometries.keys() == expected_registration.keys()
         for name, should_be_registered in expected_registration.items():

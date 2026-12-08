@@ -107,8 +107,7 @@ class RigidBody(AssetBase, ABC):
             agxRender.createAxes(self._body.getFrame(), self._body.getCmFrame().getLocalMatrix(), 1)
 
     @override
-    def _add_collision_geometries_to_sensor_environment(self) -> None:
-        environment = agxSensor.Environment.getOrCreate(simulation())
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
         for geometry in self._body.getGeometries():
             # Only add collision geometries.
             if geometry.getEnableCollisions():
@@ -248,8 +247,7 @@ class OpenPlxRigidBody(RigidBody):
             agxRender.createAxes(self._body.getFrame(), self._body.getCmFrame().getLocalMatrix(), 1)
 
     @override
-    def _add_collision_geometries_to_sensor_environment(self) -> None:
-        environment = agxSensor.Environment.getOrCreate(self.sim)
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
         for geometry in self._body.getGeometries():
             # Only add collision geometries.
             if geometry.getEnableCollisions() and geometry.getUuid() not in self._visual_geometry_uuids:
@@ -296,19 +294,19 @@ class MeshRigidBody(RigidBody):
     def replace_mesh(self, mesh_file: Path, visual_mesh_file: Path, scale: tuple[float, float, float]) -> None:
         """Replace the collision and visual mesh.
 
-        Geometry settings are retained, the mass properties are updated, and the
-        geometry is re-registered to the sensor environment.
+        Preserve geometry settings, update mass properties, and refresh any
+        existing sensor environment registration.
         """
         shape = self._build_mesh(mesh_file, visual_mesh_file, scale)
         geometry = self._body.getGeometries()[0]
-        environment = agxSensor.Environment.getOrCreate(self.sim)
         # AGX snapshots mesh vertices when the geometry is added to the sensor environment.
         # We therefore need to re-add the geometry each time the mesh is potentially updated.
-        was_registered = environment.remove(geometry)
+        environment = agxSensor.Environment.get(self.sim)
+        was_registered = environment.remove(geometry) if environment is not None else False
         try:
             geometry.replace(0, shape)
         finally:
-            if was_registered:
+            if was_registered and environment is not None:
                 environment.add(geometry)
         self._body.updateMassProperties()
 

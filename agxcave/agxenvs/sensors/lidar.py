@@ -1,5 +1,3 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast, override
@@ -15,6 +13,8 @@ from agxPythonModules.utils.numpy_utils import create_numpy_array
 from agxcave.agxenvs.sensors.sensor import Sensor
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from .lidar_cfg import LidarCfg
 
 _generate_output_id = count(start=1)
@@ -46,6 +46,10 @@ class Lidar(Sensor):
 
         if self.cfg.render_pointcloud:
             self._renderer = agxRender.addLidarVisualization(self.sensor)
+
+    @override
+    def attach_scene_geometry(self, register_geometry: Callable[[agxSensor.Environment], None]) -> None:
+        register_geometry(self.environment)
 
     @property
     @override

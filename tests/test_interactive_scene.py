@@ -26,6 +26,7 @@ from agxcave.agxenvs.terrains import RigidTerrain, RigidTerrainCfg
 try:
     import agx
     import agxSDK
+    import agxSensor
 except Exception as exc:
     raise RuntimeError(
         "AGX Dynamics bindings are required for tests in test_interactive_scene.py. "
@@ -518,7 +519,7 @@ def test_interactive_scene_post_reset_relaxation_raises_when_status_not_implemen
         def _create_visual(self):
             pass
 
-        def _add_collision_geometries_to_sensor_environment(self) -> None:
+        def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
             pass
 
         def get_material(self, name: str):

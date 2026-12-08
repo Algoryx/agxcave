@@ -49,7 +49,6 @@ class TerrainBase(ABC):
         self._height_source = source_cfg.class_type(source_cfg)
 
         self._initialize_impl()
-        self._add_to_sensor_environment()
 
     @abstractmethod
     def _initialize_impl(self): ...
@@ -84,8 +83,8 @@ class TerrainBase(ABC):
     ) -> agx.Material: ...
 
     @abstractmethod
-    def _add_to_sensor_environment(self):
-        """Adds terrain to the `agxSensor.Environment`."""
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
+        """Add the terrain to the given sensor environment."""
 
     def close(self) -> None:
         """Release resources that are not automatically garbage collected, e.g. AGX StepEventListeners."""
@@ -131,11 +130,11 @@ class RigidTerrain(TerrainBase):
         if self.cfg.regenerate_each_episode:
             self._regenerate()
             # AGX snapshots mesh vertices when the geometry is added to the sensor environment.
-            # We therefore need to re-add the geometry each time the mesh is potentially updated.
-            environment = agxSensor.Environment.getOrCreate(self.sim)
-            was_registered = environment.remove(self._geometry)
-            if was_registered:
-                environment.add(self._geometry)
+            environment = agxSensor.Environment.get(self.sim)
+            if environment is not None:
+                was_registered = environment.remove(self._geometry)
+                if was_registered:
+                    environment.add(self._geometry)
 
     @override
     def get_material(
@@ -151,8 +150,7 @@ class RigidTerrain(TerrainBase):
         return material
 
     @override
-    def _add_to_sensor_environment(self):
-        environment = agxSensor.Environment.getOrCreate(self.sim)
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
         environment.add(self._geometry)
 
     def _create_height_field(self) -> agxCollide.HeightField:
@@ -333,6 +331,5 @@ class DeformableTerrain(TerrainBase):
         return self.terrain.getMaterial(material_type)
 
     @override
-    def _add_to_sensor_environment(self):
-        environment = agxSensor.Environment.getOrCreate(simulation())
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
         environment.add(self.terrain)

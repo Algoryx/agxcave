@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, cast, override
 
 import agx
 import agxRender
@@ -12,6 +12,8 @@ import numpy as np
 from agxcave.agxenvs.sensors.sensor import Sensor
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from .camera_sensor_cfg import CameraSensorCfg
 
 
@@ -33,6 +35,7 @@ class CameraSensor(Sensor):
         self._output = None
         self._preview = None
         self._camera_initialized = False
+        self._register_scene_geometry: Callable[[agxSensor.Environment], None] | None = None
 
         self._zero_rgb = np.zeros((cfg.height, cfg.width, 3), np.uint8)
         self._zero_depth = np.zeros((cfg.height, cfg.width), np.float32)
@@ -47,6 +50,10 @@ class CameraSensor(Sensor):
         # Creating a camera is deferred until first access so scenes without camera
         # observations do not initialize the renderer camera backend.
         pass
+
+    @override
+    def attach_scene_geometry(self, register_geometry: Callable[[agxSensor.Environment], None]) -> None:
+        self._register_scene_geometry = register_geometry
 
     def _ensure_camera_created(self):
         """Create the native agxSensor camera and its output on first use."""
@@ -67,7 +74,11 @@ class CameraSensor(Sensor):
         )
         self.camera = agxSensor.Camera(frame, model)
 
-        agxSensor.Environment.getOrCreate(sim).add(self.camera)
+        environment = agxSensor.Environment.getOrCreate(sim)
+        if self._register_scene_geometry is not None:
+            self._register_scene_geometry(environment)
+            self._register_scene_geometry = None
+        environment.add(self.camera)
 
         if self.cfg.depth_camera:
             output = agxSensor.CameraDepthOutput()

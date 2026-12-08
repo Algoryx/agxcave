@@ -179,8 +179,14 @@ def test_mesh_rigid_body_creation(application, mesh_type: Literal["trimesh", "co
 @pytest.mark.parametrize("mesh_type", ["trimesh", "convex"])
 @pytest.mark.parametrize("separate_visual", [False, True])
 @pytest.mark.parametrize("enable_collisions", [False, True])
+@pytest.mark.parametrize("with_sensor_environment", [False, True])
 def test_mesh_rigid_body_randomization_preserves_settings_and_updates_mass(
-    application, tmp_path, mesh_type: Literal["trimesh", "convex"], separate_visual, enable_collisions
+    application,
+    tmp_path,
+    mesh_type: Literal["trimesh", "convex"],
+    separate_visual,
+    enable_collisions,
+    with_sensor_environment,
 ):
     mesh_file = tmp_path / "tetrahedron.obj"
     mesh_file.write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n")
@@ -200,8 +206,12 @@ def test_mesh_rigid_body_randomization_preserves_settings_and_updates_mass(
     try:
         geometry = asset.body.getGeometries()[0]
         original_shape = agxCollide.ShapeRef(geometry.getShapes()[0])
-        sensor_environment = agxSensor.Environment.get(asset.sim)
-        assert sensor_environment is not None
+        assert agxSensor.Environment.get(asset.sim) is None
+        sensor_environment = None
+        if with_sensor_environment:
+            sensor_environment = agxSensor.Environment.getOrCreate(asset.sim)
+            assert sensor_environment is not None
+            asset.add_to_sensor_environment(sensor_environment)
         assert asset.body.getMassProperties().getMass() == pytest.approx(4800.0)
 
         env = SimpleNamespace(scene=SimpleNamespace(rigid_bodies={"mesh": asset}))
@@ -221,13 +231,17 @@ def test_mesh_rigid_body_randomization_preserves_settings_and_updates_mass(
         assert shape.getRenderData() is not None
         assert geometry.getMaterial() == asset.get_material(cfg.material_name)
         assert geometry.getEnableCollisions() is enable_collisions
-        assert not sensor_environment.remove(original_shape.get()), "Original mesh is still registered"
+        if sensor_environment is not None:
+            assert not sensor_environment.remove(original_shape.get()), "Original mesh is still registered"
         assert asset.body.getMassProperties().getMass() == pytest.approx(1600.0)
         assert tuple(asset.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
 
         asset.replace_mesh(mesh_file, mesh_file, (2.0, 3.0, 4.0))
-        assert not sensor_environment.remove(shape.get()), "First replacement mesh is still registered"
-        assert sensor_environment.remove(geometry) is enable_collisions
+        if sensor_environment is None:
+            assert agxSensor.Environment.get(asset.sim) is None
+        else:
+            assert not sensor_environment.remove(shape.get()), "First replacement mesh is still registered"
+            assert sensor_environment.remove(geometry) is enable_collisions
         assert asset.body.getMassProperties().getMass() == pytest.approx(4800.0)
         asset.set_root_pose((4.0, 5.0, 6.0), (0.0, 0.0, 0.0, 1.0))
         asset.set_root_velocity((1.0, 2.0, 3.0), (4.0, 5.0, 6.0))

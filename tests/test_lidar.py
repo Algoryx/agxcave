@@ -11,8 +11,9 @@ from agxcave.agxenvs.assets.articulation_cfg import ArticulationCfg
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.rigid_body import BoxRigidBody, RigidBody
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
+from agxcave.agxenvs.assets.rigid_body_collection_cfg import RigidBodyCollectionCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
-from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg
+from agxcave.agxenvs.sensors import CameraSensorCfg, ContactSensorCfg, HeightScannerCfg
 from agxcave.agxenvs.sensors.lidar import Lidar
 from agxcave.agxenvs.sensors.lidar_cfg import LidarCfg
 from agxcave.agxenvs.terrains.heightfield_source_cfg import NpzHeightfieldCfg
@@ -39,6 +40,7 @@ class LidarSceneCfg(InteractiveSceneCfg):
         render_pointcloud=False,
     )
     second_lidar: LidarCfg | None = None
+    camera: CameraSensorCfg | None = None
     target: BoxRigidBodyCfg | None = BoxRigidBodyCfg(
         name="target",
         size=(1.0, 2.0, 2.0),
@@ -80,6 +82,19 @@ class PandaLidarSceneCfg(LidarSceneCfg):
         model="OusterOS1",
         render_pointcloud=False,
     )
+
+
+@configclass
+class TerrainScannerSceneCfg(InteractiveSceneCfg):
+    terrain: RigidTerrainCfg = RigidTerrainCfg(num_elements_x=5, num_elements_y=5, regenerate_each_episode=True)
+    targets: RigidBodyCollectionCfg = RigidBodyCollectionCfg(
+        rigid_bodies={"target": BoxRigidBodyCfg(name="test_model.target", size=(0.1, 0.1, 0.1))}
+    )
+    scanner: HeightScannerCfg = HeightScannerCfg(
+        height_field_geometry_name="TerrainGeometry", origin_type="world", size=(0.0, 0.0), shape=(1, 1)
+    )
+    contacts: ContactSensorCfg = ContactSensorCfg(model_name="test_model", body_names=("target",))
+    camera: CameraSensorCfg | None = None
 
 
 @pytest.fixture
@@ -223,21 +238,51 @@ def test_lidar_environment_contains_rigid_terrain(lidar_scene):
     assert lidar.environment.remove(terrain.geometry), "Rigid terrain height field was not registered"
 
 
-@pytest.mark.parametrize("lidar_scene", [LidarSceneCfg()], indirect=True)
+@pytest.mark.parametrize(
+    "lidar_scene", [LidarSceneCfg(camera=CameraSensorCfg(width=4, height=3, show_in_viewer=False))], indirect=True
+)
 def test_camera_read_preserves_lidar_environment_registration(lidar_scene):
     target = cast(RigidBody, lidar_scene.assets["target"])
     disabled_target = BoxRigidBody(BoxRigidBodyCfg(name="disabled_target", enable_collisions=False))
     lidar = cast(Lidar, lidar_scene.sensors["lidar"])
+    disabled_target.add_to_sensor_environment(lidar.environment)
     terrain = cast(DeformableTerrain, lidar_scene.terrain)
     # Leave the terrain in the simulation but exclude it from the sensor environment.
     assert lidar.environment.remove(terrain.terrain)
 
-    camera = CameraSensor(CameraSensorCfg(width=4, height=3, show_in_viewer=False))
+    camera = lidar_scene.sensors["camera"]
     assert camera.data.shape == (3, 4, 3)
 
     assert lidar.environment.remove(target.body.getGeometries()[0])
     assert not lidar.environment.remove(disabled_target.body.getGeometries()[0])
     assert not lidar.environment.remove(terrain.terrain)
+
+
+@pytest.mark.parametrize(
+    "camera_cfg", [None, CameraSensorCfg(width=4, height=3, show_in_viewer=False)], ids=["no-camera", "camera"]
+)
+def test_scene_registers_geometry_only_when_a_native_sensor_needs_it(sim_ctx, camera_cfg):
+    scene = InteractiveScene(TerrainScannerSceneCfg(camera=camera_cfg), sim_ctx)
+    try:
+        assert agxSensor.Environment.get(scene.sim) is None
+        scene.reset()
+        assert scene.sensors["scanner"].data.shape == (1, 1)
+        assert scene.sensors["contacts"].data.shape == (1, 3)
+        assert agxSensor.Environment.get(scene.sim) is None
+
+        if camera_cfg is not None:
+            assert scene.sensors["camera"].data.shape == (3, 4, 3)
+            environment = agxSensor.Environment.get(scene.sim)
+            assert environment is not None
+            geometry = scene.rigid_body_collections["targets"].bodies["target"].getGeometries()[0]
+            assert environment.remove(geometry)
+            terrain = scene.terrain
+            assert terrain is not None
+            assert environment.remove(terrain.geometry)
+            scene.reset()
+            assert not environment.remove(terrain.geometry)
+    finally:
+        scene.close()
 
 
 def _scan_rigid_terrain(lidar, sim_ctx):
