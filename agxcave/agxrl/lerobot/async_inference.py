@@ -100,8 +100,6 @@ class AgxCaveRobotClient:
             raise RuntimeError("Remote playback has not started.")
         next_action_at = time.monotonic()
         while True:
-            if self.robot.viewer_has_closed():
-                return "viewer_closed"
             self._check_connection()
             captured_at = time.monotonic()
             observation = prepare_remote_observation(self.robot.get_observation(), self.robot.features)

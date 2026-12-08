@@ -215,7 +215,6 @@ def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error
     )
     env = Mock()
     env.reset.return_value = ({}, {})
-    env.unwrapped.app.done.return_value = False
     create_env = Mock(return_value=env)
     monkeypatch.setattr(agxcave_robot, "create_env", create_env)
     monkeypatch.setattr(
@@ -248,9 +247,11 @@ def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error
         capture = env.unwrapped.app.getVideoServerCapture.return_value
         capture.setFilename.assert_called_once_with("test.mp4")
         capture.startCapture.assert_called_once()
-        assert not robot.viewer_has_closed()
-        env.unwrapped.app.done.return_value = True
-        assert robot.viewer_has_closed()
+        from agxcave.agxenvs.sim.simulation_context import ExitException
+
+        env.step.side_effect = ExitException("agxRender viewer session ended")
+        with pytest.raises(ExitException, match="viewer session ended"):
+            robot.send_action({"motor": 0.0})
     finally:
         robot.disconnect()
     capture.stopProcess.assert_called_once()
@@ -258,6 +259,8 @@ def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error
 
 
 def test_async_client_stops_when_viewer_closes(monkeypatch):
+    from agxcave.agxenvs.sim.simulation_context import ExitException
+
     robot = SimulationRobot(close_after_waits=0)
     peer = ControlledClient()
     monkeypatch.setattr(RemoteClient, "connect", lambda config: peer)
@@ -266,7 +269,8 @@ def test_async_client_stops_when_viewer_closes(monkeypatch):
     )
     try:
         client.start()
-        client.control_loop()
+        with pytest.raises(ExitException, match="viewer session ended"):
+            client.control_loop()
         assert robot.steps == 0
     finally:
         client.stop()
@@ -305,3 +309,30 @@ def test_playback_records_setup_failure_and_closes_environment(tmp_path, monkeyp
     assert "server unavailable" in metadata["error"]
     with pytest.raises(FileExistsError):
         args.func(args)
+
+
+@pytest.mark.parametrize("phase", ["start", "control_loop"])
+def test_async_playback_records_viewer_shutdown_and_stops_client(tmp_path, monkeypatch, phase):
+    from agxcave.agxenvs.sim.simulation_context import ExitException
+
+    config_path = tmp_path / "server.yaml"
+    save_server_config(contract(), config_path)
+    robot = SimulationRobot()
+    client = Mock()
+    client.client = ControlledClient()
+    operation = client.start if phase == "start" else client.control_loop
+    operation.side_effect = ExitException("agxRender viewer session ended")
+    monkeypatch.setattr(play_lerobot_async, "AgxCaveRobot", lambda config: robot)
+    monkeypatch.setattr(play_lerobot_async, "AgxCaveRobotClient", Mock(return_value=client))
+    output_dir = tmp_path / "play"
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["lerobot", "client", "task", "test", "--contract", str(config_path), "--output-dir", str(output_dir)]
+    )
+    args.agx_args = []
+
+    args.func(args)
+
+    client.stop.assert_called_once_with()
+    metadata = json.loads((output_dir / "playback.json").read_text())
+    assert metadata["status"] == "viewer_closed"
+    assert metadata["completed_episodes"] == 0

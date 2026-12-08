@@ -115,13 +115,14 @@ class SimulationRobot:
         self.last_truncated = self.last_terminated = False
         self.steps = 0
 
-    def viewer_has_closed(self):
-        return self.close_after_waits is not None and self.waits >= self.close_after_waits
-
     def hold(self):
         pass
 
     def render_wait(self):
+        from agxcave.agxenvs.sim.simulation_context import ExitException
+
+        if self.close_after_waits is not None and self.waits >= self.close_after_waits:
+            raise ExitException("agxRender viewer session ended")
         self.waits += 1
 
     def disconnect(self):

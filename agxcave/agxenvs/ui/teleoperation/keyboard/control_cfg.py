@@ -6,6 +6,7 @@ from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
 from .control import KeyboardControl
 from .mapping_cfg import (
+    KeyboardBinaryActionMappingCfg,
     KeyboardCylindricalActionMappingCfg,
     KeyboardPoseActionMappingCfg,
     KeyboardPositionActionMappingCfg,
@@ -18,6 +19,7 @@ KeyboardActionMappingCfg: TypeAlias = (
     | KeyboardPositionActionMappingCfg
     | KeyboardCylindricalActionMappingCfg
     | KeyboardScalarActionMappingCfg
+    | KeyboardBinaryActionMappingCfg
 )
 
 
@@ -33,6 +35,7 @@ class KeyboardControlCfg(TeleoperationControlCfg):
     PositionActionMappingCfg = KeyboardPositionActionMappingCfg
     CylindricalActionMappingCfg = KeyboardCylindricalActionMappingCfg
     ScalarActionMappingCfg = KeyboardScalarActionMappingCfg
+    BinaryActionMappingCfg = KeyboardBinaryActionMappingCfg
     ScaleModifierMappingCfg = KeyboardScaleModifierMappingCfg
 
     # Override with specialized types.

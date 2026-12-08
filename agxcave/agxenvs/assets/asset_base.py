@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
 
 import agx
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 
 if TYPE_CHECKING:

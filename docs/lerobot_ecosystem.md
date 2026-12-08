@@ -59,7 +59,7 @@ uv run hf auth login
 ## Setting up compatible AGXCave task
 AGXCave tasks can be recorded in LeRobot format using their observation groups. To train or run a specific policy, ensure the dataset provides the features that policy expects. Typically this includes `state`, and `images` and/or `environment_state`.
 
-See `agxcave/agxtasks/excavator/trenching/config/trenching_vision_cfg.py` for an example of how a LeRobot-compatible task can look.
+WARA Challenge defines these groups in [its observation config](../agxcave/agxtasks/WARA/config/wara_task_cfg.py).
 
 
 ## Dataset Names and Paths
@@ -98,9 +98,9 @@ Pass AGX viewer arguments after `--`.
 ### Collect data by teleoperating:
 ```bash
 uv run scripts/imitation_learning/collect_dataset.py \
-  --task agxcave/Trenching-Vision-Easy-v0 \
-  --dataset-id agx/teleop_trenching_vision \
-  --task-instruction "dig a hole" \
+  --task agxcave/Wara-Challenge-Task-Space-v0 \
+  --dataset-id agx/teleop_wara_challenge \
+  --task-instruction "Lift the part" \
   --teleop-device keyboard \
   --control human \
   --num-episodes 10 \

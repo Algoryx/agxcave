@@ -10,6 +10,7 @@ from pathlib import Path
 from lerobot.configs import FeatureType, PolicyFeature
 from lerobot.inference import RemoteInferenceConfig
 
+from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
 from agxcave.agxrl.lerobot.async_inference import AgxCaveRobotClient
 from agxcave.agxrl.lerobot.remote_contract import load_server_config, validate_playback_contract
@@ -108,6 +109,9 @@ def run_client(args: argparse.Namespace) -> None:
         metadata["status"] = "running"
         (output_dir / "playback.json").write_text(json.dumps(metadata, indent=2))
         metadata["status"] = client.control_loop()
+    except ExitException as exc:
+        metadata["status"] = "viewer_closed"
+        logger.info("Playback stopped: %s", exc)
     except KeyboardInterrupt:
         metadata["status"] = "interrupted"
         logger.info("Remote playback interrupted.")

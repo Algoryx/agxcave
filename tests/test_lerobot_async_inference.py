@@ -153,12 +153,15 @@ def test_remote_failure_cleans_up_without_advancing_simulation(monkeypatch, fail
 
 
 def test_simulation_wait_keeps_viewer_responsive_without_steps(monkeypatch):
+    from agxcave.agxenvs.sim.simulation_context import ExitException
+
     robot = SimulationRobot(close_after_waits=5)
     client, peer = playback(monkeypatch, robot)
     peer.action_release.clear()
     try:
         client.start()
-        client.control_loop()
+        with pytest.raises(ExitException, match="viewer session ended"):
+            client.control_loop()
         assert robot.waits == 5 and robot.steps == 0
     finally:
         peer.action_release.set()

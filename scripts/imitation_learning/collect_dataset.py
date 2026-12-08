@@ -1,5 +1,3 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 # Entry script for collecting a LeRobotDataset using AGXCave enviroments
 
 from __future__ import annotations
@@ -37,7 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--task",
-        default="agxcave/Trenching-Vision-Easy-v0",
+        required=True,
         help="Gymnasium task id to record from.",
     )
     p.add_argument(

@@ -1,1 +1,0 @@
-  - Add an ideal force/torque sensor that reports a native lock joint's reaction on a configured body in observer axes.

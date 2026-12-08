@@ -255,10 +255,6 @@ class AgxCaveRobot(Robot):
         self.last_truncated = truncated
         return action
 
-    def viewer_has_closed(self) -> bool:
-        app = cast(ManagerBasedEnv, self.env.unwrapped).app
-        return app is not None and app.done()
-
     def disconnect(self) -> None:
         if self._video_capture is not None:
             self._video_capture.stopProcess()

@@ -1,0 +1,128 @@
+import @"textures/paint_weathering_albedo.png" as ExcavatorPaintWeathering
+
+# Visual materials for the legacy CAD meshes imported from excavator.agx.
+# These overrides affect appearance only; physics materials remain unchanged.
+
+const ExcavatorPaint is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    # Muted mustard paint, with a broad matte highlight rather than fresh enamel.
+    base_color_tint: {0.62, 0.42, 0.10, 1.0}
+    roughness: 0.70
+    metallic: 0.0
+
+ExcavatorPaintVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ExcavatorPaint
+
+# Existing UVs on the boom, arm and several painted CAD components support weathering.
+const ExcavatorTexturedPaint is ExcavatorPaint:
+    # Compensate for the neutral texture's average gray to keep the paint tones close.
+    base_color_tint: {0.67, 0.46, 0.11, 1.0}
+    base_color_map: ExcavatorPaintWeathering
+
+ExcavatorTexturedPaintVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ExcavatorTexturedPaint
+
+const ExcavatorGlass is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    with Visuals.Materials.SurfaceFeatures.Transparency
+    base_color_tint: {0.34, 0.53, 0.58, 1.0}
+    roughness: 0.02
+    metallic: 0.0
+    alpha: 0.22
+
+ExcavatorGlassVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ExcavatorGlass
+
+const ExcavatorTrim is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.045, 0.05, 0.055, 1.0}
+    roughness: 0.72
+    metallic: 0.0
+
+ExcavatorTrimVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ExcavatorTrim
+
+const ExcavatorSteel is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.3, 0.32, 0.34, 1.0}
+    roughness: 0.68
+    metallic: 0.55
+
+ExcavatorSteelVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ExcavatorSteel
+
+const ExcavatorDarkSteel is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.28, 0.29, 0.30, 1.0}
+    roughness: 0.72
+    metallic: 0.65
+
+ExcavatorDarkSteelVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ExcavatorDarkSteel
+
+const ExcavatorChrome is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.8, 0.83, 0.87, 1.0}
+    roughness: 0.12
+    metallic: 1.0
+
+ExcavatorChromeVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ExcavatorChrome
+
+# Dark, low-gloss paint on the undercarriage frame and protected wheel hubs.
+const ExcavatorUndercarriagePaint is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.065, 0.06, 0.05, 1.0}
+    roughness: 0.8
+    metallic: 0.0
+
+ExcavatorUndercarriagePaintVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ExcavatorUndercarriagePaint
+
+# Dust-coated roller contact surfaces.
+const ExcavatorRollerSteel is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.19, 0.16, 0.115, 1.0}
+    roughness: 0.7
+    metallic: 0.45
+
+ExcavatorRollerSteelVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ExcavatorRollerSteel
+
+# Worn sprocket tooth faces retain a restrained metallic highlight.
+const ExcavatorSprocketSteel is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.29, 0.265, 0.22, 1.0}
+    roughness: 0.5
+    metallic: 0.75
+
+ExcavatorSprocketSteelVisual is Visuals.Geometries.Geometry:
+    with Visuals.Materials.VisualMaterialOverrideTrait
+    material_override: ExcavatorSprocketSteel
