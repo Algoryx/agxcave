@@ -263,6 +263,38 @@ def test_rigid_body_collection_creation(application):
         collection.get_material()  # type: ignore[call-arg] - ignore intentional wrong call
 
 
+def test_rigid_body_collection_registers_each_collision_geometry_once(sim_ctx, monkeypatch):
+    registration_attempts = []
+    add = agxSensor.Environment.add
+
+    def record_add(environment, geometry):
+        registration_attempts.append(geometry.getUuid())
+        return add(environment, geometry)
+
+    # Count attempts because the final environment can hide duplicate additions.
+    monkeypatch.setattr(agxSensor.Environment, "add", record_add)
+    collection = RigidBodyCollection(
+        RigidBodyCollectionCfg(
+            rigid_bodies={
+                "box": BoxRigidBodyCfg(size=(0.2, 0.3, 0.4)),
+                "sphere": SphereRigidBodyCfg(radius=0.1),
+            },
+        ),
+    )
+    try:
+        environment = agxSensor.Environment.getOrCreate(sim_ctx.sim)
+        assert environment is not None
+        collection.add_to_sensor_environment(environment)
+
+        box_geometry = collection.bodies["box"].getGeometries()[0]
+        sphere_geometry = collection.bodies["sphere"].getGeometries()[0]
+        assert len(registration_attempts) == 2
+        assert registration_attempts.count(box_geometry.getUuid()) == 1
+        assert registration_attempts.count(sphere_geometry.getUuid()) == 1
+    finally:
+        collection.close()
+
+
 def test_pile_spawns_clipped_positions_in_its_rotated_local_frame(application):
     cfg = PileCfg(
         object_cfg=SphereRigidBodyCfg(name="part", radius=0.1),

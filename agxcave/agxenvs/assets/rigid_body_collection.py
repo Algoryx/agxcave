@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING, override
 
 import agx
 import agxSDK
-import agxSensor
 from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
@@ -56,12 +55,8 @@ class RigidBodyCollection(AssetBase):
 
     @override
     def _add_collision_geometries_to_sensor_environment(self) -> None:
-        environment = agxSensor.Environment.getOrCreate(self.sim)
-        for body in self.bodies.values():
-            for geometry in body.getGeometries():
-                # Only add collision geometries.
-                if geometry.getEnableCollisions():
-                    environment.add(geometry)
+        # Collision geometries are added by each rigid body asset itself.
+        return
 
     @override
     def get_material(self, name: str) -> agx.Material:
