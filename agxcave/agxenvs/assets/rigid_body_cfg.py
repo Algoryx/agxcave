@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal
 
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
@@ -7,12 +8,12 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from .asset_cfg import AssetBaseCfg
 from .rigid_body import (
-    RigidBody,
     BoxRigidBody,
     CapsuleRigidBody,
     CylinderRigidBody,
     MeshRigidBody,
     OpenPlxRigidBody,
+    RigidBody,
     SphereRigidBody,
 )
 
@@ -88,8 +89,10 @@ class MeshRigidBodyCfg(RigidBodyCfg):
     """Config for a mesh-based rigid body."""
 
     class_type: type[MeshRigidBody] = MeshRigidBody
-    mesh_file: str = MISSING
-    visual_mesh_file: str | None = None
+    mesh_file: Path = MISSING
+    mesh_type: Literal["trimesh", "convex"] = "trimesh"
+    """Collision mesh representation. "convex" builds the mesh's convex hull."""
+    visual_mesh_file: Path | None = None
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
     material_name = "MeshMaterial"
 

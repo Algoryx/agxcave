@@ -159,12 +159,22 @@ class SimulationContext:
             self.render()
 
     def render(self) -> None:
-        """Draw the current simulation state without stepping physics."""
-        if self._app is not None:
-            if self.viewer is not None:
-                self.viewer.prepare_render()
-            if not self._app.stepFrame():
+        """Process graphics and viewer events without advancing simulation time."""
+        app = self._app
+        if app is None or self._render_interval <= 0:
+            return
+
+        if self.viewer is not None:
+            self.viewer.prepare_render()
+        auto_stepping = app.getAutoStepping()
+        if auto_stepping:
+            app.setAutoStepping(False)
+        try:
+            if not app.stepFrame():
                 raise ExitException("agxRender viewer session ended")
+        finally:
+            if auto_stepping:
+                app.setAutoStepping(True)
 
     def close(self):
         assert self._sim is not None, "close was called twice"

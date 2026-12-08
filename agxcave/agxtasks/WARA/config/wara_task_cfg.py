@@ -8,7 +8,7 @@ from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, PileCfg
 from agxcave.agxenvs.assets.GoFa.gofa import (
     GOFA_12_WARA_SCHUNK_EGU_60_CFG,
     GOFA_ARM_JOINTS,
-    GOFA_DEFAULT_JOINT_POSITIONS,
+    GOFA_WARA_DEFAULT_JOINT_POSITIONS,
 )
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.common import ViewerCfg
@@ -53,7 +53,7 @@ GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
 WARA_ASSETS_DIR = Path(__file__).resolve().parents[3] / "agxenvs/assets/wara_assets"
 SKYBOX_DIR = Path(__file__).resolve().parents[1] / "volvo_workshop"
 
-GOFA_ARM_DEFAULTS = {joint_name: GOFA_DEFAULT_JOINT_POSITIONS[joint_name] for joint_name in GOFA_ARM_JOINTS}
+GOFA_ARM_DEFAULTS = {joint_name: GOFA_WARA_DEFAULT_JOINT_POSITIONS[joint_name] for joint_name in GOFA_ARM_JOINTS}
 
 FINGER_MATERIAL_NAME = "SchunkEGU60.GripperMaterial"
 FINGER_JOINT_NAME = "tool.finger_joint_1"
@@ -482,10 +482,18 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         sun_color=(1.0, 1.0, 1.0, 1.0),
         sun_direction=(-0.15, 0.15, 1.0),
         sun_intensity=0.35,
-        environment_map_intensity=1.75,
+        environment_map_intensity=1.0,
+        exposure=1.25,
         rectangular_lights={
-            "ceiling_key": RectangularLightCfg(position=(0.3, 0.5, 2.5), width=1.2, height=0.5, intensity=10.0),
-            "ceiling_fill": RectangularLightCfg(position=(0.8, -0.7, 2.7), width=1.4, height=0.5, intensity=6.0),
+            "ceiling_key": RectangularLightCfg(
+                position=(-0.6, 0.5, 1.8),
+                normal=(1.0, -0.5, -1.45),
+                right=(0.5, 1.0, 0.0),
+                width=1.2,
+                height=0.5,
+                intensity=10.0,
+            ),
+            "ceiling_fill": RectangularLightCfg(position=(0.8, -0.7, 2.7), width=1.4, height=0.5, intensity=4.0),
         },
         enable_bloom=False,
         enable_fog=False,
@@ -610,7 +618,7 @@ class LiftCommandsCfg(ConfigBase):
             cast(str, GOFA_12_WARA_SCHUNK_EGU_60_CFG.ee_frame_name)
         ),
         resampling_time_range=(5.0, 5.0),
-        debug_vis=True,
+        debug_vis=False,
         reached_threshold=0.04,
         position_range={
             "x": (0.40, 0.60),

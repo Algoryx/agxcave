@@ -65,7 +65,10 @@ def test_manager_based_env_close_continues_close_callchain():
 
 def test_viewer_close_releases_orbit_target_references():
     viewer = Viewer.__new__(Viewer)
-    viewer._last_orbit_submission = object()
+    import agx
+    from agxcave.agxenvs.ui.viewer import _OrbitSubmission
+
+    viewer._last_orbit_submission = _OrbitSubmission(agx.Vec3(), agx.Vec3(), agx.Vec3(), agx.Vec3())
     viewer._tracked_orbit = None
 
     Viewer.close(viewer)
@@ -114,6 +117,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
             return 0.0
 
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
+    env._pending_gymnasium_seed = None
     env._sim_ctx = SimpleNamespace(device=torch.device("cpu"))
     env.scene = Scene()
     env.extras = {}

@@ -109,9 +109,24 @@ class TaskSpacePoseActionCfg(TaskSpaceActionCfg[AgxPose]):
     Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``DifferentialIKMethodCfg``
     to use differential inverse kinematics.
     """
+    # TODO: Analyse further. The rotations assume that the end effector's z axis points out of the last
+    # joint, along the tool (as on the GoFa): rot_z then turns the tool about its own axis, and "base" and
+    # "heading" tilt that axis. With a gripper mounted at another orientation they are other motions. And
+    # in "ee", the tilt directions follow the gripper's x and y: on the GoFa (tool down) rot_x tilts the
+    # other way than in "base".
+    # Possible solution: give the end effector's orientation relative to the last joint (z out of it, and
+    # a reference for x or y) and define the rotations from that.
+    tilt_frame: Literal["ee", "base", "heading"] = "ee"
+    """Axes of the relative rot_x and rot_y: "ee": the end effector's x and y; "base": the chain base
+    frame's x and y; "heading": the base frame's x and y turned about z by the chain's first joint (the
+    way the robot faces). rot_z is always about the end effector's own z axis. The rotations are about
+    the end effector's origin. "base" and "heading" need use_relative_targets.
+    """
 
     def __post_init__(self) -> None:
         self.method.validate_objective(self.class_type.IK_OBJECTIVE)
+        if self.tilt_frame != "ee" and not self.use_relative_targets:
+            raise ValueError(f"tilt_frame {self.tilt_frame!r} needs use_relative_targets.")
 
 
 @configclass
@@ -140,7 +155,8 @@ class TaskSpaceLinearVelocityActionCfg(TaskSpaceActionCfg[AgxTwist]):
 class TaskSpaceTwistActionCfg(TaskSpaceActionCfg[AgxTwist]):
     """Configuration for task-space twist action.
 
-    Target end-effector twist is translated to joint-wise target velocities."""
+    Target end-effector twist is translated to joint-wise target velocities.
+    """
 
     class_type: type[task_space_actions.TaskSpaceTwistAction] = task_space_actions.TaskSpaceTwistAction
     command_type = "twist"

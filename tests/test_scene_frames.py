@@ -11,7 +11,7 @@ import pytest
 import torch
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.assets import MeshObjectCfg
+from agxcave.agxenvs.assets import MeshRigidBodyCfg
 from agxcave.agxenvs.managers.command_manager import CommandManager
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp.commands.commands_cfg import UniformPositionCommandCfg
@@ -143,12 +143,13 @@ def test_frame_validates_config_at_consumption(monkeypatch, settings, message):
 def test_stone_consumers_follow_live_named_target_and_preserve_distance_math(sim_ctx):
     @configclass
     class StoneSceneCfg(_FramesSceneCfg):
-        stone: MeshObjectCfg = MeshObjectCfg(
-            mesh_file=str(Path(__file__).resolve().parents[1] / "agxcave/agxenvs/assets/convex_stones/convex_rock2.obj")
+        stone: MeshRigidBodyCfg = MeshRigidBodyCfg(
+            mesh_file=Path(__file__).resolve().parents[1] / "agxcave/agxenvs/assets/convex_stones/convex_rock2.obj",
+            mesh_type="convex",
         )
 
     scene = InteractiveScene(StoneSceneCfg(), sim_ctx)
-    scene.mesh_objects["stone"].set_position(7.0, 8.0, 9.0)
+    scene.rigid_bodies["stone"].body.setCmPosition(agx.Vec3(7.0, 8.0, 9.0))
     env = SimpleNamespace(scene=scene, device="cpu", extras={})
     stone_cfg = SceneEntityCfg(name="stone")
     try:

@@ -27,6 +27,9 @@ def _start_viewer(monkeypatch):
     calls = []
 
     class App:
+        def __init__(self):
+            self._options = SimpleNamespace()
+
         def parseArgumentList(self, args):
             calls.append(("parse", args))
             return True
@@ -42,13 +45,12 @@ def _start_viewer(monkeypatch):
             return True
 
     app = App()
-    app._options = SimpleNamespace()
     monkeypatch.setattr(simulation_context_module.agxRender, "Application", lambda: app)
 
     context = SimulationContext.__new__(SimulationContext)
     context._sim = cast(agxSDK.Simulation, SimpleNamespace())
     context._render_interval = 1
-    context._cfg = SimpleNamespace(headless=True)
+    context._cfg = SimulationCfg(headless=True)
 
     result = context._start_viewer([])
 
@@ -194,3 +196,92 @@ def test_context_validates_mutated_config_before_applying_to_agx(monkeypatch):
     monkeypatch.setattr(agx, "setNumThreads", lambda _: pytest.fail("AGX was configured"))
     with pytest.raises(ValueError, match="num_threads"):
         SimulationContext(cfg, agx_args=None)
+
+
+def test_render_reports_ended_application_session(sim_ctx):
+    import agxRender
+
+    from agxcave.agxenvs.sim.simulation_context import ExitException
+
+    # A real Application without an active session returns false from stepFrame().
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, agxRender.Application())
+    before = sim_ctx.sim.getTimeStamp()
+    with pytest.raises(ExitException, match="viewer session ended"):
+        context.render()
+    assert sim_ctx.sim.getTimeStamp() == before
+
+
+def test_render_does_not_advance_physics():
+    from unittest.mock import Mock
+
+    context = SimulationContext.__new__(SimulationContext)
+    context._app = Mock()
+    context._app.getAutoStepping.return_value = False
+    context._app.stepFrame.return_value = True
+    context._sim = Mock()
+    context.viewer = Mock()
+    context._render_interval = 1
+
+    context.render()
+
+    context.viewer.prepare_render.assert_called_once_with()
+    context._app.stepFrame.assert_called_once_with()
+    context._sim.stepForward.assert_not_called()
+    context._render_interval = 0
+    context.render()
+    assert context._app.stepFrame.call_count == 1
+
+
+class FrameApplication:
+    """Model the renderer's frame contract with a real AGX simulation."""
+
+    def __init__(self, sim):
+        self.sim = sim
+        self.auto_stepping = False
+
+    def getAutoStepping(self):
+        return self.auto_stepping
+
+    def setAutoStepping(self, enabled):
+        self.auto_stepping = enabled
+
+    def stepFrame(self):
+        if self.auto_stepping:
+            self.sim.stepForward()
+        return True
+
+
+@pytest.mark.parametrize("auto_stepping", [False, True])
+def test_render_preserves_physics_and_autostepping(sim_ctx, auto_stepping):
+    app = FrameApplication(sim_ctx.sim)
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, app)
+    app.setAutoStepping(auto_stepping)
+    before = sim_ctx.sim.getTimeStamp()
+
+    context.render()
+
+    assert sim_ctx.sim.getTimeStamp() == before
+    assert app.getAutoStepping() == auto_stepping
+    # The external application's normal stepping behavior must still work afterward.
+    assert app.stepFrame()
+    expected = before + sim_ctx.dt if auto_stepping else before
+    assert sim_ctx.sim.getTimeStamp() == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("auto_stepping", [False, True])
+def test_render_restores_autostepping_after_error(sim_ctx, monkeypatch, auto_stepping):
+    app = FrameApplication(sim_ctx.sim)
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, app)
+    app.setAutoStepping(auto_stepping)
+    before = sim_ctx.sim.getTimeStamp()
+
+    def fail_render():
+        assert not app.getAutoStepping()
+        raise RuntimeError("Rendering failed")
+
+    monkeypatch.setattr(app, "stepFrame", fail_render)
+    with pytest.raises(RuntimeError, match="Rendering failed"):
+        context.render()
+
+    assert app.getAutoStepping() == auto_stepping
+    assert sim_ctx.sim.getTimeStamp() == before

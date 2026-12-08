@@ -3,10 +3,13 @@
 import math
 import time
 from collections import deque
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional, cast
 
 import gymnasium as gym
 from agxPythonModules.agxRender.environment import simulation
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs import ManagerBasedEnv
 
 
 class RealtimeWrapper(gym.Wrapper):
@@ -22,28 +25,49 @@ class RealtimeWrapper(gym.Wrapper):
         self.real_time_factor = real_time_factor
         self._first_step = True
         self._init_wall_clock_time = time.perf_counter()
+        base_env = cast("ManagerBasedEnv", env.unwrapped)
+        self._sim_ctx = base_env._sim_ctx
+        self._render_enabled = base_env.cfg.sim.render_interval > 0
+        self._render_period = 1 / 60
+        self._next_render_time = self._init_wall_clock_time + self._render_period
         self._init_simulation_time: float = simulation().getTimeStamp()
         self._dt: float = simulation().getTimeStep()
         self._sleep_overshoots: deque[float] = deque(maxlen=128)
 
     def _reset_reference_time(self):
         self._init_wall_clock_time = time.perf_counter()
+        self._next_render_time = self._init_wall_clock_time + self._render_period
         self._init_simulation_time: float = simulation().getTimeStamp()
         self._dt: float = simulation().getTimeStep()
 
-    def _wait_until(self, target, guard):
-        """
+    def _wait_until(self, target: float, guard: float) -> float:
+        """Wait until a wall-clock deadline, rendering frames when enabled.
+
         Python time.sleep has a tendency to oversleep, especially on Windows.
         This is noticeable in simulations with timesteps in the ms range.
         """
         remaining = target - time.perf_counter()
         if remaining <= 0:
             return remaining
-        if remaining > guard:
+        while remaining > guard:
             duration = remaining - guard
+            if self._render_enabled:
+                now = target - remaining
+                if now >= self._next_render_time:
+                    # Pace render starts; a render that exceeds the period needs no extra wait.
+                    self._next_render_time = now + self._render_period
+                    self._sim_ctx.render()
+                    now = time.perf_counter()
+                    remaining = target - now
+                    continue
+                duration = min(duration, self._next_render_time - now)
             start = time.perf_counter()
             time.sleep(duration)
-            self._sleep_overshoots.append(max(0.0, time.perf_counter() - start - duration))
+            now = time.perf_counter()
+            self._sleep_overshoots.append(max(0.0, now - start - duration))
+            if not self._render_enabled:
+                break
+            remaining = target - now
 
         # Spin the remainder to avoid sleep overshoot for small timesteps.
         while time.perf_counter() < target:

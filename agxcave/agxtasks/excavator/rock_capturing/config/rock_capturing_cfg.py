@@ -1,33 +1,39 @@
-from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
-from agxcave.agxtasks.excavator.scene_cfg import ExcavatorSceneCfg
+from pathlib import Path
+
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.managers import RewardTermCfg
-from agxcave.agxenvs.managers import EventTermCfg
-from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
-from agxcave.agxenvs.managers import TerminationTermCfg
-from agxcave.agxenvs.managers import CurriculumTermCfg
-from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
-    ExcavatorJointVelocityActionCfg,
-)
-from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.assets import MeshObjectCfg
-from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.terrains import DeformableTerrainCfg, HeightfieldGeneratorCfg
-from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg, AndMountainsInHorizonCfg
-from agxcave.agxenvs.scene import FrameCfg, ResetRelaxationCfg
-from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.sensors import IdealIMUCfg
+from agxcave.agxenvs.assets import MeshRigidBodyCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     BUCKET_PARTICLE_CFG,
     BUCKET_TERRAIN_CFG,
     HINGE_KOMATSU_EXCAVATOR_CFG,
     TRACK_TERRAIN_CFG,
 )
+from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.managers import (
+    CurriculumTermCfg,
+    EventTermCfg,
+    ObservationGroupCfg,
+    ObservationTermCfg,
+    RewardTermCfg,
+    TerminationTermCfg,
+)
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.scene import FrameCfg, ResetRelaxationCfg
+from agxcave.agxenvs.sensors import IdealIMUCfg
+from agxcave.agxenvs.sim import SimulationCfg
 
 # NOTE Use this for an operator view from the cabin
 # from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import VIEWER_CABIN_CFG
-
+from agxcave.agxenvs.terrains import DeformableTerrainCfg, HeightfieldGeneratorCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndMountainsInHorizonCfg, FlatCfg
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxtasks.excavator import mdp
+from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
+    ExcavatorJointVelocityActionCfg,
+)
+
+from agxcave.agxtasks.excavator.scene_cfg import ExcavatorSceneCfg
+
 from .contact_material_cfg import STONE_PARTICLE_CFG, STONE_TERRAIN_CFG
 
 
@@ -52,14 +58,15 @@ class SceneCfg(ExcavatorSceneCfg):
         render_heights=False,
         render_compaction=True,
     )
-    stone = MeshObjectCfg(
+    stone = MeshRigidBodyCfg(
         name="stone",
-        mesh_file="convex_stones/convex_rock2.obj",
+        mesh_file=Path("convex_stones/convex_rock2.obj"),
+        mesh_type="convex",
         scale=(0.0005, 0.0005, 0.0008),
         density=2000.0,
         material_name="StoneMaterial",
         color=(0.3, 0.3, 0.3),  # dark gray
-        init_state=MeshObjectCfg.InitialStateCfg(pos=(0.1, 4, 0.5)),
+        init_state=MeshRigidBodyCfg.InitialStateCfg(pos=(0.1, 4, 0.5)),
         cm_frame_visual=True,
     )
     bucket_terrain_cm = BUCKET_TERRAIN_CFG
@@ -213,6 +220,10 @@ class EventsCfg(ConfigBase):
                 "bucket_right_tilt_prismatic_joint": (0, 0),
                 "bucket_rot_hinge_joint": (0, 0),
             },
+            "dependent_joints": {
+                "boom_right_hinge_joint": "boom_left_hinge_joint",
+                "bucket_right_tilt_prismatic_joint": "bucket_left_tilt_prismatic_joint",
+            },
         },
     )
     reset_stone = EventTermCfg(
@@ -238,6 +249,7 @@ class EventsCfg(ConfigBase):
                 "pitch": (0.0, 0.0),  # no pitch variation
                 "yaw": (0, 0),  # full yaw variation
             },
+            "position_is_center_of_mass": True,
         },
     )
 
