@@ -54,8 +54,41 @@ def test_log_bark_texture_default_and_override():
     assert cfg.use_mesh_visual is True
     assert cfg.texture_file is not None
     assert Path(cfg.texture_file).is_file()
+    assert cfg.normal_texture_file is not None
+    assert Path(cfg.normal_texture_file).is_file()
+    assert cfg.surface_texture_file is not None
+    assert Path(cfg.surface_texture_file).is_file()
     assert CylinderLogCfg(texture_file=None).texture_file is None
     assert CylinderLogCfg(texture_file="custom.jpg").texture_file == "custom.jpg"
+
+
+def test_log_bark_maps_load_on_native_visuals(application, monkeypatch):
+    cfg = CylinderLogCfg(visible=False, texture_scale=(2.0, 3.0))
+    log = CylinderLog(cfg)
+    visuals = []
+    create_mesh_visual = agxRender.createMeshVisual
+
+    def capture_visual(*args):
+        visual = create_mesh_visual(*args)
+        visuals.append(visual)
+        return visual
+
+    monkeypatch.setattr(agxRender, "createMeshVisual", capture_visual)
+    try:
+        cfg.visible = True
+        log._create_visual()
+        assert len(visuals) == 3
+        bark, *ends = visuals
+        assert bark.isValid()
+        assert agxRender.getNormalTexturePath(bark) == cfg.normal_texture_file
+        assert agxRender.getSurfaceTexturePath(bark) == cfg.surface_texture_file
+        scale = agxRender.getTextureScale(bark)
+        assert (scale.x(), scale.y()) == pytest.approx(cfg.texture_scale)
+        for end in ends:
+            assert not agxRender.getNormalTexturePath(end)
+            assert not agxRender.getSurfaceTexturePath(end)
+    finally:
+        log.close()
 
 
 @configclass
@@ -140,6 +173,8 @@ def test_cylinder_visuals_follow_segmented_collision_geometry(application, monke
     roughness = []
     metalness = []
     textures = []
+    normal_textures = []
+    surface_textures = []
     monkeypatch.setattr(
         agxRender, "createMeshVisual", lambda mesh, frame, transform: calls.append((mesh, frame, transform))
     )
@@ -147,6 +182,8 @@ def test_cylinder_visuals_follow_segmented_collision_geometry(application, monke
     monkeypatch.setattr(agxRender, "setRoughness", lambda visual, value: roughness.append(value))
     monkeypatch.setattr(agxRender, "setMetalness", lambda visual, value: metalness.append(value))
     monkeypatch.setattr(agxRender, "setBaseColorTexturePath", lambda visual, path: textures.append(path))
+    monkeypatch.setattr(agxRender, "setNormalTexturePath", lambda visual, path: normal_textures.append(path))
+    monkeypatch.setattr(agxRender, "setSurfaceTexturePath", lambda visual, path: surface_textures.append(path))
     monkeypatch.setattr(agxRender, "setTextureScale", lambda *args: None)
     cfg.visible = True
     log._create_visual()
@@ -154,6 +191,8 @@ def test_cylinder_visuals_follow_segmented_collision_geometry(application, monke
     assert roughness == [0.95] * 4
     assert metalness == [0.0] * 4
     assert textures == ["custom.jpg"] * 2
+    assert normal_textures == [cfg.normal_texture_file] * 2
+    assert surface_textures == [cfg.surface_texture_file] * 2
     for index, (mesh, frame, transform) in enumerate(calls[::2]):
         collision = shapes[index * cfg.num_boxes].getLocalTransform()
         assert tuple(transform.getTranslate()) == pytest.approx(tuple(collision.getTranslate()))
@@ -173,9 +212,20 @@ def test_cylinder_visuals_follow_segmented_collision_geometry(application, monke
         assert len(mesh.colors) == len(mesh.vertices)
         assert len({tuple(color) for color in mesh.colors}) == 2
     textures.clear()
+    normal_textures.clear()
+    surface_textures.clear()
+    cfg.normal_texture_file = None
+    cfg.surface_texture_file = None
+    log._create_visual()
+    assert textures == ["custom.jpg"] * 2
+    assert normal_textures == surface_textures == []
+    textures.clear()
+    cfg.normal_texture_file = CylinderLogCfg().normal_texture_file
+    cfg.surface_texture_file = CylinderLogCfg().surface_texture_file
     cfg.texture_file = None
     log._create_visual()
     assert textures == []
+    assert normal_textures == surface_textures == []
 
 
 @pytest.mark.parametrize("texture_file", ["", "custom.jpg"])

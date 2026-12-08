@@ -195,6 +195,10 @@ class Log(RigidBody):
         if texture:
             agxRender.setBaseColor(visual, agx.Vec4f(1, 1, 1, 1))
             agxRender.setBaseColorTexturePath(visual, texture)
+            if self.cfg.normal_texture_file:
+                agxRender.setNormalTexturePath(visual, self.cfg.normal_texture_file)
+            if self.cfg.surface_texture_file:
+                agxRender.setSurfaceTexturePath(visual, self.cfg.surface_texture_file)
             agxRender.setTextureScale(visual, *self.cfg.texture_scale)
         else:
             agxRender.setBaseColor(visual, agx.Vec4f(*self.cfg.color, 1))

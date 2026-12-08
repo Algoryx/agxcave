@@ -64,6 +64,10 @@ class WoodLogCfg(RigidBodyCfg):
     """Color of the log. A non-empty ``texture_file`` overrides this."""
     texture_file: str = str(Path(__file__).parent / "textures" / "pine_bark_diff_2k.jpg")
     """Texture path. An empty string uses ``color`` instead."""
+    normal_texture_file: str | None = str(Path(__file__).parent / "textures" / "pine_bark_nor_gl_2k.jpg")
+    """OpenGL normal map for textured bark meshes; None disables it. Override when changing ``texture_file``."""
+    surface_texture_file: str | None = str(Path(__file__).parent / "textures" / "pine_bark_arm_2k.jpg")
+    """Packed AO/roughness/metallic map for textured bark meshes; None disables it. Override with ``texture_file``."""
     use_mesh_visual: bool = True
     """Render cylindrical bark and cut-end meshes; False renders the collision geometry. Requires visible=True."""
     material_name = "LogMaterial"
