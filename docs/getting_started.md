@@ -560,7 +560,7 @@ Collect demonstrations for WARA Challenge in task space using a gamepad and the 
 
 ```bash
 uv run scripts/imitation_learning/collect_dataset.py \
-    --task agxcave/Wara-Challenge-Task-Space-v0 \
+    --task agxcave/Wara-Challenge-Task-Space-v1 \
     --dataset-id agx/teleop_wara_challenge \
     --task-instruction "Lift the part" \
     --teleop-device joystick \
@@ -586,7 +586,7 @@ Train a Diffusion Policy on the collected dataset using the bundled recipe.
 ```bash
 uv run scripts/imitation_learning/train_lerobot.py \
     --config-name diffusion \
-    task=agxcave/Wara-Challenge-Task-Space-v0 \
+    task=agxcave/Wara-Challenge-Task-Space-v1 \
     dataset_id=agx/teleop_wara_challenge \
     run_dir=outputs/lerobot/wara_challenge_diffusion
 ```
@@ -597,7 +597,7 @@ Training requires a GPU for reasonable speed, especially when using visual obser
 Evaluate the latest checkpoint on the same task used for collection.
 
 ```bash
-uv run agxcave play lerobot agxcave/Wara-Challenge-Task-Space-v0 \
+uv run agxcave play lerobot agxcave/Wara-Challenge-Task-Space-v1 \
     outputs/lerobot/wara_challenge_diffusion/train/checkpoints/last/pretrained_model \
     --num-episodes 1
 ```
