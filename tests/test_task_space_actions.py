@@ -124,6 +124,8 @@ def multi_chain_panda_action_env(sim_ctx) -> Generator[ManagerBasedEnv, None, No
 @pytest.fixture()
 def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
     render = request.config.getoption("--view-agx")
+    if render:
+        request.getfixturevalue("require_gpu")
     sim_ctx = SimulationContext(
         SimulationCfg(headless=not render, render_interval=1 if render else 0),
         agx_args=None,
@@ -143,6 +145,8 @@ def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
 @pytest.fixture()
 def gofa_velocity_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
     render = request.config.getoption("--view-agx")
+    if render:
+        request.getfixturevalue("require_gpu")
     sim_ctx = SimulationContext(
         SimulationCfg(headless=not render, render_interval=1 if render else 0),
         agx_args=None,

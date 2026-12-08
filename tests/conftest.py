@@ -4,6 +4,7 @@ from collections.abc import Generator
 from importlib.metadata import version
 from importlib.util import find_spec
 import logging
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -12,8 +13,51 @@ import sys
 
 import pytest
 
+from gpu_test_support import GpuProbeResult, probe_gpu, shared_linux_gpu_probe
+
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--run-rendering-tests",
+        action="store_true",
+        help="Trust a known-working GPU when a memory-capped AGX renderer probe is unavailable.",
+    )
+
+
+@pytest.fixture(scope="session")
+def gpu_probe_result(tmp_path_factory: pytest.TempPathFactory, worker_id: str) -> GpuProbeResult:
+    if worker_id == "master" or not sys.platform.startswith("linux"):
+        return probe_gpu()
+    # Local xdist workers have separate directories under the same invocation's base directory.
+    return shared_linux_gpu_probe(tmp_path_factory.getbasetemp().parent)
+
+
+@pytest.fixture
+def require_gpu(request: pytest.FixtureRequest) -> None:
+    if "NO_GPU" in os.environ:
+        pytest.skip("NO_GPU is set: AGX rendering is disabled for this test run")
+
+    result: GpuProbeResult = request.getfixturevalue("gpu_probe_result")
+    if not result.reason:
+        return
+    # User decided to run rendering tests even if the probe failed.
+    if result.containment_unavailable and request.config.getoption("--run-rendering-tests"):
+        return
+
+    message = f"no usable GPU verified for AGX rendering ({result.reason})"
+    if os.environ.get("AGXCAVE_REQUIRE_GPU_TESTS") == "1":
+        pytest.fail(f"{message}. AGXCAVE_REQUIRE_GPU_TESTS=1 requires a GPU")
+    pytest.skip(message)
+
+
+@pytest.fixture(autouse=True)
+def _require_gpu_for_marked_tests(request: pytest.FixtureRequest) -> None:
+    """Run the GPU requirement check only for tests marked ``requires_gpu``."""
+    if request.node.get_closest_marker("requires_gpu") is not None:
+        request.getfixturevalue("require_gpu")
 
 
 def pytest_configure(config: pytest.Config) -> None:

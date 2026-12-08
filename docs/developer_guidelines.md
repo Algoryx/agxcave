@@ -65,6 +65,20 @@ different worker count, or `-n 0` to run serially.
 The optional `--dist=loadscope` scheduler groups test functions by module and test
 methods by class; `--maxschedchunk` has no effect with this scheduler.
 
+### Tests that require a GPU
+
+Tests that start an AGX renderer carry the `requires_gpu` marker. Set `NO_GPU=1`
+to skip them before renderer startup, or use `-m "not requires_gpu"` to deselect
+them. Leave `NO_GPU` unset to enable GPU detection.
+
+On Linux, pytest probes the AGX renderer in a memory-capped systemd user scope
+and shares the result across local workers. An unavailable or failed probe skips
+the marked tests. Set `AGXCAVE_REQUIRE_GPU_TESTS=1` on GPU CI to fail them
+instead. With `--run-rendering-tests`, a known-working graphics environment can
+run the tests when a capped probe is unavailable, including on Windows and
+macOS. This option preserves the result of a probe that ran and failed. `NO_GPU`
+takes precedence over both settings.
+
 ### pyright
 ```bash
 # You must run `uv sync --extra learn` to get the correct project-wide count
