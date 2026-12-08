@@ -133,8 +133,9 @@ class RigidTerrain(TerrainBase):
             # AGX snapshots mesh vertices when the geometry is added to the sensor environment.
             # We therefore need to re-add the geometry each time the mesh is potentially updated.
             environment = agxSensor.Environment.getOrCreate(self.sim)
-            environment.remove(self._geometry)
-            environment.add(self._geometry)
+            was_registered = environment.remove(self._geometry)
+            if was_registered:
+                environment.add(self._geometry)
 
     @override
     def get_material(
