@@ -1,35 +1,36 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import logging
 from collections.abc import Mapping
 from dataclasses import fields
 from enum import Enum, auto
 from functools import singledispatchmethod
 from types import MappingProxyType
-import logging
+from typing import TYPE_CHECKING
 
 import agxSDK
 import agxRender
 
-from agxcave.agxenvs.scene.scene_decorator import SceneDecorator, StepContext
-from agxcave.agxenvs.ui import Viewer
-from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
-from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.articulation import Articulation
+from agxcave.agxenvs.assets.asset_base import AssetBase
+from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.rigid_body import RigidBody
 from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
-from agxcave.agxenvs.assets.mesh_object import MeshObject
-from agxcave.agxenvs.sensors import SensorCfg, Sensor
-from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
-from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
-from agxcave.agxenvs.terrains import TerrainBase, TerrainBaseCfg
-from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
+from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationResult
 from agxcave.agxenvs.scene.frame import Frame
 from agxcave.agxenvs.scene.frame_cfg import FrameCfg
-from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationResult
+from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
+from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
+from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
+from agxcave.agxenvs.scene.scene_decorator import SceneDecorator, StepContext
+from agxcave.agxenvs.sensors import Sensor, SensorCfg
 from agxcave.agxenvs.sim import SimulationContext
+from agxcave.agxenvs.terrains import TerrainBase, TerrainBaseCfg
+from agxcave.agxenvs.ui import Viewer
 
 if TYPE_CHECKING:
+    import agxSensor
+
     from agxcave.agxenvs.scene import InteractiveSceneCfg
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,6 @@ class InteractiveScene:
         self._articulations: dict[str, Articulation] = {}
         self._rigid_bodies: dict[str, RigidBody] = {}
         self._rigid_body_collections: dict[str, RigidBodyCollection] = {}
-        self._mesh_objects: dict[str, MeshObject] = {}
         self._terrain: TerrainBase | None = None
         self._frames: dict[str, Frame] = {}
 
@@ -112,11 +112,6 @@ class InteractiveScene:
     def rigid_body_collections(self) -> Mapping[str, RigidBodyCollection]:
         """Top-level collections; their members remain owned by the collection."""
         return MappingProxyType(self._rigid_body_collections)
-
-    @property
-    def mesh_objects(self) -> Mapping[str, MeshObject]:
-        """Convex mesh assets indexed by scene configuration name."""
-        return MappingProxyType(self._mesh_objects)
 
     @property
     def sensors(self) -> Mapping[str, Sensor]:
@@ -190,7 +185,29 @@ class InteractiveScene:
             for name, cfg in entries:
                 self._add_entity(cfg, name)
 
+        self._attach_scene_geometry_to_sensors()
         logger.debug("Scene initialization complete.")
+
+    def _attach_scene_geometry_to_sensors(self) -> None:
+        """Adds geometry to the sensor environment once when a sensor needs it."""
+        # Pass local references to the callback instead of self to pevent cyclical references that are slower for Python
+        # to garbage collect.
+        assets = self._assets.values()
+        terrain = self._terrain
+        is_geometry_registered = False
+
+        def register_geometry(environment: agxSensor.Environment) -> None:
+            nonlocal is_geometry_registered
+            if is_geometry_registered:
+                return
+            for asset in assets:
+                asset.add_to_sensor_environment(environment)
+            if terrain is not None:
+                terrain.add_to_sensor_environment(environment)
+            is_geometry_registered = True
+
+        for sensor in self._sensors.values():
+            sensor.attach_scene_geometry(register_geometry)
 
     def _create_viewer(self) -> Viewer | None:
         """Create the camera controller when configured and rendering is enabled."""
@@ -261,10 +278,6 @@ class InteractiveScene:
     def _index_rigid_body_collection(self, asset: RigidBodyCollection, name: str) -> None:
         self._rigid_body_collections[name] = asset
 
-    @_index_asset.register
-    def _index_mesh_object(self, asset: MeshObject, name: str) -> None:
-        self._mesh_objects[name] = asset
-
     def update_overlay(self, context: StepContext) -> None:
         """Update the display overlay from the supplied step context."""
         self.scene_decorator.on_context(context)
@@ -322,7 +335,7 @@ class InteractiveScene:
             for name, asset in self.assets.items()
             if asset.cfg.relaxation.enabled
         ]
-        self._sim_ctx.reset_sim_and_capture_time()
+        self._reset_time()
         try:
             with ResetRelaxation(
                 participants,
@@ -340,7 +353,19 @@ class InteractiveScene:
 
                 return relaxation.max_steps_result()
         finally:
+            self._reset_time()
+
+    def _reset_time(self) -> None:
+        """Rewind the clocks and notify assets of the simulation time shift."""
+        sim = self._sim_ctx.sim
+        previous_time = sim.getTimeStamp()
+        try:
             self._sim_ctx.reset_sim_and_capture_time()
+        finally:
+            time_shift = sim.getTimeStamp() - previous_time
+            if time_shift != 0.0:
+                for asset in self.assets.values():
+                    asset.on_simulation_time_changed(time_shift)
 
     def get_asset(self, name: str) -> AssetBase | None:
         """Return a top-level asset by config field name, or None if absent."""

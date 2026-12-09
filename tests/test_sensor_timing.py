@@ -116,14 +116,14 @@ def test_force_recompute_refreshes_due_buffers_without_data_access():
     assert sensor.data == 2
 
 
-def test_lidar_holds_owned_sample_and_handles_empty_returns_and_reset(monkeypatch):
+def test_lidar_holds_owned_sample_and_handles_empty_returns_and_reset(monkeypatch, sim_ctx):
     import importlib
 
     lidar_module = importlib.import_module("agxcave.agxenvs.sensors.lidar")
     points = np.ones((2, 4), dtype=np.float32)
     view = SimpleNamespace(size=lambda: len(points), begin=lambda: SimpleNamespace(ptr=lambda: 0))
     sensor = Lidar(LidarCfg(origin_type="world", render_pointcloud=False, update_period=0.1))
-    monkeypatch.setattr(sensor, "_output", SimpleNamespace(view=lambda: view))
+    monkeypatch.setattr(sensor, "output", SimpleNamespace(view=lambda: view))
     monkeypatch.setattr(lidar_module, "create_numpy_array", lambda *args: points)
 
     np.testing.assert_array_equal(sensor.data, points)

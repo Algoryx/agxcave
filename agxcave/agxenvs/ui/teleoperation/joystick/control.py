@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal, Sequence, override
+from typing import TYPE_CHECKING, Callable, Literal, Sequence, override
 
 import numpy as np
 
@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     import pygame
 
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+
     from .control_cfg import JoystickControlCfg, NamingConvention
 
 
@@ -115,6 +116,7 @@ class Joystick:
         self._mapped_axis_indices: set[int] = set()
         self._mapped_hats: set[Literal["x", "y"]] = set()
         self._mapped_button_indices: set[int] = set()
+        self._button_press_callbacks: dict[int, Callable[[], None]] = {}
 
         # Ensure device info is up-to-date before initializing mappings.
         pygame.event.pump()
@@ -158,6 +160,35 @@ class Joystick:
             raise ValueError(f"Cannot map button {name!r}: button is already mapped")
 
         self._mapped_button_indices.add(button_index)
+
+    def bind_button_press(self, button: Button, callback: Callable[[], None]) -> None:
+        """Bind a press callback for a button reserved by its mapping."""
+        self._button_press_callbacks[self._get_button_index(button)] = callback
+
+    def discard_pending_button_presses(self) -> None:
+        """Discard old mapped presses while preserving other queued events in order."""
+        import pygame
+
+        down_event = pygame.CONTROLLERBUTTONDOWN if self._is_controller else pygame.JOYBUTTONDOWN
+        instance_id = self._joystick.get_instance_id()
+        for event in pygame.event.get():
+            if not (
+                event.type == down_event
+                and event.instance_id == instance_id
+                and event.button in self._button_press_callbacks
+            ):
+                pygame.event.post(event)
+
+    def handle_button_event(self, event: pygame.Event) -> None:
+        """Route mapped presses from this device to their callbacks."""
+        import pygame
+
+        down_event = pygame.CONTROLLERBUTTONDOWN if self._is_controller else pygame.JOYBUTTONDOWN
+        if event.type != down_event or event.instance_id != self._joystick.get_instance_id():
+            return
+        callback = self._button_press_callbacks.get(event.button)
+        if callback is not None:
+            callback()
 
     def read_thumbstick(self, axis: ThumbstickAxis) -> float:
         """Returns the state of the thumbstick axis."""
@@ -276,10 +307,20 @@ class JoystickControl(TeleoperationControl):
     @override
     def _create_context(self) -> JoystickMappingContext:
         joystick = Joystick(fallback_input_map=self.cfg.fallback_input_map)
+        if self.cfg.pause_button is not None:
+            joystick.reserve_button(self.cfg.pause_button, self.cfg.joystick_naming_convention)
+            joystick.bind_button_press(self.cfg.pause_button, self._toggle_pause)
         return JoystickMappingContext(
             naming_convention=self.cfg.joystick_naming_convention,
             joystick=joystick,
         )
+
+    @override
+    def reset(self) -> None:
+        # A press queued before reset belongs to the previous episode. SDL
+        # emits another button-down only after a release and a fresh press.
+        self._context.joystick.discard_pending_button_presses()
+        super().reset()
 
     @override
     def get_action(self) -> np.ndarray:
@@ -294,6 +335,8 @@ class JoystickControl(TeleoperationControl):
                 self._should_close = True
             elif self._context.joystick.is_terminate_episode_event(event):
                 self._should_terminate_episode = True
+            else:
+                self._context.joystick.handle_button_event(event)
 
         # Remaining mappings are handled by superclass.
         return super().get_action()
@@ -302,7 +345,15 @@ class JoystickControl(TeleoperationControl):
     def _get_reserved_info(self) -> Sequence[tuple[str, str]]:
         joystick = self._context.joystick
         naming_convention = self.cfg.joystick_naming_convention
-        return [
+        info = [
             ("Close application", joystick.get_close_button_name(naming_convention)),
             ("Terminate episode", joystick.get_terminate_episode_button_name(naming_convention)),
         ]
+        if self.cfg.pause_button is not None:
+            name = (
+                self.cfg.pause_button.get_name(naming_convention)
+                if joystick._is_controller
+                else f"Button {joystick._get_button_index(self.cfg.pause_button)}"
+            )
+            info.append(("Resume simulation" if self._is_paused else "Pause simulation", name))
+        return info

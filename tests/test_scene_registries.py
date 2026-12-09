@@ -7,14 +7,16 @@ import pytest
 
 pytest.importorskip("agx")
 
+import agxSensor
+
 from agxcave.agxenvs import ManagerBasedEnv, ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import (
     Articulation,
     ArticulationCfg,
     AssetBaseCfg,
     BoxRigidBodyCfg,
-    MeshObject,
-    MeshObjectCfg,
+    MeshRigidBody,
+    MeshRigidBodyCfg,
     RigidBody,
     RigidBodyCollection,
     RigidBodyCollectionCfg,
@@ -22,41 +24,47 @@ from agxcave.agxenvs.assets import (
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    BinaryJointPositionActionCfg,
+    JointPositionActionCfg,
+    TaskSpacePoseActionCfg,
+)
+from agxcave.agxenvs.mdp.events import sample_reach_target_pos
 from agxcave.agxenvs.scene import FrameCfg, InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
     ContactMaterialParametersCfg,
 )
-from agxcave.agxenvs.mdp.events import sample_reach_target_pos
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
 from agxcave.agxtasks import get_registered_task_ids
-from agxcave.agxtasks.WARA.config.lift_part_easy_cfg import (
-    JointSpaceActionEnv,
-    LiftPartPolicyEnv,
-    ObservationsCfg,
-    PolicyObservationsCfg,
+from agxcave.agxtasks.WARA.config.wara_task_cfg import (
+    VisualObservationsCfg,
+    WaraJointSpaceActionEnv,
+    WaraTaskSpaceActionEnv,
 )
-from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
 
 
-def test_wara_policy_observations_preserve_inherited_action_initialization():
-    cfg = LiftPartPolicyEnv()
-    assert isinstance(cfg.observations, PolicyObservationsCfg)
-    assert isinstance(cfg.actions.arm_action, JointPositionActionCfg)
+@pytest.mark.parametrize(
+    ("cfg_type", "arm_action_type"),
+    [(WaraJointSpaceActionEnv, JointPositionActionCfg), (WaraTaskSpaceActionEnv, TaskSpacePoseActionCfg)],
+)
+def test_wara_observations_preserve_action_initialization(cfg_type, arm_action_type):
+    cfg = cfg_type()
+    assert isinstance(cfg.observations, VisualObservationsCfg)
+    assert isinstance(cfg.actions.arm_action, arm_action_type)
     assert isinstance(cfg.actions.gripper_action, BinaryJointPositionActionCfg)
-    assert isinstance(JointSpaceActionEnv().observations, ObservationsCfg)
 
-    other = LiftPartPolicyEnv()
+    other = cfg_type()
     assert other.observations is not cfg.observations
     assert other.actions is not cfg.actions
 
 
 @pytest.mark.parametrize(
     "task_id",
-    ["agxcave/Wara-Challenge-Joint-Space-v0", "agxcave/Wara-Lift-Part-Easy-Policy-v0"],
+    ["agxcave/Wara-Challenge-Joint-Space-v1", "agxcave/Wara-Challenge-Task-Space-v1"],
 )
 def test_wara_scene_configs_do_not_contain_resource_path_helpers(task_id):
     cfg = load_cfg_from_registry(task_id, "env_cfg_entry_point")
@@ -89,6 +97,9 @@ class _CustomAsset(AssetBase):
         pass
 
     def _create_visual(self):
+        pass
+
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
         pass
 
     def reset(self):
@@ -126,12 +137,12 @@ def registry_scene(sim_ctx):
         collection: RigidBodyCollectionCfg = RigidBodyCollectionCfg(
             class_type=_CustomCollection, rigid_bodies={"member": BoxRigidBodyCfg()}
         )
-        mesh: MeshObjectCfg = MeshObjectCfg(mesh_file=str(mesh_file))
+        mesh: MeshRigidBodyCfg = MeshRigidBodyCfg(mesh_file=mesh_file, mesh_type="convex")
         custom: AssetBaseCfg = AssetBaseCfg(class_type=_CustomAsset)
         sensor: SensorCfg = SensorCfg(class_type=_SceneSensor)
         contact: ContactMaterialCfg = ContactMaterialCfg(
             entity1=AssetMaterialRef(asset_name="box", material_name="BoxMaterial"),
-            entity2=AssetMaterialRef(asset_name="mesh", material_name="MeshObjectMaterial"),
+            entity2=AssetMaterialRef(asset_name="mesh", material_name="MeshMaterial"),
             parameters=ContactMaterialParametersCfg(restitution=0.25),
         )
 
@@ -146,15 +157,14 @@ def test_scene_indexes_top_level_assets_by_runtime_category(registry_scene):
     scene = registry_scene
     assert list(scene.assets) == ["robot", "box", "collection", "mesh", "custom"]
     assert list(scene.articulations) == ["robot"]
-    assert list(scene.rigid_bodies) == ["box"]
+    assert list(scene.rigid_bodies) == ["box", "mesh"]
     assert list(scene.rigid_body_collections) == ["collection"]
-    assert list(scene.mesh_objects) == ["mesh"]
     assert list(scene.sensors) == ["sensor"]
     for registry, name, asset_type in (
         (scene.articulations, "robot", Articulation),
         (scene.rigid_bodies, "box", RigidBody),
+        (scene.rigid_bodies, "mesh", MeshRigidBody),
         (scene.rigid_body_collections, "collection", RigidBodyCollection),
-        (scene.mesh_objects, "mesh", MeshObject),
     ):
         assert isinstance(registry[name], asset_type)
         assert registry[name] is scene.assets[name]
@@ -175,7 +185,6 @@ def test_scene_registry_views_are_read_only(registry_scene):
         scene.articulations,
         scene.rigid_bodies,
         scene.rigid_body_collections,
-        scene.mesh_objects,
         scene.sensors,
         scene.contact_materials,
         scene.frames,

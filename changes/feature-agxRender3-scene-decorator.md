@@ -1,1 +1,0 @@
-  - Expose rendering effects, shadow settings, HUD visibility, eye adaption and depth-of-field controls through SceneDecoratorCfg, with explicit agxRender defaults for effect switches and documented configuration fields. Apply configured lighting with skyboxes, make environment maps opt-in and allow hiding scene information independently of camera images.

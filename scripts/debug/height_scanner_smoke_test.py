@@ -1,24 +1,24 @@
 # INTERNAL DEBUG SCRIPT — NOT A PUBLIC ENTRY POINT.
 # Autostepping sandbox to sanity-check heightscanner sensor with asset integration.
 
+from pathlib import Path
+
 import agx
 import agxOSG
-import agxRender
-from agxPythonModules.utils.environment import simulation, application, root, init_app
 from agxPythonModules.utils.callbacks import StepEventCallback as sec
+from agxPythonModules.utils.environment import application, init_app, root, simulation
 
+from agxcave.agxenvs.assets import MeshRigidBody, MeshRigidBodyCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
     bucket_edge_frame_name,
 )
-from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
-from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
-from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 from agxcave.agxenvs.sensors import HeightScanner, HeightScannerCfg
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import MountansInHorizonCfg
-from agxcave.agxenvs.assets import MeshObjectCfg
-from agxcave.agxenvs.assets import MeshObject
+from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
+from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
+from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
 
 
 def build_scene():
@@ -41,16 +41,17 @@ def build_scene():
     terrain.reset()
 
     # Add a stone. The height scanner won't see it.
-    stone_cfg = MeshObjectCfg(
+    stone_cfg = MeshRigidBodyCfg(
         name="stone",
-        mesh_file="convex_stones/convex_rock2.obj",
+        mesh_file=Path("convex_stones/convex_rock2.obj"),
+        mesh_type="convex",
         scale=(0.0005, 0.0005, 0.0008),
         density=2000.0,
         color=(0.3, 0.3, 0.3),  # dark gray
-        init_state=MeshObjectCfg.InitialStateCfg(pos=(0.1, 4, 0.5)),
+        init_state=MeshRigidBodyCfg.InitialStateCfg(pos=(0.1, 4, 0.5)),
         cm_frame_visual=True,
     )
-    _ = MeshObject(stone_cfg)
+    _ = MeshRigidBody(stone_cfg)
 
     # --------- smoke height scanner ----------------------
 
@@ -73,7 +74,7 @@ def build_scene():
 
     sec.postCallback(_cb)
 
-    application().getSceneDecorator().setBackgroundColor(agxRender.Color.LightSkyBlue().asVec4f())
+    application().getSceneDecorator().setBackgroundColor(agx.Color.LightSkyBlue().asVec4f())
 
 
 def setup_camera(app: agxOSG.ExampleApplication):

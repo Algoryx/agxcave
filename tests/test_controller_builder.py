@@ -1,5 +1,6 @@
 import agx
 import pytest
+from agxPythonModules.agxRender.environment import simulation
 from openplx.Physics.Signals import (
     AngleInput,
     AngularVelocity1DInput,
@@ -21,8 +22,16 @@ from agxcave.agxenvs.control.joint import Affine, AGXConstraints, Joint, JointTy
 from agxcave.agxenvs.control.signals import Signals
 
 
+pytestmark = pytest.mark.usefixtures("sim_ctx")
+
+
 def make_joint(name: str) -> Joint:
-    hinge = agx.Hinge()
+    sim = simulation()
+    body = agx.RigidBody()
+    hinge = agx.Hinge(body, agx.Frame())
+    sim.add(body)
+    sim.add(hinge)
+    assert hinge.getValid()
     return Joint(
         name=name,
         group_name=name,
@@ -81,6 +90,7 @@ def test_setup(sim_ctx) -> tuple[Joint, Joint, Signals, ArticulationCfg]:
 
 
 def test_joint_with_mimic_controller_should_inherit_joint_properties(
+    sim_ctx,
     test_setup: tuple[Joint, Joint, Signals, ArticulationCfg],
 ):
     source_joint, mimic_joint, signals, cfg = test_setup
@@ -92,7 +102,8 @@ def test_joint_with_mimic_controller_should_inherit_joint_properties(
     )
 
     assert mimic_joint.actuator_stiffness == source_joint.actuator_stiffness == 10.0
-    assert mimic_joint.actuator_damping == source_joint.actuator_damping == 2.0
+    assert source_joint.actuator_attenuation == pytest.approx(2.0 / (10.0 * sim_ctx.sim.getTimeStep()))
+    assert mimic_joint.actuator_attenuation == source_joint.actuator_attenuation
     assert mimic_joint.actuator_locked_at_zero_speed is True
 
 
@@ -303,7 +314,7 @@ def test_velocity_controller_limits_output_and_preserves_target(
         (AngleInput, ImplicitJointControllerCfg(), "position", "joint_position"),
         (Position1DInput, ImplicitJointControllerCfg(), "position", "joint_position"),
         (LinearVelocity1DInput, ImplicitJointControllerCfg(), "velocity", 0.0),
-        (AngularVelocity1DInput, DelayedImplicitJointControllerCfg(delay=0), "velocity", 0.0),
+        (AngularVelocity1DInput, DelayedImplicitJointControllerCfg(delay=0.0), "velocity", 0.0),
         (Force1DInput, ImplicitJointControllerCfg(), "effort", 0.0),
         (Torque1DInput, ImplicitJointControllerCfg(), "effort", 0.0),
     ],

@@ -1,38 +1,41 @@
-import os
 import math
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Literal
+from unittest.mock import patch
 
 import pytest
 
-from agxcave.agxenvs.assets.rigid_body_cfg import (
-    BoxRigidBodyCfg,
-    SphereRigidBodyCfg,
-    CylinderRigidBodyCfg,
-    CapsuleRigidBodyCfg,
-    MeshRigidBodyCfg,
-)
-from agxcave.agxenvs.assets.rigid_body import (
-    BoxRigidBody,
-    SphereRigidBody,
-    CylinderRigidBody,
-    CapsuleRigidBody,
-    MeshRigidBody,
-)
-from agxcave.agxenvs.assets.rigid_body_collection_cfg import RigidBodyCollectionCfg, RigidBodyCollection
-from agxcave.agxenvs.assets.pile import Pile
-from agxcave.agxenvs.assets.pile_cfg import PileCfg
+pytest.importorskip("agx")
+
+import agx
+import agxCollide
+import agxSensor
+
 from agxcave.agxenvs.assets.brick_wall.brick_wall import BrickWall
 from agxcave.agxenvs.assets.brick_wall.brick_wall_cfg import BrickWallCfg
-from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import MultiSquareLogCfg
+from agxcave.agxenvs.assets.pile import Pile
+from agxcave.agxenvs.assets.pile_cfg import PileCfg
+from agxcave.agxenvs.assets.rigid_body import (
+    BoxRigidBody,
+    CapsuleRigidBody,
+    CylinderRigidBody,
+    MeshRigidBody,
+    SphereRigidBody,
+)
+from agxcave.agxenvs.assets.rigid_body_cfg import (
+    BoxRigidBodyCfg,
+    CapsuleRigidBodyCfg,
+    CylinderRigidBodyCfg,
+    MeshRigidBodyCfg,
+    SphereRigidBodyCfg,
+)
+from agxcave.agxenvs.assets.rigid_body_collection_cfg import RigidBodyCollection, RigidBodyCollectionCfg
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
-from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg, RelaxationCfg
-
-try:
-    import agx  # noqa: F401
-except Exception as exc:  # pragma: no cover
-    raise RuntimeError(
-        "AGX Dynamics bindings are required for tests in test_rigid_body_assets.py. "
-        "Install AGX and ensure the environment is configured."
-    ) from exc
+from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import MultiSquareLogCfg
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.mdp.events import randomize_asset_geometry
+from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, RelaxedBodyCfg
 
 
 def test_box_rigid_body_creation(application):
@@ -150,25 +153,104 @@ def test_capsule_rigid_body_creation(application):
     assert len(asset.body.getGeometries()) == 1
 
 
-def test_mesh_rigid_body_creation(application):
-    mesh_path = os.path.join(
-        os.path.dirname(__file__),
-        "..",
-        "agxcave",
-        "agxenvs",
-        "assets",
-        "convex_stones",
-        "convex_rock2.obj",
-    )
+@pytest.mark.parametrize("mesh_type", [None, "trimesh", "convex"])
+def test_mesh_rigid_body_creation(application, mesh_type: Literal["trimesh", "convex"] | None):
+    mesh_path = Path(__file__).resolve().parents[1] / "agxcave/agxenvs/assets/convex_stones/convex_rock2.obj"
     cfg = MeshRigidBodyCfg(
         name="mesh",
-        mesh_file=os.path.abspath(mesh_path),
+        mesh_file=mesh_path,
     )
+    if mesh_type is not None:
+        cfg.mesh_type = mesh_type
     asset = MeshRigidBody(cfg)
 
     assert asset.body is not None
     assert asset.body.getName() == "mesh"
     assert len(asset.body.getGeometries()) == 1
+    shape = asset.body.getGeometries()[0].getShapes()[0]
+    if mesh_type == "convex":
+        assert shape.asConvex() is not None
+    else:
+        assert shape.asTrimesh() is not None
+    assert shape.getRenderData() is not None
+    asset.close()
+
+
+@pytest.mark.parametrize("mesh_type", ["trimesh", "convex"])
+@pytest.mark.parametrize("separate_visual", [False, True])
+@pytest.mark.parametrize("enable_collisions", [False, True])
+@pytest.mark.parametrize("with_sensor_environment", [False, True])
+def test_mesh_rigid_body_randomization_preserves_settings_and_updates_mass(
+    application,
+    tmp_path,
+    mesh_type: Literal["trimesh", "convex"],
+    separate_visual,
+    enable_collisions,
+    with_sensor_environment,
+):
+    mesh_file = tmp_path / "tetrahedron.obj"
+    mesh_file.write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n")
+    replacement_file = tmp_path / "replacement.obj"
+    replacement_file.write_text(mesh_file.read_text())
+    cfg = MeshRigidBodyCfg(
+        name="mesh",
+        mesh_file=mesh_file,
+        visual_mesh_file=mesh_file if separate_visual else None,
+        mesh_type=mesh_type,
+        scale=(2.0, 3.0, 4.0),
+        density=1200.0,
+        enable_collisions=enable_collisions,
+        init_state=MeshRigidBodyCfg.InitialStateCfg(pos=(1.0, 2.0, 3.0)),
+    )
+    asset = MeshRigidBody(cfg)
+    try:
+        geometry = asset.body.getGeometries()[0]
+        original_shape = agxCollide.ShapeRef(geometry.getShapes()[0])
+        assert agxSensor.Environment.get(asset.sim) is None
+        sensor_environment = None
+        if with_sensor_environment:
+            sensor_environment = agxSensor.Environment.getOrCreate(asset.sim)
+            assert sensor_environment is not None
+            asset.add_to_sensor_environment(sensor_environment)
+        assert asset.body.getMassProperties().getMass() == pytest.approx(4800.0)
+
+        env = SimpleNamespace(scene=SimpleNamespace(rigid_bodies={"mesh": asset}))
+        mesh_paths = [mesh_file, replacement_file]
+        with (
+            patch("agxcave.agxenvs.mdp.events.random.choice", return_value=replacement_file) as choose_mesh,
+            patch("agxcave.agxenvs.mdp.events.random.uniform", return_value=2.0) as sample_scale,
+            patch.object(asset, "replace_mesh", wraps=asset.replace_mesh) as replace_mesh,
+        ):
+            randomize_asset_geometry(env, SceneEntityCfg(name="mesh"), mesh_paths, scale_range=(1.0, 3.0))
+            choose_mesh.assert_called_once_with(mesh_paths)
+            sample_scale.assert_called_once_with(1.0, 3.0)
+            replace_mesh.assert_called_once_with(replacement_file, replacement_file, (2.0, 2.0, 2.0))
+
+        shape = agxCollide.ShapeRef(geometry.getShapes()[0])
+        assert (shape.asConvex() if mesh_type == "convex" else shape.asTrimesh()) is not None
+        assert shape.getRenderData() is not None
+        assert geometry.getMaterial() == asset.get_material(cfg.material_name)
+        assert geometry.getEnableCollisions() is enable_collisions
+        if sensor_environment is not None:
+            assert not sensor_environment.remove(original_shape.get()), "Original mesh is still registered"
+        assert asset.body.getMassProperties().getMass() == pytest.approx(1600.0)
+        assert tuple(asset.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
+
+        asset.replace_mesh(mesh_file, mesh_file, (2.0, 3.0, 4.0))
+        if sensor_environment is None:
+            assert agxSensor.Environment.get(asset.sim) is None
+        else:
+            assert not sensor_environment.remove(shape.get()), "First replacement mesh is still registered"
+            assert sensor_environment.remove(geometry) is enable_collisions
+        assert asset.body.getMassProperties().getMass() == pytest.approx(4800.0)
+        asset.set_root_pose((4.0, 5.0, 6.0), (0.0, 0.0, 0.0, 1.0))
+        asset.set_root_velocity((1.0, 2.0, 3.0), (4.0, 5.0, 6.0))
+        asset.reset()
+        assert tuple(asset.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
+        assert tuple(asset.body.getVelocity()) == pytest.approx((0.0, 0.0, 0.0))
+        assert tuple(asset.body.getAngularVelocity()) == pytest.approx((0.0, 0.0, 0.0))
+    finally:
+        asset.close()
 
 
 def test_rigid_body_collection_creation(application):
@@ -193,6 +275,38 @@ def test_rigid_body_collection_creation(application):
 
     with pytest.raises(TypeError):
         collection.get_material()  # type: ignore[call-arg] - ignore intentional wrong call
+
+
+def test_rigid_body_collection_registers_each_collision_geometry_once(sim_ctx, monkeypatch):
+    registration_attempts = []
+    add = agxSensor.Environment.add
+
+    def record_add(environment, geometry):
+        registration_attempts.append(geometry.getUuid())
+        return add(environment, geometry)
+
+    # Count attempts because the final environment can hide duplicate additions.
+    monkeypatch.setattr(agxSensor.Environment, "add", record_add)
+    collection = RigidBodyCollection(
+        RigidBodyCollectionCfg(
+            rigid_bodies={
+                "box": BoxRigidBodyCfg(size=(0.2, 0.3, 0.4)),
+                "sphere": SphereRigidBodyCfg(radius=0.1),
+            },
+        ),
+    )
+    try:
+        environment = agxSensor.Environment.getOrCreate(sim_ctx.sim)
+        assert environment is not None
+        collection.add_to_sensor_environment(environment)
+
+        box_geometry = collection.bodies["box"].getGeometries()[0]
+        sphere_geometry = collection.bodies["sphere"].getGeometries()[0]
+        assert len(registration_attempts) == 2
+        assert registration_attempts.count(box_geometry.getUuid()) == 1
+        assert registration_attempts.count(sphere_geometry.getUuid()) == 1
+    finally:
+        collection.close()
 
 
 def test_pile_spawns_clipped_positions_in_its_rotated_local_frame(application):

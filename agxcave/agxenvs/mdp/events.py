@@ -1,32 +1,30 @@
 from __future__ import annotations
 
-import random
 import logging
-from typing import Dict, Tuple, Any, TYPE_CHECKING, cast
+import random
 from dataclasses import fields
-import numpy as np
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Dict, Tuple, cast
 
 import agx
 import agxCollide
 import agxRender
-from agxPythonModules.agxRender.environment import simulation
 import agxUtil
+import numpy as np
+from agxPythonModules.agxRender.environment import simulation
 
+from agxcave.agxenvs.assets import Articulation, MeshRigidBody, RigidBody, RigidBodyCollection
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.assets import MeshObject
-from agxcave.agxenvs.assets import Articulation
-from agxcave.agxenvs.assets import RigidBody, RigidBodyCollection
-from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
+from agxcave.agxenvs.mdp.utils import extract_non_none_params
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
     ParamDirection,
 )
-from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
-from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
-from agxcave.agxenvs.terrains import DeformableTerrain
+from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg, set_material_parameters_from_cfg
 from agxcave.agxenvs.sensors import HeightScanner
+from agxcave.agxenvs.terrains import DeformableTerrain
+from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 from agxcave.agxenvs.utils.agx_math import quat_from
-from agxcave.agxenvs.mdp.utils import extract_non_none_params
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -44,10 +42,13 @@ def reset_asset_state_uniform(
     position_range: dict[str, tuple[float, float]] | None = None,
     orientation_range: dict[str, tuple[float, float]] | None = None,
     limit_range: dict[str, tuple[float, float]] | None = None,
+    position_is_center_of_mass: bool = False,
 ) -> None:
     """
     Reset the asset's position and orientation by sampling uniformly from given ranges.
     Now integrates with curriculum manager to use curriculum-determined position ranges.
+
+    Positions refer to the body/root frame unless `position_is_center_of_mass` is True.
 
     Args:
         env:
@@ -62,9 +63,15 @@ def reset_asset_state_uniform(
             A dict mapping 'roll','pitch','yaw' → (min, max), in radians.  If a key is missing, that angle is 0.0.
             Example:
                 {"roll": (0, 0), "pitch": (0, 0), "yaw": (-math.pi, math.pi)}
+        position_is_center_of_mass:
+            Place a single RigidBody's center of mass at the sampled world position.
+            Orientation still specifies the body-frame rotation.
     """
     # 1) Look up the AGX body for the asset by name
     asset = env.scene.assets[asset_cfg.name]
+
+    if position_is_center_of_mass and not isinstance(asset, RigidBody):
+        raise TypeError(f"Asset {asset_cfg.name!r} must be a RigidBody for center-of-mass resets")
 
     # Use the provided position_range directly
     curriculum_position_range = position_range
@@ -92,8 +99,11 @@ def reset_asset_state_uniform(
 
     quat = quat_from(roll_val, pitch_val, yaw_val)
     rot = (quat.x(), quat.y(), quat.z(), quat.w())
-    if isinstance(asset, (RigidBody, Articulation, MeshObject)):
-        asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
+    if isinstance(asset, (RigidBody, Articulation)):
+        if position_is_center_of_mass and isinstance(asset, RigidBody):
+            asset.set_center_of_mass_pose(pos=(x_val, y_val, z_val), rot=rot)
+        else:
+            asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
         asset.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
     else:
         raise TypeError(f"Asset '{asset_cfg.name}' does not support root-pose resets: {type(asset)}")
@@ -102,15 +112,22 @@ def reset_asset_state_uniform(
 def randomize_asset_geometry(
     env,
     asset_cfg: SceneEntityCfg,
-    asset_mesh_paths: list[str],
+    asset_mesh_paths: list[Path],
     scale_range: tuple[float, float] = (0.001, 0.002),
 ) -> None:
     """
-    Look up the MeshObject by name, then pick one mesh and a random uniform
-    scale in [scale_range[0], scale_range[1]]. All AGX calls are hidden inside MeshObject.
+    Look up the MeshRigidBody by name, then pick one mesh and a random uniform
+    scale in [scale_range[0], scale_range[1]].
     """
-    asset = env.scene.mesh_objects[asset_cfg.name]
-    asset.randomize_geometry(asset_mesh_paths, scale_range=scale_range)
+    asset = env.scene.rigid_bodies[asset_cfg.name]
+    if not isinstance(asset, MeshRigidBody):
+        raise RuntimeError(f"Cannot randomize geometry of {asset_cfg.name!r}: must be a MeshRigidBody")
+
+    mesh_file = random.choice(asset_mesh_paths)
+    visual_mesh_file = mesh_file
+    uniform_scale = random.uniform(*scale_range)
+    mesh_scale = (uniform_scale, uniform_scale, uniform_scale)
+    asset.replace_mesh(mesh_file, visual_mesh_file, mesh_scale)
 
 
 def randomize_rock_density(
@@ -156,6 +173,7 @@ def reset_joints_from_range(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg,
     position_range: Dict[str, Tuple[float, float]],
+    dependent_joints: dict[str, str] | None = None,
 ) -> None:
     """
     Randomly sample and apply new joint positions for a given asset.
@@ -168,6 +186,9 @@ def reset_joints_from_range(
         Configuration identifying which articulation in `env.scene.articulations` to reset.
     position_range : dict of str → (float, float)
         A mapping from joint name to a `(min_angle, max_angle)` tuple.
+    dependent_joints : dict of str → str, optional
+        Map a dependent joint to the joint that drives its linkage. With both
+        joints configured, only the driving joint gets a reset target.
 
     Returns
     -------
@@ -179,6 +200,11 @@ def reset_joints_from_range(
     joint_pos = {
         joint_name: random.uniform(min_pos, max_pos) for joint_name, (min_pos, max_pos) in position_range.items()
     }
+
+    # Keep the random draw order for the other joint targets and reset events.
+    for dependent, driver in (dependent_joints or {}).items():
+        if driver in position_range:
+            joint_pos.pop(dependent, None)
 
     asset.set_joint_positions(joint_pos)
 
@@ -254,7 +280,7 @@ def reset_joints_to_ground_pose(
         rb.setMotionControl(agx.RigidBody.KINEMATICS)
         agxUtil.setEnableCollisions(rb, False)
         vis = agxRender.createVisual(rb)
-        agxRender.setBaseColor(vis, agx.Vec4f(0.0, 0.0, 0.0, 1.0))
+        agxRender.setBaseColor(vis, agx.Color(0.0, 0.0, 0.0))
         simulation().add(rb)
         _ground_pose_debug_body = rb
 

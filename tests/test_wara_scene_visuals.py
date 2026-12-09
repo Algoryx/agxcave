@@ -13,21 +13,17 @@ import pytest
 from agxcave.agxenvs.assets.openplx_load import OpenPLXLoad
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxtasks.WARA.config.wara_task_cfg import WaraChallengeSceneCfg
-from agxcave.agxtasks.WARA.config.lift_part_easy_cfg import LiftPartSceneCfg
 from visual_material_utils import ASSETS, load_asset, materials
 
 
 @pytest.mark.parametrize(
-    "task_id",
+    ("task_id", "environment_map_intensity", "fill_intensity"),
     [
-        "agxcave/Wara-Challenge-Task-Space-v0",
-        "agxcave/Wara-Challenge-Joint-Space-v0",
-        "agxcave/Wara-Lift-Part-Easy-Task-Space-v0",
-        "agxcave/Wara-Lift-Part-Easy-Joint-Space-v0",
-        "agxcave/Wara-Lift-Part-Easy-Policy-v0",
+        ("agxcave/Wara-Challenge-Task-Space-v1", 1.0, 4.0),
+        ("agxcave/Wara-Challenge-Joint-Space-v1", 1.0, 4.0),
     ],
 )
-def test_wara_tasks_use_neutral_workshop_lighting(task_id):
+def test_wara_tasks_use_neutral_workshop_lighting(task_id, environment_map_intensity, fill_intensity):
     import agxcave.agxtasks  # noqa: F401 - register tasks
     from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
@@ -36,20 +32,35 @@ def test_wara_tasks_use_neutral_workshop_lighting(task_id):
     assert decorator.sun_color == (1.0, 1.0, 1.0, 1.0)
     assert decorator.sun_direction == (-0.15, 0.15, 1.0)
     assert decorator.sun_intensity == 0.35
-    assert decorator.environment_map_intensity == 1.75
+    assert decorator.environment_map_intensity == environment_map_intensity
     assert set(decorator.rectangular_lights) == {"ceiling_key", "ceiling_fill"}
     assert decorator.rectangular_lights["ceiling_key"].intensity == 10.0
-    assert decorator.rectangular_lights["ceiling_fill"].intensity == 6.0
+    assert decorator.rectangular_lights["ceiling_fill"].intensity == fill_intensity
     assert decorator.enable_ssgi and not decorator.enable_ssr
     assert not decorator.enable_bloom and not decorator.enable_fog
     assert decorator.shadow_map_resolution == 2048
-    scene = cast(WaraChallengeSceneCfg | LiftPartSceneCfg, cfg.scene)
+    scene = cast(WaraChallengeSceneCfg, cfg.scene)
     assert scene.floor.motion_control == "static"
     assert scene.floor.enable_collisions
     skybox = decorator.sky_box
     assert skybox is not None, "WARA tasks must configure a workshop skybox"
     assert skybox.directory is not None, "Workshop skybox must configure its image directory"
     assert (skybox.directory / f"{skybox.image_name}{skybox.file_type}").is_file()
+
+
+@pytest.mark.parametrize(
+    "task_id",
+    [
+        "agxcave/Wara-Lift-Part-Easy-Task-Space-v0",
+        "agxcave/Wara-Lift-Part-Easy-Joint-Space-v0",
+        "agxcave/Wara-Lift-Part-Easy-Policy-v0",
+    ],
+)
+def test_retired_wara_lift_easy_tasks_remain_unregistered(task_id):
+    import agxcave.agxtasks  # noqa: F401 - register tasks
+    import gymnasium as gym
+
+    assert task_id not in gym.registry
 
 
 @pytest.mark.parametrize("model", ["WorkshopFloor", "RobotPedestal"])

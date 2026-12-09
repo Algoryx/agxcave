@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
+from pathlib import Path
+from typing import TYPE_CHECKING, override
 
 import agx
 import agxCollide
 import agxRender
 import agxSDK
+import agxSensor
 import agxUtil
 from agxPythonModules.agxRender.environment import simulation
 
@@ -37,6 +39,7 @@ class RigidBody(AssetBase, ABC):
     _mat: agx.Material
     _spawn_transform: agx.AffineMatrix4x4
 
+    @override
     def _initialize_impl(self) -> None:
         body = agx.RigidBody(self._build_geometry())
         self._initialize_body(body)
@@ -85,6 +88,7 @@ class RigidBody(AssetBase, ABC):
         else:
             body.setMotionControl(agx.RigidBody.DYNAMICS)
 
+    @override
     def _create_visual(self) -> None:
         if not self.cfg.visible:
             return
@@ -102,6 +106,14 @@ class RigidBody(AssetBase, ABC):
         if self.cfg.cm_frame_visual:
             agxRender.createAxes(self._body.getFrame(), self._body.getCmFrame().getLocalMatrix(), 1)
 
+    @override
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
+        for geometry in self._body.getGeometries():
+            # Only add collision geometries.
+            if geometry.getEnableCollisions():
+                environment.add(geometry)
+
+    @override
     def get_material(self, name: str) -> agx.Material:
         if name != self.cfg.material_name:
             raise KeyError(name)
@@ -112,11 +124,24 @@ class RigidBody(AssetBase, ABC):
         pos: tuple[float, float, float],
         rot: tuple[float, float, float, float],
     ) -> None:
-
+        """Set the body-frame pose in world coordinates."""
         agx_pos = agx.Vec3(*pos)
         agx_rot = agx.Quat(*rot)
         self._body.setRotation(agx_rot)
         self._body.setPosition(agx_pos)
+
+    def set_center_of_mass_pose(
+        self,
+        pos: tuple[float, float, float],
+        rot: tuple[float, float, float, float],
+    ) -> None:
+        """Set the world center-of-mass position and body orientation."""
+        agx_pos = agx.Vec3(*pos)
+        agx_rot = agx.Quat(*rot)
+        self._body.setRotation(agx_rot)
+        # Important that offset is calculated after rotating since rotation will move center of mass.
+        center_of_mass_offset = self._body.getCmPosition() - self._body.getPosition()
+        self._body.setPosition(agx_pos - center_of_mass_offset)
 
     def set_root_velocity(
         self,
@@ -128,11 +153,13 @@ class RigidBody(AssetBase, ABC):
         self._body.setVelocity(agx_lin_vel)
         self._body.setAngularVelocity(agx_ang_vel)
 
+    @override
     def reset(self) -> None:
         self._body.setTransform(self._spawn_transform)
         self._body.setVelocity(agx.Vec3(*self.cfg.init_state.lin_vel))
         self._body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
 
+    @override
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
         default_body_name = self._body.getName()
         body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=default_body_name),)
@@ -160,11 +187,14 @@ class OpenPlxRigidBody(RigidBody):
     """Rigid body loaded from a named body in an OpenPLX file."""
 
     cfg: OpenPlxRigidBodyCfg
+    _visual_geometry_uuids: list[agx.Uuid]
 
+    @override
     def _initialize_impl(self) -> None:
         self.cfg.validate()
         self._initialize_body(self._load_body())
 
+    @override
     def _build_geometry(self) -> agxCollide.Geometry:
         raise RuntimeError("OpenPlxRigidBody geometry is loaded from OpenPLX.")
 
@@ -181,6 +211,11 @@ class OpenPlxRigidBody(RigidBody):
         # Unlike articulations, rigid bodies do not use OpenPLX signals. Keep
         # the compiled scene local so it is released after extracting the body.
         result, assembly = openplx_load.load()
+
+        # We need to know which geometries to add to the sensor environment.
+        self._visual_geometry_uuids = [
+            geometry.getUuid() for geometry in result.toAgxVisualsMapper().getAddedVisualGeometries()
+        ]
 
         # Make sure there is exactly one rigidbody in the model
         bodies = collect_bodies(assembly)
@@ -203,6 +238,7 @@ class OpenPlxRigidBody(RigidBody):
 
         return body
 
+    @override
     def _create_visual(self) -> None:
         # The OpenPLX loader creates the file-defined visuals
 
@@ -210,10 +246,18 @@ class OpenPlxRigidBody(RigidBody):
         if self.cfg.visible and self.cfg.cm_frame_visual:
             agxRender.createAxes(self._body.getFrame(), self._body.getCmFrame().getLocalMatrix(), 1)
 
+    @override
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
+        for geometry in self._body.getGeometries():
+            # Only add collision geometries.
+            if geometry.getEnableCollisions() and geometry.getUuid() not in self._visual_geometry_uuids:
+                environment.add(geometry)
+
 
 class BoxRigidBody(RigidBody):
     cfg: BoxRigidBodyCfg
 
+    @override
     def _build_geometry(self) -> agxCollide.Geometry:
         sx, sy, sz = self.cfg.size
         shape_obj = agxCollide.Box(sx * 0.5, sy * 0.5, sz * 0.5)
@@ -223,6 +267,7 @@ class BoxRigidBody(RigidBody):
 class SphereRigidBody(RigidBody):
     cfg: SphereRigidBodyCfg
 
+    @override
     def _build_geometry(self) -> agxCollide.Geometry:
         return agxCollide.Geometry(agxCollide.Sphere(self.cfg.radius))
 
@@ -230,6 +275,7 @@ class SphereRigidBody(RigidBody):
 class CylinderRigidBody(RigidBody):
     cfg: CylinderRigidBodyCfg
 
+    @override
     def _build_geometry(self) -> agxCollide.Geometry:
         return agxCollide.Geometry(agxCollide.Cylinder(self.cfg.radius, self.cfg.height))
 
@@ -237,6 +283,7 @@ class CylinderRigidBody(RigidBody):
 class CapsuleRigidBody(RigidBody):
     cfg: CapsuleRigidBodyCfg
 
+    @override
     def _build_geometry(self) -> agxCollide.Geometry:
         return agxCollide.Geometry(agxCollide.Capsule(self.cfg.radius, self.cfg.height))
 
@@ -244,21 +291,47 @@ class CapsuleRigidBody(RigidBody):
 class MeshRigidBody(RigidBody):
     cfg: MeshRigidBodyCfg
 
+    def replace_mesh(self, mesh_file: Path, visual_mesh_file: Path, scale: tuple[float, float, float]) -> None:
+        """Replace the collision and visual mesh.
+
+        Preserve geometry settings, update mass properties, and refresh any
+        existing sensor environment registration.
+        """
+        shape = self._build_mesh(mesh_file, visual_mesh_file, scale)
+        geometry = self._body.getGeometries()[0]
+        # AGX snapshots mesh vertices when the geometry is added to the sensor environment.
+        # We therefore need to re-add the geometry each time the mesh is potentially updated.
+        environment = agxSensor.Environment.get(self.sim)
+        was_registered = environment.remove(geometry) if environment is not None else False
+        try:
+            geometry.replace(0, shape)
+        finally:
+            if was_registered and environment is not None:
+                environment.add(geometry)
+        self._body.updateMassProperties()
+
+    @override
     def _build_geometry(self) -> agxCollide.Geometry:
         mesh_file = self.cfg.mesh_file
         visual_mesh_file = self.cfg.visual_mesh_file if self.cfg.visual_mesh_file else mesh_file
         if mesh_file is None or mesh_file is MISSING:
             raise ValueError("MeshRigidBody requires mesh_file to be set.")
-        mesh_shape = self._build_trimesh_shape(mesh_file, visual_mesh_file, self.cfg.scale)
+        mesh_shape = self._build_mesh(mesh_file, visual_mesh_file, self.cfg.scale)
         return agxCollide.Geometry(mesh_shape)
 
-    def _build_trimesh_shape(
-        self, mesh_file: str, visual_mesh_file: str, scale: tuple[float, float, float]
-    ) -> agxCollide.Trimesh:
-        m = agx.Matrix3x3(agx.Vec3(*scale))
-        mesh: agxCollide.Trimesh = agxUtil.createTrimesh(
-            mesh_file, agxCollide.Trimesh.REMOVE_DUPLICATE_VERTICES, m, agx.Vec3()
-        )
-        render_data = agxUtil.createRenderData(visual_mesh_file, m, agx.Vec3())
+    def _build_mesh(
+        self, mesh_file: Path, visual_mesh_file: Path, scale: tuple[float, float, float]
+    ) -> agxCollide.Trimesh | agxCollide.Convex:
+        rotation_and_scale = agx.Matrix3x3(agx.Vec3(*scale))
+        match self.cfg.mesh_type:
+            case "convex":
+                mesh = agxUtil.createConvex(str(mesh_file), rotation_and_scale)
+            case "trimesh":
+                mesh = agxUtil.createTrimesh(
+                    str(mesh_file), agxCollide.Trimesh.REMOVE_DUPLICATE_VERTICES, rotation_and_scale
+                )
+            case _:
+                raise ValueError(f"Unsupported mesh_type: {self.cfg.mesh_type!r}")
+        render_data = agxUtil.createRenderData(str(visual_mesh_file), rotation_and_scale)
         mesh.setRenderData(render_data)
         return mesh
