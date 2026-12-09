@@ -24,9 +24,6 @@ class LidarCfg(SensorCfg):
 
     class_type: type = Lidar
 
-    name: str = "Lidar_sensor"
-    """Name of the lidar sensor instance."""
-
     model: LidarModelName = "OusterOS1"
     """AGX lidar model to instantiate."""
 

@@ -1,1 +1,2 @@
   - Introduce `SensorAnchorCfg` and use it for positioning in `CameraSensorCfg`, `HeightScannerCfg`, and `LidarCfg`.
+  - Breaking change: Remove obsolete `SensorCfg.name` field.

@@ -26,7 +26,6 @@ def test_height_scanner_eagerly_initializes_height_field_and_interpolator(simula
 
     scanner = HeightScanner(
         HeightScannerCfg(
-            name="scanner",
             height_field_geometry_name="height_field",
             size=(1.0, 1.0),
             shape=(2, 2),
@@ -48,7 +47,6 @@ def test_height_scanner_reset_eagerly_refreshes_interpolator_values(simulation, 
     height_field = _add_height_field(simulation, "reset_height_field")
     scanner = HeightScanner(
         HeightScannerCfg(
-            name="reset_scanner",
             height_field_geometry_name="reset_height_field",
             anchor=SensorAnchorCfg(source_type="world"),
             size=(1.0, 1.0),
@@ -68,7 +66,6 @@ def test_height_scanner_step_refreshes_before_scanning(simulation):
     height_field = _add_height_field(simulation, "step_height_field")
     scanner = HeightScanner(
         HeightScannerCfg(
-            name="step_scanner",
             height_field_geometry_name="step_height_field",
             anchor=SensorAnchorCfg(source_type="world"),
             size=(1.0, 1.0),
@@ -114,7 +111,6 @@ def test_height_scanner_scans_known_height_field_coordinates(simulation):
     _add_height_field(simulation, "scan_height_field")
     scanner = HeightScanner(
         HeightScannerCfg(
-            name="scan_scanner",
             height_field_geometry_name="scan_height_field",
             anchor=SensorAnchorCfg(source_type="world"),
             size=(2.0, 1.0),
@@ -158,7 +154,6 @@ def test_height_scanner_creates_body_attached_scanner_frame(simulation):
 
     scanner = HeightScanner(
         HeightScannerCfg(
-            name="body_scanner",
             height_field_geometry_name="body_height_field",
             anchor=SensorAnchorCfg(
                 source_type="body",
@@ -178,7 +173,6 @@ def test_height_scanner_creates_body_attached_scanner_frame(simulation):
 
     assert scanner.observer_frame.getRigidBody() == body
     assert agx.equivalent(scanner.observer_frame.getLocalTransform(), expected_transform)
-    assert simulation.getObserverFrame("body_scanner") == scanner.observer_frame
 
 
 def test_height_scanner_preserves_agx_observer_transform_order(simulation):
@@ -195,7 +189,6 @@ def test_height_scanner_preserves_agx_observer_transform_order(simulation):
 
     scanner = HeightScanner(
         HeightScannerCfg(
-            name="observer_scanner",
             height_field_geometry_name="observer_height_field",
             anchor=SensorAnchorCfg(
                 source_type="observer",

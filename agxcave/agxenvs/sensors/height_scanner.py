@@ -35,7 +35,6 @@ class HeightScanner(Sensor):
 
         anchor = cfg.anchor.class_type(cfg.anchor)
         self._observer_frame = anchor.observer_frame
-        self._observer_frame.setName(cfg.name or f"height_scanner_frame_{self._instance_id}")
         self._grid_points = self._setup_grid()
         self.debug_vis: bool = self.cfg.debug_vis
 

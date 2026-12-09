@@ -13,10 +13,6 @@ class SensorCfg(ConfigBase):
 
     class_type: type[Sensor] = MISSING
 
-    # TODO: Remove, since this is unused and the docstring is incorrect.
-    name: str | None = None
-    """Optional symbolic name that lets you refer to this sensor via SceneEntityCfg or env.assets["<name>"]."""
-
     update_period: float = 0.0
     """Simulation seconds between buffer updates.
 
