@@ -102,7 +102,8 @@ for episode in range(args.num_episodes):
     reasons = [key for key, value in extras.items() if key.startswith("Episode_Termination/") and value == 1]
     outcome = extras.get("termination_reason", "unknown")
     manual_stop = info.get("teleop_terminate_episode", False)
-    if manual_stop and not reasons:
+    has_task_reason = any(reason != "Episode_Termination/teleoperation" for reason in reasons)
+    if manual_stop and not has_task_reason:
         outcome = "manual"
         reasons = ["manual termination"]
 
