@@ -65,7 +65,7 @@ class DeformableSceneCfg(shared.H1SceneCfg):
     viewer = shared.H1_VIEWER_CFG.replace(origin_name=robot.plx_cfg.get_full_name(robot.reference_body_name))
     terrain_height_scanner = shared.H1_HEIGHT_SCANNER_CFG.replace(
         height_field_geometry_name=terrain.name,
-        origin_name=viewer.origin_name,
+        anchor=shared.H1_HEIGHT_SCANNER_CFG.anchor.replace(source_name=viewer.origin_name),
         update_terrain_heights_every="step",
         height_read_mode="live",
     )

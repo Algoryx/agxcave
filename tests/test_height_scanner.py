@@ -4,7 +4,7 @@ import pytest
 import agx
 import agxCollide
 
-from agxcave.agxenvs.sensors import HeightScanner, HeightScannerCfg
+from agxcave.agxenvs.sensors import HeightScanner, HeightScannerCfg, SensorAnchorCfg
 from agxcave.agxenvs.terrains.terrain_model import set_heightfield_heights
 
 
@@ -28,7 +28,6 @@ def test_height_scanner_eagerly_initializes_height_field_and_interpolator(simula
         HeightScannerCfg(
             name="scanner",
             height_field_geometry_name="height_field",
-            origin_type="world",
             size=(1.0, 1.0),
             shape=(2, 2),
             update_terrain_heights_every="reset",
@@ -51,7 +50,7 @@ def test_height_scanner_reset_eagerly_refreshes_interpolator_values(simulation, 
         HeightScannerCfg(
             name="reset_scanner",
             height_field_geometry_name="reset_height_field",
-            origin_type="world",
+            anchor=SensorAnchorCfg(source_type="world"),
             size=(1.0, 1.0),
             shape=(2, 2),
             update_terrain_heights_every=refresh_policy,
@@ -71,7 +70,7 @@ def test_height_scanner_step_refreshes_before_scanning(simulation):
         HeightScannerCfg(
             name="step_scanner",
             height_field_geometry_name="step_height_field",
-            origin_type="world",
+            anchor=SensorAnchorCfg(source_type="world"),
             size=(1.0, 1.0),
             shape=(2, 2),
             update_terrain_heights_every="step",
@@ -91,7 +90,7 @@ def test_height_scanner_respects_sampling_period_and_reset(simulation, period):
     scanner = HeightScanner(
         HeightScannerCfg(
             height_field_geometry_name="timed_height_field",
-            origin_type="world",
+            anchor=SensorAnchorCfg(source_type="world"),
             size=(1.0, 1.0),
             shape=(2, 2),
             update_period=period,
@@ -117,7 +116,7 @@ def test_height_scanner_scans_known_height_field_coordinates(simulation):
         HeightScannerCfg(
             name="scan_scanner",
             height_field_geometry_name="scan_height_field",
-            origin_type="world",
+            anchor=SensorAnchorCfg(source_type="world"),
             size=(2.0, 1.0),
             shape=(3, 2),
             update_terrain_heights_every="reset",
@@ -161,10 +160,12 @@ def test_height_scanner_creates_body_attached_scanner_frame(simulation):
         HeightScannerCfg(
             name="body_scanner",
             height_field_geometry_name="body_height_field",
-            origin_type="body",
-            origin_name="scanner_body",
-            origin_offset=(0.5, -0.25, 1.0),
-            origin_rotation=(0.7, (1.0, 0.0, 0.0)),
+            anchor=SensorAnchorCfg(
+                source_type="body",
+                source_name="scanner_body",
+                sensor_offset=(0.5, -0.25, 1.0),
+                sensor_rotation=(0.7, (1.0, 0.0, 0.0)),
+            ),
             size=(1.0, 1.0),
             shape=(2, 2),
         )
@@ -196,10 +197,12 @@ def test_height_scanner_preserves_agx_observer_transform_order(simulation):
         HeightScannerCfg(
             name="observer_scanner",
             height_field_geometry_name="observer_height_field",
-            origin_type="observer",
-            origin_name="source_observer",
-            origin_offset=(0.5, -0.25, 1.0),
-            origin_rotation=(0.7, (1.0, 0.0, 0.0)),
+            anchor=SensorAnchorCfg(
+                source_type="observer",
+                source_name="source_observer",
+                sensor_offset=(0.5, -0.25, 1.0),
+                sensor_rotation=(0.7, (1.0, 0.0, 0.0)),
+            ),
             size=(1.0, 1.0),
             shape=(2, 2),
         )

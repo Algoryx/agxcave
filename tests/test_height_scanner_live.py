@@ -5,7 +5,7 @@ import agxCollide
 import numpy as np
 import pytest
 
-from agxcave.agxenvs.sensors import HeightScanner, HeightScannerCfg
+from agxcave.agxenvs.sensors import HeightScanner, HeightScannerCfg, SensorAnchorCfg
 from agxcave.agxenvs.terrains.terrain_model import set_heightfield_heights
 
 
@@ -22,8 +22,7 @@ def _field(simulation):
 def _cfg() -> HeightScannerCfg:
     return HeightScannerCfg(
         height_field_geometry_name="live_field",
-        origin_type="world",
-        origin_offset=(10.0, -4.0, 0.0),
+        anchor=SensorAnchorCfg(sensor_offset=(10.0, -4.0, 0.0)),
         size=(2.0, 1.0),
         shape=(2, 2),
         height_read_mode="live",

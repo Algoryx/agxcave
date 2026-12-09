@@ -92,7 +92,7 @@ class TerrainScannerSceneCfg(InteractiveSceneCfg):
         rigid_bodies={"target": BoxRigidBodyCfg(name="test_model.target", size=(0.1, 0.1, 0.1))}
     )
     scanner: HeightScannerCfg = HeightScannerCfg(
-        height_field_geometry_name="TerrainGeometry", origin_type="world", size=(0.0, 0.0), shape=(1, 1)
+        height_field_geometry_name="TerrainGeometry", size=(0.0, 0.0), shape=(1, 1)
     )
     contacts: ContactSensorCfg = ContactSensorCfg(model_name="test_model", body_names=("target",))
     camera: CameraSensorCfg | None = None
