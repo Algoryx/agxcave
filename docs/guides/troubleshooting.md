@@ -79,7 +79,7 @@ retry the [installation](getting_started.md#install) or
 
 If a model or bundled policy cannot be loaded, first check that the path exists.
 Commands using `pretrained/` paths assume the repository root; installed
-packages use [different policy paths](external_projects.md#paths-outside-an-agxcave-checkout).
+packages use [different policy paths](external_projects.md#paths-outside-an-agx-cave-checkout).
 
 If the file exists but contains text beginning with
 `version https://git-lfs.github.com/spec/v1`, it is a Git LFS pointer rather than
