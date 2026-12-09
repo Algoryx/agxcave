@@ -43,13 +43,15 @@ def training_hydra_output() -> Iterator[None]:
 
 def validate_training_output(config: DictConfig, run_dir: Path) -> bool:
     """Reject collisions and return whether overwrite or resume permits reuse."""
+    if int(os.environ.get("WORLD_SIZE", "1")) > 1 and config.hydra.mode == RunMode.MULTIRUN:
+        raise ValueError("Multi-process LeRobot training does not support Hydra multirun. ")
     _validate_distributed_overwrite(config)
     if int(os.environ.get("WORLD_SIZE", "1")) > 1:
-        base_dir = config.hydra.sweep.dir if config.hydra.mode == RunMode.MULTIRUN else config.hydra.run.dir
+        base_dir = config.hydra.run.dir
         if not base_dir:
             raise ValueError(
-                "Multi-process LeRobot training requires an explicit shared run_dir or hydra.run.dir "
-                "(sweep_dir or hydra.sweep.dir for a sweep). Use the same fixed path for every worker."
+                "Multi-process LeRobot training requires an explicit shared run_dir or hydra.run.dir. "
+                "Use the same fixed path for every worker."
             )
     if config.get("resume_from") or config.get("on_exist", "error") == "overwrite":
         return True

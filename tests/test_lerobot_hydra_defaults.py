@@ -45,23 +45,36 @@ def run_recipe(monkeypatch, config_dir, args):
     return runs
 
 
-@pytest.mark.parametrize("multirun", [False, True])
 @pytest.mark.parametrize("mode", ["default", "overwrite"])
-def test_distributed_output_requires_explicit_directory_without_overwrite(
-    monkeypatch, tmp_path, minimal_recipe, multirun, mode
-):
+def test_distributed_output_requires_explicit_directory_without_overwrite(monkeypatch, tmp_path, minimal_recipe, mode):
     monkeypatch.setenv("WORLD_SIZE", "2")
     monkeypatch.setenv("RANK", "0")
     # This check must fail before any rendezvous or training starts.
     monkeypatch.delenv("MASTER_ADDR", raising=False)
     monkeypatch.delenv("MASTER_PORT", raising=False)
-    args = ["-m", "seed=1,2"] if multirun else []
+    args = []
     if mode == "overwrite":
-        args += ["sweep_dir=selected" if multirun else "run_dir=selected", "+on_exist=overwrite"]
+        args += ["run_dir=selected", "+on_exist=overwrite"]
     message = "explicit shared" if mode == "default" else "overwrite"
     with pytest.raises(SystemExit, match=message):
         run_recipe(monkeypatch, minimal_recipe, args)
     assert not list(tmp_path.rglob(".hydra"))
+
+
+@pytest.mark.parametrize("rank", [0, 1])
+@pytest.mark.parametrize("sweep_dir", [False, True])
+def test_distributed_multirun_is_rejected_before_training(monkeypatch, tmp_path, minimal_recipe, rank, sweep_dir):
+    monkeypatch.setenv("WORLD_SIZE", "2")
+    monkeypatch.setenv("RANK", str(rank))
+    args = ["-m", "seed=1,2"]
+    if sweep_dir:
+        args.append("sweep_dir=selected")
+
+    with pytest.raises(SystemExit, match="Hydra"):
+        run_recipe(monkeypatch, minimal_recipe, args)
+
+    assert not list(tmp_path.rglob(".hydra"))
+    assert not (tmp_path / "selected").exists()
 
 
 @pytest.mark.parametrize("rank", [0, 1])

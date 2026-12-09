@@ -325,7 +325,7 @@ uv run torchrun --standalone --nproc_per_node=1 \
   run_dir=agxcave_outputs/lerobot/act/<my-run>
 ```
 
-Multi-process training requires an explicit `run_dir` (`sweep_dir` for Hydra sweeps) and does not support `on_exist=overwrite`.
+Multi-process training requires an explicit `run_dir` and does not support `on_exist=overwrite` or Hydra multirun. To run multiple trials, launch each with a separate `torchrun` command and a distinct `run_dir`.
 
 See LeRobot's [multi-GPU training guide](https://huggingface.co/docs/lerobot/v0.7.0/multi_gpu_training) for FSDP2 and other distributed training options.
 
