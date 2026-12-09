@@ -410,6 +410,47 @@ def test_teleoperation_termination_reports_current_episode(reset_env, task_outco
     assert list(curriculum.success_list) == ([1, 0] if task_outcome == "fail" else [1])
 
 
+def test_paused_teleoperation_stop_reports_current_episode_after_timeout(reset_env, monkeypatch):
+    from agxcave.agxenvs.managers import TerminationManager, TerminationTermCfg
+    from agxcave.agxtasks.excavator.mdp.terminations import time_out
+
+    monkeypatch.setattr("agxcave.agxenvs.manager_based_env.time.sleep", lambda _: None)
+    reset_env.cfg.sim.render_interval = 0
+    reset_env._sim_ctx.step = lambda *, render: None
+    reset_env._sim_ctx.render = lambda: None
+    reset_env.action_manager.process_action = lambda action: None
+    reset_env.action_manager.apply_action = lambda: None
+    reset_env.reward = 0.0
+    teleop_info = {"teleop_paused": False, "teleop_terminate_episode": False}
+    reset_env.teleoperation_manager = SimpleNamespace(
+        reset=lambda: {},
+        compute=lambda: (torch.zeros(1), teleop_info),
+    )
+    reset_env.termination_manager = TerminationManager(
+        SimpleNamespace(max_steps=TerminationTermCfg(func=time_out, params={"limit": 2}, time_out=True)), reset_env
+    )
+
+    reset_env.reset()
+    reset_env.step(None)
+    _, _, terminated, truncated, info = reset_env.step(None)
+    assert not terminated and truncated
+    assert info["extras"]["termination_reason"] == "fail"
+    assert info["extras"]["Episode_Termination/max_steps"] == 1
+
+    reset_env.reset()
+    _, _, terminated, truncated, _ = reset_env.step(None)
+    assert not terminated and not truncated
+    teleop_info.update(teleop_paused=True, teleop_terminate_episode=True)
+
+    _, _, terminated, truncated, info = reset_env.step(None)
+    assert terminated and not truncated
+    assert reset_env.step_count == 1
+    assert info["extras"].get("termination_reason") is None
+    for metadata in (info["extras"], info["extras"]["log"]):
+        assert metadata["Episode_Termination/teleoperation"] == 1
+        assert metadata["Episode_Termination/max_steps"] == 0
+
+
 @pytest.mark.parametrize("with_events", [False, True])
 def test_reset_initial_consumers_see_zero_episode_counters(reset_env, with_events):
     from agxcave.agxenvs.managers import EventManager, EventTermCfg

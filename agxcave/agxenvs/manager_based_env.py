@@ -249,6 +249,8 @@ class ManagerBasedEnv(gym.Env):
             time.sleep(1 / 60)
             info["action_source"] = "none"
             terminated = info.get("teleop_terminate_episode", False)
+            if terminated:
+                self._log_task_termination_flags()
             self._update_episode_info(info, terminated=terminated, truncated=False)
             return self._last_obs, 0.0, terminated, False, info
 
@@ -316,13 +318,8 @@ class ManagerBasedEnv(gym.Env):
         if info.get("teleop_terminate_episode", False):
             terminated = True
 
-        # Replace the previous episode's logged flags on manual stops too.
-        if (terminated or truncated) and self.termination_manager is not None:
-            for name, flag in self.termination_manager._term_dones.items():
-                value = int(flag)
-                self.extras[f"Episode_Termination/{name}"] = value
-                if "log" in self.extras:
-                    self.extras["log"][f"Episode_Termination/{name}"] = value
+        if terminated or truncated:
+            self._log_task_termination_flags()
 
         # Reward/cost computations
         if self.reward_manager:
@@ -355,6 +352,17 @@ class ManagerBasedEnv(gym.Env):
         self._update_episode_info(info, terminated=terminated, truncated=truncated)
 
         return self.obs_buf, float(self.reward), terminated, truncated, info
+
+    def _log_task_termination_flags(self) -> None:
+        """Record current task termination flags in the episode metadata and log."""
+        if self.termination_manager is None:
+            return
+        for name, flag in self.termination_manager._term_dones.items():
+            key = f"Episode_Termination/{name}"
+            value = int(flag)
+            self.extras[key] = value
+            if "log" in self.extras:
+                self.extras["log"][key] = value
 
     def _update_episode_info(self, info: dict, *, terminated: bool, truncated: bool) -> None:
         """Publish episode metadata without advancing simulation or manager state."""
