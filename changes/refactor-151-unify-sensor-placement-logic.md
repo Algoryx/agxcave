@@ -1,0 +1,1 @@
+  - Introduce `SensorAnchorCfg` and use it for positioning in `LidarCfg`.

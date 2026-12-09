@@ -13,9 +13,14 @@ from agxcave.agxenvs.assets.rigid_body import BoxRigidBody, RigidBody
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.assets.rigid_body_collection_cfg import RigidBodyCollectionCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
-from agxcave.agxenvs.sensors import CameraSensorCfg, ContactSensorCfg, HeightScannerCfg
-from agxcave.agxenvs.sensors.lidar import Lidar
-from agxcave.agxenvs.sensors.lidar_cfg import LidarCfg
+from agxcave.agxenvs.sensors import (
+    CameraSensorCfg,
+    ContactSensorCfg,
+    HeightScannerCfg,
+    Lidar,
+    LidarCfg,
+    SensorAnchorCfg,
+)
 from agxcave.agxenvs.terrains.heightfield_source_cfg import NpzHeightfieldCfg
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg
@@ -34,9 +39,7 @@ class BoxWithLidarMount(BoxRigidBody):
 @configclass
 class LidarSceneCfg(InteractiveSceneCfg):
     lidar: LidarCfg = LidarCfg(
-        name="lidar",
         model="Generic360HorizontalSweep10Hz",
-        origin_type="world",
         render_pointcloud=False,
     )
     second_lidar: LidarCfg | None = None
@@ -65,8 +68,7 @@ class RigidTerrainLidarSceneCfg(LidarSceneCfg):
         seed=42,
     )
     lidar: LidarCfg = LidarCfg(
-        origin_type="world",
-        origin_offset=(0.0, 0.0, 2.0),
+        anchor=SensorAnchorCfg(sensor_offset=(0.0, 0.0, 2.0)),
         model="OusterOS1",
         render_pointcloud=False,
     )
@@ -77,8 +79,7 @@ class PandaLidarSceneCfg(LidarSceneCfg):
     target: BoxRigidBodyCfg | None = None
     robot: ArticulationCfg = FRANKA_PANDA_CFG
     lidar: LidarCfg = LidarCfg(
-        origin_type="world",
-        origin_offset=(2.0, 0.0, 1.0),
+        anchor=SensorAnchorCfg(sensor_offset=(2.0, 0.0, 1.0)),
         model="OusterOS1",
         render_pointcloud=False,
     )
@@ -113,16 +114,18 @@ def require_raytrace():
 
 
 @pytest.mark.parametrize(
-    ("lidar_scene", "origin_type"),
+    ("lidar_scene", "source_type"),
     [
         (
             LidarSceneCfg(
                 lidar=replace(
                     LidarSceneCfg().lidar,
-                    origin_type=origin_type,
-                    origin_name={"world": None, "body": "target", "observer": "mount"}[origin_type],
-                    origin_offset=(0.25, 0, 1),
-                    origin_rotation=(np.pi / 2, (0, 0, 1)),
+                    anchor=SensorAnchorCfg(
+                        source_type=source_type,
+                        source_name={"world": None, "body": "target", "observer": "mount"}[source_type],
+                        sensor_offset=(0.25, 0, 1),
+                        sensor_rotation=(np.pi / 2, (0, 0, 1)),
+                    ),
                 ),
                 target=BoxRigidBodyCfg(
                     class_type=BoxWithLidarMount,
@@ -132,14 +135,14 @@ def require_raytrace():
                     init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(3.0, 0.0, 1.0)),
                 ),
             ),
-            origin_type,
+            source_type,
         )
-        for origin_type in ("world", "body", "observer")
+        for source_type in ("world", "body", "observer")
     ],
     indirect=["lidar_scene"],
     ids=["world", "body", "observer"],
 )
-def test_lidar_attachment_preserves_offset_rotation_and_follows_body(lidar_scene, origin_type):
+def test_lidar_attachment_preserves_offset_rotation_and_follows_body(lidar_scene, source_type):
     body = cast(RigidBody, lidar_scene.assets["target"]).body
     lidar = cast(Lidar, lidar_scene.sensors["lidar"])
     frame = lidar.sensor.getFrame()
@@ -149,27 +152,27 @@ def test_lidar_attachment_preserves_offset_rotation_and_follows_body(lidar_scene
         "world": (0.25, 0, 1),
         "body": (3.25, 0, 2),
         "observer": (3.25, 0, 2.5),
-    }[origin_type]
+    }[source_type]
     np.testing.assert_allclose((position.x(), position.y(), position.z()), expected)
     forward = frame.transformVectorToWorld(agx.Vec3.X_AXIS())
     np.testing.assert_allclose((forward.x(), forward.y(), forward.z()), (0, 1, 0), atol=1e-12)
 
     body.setPosition(agx.Vec3(4, 0, 1))
     position = frame.getTranslate()
-    expected_x = expected[0] if origin_type == "world" else expected[0] + 1
+    expected_x = expected[0] if source_type == "world" else expected[0] + 1
     assert position.x() == pytest.approx(expected_x)
 
 
 @pytest.mark.parametrize(
-    ("origin_type", "attachment_kind"),
+    ("source_type", "attachment_kind"),
     [("body", "Rigid body"), ("observer", "Observer frame")],
 )
-def test_lidar_reports_missing_attachment(sim_ctx, origin_type, attachment_kind):
-    """Ensure origin_name is correct for body and observer origin_Type."""
-    cfg = LidarSceneCfg(lidar=replace(LidarSceneCfg().lidar, origin_type=origin_type, origin_name="missing"))
+def test_lidar_reports_missing_attachment(sim_ctx, source_type, attachment_kind):
+    anchor = SensorAnchorCfg(source_type=source_type, source_name="missing")
+    cfg = LidarSceneCfg(lidar=replace(LidarSceneCfg().lidar, anchor=anchor))
     scene = None
     try:
-        with pytest.raises(RuntimeError, match=f"^{attachment_kind}: missing not in simulation$"):
+        with pytest.raises(RuntimeError, match=f"^{attachment_kind} 'missing' not found in simulation$"):
             scene = InteractiveScene(cfg, sim_ctx)
     finally:
         if scene is not None:
@@ -179,7 +182,11 @@ def test_lidar_reports_missing_attachment(sim_ctx, origin_type, attachment_kind)
 @pytest.mark.usefixtures("require_raytrace")
 @pytest.mark.parametrize(
     "lidar_scene",
-    [LidarSceneCfg(lidar=replace(LidarSceneCfg().lidar, model="OusterOS1", origin_offset=(0, 0, 1)))],
+    [
+        LidarSceneCfg(
+            lidar=replace(LidarSceneCfg().lidar, model="OusterOS1", anchor=SensorAnchorCfg(sensor_offset=(0, 0, 1)))
+        )
+    ],
     indirect=True,
 )
 def test_lidar_detects_deformable_terrain_and_rigid_body(lidar_scene):
@@ -225,7 +232,7 @@ def test_lidar_detects_panda(lidar_scene):
     points = np.concatenate(scans)
     assert np.any(np.isclose(points[:, 2], -1.0, atol=0.02)), "Expected terrain hits one metre below the lidar"
     # Panda is the only object above the flat terrain. Convert sensor XYZ to world coordinates.
-    world_points = points[:, :3] + np.asarray(lidar.cfg.origin_offset)
+    world_points = points[:, :3] + np.asarray(lidar.cfg.anchor.sensor_offset)
     panda_hits = (world_points[:, 2] > 0.2) & np.all(np.abs(world_points[:, :2]) < 1.0, axis=1)
     assert np.any(panda_hits), "Expected hits on Panda above the terrain near the robot's base"
 
@@ -340,3 +347,28 @@ def test_lidar_detects_regenerated_rigid_terrain(sim_ctx, tmp_path):
         np.testing.assert_allclose(regenerated_points[:, 2], -1.0, atol=1e-3, rtol=0)
     finally:
         scene.close()
+
+
+@pytest.mark.parametrize("source_type", ["world", "observer"])
+def test_lidar_creates_frame_from_anchor(simulation, source_type):
+    sensor_offset = (0.9, 0.74, 1.4)
+    sensor_rotation = (0.7, (0, 1, 0))
+    anchor_cfg = SensorAnchorCfg(
+        source_type=source_type,
+        sensor_offset=sensor_offset,
+        sensor_rotation=sensor_rotation,
+    )
+    expected_transform = agx.AffineMatrix4x4(agx.Quat(0.7, agx.Vec3(0, 1, 0)), agx.Vec3(*sensor_offset))
+    if source_type == "observer":
+        anchor_cfg.source_name = "lidar_mount"
+        body = agx.RigidBody("lidar_body")
+        simulation.add(body)
+        mount_transform = agx.AffineMatrix4x4(agx.Quat(0.4, agx.Vec3(0, 0, 1)), agx.Vec3(1, 2, 3))
+        mount = agx.ObserverFrame(anchor_cfg.source_name, body, mount_transform)
+        simulation.add(mount)
+        expected_transform = expected_transform * mount_transform
+
+    lidar = Lidar(LidarCfg(anchor=anchor_cfg, render_pointcloud=False))
+    frame = lidar.sensor.getFrame()
+    assert frame is not None
+    assert agx.equivalent(frame.getMatrix(), expected_transform)
