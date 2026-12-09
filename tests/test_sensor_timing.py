@@ -331,36 +331,38 @@ def test_reset_camera_observation_waits_for_current_frame_without_physics(
     assert agxRender.getCameraSensorSynchronous(sensor.camera) == original_synchronous
 
 
-@pytest.mark.parametrize("prepare_initial", [False, True])
-def test_camera_requires_render_context_only_when_data_is_read(sim_ctx, monkeypatch, prepare_initial):
+@pytest.mark.parametrize("create_before_capture", [False, True])
+def test_camera_requires_render_context_for_initial_capture(sim_ctx, monkeypatch, create_before_capture):
     import agxRender
 
     sensor = CameraSensor(CameraSensorCfg(width=2, height=2, show_in_viewer=False))
     monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=False))
-    if prepare_initial:
-        sensor.prepare_initial_observation(sim_ctx.render)
-    assert sensor._output is None
+    if create_before_capture:
+        np.testing.assert_array_equal(sensor.data, np.zeros((2, 2, 3), dtype=np.uint8))
+        assert sensor._output is not None
+    output = sensor._output
+    sensor.prepare_initial_observation(sim_ctx.render)
     for _ in range(2):
         with pytest.raises(RuntimeError, match="active agxRender session"):
             _ = sensor.data
-        assert sensor._output is None
+        assert sensor._output is output
 
 
-def test_camera_does_not_recheck_render_context_after_creation(sim_ctx, monkeypatch):
+def test_camera_does_not_require_render_context_for_shape_sampling(sim_ctx, monkeypatch):
     import agxRender
 
     readiness_checks = []
 
     def render_status():
         readiness_checks.append(True)
-        return SimpleNamespace(renderContextReady=True)
+        return SimpleNamespace(renderContextReady=False)
 
     monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", render_status)
     sensor = CameraSensor(CameraSensorCfg(width=2, height=2, show_in_viewer=False))
     for _ in range(3):
         sensor.reset()
-        _ = sensor.data
-    assert len(readiness_checks) == 1
+        np.testing.assert_array_equal(sensor.data, np.zeros((2, 2, 3), dtype=np.uint8))
+    assert readiness_checks == []
 
 
 def test_reset_does_not_initialize_unused_camera(reset_env):

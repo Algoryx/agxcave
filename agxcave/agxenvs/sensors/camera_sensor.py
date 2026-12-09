@@ -5,10 +5,11 @@ from typing import TYPE_CHECKING, cast, override
 
 import agx
 import agxRender
-import agxSensor
 import agxSDK
-from agxPythonModules.agxRender.environment import simulation
+import agxSensor
 import numpy as np
+from agxPythonModules.agxRender.environment import simulation
+
 from agxcave.agxenvs.sensors.sensor import Sensor
 
 if TYPE_CHECKING:
@@ -59,11 +60,6 @@ class CameraSensor(Sensor):
         """Return the camera output, creating the native camera on first use."""
         if self._output is not None:
             return self._output
-
-        if not agxRender.getRuntimeFoundationStatus().renderContextReady:
-            raise RuntimeError(
-                "Camera requires an active agxRender session; enable rendering before requesting camera observations."
-            )
 
         sim = simulation()
         frame = self._create_camera_frame(sim)
@@ -192,6 +188,11 @@ class CameraSensor(Sensor):
         self._initial_frame_renderer = render
 
     def _capture_initial_frame(self, render: Callable[[], None]) -> None:
+        if not agxRender.getRuntimeFoundationStatus().renderContextReady:
+            raise RuntimeError(
+                "Camera requires an active agxRender session; enable rendering before capturing the initial camera frame."
+            )
+
         output = self._ensure_camera_created()
         # Discard unread output from before reset, then request the new pose.
         # Explicit capture works even when simulation time has not advanced.
