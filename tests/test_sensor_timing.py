@@ -181,6 +181,29 @@ def test_camera_holds_owned_sample_until_due_and_discards_it_on_reset(depth, tra
 
 
 @pytest.mark.parametrize("depth", [False, True])
+def test_delayed_initial_camera_read_preserves_sampling_schedule(monkeypatch, depth):
+    sensor = CameraSensor(CameraSensorCfg(width=2, height=2, depth_camera=depth, update_period=0.1))
+    shape, dtype = ((2, 2), np.float32) if depth else ((2, 2, 3), np.uint8)
+    image = np.ones(shape, dtype=dtype)
+    sensor._output = CameraOutput(image)
+
+    def capture(render):
+        render()
+        sensor._latest_frame = sensor._read_frame().copy()
+
+    monkeypatch.setattr(sensor, "_capture_initial_frame", capture)
+    sensor.prepare_initial_observation(lambda: None)
+    sensor.update(0.12)
+    np.testing.assert_array_equal(sensor.data, np.ones(shape, dtype=dtype))
+
+    image.fill(2)
+    sensor.update(0.01)
+    np.testing.assert_array_equal(sensor.data, np.ones(shape, dtype=dtype))
+    sensor.update(0.07)
+    np.testing.assert_array_equal(sensor.data, image)
+
+
+@pytest.mark.parametrize("depth", [False, True])
 @pytest.mark.parametrize("has_image", [False, True])
 def test_camera_observations_preserve_configured_shape_and_validate_mode(depth, has_image):
     from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg

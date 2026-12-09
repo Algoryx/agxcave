@@ -170,7 +170,7 @@ class CameraSensor(Sensor):
             render = self._initial_frame_renderer
             self._capture_initial_frame(render)
             self._initial_frame_renderer = None
-            self._is_outdated = False
+            self._mark_buffers_updated()
         self._update_outdated_buffers()
         return self._latest_frame
 
