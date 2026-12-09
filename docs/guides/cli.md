@@ -1,4 +1,4 @@
-# Use the AGXCave CLI
+# Use the AGX Cave CLI
 
 The installed `agxcave` command lists tasks, runs simple agents, trains SB3
 policies, and plays SB3 and LeRobot policies. With uv, prefix commands with `uv run`.

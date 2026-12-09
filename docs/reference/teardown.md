@@ -1,9 +1,9 @@
 # Resource teardown
 
 
-Some python constructs like StepEventListeners from AGX prevent pythons garbage collection from releasing memory. This is not a problem in typical use when loading models once, but for large models (like the ones used in AGXCave) that are repeatedly being reloaded (like when using pytest) it can cause memory issues.
+Some python constructs like StepEventListeners from AGX prevent pythons garbage collection from releasing memory. This is not a problem in typical use when loading models once, but for large models (like the ones used in AGX Cave) that are repeatedly being reloaded (like when using pytest) it can cause memory issues.
 
-AGXCave therefore uses a close callchain on teardown with entrypoints at ManagerBasedEnv, the callchain typically looks like this:
+AGX Cave therefore uses a close callchain on teardown with entrypoints at ManagerBasedEnv, the callchain typically looks like this:
 
 ```
 ManagerBasedEnv.close()

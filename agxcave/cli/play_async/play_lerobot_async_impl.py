@@ -1,4 +1,4 @@
-"""Run a checkpoint asynchronously in AGXCave using LeRobot's RobotClient."""
+"""Run a checkpoint asynchronously in AGX Cave using LeRobot's RobotClient."""
 
 from __future__ import annotations
 

@@ -47,7 +47,7 @@ def validate_training_output(config: DictConfig, run_dir: Path) -> bool:
 
 
 def resolve_dataset_task(dataset_root: str, dataset_id: str) -> str:
-    """Read the task recorded by AGXCave collection without loading AGX or data."""
+    """Read the task recorded by AGX Cave collection without loading AGX or data."""
     info_path = Path(to_absolute_path(dataset_root)) / dataset_id / "meta" / "info.json"
     try:
         with info_path.open(encoding="utf-8") as handle:
@@ -93,7 +93,7 @@ def resolve_pretrained_path(
 
 
 def resolve_hydra_config_path(run_dir: Path) -> tuple[str, str, Path]:
-    """Resolve the Hydra config saved next to an AGXCave LeRobot training run."""
+    """Resolve the Hydra config saved next to an AGX Cave LeRobot training run."""
     config_path = run_dir / ".hydra"
     config_name = "config"
     config_file = config_path / f"{config_name}.yaml"

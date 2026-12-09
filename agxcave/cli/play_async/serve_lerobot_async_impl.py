@@ -1,4 +1,4 @@
-"""Run the LeRobot policy server with AGXCave observation and episode support."""
+"""Run the LeRobot policy server with AGX Cave observation and episode support."""
 
 import argparse
 

@@ -16,7 +16,7 @@ For installation instructions, see [Getting started](getting_started.md).
 
 Errors such as `ModuleNotFoundError: No module named 'agx'` or `'agxSDK'`
 usually mean the AGX environment has not been sourced in the shell running
-AGXCave, or Python does not match the installed AGX bindings.
+AGX Cave, or Python does not match the installed AGX bindings.
 
 Check the active environment:
 
@@ -126,7 +126,7 @@ runtime does not provide the required symbol version. Check the library path
 in the error: this workaround applies when it points to `libstdc++.so.6` inside
 your Conda environment on Linux.
 
-The existing AGXCave workaround is to install the following toolchain in the
+The existing AGX Cave workaround is to install the following toolchain in the
 active Conda environment:
 
 ```bash

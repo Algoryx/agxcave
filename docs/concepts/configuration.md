@@ -6,7 +6,7 @@ frames and terrain. Task variants can specialize existing configurations instead
 of duplicating a runtime environment.
 
 
-AGXCave uses `XXXCfg` classes to declare what should be built and `XXX` runtime
+AGX Cave uses `XXXCfg` classes to declare what should be built and `XXX` runtime
 classes to implement behavior. For example, an asset config declares the asset's
 source, initial state, and options; the corresponding asset class loads the AGX
 objects, exposes runtime methods, and owns lifecycle behavior such as `close()`.

@@ -1,14 +1,14 @@
-![AGXCave overview](docs/figs/tasks_overview_landscape.svg)
+![AGX Cave overview](docs/figs/tasks_overview_landscape.svg)
 
 ---
 
-# AGXCave
+# AGX Cave
 
 Robot learning powered by accurate physics.
 
-AGXCave is a framework for robot learning built on [AGX Dynamics](https://www.algoryx.se/technology/), whose simulation of deformable terrain, frictional contact with stick-slip behavior, and closed-loop mechanisms supports learning in complex settings.
+AGX Cave is a framework for robot learning built on [AGX Dynamics](https://www.algoryx.se/technology/), whose simulation of deformable terrain, frictional contact with stick-slip behavior, and closed-loop mechanisms supports learning in complex settings.
 
-From excavators working in soil to robotic arms handling objects and legged robots walking over deformable terrain, AGXCave provides tools for reinforcement and imitation learning. Workflows cover policy training and evaluation, teleoperation, and demonstration collection, with integrations for Stable-Baselines3 and LeRobot.
+From excavators working in soil to robotic arms handling objects and legged robots walking over deformable terrain, AGX Cave provides tools for reinforcement and imitation learning. Workflows cover policy training and evaluation, teleoperation, and demonstration collection, with integrations for Stable-Baselines3 and LeRobot.
 
 Bundled tasks and pretrained policies provide starting points for experimentation. Custom machines and environments are modeled in [OpenPLX](https://openplx.org/), with learning tasks configured in Python.
 
@@ -36,7 +36,7 @@ Bundled tasks and pretrained policies provide starting points for experimentatio
 
 ## How it works
 
-AGXCave organizes robot learning around configurable tasks. Each task combines
+AGX Cave organizes robot learning around configurable tasks. Each task combines
 a simulation scene with actions, observations, rewards, and termination
 conditions, and exposes a Gymnasium interface for training and policy playback.
 The architecture below shows how assets, managers, and learning workflows fit
@@ -45,7 +45,7 @@ together.
 Task configuration follows patterns familiar to Isaac Lab users. See the
 [architecture guide](docs/concepts/architecture.md) for details.
 
-![AGXCave architecture](docs/figs/agxcave_architecture.svg)
+![AGX Cave architecture](docs/figs/agxcave_architecture.svg)
 
 ## Requirements
 
@@ -55,20 +55,20 @@ Task configuration follows patterns familiar to Isaac Lab users. See the
 
 The setup guide targets Linux, primarily Ubuntu 24.04. See
 [Getting started](docs/guides/getting_started.md) for installation and a first run,
-or [Use AGXCave in your own project](docs/guides/external_projects.md) to add it as
+or [Use AGX Cave in your own project](docs/guides/external_projects.md) to add it as
 a dependency. Setup workarounds are documented under
 [troubleshooting](docs/guides/troubleshooting.md).
 
 ## AGX Dynamics compatibility
 
-AGXCave Version | Recommended AGX Versions
+AGX Cave Version | Recommended AGX Versions
 ----------------|-------------------------
 0.1.30 | 2.50.0.0
 
 <details>
 <summary>Previous versions</summary>
 
-AGXCave Version | Recommended AGX Versions
+AGX Cave Version | Recommended AGX Versions
 ----------------|-------------------------
 0.1.26 - 0.1.29 | 2.42.3.1 - 2.42.3.2
 0.1.23 - 0.1.25 | 2.42.3.0
@@ -80,7 +80,7 @@ AGXCave Version | Recommended AGX Versions
 
 </details>
 
-> **Note**: AGXCave 0.1.20+ requires Python 3.12 or newer. AGX installers with Python 3.10
+> **Note**: AGX Cave 0.1.20+ requires Python 3.12 or newer. AGX installers with Python 3.10
 bindings, including the Ubuntu 22.04 installer, are incompatible.
 
 ## Contributing and support
@@ -91,5 +91,5 @@ in the [release history](releaselog.md).
 
 ## License
 
-AGXCave is distributed under the [BSD-3-Clause license](LICENSE).
+AGX Cave is distributed under the [BSD-3-Clause license](LICENSE).
 AGX Dynamics requires a separate license. Third-party notices are listed in [NOTICE](NOTICE).

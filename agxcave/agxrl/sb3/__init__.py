@@ -1,9 +1,9 @@
-# Copyright (c) 2025, AGXCave Project Developers.
+# Copyright (c) 2025, AGX Cave Project Developers.
 # All rights reserved.
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Stable Baselines3 (SB3) integration for AGXCave environments.
+"""Stable Baselines3 (SB3) integration for AGX Cave environments.
 
 The exports below are loaded lazily, on first use. Importing a submodule such as
 ``agxcave.agxrl.sb3.wrappers`` runs this file first; eager imports here would load

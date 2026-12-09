@@ -1,6 +1,6 @@
 # Safe Reinforcement Learning
 
-AGXCave integrates a Safe RL framework that supports constrained optimization algorithms, including **PPO-Lagrangian** and **SAC-Lagrangian**. These algorithms jointly maximize task reward while satisfying safety cost constraints.
+AGX Cave integrates a Safe RL framework that supports constrained optimization algorithms, including **PPO-Lagrangian** and **SAC-Lagrangian**. These algorithms jointly maximize task reward while satisfying safety cost constraints.
 
 Installation note: install the `saferl` extra (`uv sync --extra saferl`, also included in `learn`). The Git package is published with the distribution name `safe-rl-lib`, while the Python import path remains `safe_rl`.
 

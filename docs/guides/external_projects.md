@@ -1,12 +1,12 @@
-# Use AGXCave in your own project
+# Use AGX Cave in your own project
 
-Add AGXCave as a dependency when your project owns the task code. To experiment
-with bundled tasks from an AGXCave checkout, use [Getting started](getting_started.md).
+Add AGX Cave as a dependency when your project owns the task code. To experiment
+with bundled tasks from an AGX Cave checkout, use [Getting started](getting_started.md).
 
 ## Add the dependency
 
 You need a compatible licensed AGX installation, matching Python bindings, and
-SSH access to the AGXCave repository. Source AGX as described in
+SSH access to the AGX Cave repository. Source AGX as described in
 [Getting started](getting_started.md#install).
 
 In your project's `pyproject.toml`, add a tagged Git dependency:
@@ -32,7 +32,7 @@ uv run agxcave --help
 uv run agxcave list-tasks
 ```
 
-The task list should contain AGXCave's bundled task IDs. To create and register
+The task list should contain AGX Cave's bundled task IDs. To create and register
 your own task package, follow the [robotic arm tutorial](../tutorials/robotic_arm.md).
 
 ## Git LFS assets
@@ -57,12 +57,12 @@ agxcave = {
 }
 ```
 
-## Paths outside an AGXCave checkout
+## Paths outside an AGX Cave checkout
 
 Run your project's task-registration code through its installed package; do not
-rely on the current working directory being the AGXCave source tree.
+rely on the current working directory being the AGX Cave source tree.
 Repository commands that use `scripts/`, `training_configs/`, or `pretrained/`
-paths assume a checkout. The CLI itself is installed with AGXCave.
+paths assume a checkout. The CLI itself is installed with AGX Cave.
 
 Packaged documentation is installed under `share/agxcave/docs` in the environment's
 installation data directory. Bundled policies are under `share/agxcave/pretrained`.

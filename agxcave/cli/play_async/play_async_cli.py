@@ -19,7 +19,7 @@ def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
     server.add_argument("--obs-queue-timeout", type=float, default=2, help="Observation queue timeout in seconds.")
     server.set_defaults(func=run_server)
 
-    client = roles.add_parser("client", help="Play a checkpoint in AGXCave using the policy server.")
+    client = roles.add_parser("client", help="Play a checkpoint in AGX Cave using the policy server.")
     add_client_options(client)
     client.set_defaults(func=run_client)
     return parser

@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self
 from .dict import class_to_dict, update_class_from_dict
 
 MISSING: Any = _DATACLASS_MISSING
-"""Required-field marker for AGXCave config classes."""
+"""Required-field marker for AGX Cave config classes."""
 
 _CONFIGCLASS_METHODS = ["to_dict", "from_dict", "replace", "copy", "validate"]
 """Config helper methods excluded from field discovery, whether inherited or injected."""

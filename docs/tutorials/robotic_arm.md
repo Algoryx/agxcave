@@ -1,6 +1,6 @@
 # Robotic arm tutorial
 
-This tutorial walks through creating a standalone AGXCave robotic arm project
+This tutorial walks through creating a standalone AGX Cave robotic arm project
 with a Franka Panda arm, a cube manipulation scene, task observations, rewards,
 terminations, curriculum settings, and the commands needed to train and play a
 policy.
@@ -21,14 +21,14 @@ policy.
 
 ## Before you start
 
-Make sure AGXCave is installed and that you can run the `agxcave` CLI. If you
+Make sure AGX Cave is installed and that you can run the `agxcave` CLI. If you
 need the base installation steps first, see [Getting started](../guides/getting_started.md).
 
 This tutorial assumes that you are already familiar with basic reinforcement
 learning terminology, such as agent, policy, observation, action, reward,
 termination, and episode.
 
-The tutorial uses `create-agxcave-project` to generate a standalone AGXCave project
+The tutorial uses `create-agxcave-project` to generate a standalone AGX Cave project
 with its own Python package, Gymnasium task registration, environment config
 template, and SB3 PPO training config.
 

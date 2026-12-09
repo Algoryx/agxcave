@@ -1,6 +1,6 @@
 # Agent Instructions
 
-AGXCave is a Python package for AGX Dynamics-based robotics simulation and learning workflows.
+AGX Cave is a Python package for AGX Dynamics-based robotics simulation and learning workflows.
 
 ## Setup
 
@@ -105,7 +105,7 @@ To prepare a release
 
    ```text
    0.1.28 (2026-11-23):
-     - Release AGXCave under the BSD 3-Clause license.
+     - Release AGX Cave under the BSD 3-Clause license.
      - GoFa: Lower the arm joints' controller damping.
    ```
 

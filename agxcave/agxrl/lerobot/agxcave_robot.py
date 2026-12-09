@@ -184,11 +184,11 @@ class AgxCaveRobot(Robot):
         self.last_truncated = False
         self._episode_index = 0
         self._is_connected = True
-        logger.info("Connected AGXCave robot env: %s", self.config.task)
+        logger.info("Connected AGX Cave robot env: %s", self.config.task)
 
     def reset(self, seed: int | None = None) -> None:
         if not self._is_connected or self._env is None:
-            raise RuntimeError("AGXCave robot is not connected.")
+            raise RuntimeError("AGX Cave robot is not connected.")
 
         self.obs, self.info = self.env.reset(seed=seed)
         self.last_reward = 0.0
@@ -203,7 +203,7 @@ class AgxCaveRobot(Robot):
 
     def get_observation(self) -> dict[str, Any]:
         if not self._is_connected or self._env is None:
-            raise RuntimeError("AGXCave robot is not connected.")
+            raise RuntimeError("AGX Cave robot is not connected.")
         if self.obs is None:
             raise RuntimeError("Missing observation")
 
@@ -212,7 +212,7 @@ class AgxCaveRobot(Robot):
 
     def send_action(self, action: dict[str, Any]) -> dict[str, Any]:
         if not self._is_connected or self._env is None:
-            raise RuntimeError("AGXCave robot is not connected.")
+            raise RuntimeError("AGX Cave robot is not connected.")
 
         action_names = self.action_names
         action_array = np.array([action[name] for name in action_names], dtype=np.float32)
@@ -221,7 +221,7 @@ class AgxCaveRobot(Robot):
 
         if terminated or truncated:
             self._episode_index += 1
-            logger.info("AGXCave episode %d ended.", self._episode_index)
+            logger.info("AGX Cave episode %d ended.", self._episode_index)
 
         self.last_reward = reward
         self.last_terminated = terminated

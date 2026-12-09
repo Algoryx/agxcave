@@ -1,6 +1,6 @@
 # Contributing
 
-Contributions to AGXCave are welcome. Use repository issues for bug reports and
+Contributions to AGX Cave are welcome. Use repository issues for bug reports and
 feature requests. Submit each feature or fix on its own branch as a merge request,
 with a short description of the problem, change, and validation.
 

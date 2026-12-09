@@ -2,7 +2,7 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 
-"""Dataset utilities for converting AGXCave environment data to LeRobot format."""
+"""Dataset utilities for converting AGX Cave environment data to LeRobot format."""
 
 from __future__ import annotations
 
@@ -35,12 +35,12 @@ def get_features_from_env(
     *,
     include_action_acceptance_annotation: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """Extract feature definitions from the AGXCave environment for LeRobot.
+    """Extract feature definitions from the AGX Cave environment for LeRobot.
 
     Uses the ObservationManager to infer shapes and types to avoid runtime heuristics.
 
     Args:
-        env: AGXCave environment with observation_space and action_space
+        env: AGX Cave environment with observation_space and action_space
         image_type: LeRobot storage type for image observations.
         include_action_acceptance_annotation: Add the optional controller-acceptance annotation.
 

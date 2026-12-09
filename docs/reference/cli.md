@@ -56,7 +56,7 @@ execution to disable graphics. Inspect each command's help for pacing and RCS op
 | `--save-freq N` | Save every N vector steps (N × environment count transitions) |
 | `--video-freq N` | Record evaluation every N vector steps |
 | `--video-episodes N` | Episodes per video evaluation; default 1 |
-| `--wandb-project-name NAME` | W&B project; default `AGXCave` |
+| `--wandb-project-name NAME` | W&B project; default `AGX Cave` |
 | `--profile-envs` | Profile environment processes |
 
 Output layout, resume semantics and policy input requirements are documented in
@@ -101,6 +101,6 @@ uv run agxcave play sb3 \
 ```
 
 Use `agxViewer --help` for AGX arguments. These arguments are separate from
-AGXCave's own `--video` option and Hydra overrides.
+AGX Cave's own `--video` option and Hydra overrides.
 
 [All reference](../README.md#reference)

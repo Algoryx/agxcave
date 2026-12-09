@@ -1,4 +1,4 @@
-"""Replay selected LeRobot dataset episodes in an AGXCave environment."""
+"""Replay selected LeRobot dataset episodes in an AGX Cave environment."""
 
 from __future__ import annotations
 
@@ -119,7 +119,7 @@ def add_replay_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--task",
         default=None,
-        help="AGXCave task name. Defaults to dataset metadata 'robot_type'.",
+        help="AGX Cave task name. Defaults to dataset metadata 'robot_type'.",
     )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument(
@@ -136,7 +136,7 @@ def add_replay_args(parser: argparse.ArgumentParser) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Replay selected LeRobot dataset episodes in AGXCave.")
+    parser = argparse.ArgumentParser(description="Replay selected LeRobot dataset episodes in AGX Cave.")
     add_replay_args(parser)
     args = parser.parse_args()
     args.episodes = parse_episode_indices(args.episodes)

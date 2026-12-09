@@ -66,7 +66,7 @@ def parse_args() -> argparse.Namespace:
         type=str,
         default=None,
         help=(
-            "AGXCave task used to interpret the source dataset (e.g., agxcave/Wara-Challenge-Task-Space-v1). "
+            "AGX Cave task used to interpret the source dataset (e.g., agxcave/Wara-Challenge-Task-Space-v1). "
             "Defaults to the source dataset's 'robot_type' metadata."
         ),
     )
@@ -75,7 +75,7 @@ def parse_args() -> argparse.Namespace:
         type=str,
         default=None,
         help=(
-            "AGXCave task for the converted dataset; used to obtain the target action-term scale and offset, "
+            "AGX Cave task for the converted dataset; used to obtain the target action-term scale and offset, "
             "and used as 'robot_type' metadata in the new dataset."
         ),
     )

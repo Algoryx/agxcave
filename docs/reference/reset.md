@@ -1,6 +1,6 @@
 # Reset
 
-This document describes how episode reset is implemented in AGXCave, what AGX
+This document describes how episode reset is implemented in AGX Cave, what AGX
 state it changes, and how the call is propagated from the Gymnasium environment
 down to terrain, assets, sensors, and reset events.
 
@@ -216,7 +216,7 @@ Assets using these subsystems must provide that handling; see the
 
 Reset relaxation means stepping AGX immediately around reset so contacts,
 constraints, motors, and terrain interactions can settle before the first policy
-observation. AGXCave uses a two-phase reset followed by one explicit relaxation
+observation. AGX Cave uses a two-phase reset followed by one explicit relaxation
 phase:
 
 1. Restore phase: `scene.reset()` restores canonical state only. Terrain

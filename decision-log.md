@@ -1,4 +1,4 @@
-# Decision log for AGXCave
+# Decision log for AGX Cave
 
 ## Play env.yaml
 
@@ -57,7 +57,7 @@ Review 2026-10-02: A small problem have arised when running agxcave from a separ
 
 ### Reasoning
 
-We want to be able to showcase what AGXCave can achieve. The goal is to have a pretrained policy for each task.
+We want to be able to showcase what AGX Cave can achieve. The goal is to have a pretrained policy for each task.
 
 ### Pros
 
@@ -66,7 +66,7 @@ We want to be able to showcase what AGXCave can achieve. The goal is to have a p
 
 ### Cons
 
-- Every download of AGXCave needs to download all policies.
+- Every download of AGX Cave needs to download all policies.
 
 ### Alternatives
 
@@ -146,7 +146,7 @@ Decision: Use `agent.seed` for the SB3 training process, including on resume whe
 
 ### Reasoning
 
-Gymnasium applies its seed at reset, while AGXCave can draw from the global generators during scene construction.
+Gymnasium applies its seed at reset, while AGX Cave can draw from the global generators during scene construction.
 
 ### Pros/Cons
 

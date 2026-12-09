@@ -1,4 +1,4 @@
-"""AGXCave adapters for LeRobot asynchronous inference."""
+"""AGX Cave adapters for LeRobot asynchronous inference."""
 
 from __future__ import annotations
 
@@ -41,12 +41,12 @@ def _reset_server_policy_for_episode(server: Any, observation: Any) -> int:
     server.last_processed_obs = None
     server.fps_tracker.reset()
     setattr(server, _EPISODE_INDEX_ATTR, episode_index)
-    server.logger.info("Reset policy for AGXCave episode %d.", episode_index)
+    server.logger.info("Reset policy for AGX Cave episode %d.", episode_index)
     return episode_index
 
 
 class AgxCaveRobotClient(RobotClient):
-    """LeRobot client that keeps action chunks isolated between AGXCave episodes."""
+    """LeRobot client that keeps action chunks isolated between AGX Cave episodes."""
 
     robot: AgxCaveRobot
 
@@ -64,7 +64,7 @@ class AgxCaveRobotClient(RobotClient):
         dropped = len(incoming_actions) - len(episode_actions)
         if dropped:
             self.logger.debug(
-                "Dropped %d stale action(s) from an earlier AGXCave episode.",
+                "Dropped %d stale action(s) from an earlier AGX Cave episode.",
                 dropped,
             )
         return super()._aggregate_action_queues(episode_actions, aggregate_fn)
@@ -77,7 +77,7 @@ class AgxCaveRobotClient(RobotClient):
             self.latest_action = -1
         self.robot.reset(seed=self.robot.config.seed + episode_index)
         self.must_go.set()
-        self.logger.info("Started AGXCave episode %d with a fresh action queue.", episode_index)
+        self.logger.info("Started AGX Cave episode %d with a fresh action queue.", episode_index)
 
     def control_loop_action(self, verbose: bool = False) -> dict[str, Any]:
         performed_action = super().control_loop_action(verbose)
@@ -146,7 +146,7 @@ def patch_lerobot_async_observation_conversion() -> None:
 
 
 def patch_lerobot_async_episode_lifecycle() -> None:
-    """Reset server policy state and tag returned actions at AGXCave episode boundaries."""
+    """Reset server policy state and tag returned actions at AGX Cave episode boundaries."""
     from lerobot.async_inference.policy_server import PolicyServer
 
     if getattr(PolicyServer._predict_action_chunk, "_agxcave_episode_patch", False):

@@ -1,7 +1,7 @@
 # Customize a task configuration
 
 Use overrides to run an experiment without editing task defaults. First install
-AGXCave using [Getting started](getting_started.md). For config-class ownership,
+AGX Cave using [Getting started](getting_started.md). For config-class ownership,
 inheritance, and validation, see [The configuration model](../concepts/configuration.md).
 
 ## Hydra configuration selection and overrides

@@ -1,7 +1,7 @@
 # Run and evaluate a trained policy
 
 Run these commands with AGX sourced and the package installed. Repository-relative
-policy paths assume the AGXCave checkout; see [external projects](external_projects.md#paths-outside-an-agxcave-checkout)
+policy paths assume the AGX Cave checkout; see [external projects](external_projects.md#paths-outside-an-agxcave-checkout)
 for installed-package paths.
 
 ## Play an SB3 policy

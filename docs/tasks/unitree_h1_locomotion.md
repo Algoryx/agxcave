@@ -1,6 +1,6 @@
 # Unitree H1 Locomotion
 
-The Unitree H1 locomotion task trains a humanoid policy to follow commanded forward, lateral, and yaw velocities on rigid terrain. It uses Stable-Baselines3 PPO and the standard AGXCave manager-based environment.
+The Unitree H1 locomotion task trains a humanoid policy to follow commanded forward, lateral, and yaw velocities on rigid terrain. It uses Stable-Baselines3 PPO and the standard AGX Cave manager-based environment.
 
 This page describes the task-specific workflow. For installation, AGX setup, and the generic CLI, see the [getting-started guide](../guides/getting_started.md).
 
@@ -129,8 +129,8 @@ command, and releasing them returns that command dimension to zero.
 - Triangle / Y: advance one step while paused.
 - Options / Menu: close the simulation.
 
-AGXCave uses SDL's standardized controller mapping when available. H1 also
-supplies the standard AGXCave fallback index map for controllers SDL does not
+AGX Cave uses SDL's standardized controller mapping when available. H1 also
+supplies the standard AGX Cave fallback index map for controllers SDL does not
 recognize. If an unsupported controller has a different physical layout, adjust
 `fallback_input_map` in `command_play_cfg.py`; see the general
 [teleoperation fallback-map documentation](../reference/teleoperation.md#fallback-input-map).

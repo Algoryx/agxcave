@@ -1,12 +1,12 @@
 # Imitation learning with LeRobot
 
-This guide shows the usual imitation-learning workflow for AGXCave tasks with
+This guide shows the usual imitation-learning workflow for AGX Cave tasks with
 [LeRobot](https://huggingface.co/docs/lerobot/main/en/):
 
-1. collect demonstrations from an AGXCave environment,
+1. collect demonstrations from an AGX Cave environment,
 2. inspect the generated LeRobot dataset,
 3. fine-tune a policy such as GR00T or PI0, and
-4. run the trained policy back inside AGXCave.
+4. run the trained policy back inside AGX Cave.
 
 ## Available policies
 
@@ -26,8 +26,8 @@ The LeRobot integration provides access to the following policy types.
 - MolmoAct2
 - VLA-JEPA
 
-The available policy types depend on the LeRobot version installed by AGXCave.
-> **Note:** Not all available policies have been evaluated in AGXCave. Training and inference have been tested primarily with ACT and Diffusion Policy.
+The available policy types depend on the LeRobot version installed by AGX Cave.
+> **Note:** Not all available policies have been evaluated in AGX Cave. Training and inference have been tested primarily with ACT and Diffusion Policy.
 
 ## Prerequisites
 
@@ -46,8 +46,8 @@ To access pretrained models from Hugging Face, you need to log in with a Hugging
 huggingface-cli login
 ```
 
-## Setting up compatible AGXCave task
-AGXCave tasks can be recorded in LeRobot format using their observation groups. To train or run a specific policy, ensure the dataset provides the features that policy expects. Typically this includes `state`, and `images` and/or `environment_state`.
+## Setting up compatible AGX Cave task
+AGX Cave tasks can be recorded in LeRobot format using their observation groups. To train or run a specific policy, ensure the dataset provides the features that policy expects. Typically this includes `state`, and `images` and/or `environment_state`.
 
 WARA Challenge defines these groups in [its observation config](../../agxcave/agxtasks/WARA/config/wara_task_cfg.py).
 
@@ -55,7 +55,7 @@ WARA Challenge defines these groups in [its observation config](../../agxcave/ag
 ## Dataset Names and Paths
 
 LeRobot identifies datasets with a `repo_id`, for example
-`agx/my_dataset`. In AGXCave local runs, that id is stored under the
+`agx/my_dataset`. In AGX Cave local runs, that id is stored under the
 dataset root:
 
 ```text
@@ -65,11 +65,11 @@ datasets/agx/my_dataset
 ## Collect Demonstrations
 
 Use `scripts/imitation_learning/collect_dataset.py` to record episodes from an
-AGXCave task into LeRobot format.
+AGX Cave task into LeRobot format.
 
 Options:
 
-- `--task`: AGXCave task to instantiate.
+- `--task`: AGX Cave task to instantiate.
 - `--dataset-id`: LeRobot dataset id. Locally this becomes a path below
   `--dataset-root` (which defaults to `datasets/`).
 - `--dataset-root`: local directory containing dataset-id paths.
@@ -438,12 +438,12 @@ uv run agxcave play --help
 
 ## Run Asynchronous Inference
 
-Asynchronous inference separates the policy server from the AGXCave robot
+Asynchronous inference separates the policy server from the AGX Cave robot
 client. This is useful for heavier policies because action chunks can be
 computed on the GPU while the client continues stepping the environment.
 
 The server only needs the Python learning dependencies; it does not need AGX
-Dynamics installed or its environment sourced. The AGXCave robot client still
+Dynamics installed or its environment sourced. The AGX Cave robot client still
 requires a sourced AGX Dynamics environment.
 
 Start the policy server in one terminal:
@@ -452,7 +452,7 @@ Start the policy server in one terminal:
 uv run agxcave play-async lerobot server
 ```
 
-Then start an AGXCave robot client in another terminal:
+Then start an AGX Cave robot client in another terminal:
 
 ```bash
 uv run agxcave play-async lerobot client \

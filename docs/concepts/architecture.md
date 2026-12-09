@@ -1,6 +1,6 @@
 # Architecture
 
-This document gives an outline of AGXCave's high-level concepts and architecture.
+This document gives an outline of AGX Cave's high-level concepts and architecture.
 
 ## Main Modules
 
@@ -15,14 +15,14 @@ This document gives an outline of AGXCave's high-level concepts and architecture
   Stable-Baselines3, Safe RL, and LeRobot support.
 - `agxcave.cli` contains command line entry points for listing tasks, running
   random agents, training policies, playing policies, and creating standalone
-  AGXCave projects.
+  AGX Cave projects.
 
 ## Relationship to Isaac Lab
 
-AGXCave intentionally follows several Isaac Lab design patterns to make the
-transition from Isaac Lab to AGXCave smooth.
+AGX Cave intentionally follows several Isaac Lab design patterns to make the
+transition from Isaac Lab to AGX Cave smooth.
 
-The main differences are in the simulation backend and object model. AGXCave
+The main differences are in the simulation backend and object model. AGX Cave
 uses AGX Dynamics and OpenPLX, so scenes, assets, sensors, terrains, reset
 behavior, and teardown are implemented around AGX objects and AGX lifecycle
 requirements rather than Omniverse/USD objects.

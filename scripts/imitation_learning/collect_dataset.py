@@ -1,4 +1,4 @@
-# Entry script for collecting a LeRobotDataset using AGXCave enviroments
+# Entry script for collecting a LeRobotDataset using AGX Cave enviroments
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        description="Collect a LeRobot dataset from an AGXCave environment.",
+        description="Collect a LeRobot dataset from an AGX Cave environment.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     p.add_argument(

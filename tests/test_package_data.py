@@ -1,4 +1,4 @@
-"""Regression tests for non-Python files distributed in AGXCave wheels."""
+"""Regression tests for non-Python files distributed in AGX Cave wheels."""
 
 import tomllib
 from glob import glob

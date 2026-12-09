@@ -1,7 +1,7 @@
 # Getting started
 
-Install AGXCave from a repository checkout and run a bundled policy. If you want
-AGXCave as a dependency of your own project, follow [Use AGXCave in your own project](external_projects.md).
+Install AGX Cave from a repository checkout and run a bundled policy. If you want
+AGX Cave as a dependency of your own project, follow [Use AGX Cave in your own project](external_projects.md).
 
 ## Prerequisites
 
@@ -59,7 +59,7 @@ Extras can be combined: `uv sync --extra sb3 --extra lerobot`.
 
 As alternatives to uv, use Conda or Python's venv. Source AGX as described
 above and choose the same Python version as its bindings. These examples
-assume Python 3.12 and run from the AGXCave repository root.
+assume Python 3.12 and run from the AGX Cave repository root.
 
 With Conda:
 
@@ -133,7 +133,7 @@ pipeline; they are not expected to solve the task.
 - [Explore available tasks](../tasks/catalogue.md).
 - [Train with rewards using SB3](stable_baselines3.md).
 - [Learn from demonstrations using LeRobot](lerobot.md).
-- [Use AGXCave in your own project](external_projects.md).
+- [Use AGX Cave in your own project](external_projects.md).
 - [Look up CLI commands](../reference/cli.md).
 
 [All documentation](../README.md)

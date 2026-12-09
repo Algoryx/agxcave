@@ -1,6 +1,6 @@
-# AGXCave documentation
+# AGX Cave documentation
 
-Start with [Getting started](guides/getting_started.md) to install AGXCave and run
+Start with [Getting started](guides/getting_started.md) to install AGX Cave and run
 your first simulation. Then choose a workflow or task below.
 
 ## Guides
@@ -8,7 +8,7 @@ your first simulation. Then choose a workflow or task below.
 | Page | Description |
 | --- | --- |
 | [Getting started](guides/getting_started.md) | Installation and first simulation |
-| [Use AGXCave in your own project](guides/external_projects.md) | Add AGXCave as a dependency |
+| [Use AGX Cave in your own project](guides/external_projects.md) | Add AGX Cave as a dependency |
 | [Use the CLI](guides/cli.md) | Run common commands |
 | [Reinforcement learning with Stable-Baselines3](guides/stable_baselines3.md) | Train a policy from rewards |
 | [Imitation learning with LeRobot](guides/lerobot.md) | Collect demonstrations and train a policy |
