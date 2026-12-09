@@ -78,8 +78,48 @@ def test_agxcave_robot_observation_features_exclude_action_names(monkeypatch):
         )
     )
 
-    assert robot.observation_features == {"joint_0": float, "joint_1": float}
+    assert robot.observation_features == {"observation.state.joint_0": float, "observation.state.joint_1": float}
     assert robot.action_features == {"x": float, "y": float}
+
+
+@pytest.mark.parametrize("auto_stepping", [False, True])
+def test_render_wait_processes_viewer_events_without_advancing_physics(sim_ctx, auto_stepping):
+    from agxcave.agxenvs import ManagerBasedEnv
+    from agxcave.agxenvs.sim import SimulationContext
+
+    class FrameApplication:
+        def __init__(self):
+            self.auto_stepping = auto_stepping
+            self.render_calls = 0
+
+        def getAutoStepping(self):
+            return self.auto_stepping
+
+        def setAutoStepping(self, enabled):
+            self.auto_stepping = enabled
+
+        def stepFrame(self):
+            self.render_calls += 1
+            if self.auto_stepping:
+                sim_ctx.sim.stepForward()
+            return True
+
+    app = FrameApplication()
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, app)
+    env = ManagerBasedEnv.__new__(ManagerBasedEnv)
+    env._sim_ctx = context
+    robot = agxcave_robot.AgxCaveRobot(agxcave_robot.AgxCaveRobotConfig(task="test", policy_features={}))
+    robot._env = gym.Wrapper(env)
+    before = sim_ctx.sim.getTimeStamp()
+    try:
+        robot.render_wait()
+
+        assert app.render_calls == 1
+        assert sim_ctx.sim.getTimeStamp() == before
+        assert app.getAutoStepping() == auto_stepping
+    finally:
+        # The fixture owns the simulation and its close callchain.
+        robot._env = None
 
 
 def test_send_action_exposes_episode_end_without_resetting_environment():
