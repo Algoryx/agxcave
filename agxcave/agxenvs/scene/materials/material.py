@@ -1,10 +1,9 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 from dataclasses import fields
+from enum import IntEnum
 
 import agx
 import agxTerrain
-from enum import IntEnum
+
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialParametersCfg
 from agxcave.agxenvs.utils.string import to_camel_case
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainBulkPropertiesCfg

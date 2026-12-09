@@ -173,6 +173,7 @@ def reset_joints_from_range(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg,
     position_range: Dict[str, Tuple[float, float]],
+    dependent_joints: dict[str, str] | None = None,
 ) -> None:
     """
     Randomly sample and apply new joint positions for a given asset.
@@ -185,6 +186,9 @@ def reset_joints_from_range(
         Configuration identifying which articulation in `env.scene.articulations` to reset.
     position_range : dict of str → (float, float)
         A mapping from joint name to a `(min_angle, max_angle)` tuple.
+    dependent_joints : dict of str → str, optional
+        Map a dependent joint to the joint that drives its linkage. With both
+        joints configured, only the driving joint gets a reset target.
 
     Returns
     -------
@@ -196,6 +200,11 @@ def reset_joints_from_range(
     joint_pos = {
         joint_name: random.uniform(min_pos, max_pos) for joint_name, (min_pos, max_pos) in position_range.items()
     }
+
+    # Keep the random draw order for the other joint targets and reset events.
+    for dependent, driver in (dependent_joints or {}).items():
+        if driver in position_range:
+            joint_pos.pop(dependent, None)
 
     asset.set_joint_positions(joint_pos)
 
@@ -271,7 +280,7 @@ def reset_joints_to_ground_pose(
         rb.setMotionControl(agx.RigidBody.KINEMATICS)
         agxUtil.setEnableCollisions(rb, False)
         vis = agxRender.createVisual(rb)
-        agxRender.setBaseColor(vis, agx.Vec4f(0.0, 0.0, 0.0, 1.0))
+        agxRender.setBaseColor(vis, agx.Color(0.0, 0.0, 0.0))
         simulation().add(rb)
         _ground_pose_debug_body = rb
 

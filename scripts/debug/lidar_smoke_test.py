@@ -6,7 +6,6 @@ from pathlib import Path
 
 import agx
 import agxOSG
-import agxRender
 from agxPythonModules.utils.callbacks import StepEventCallback as sec
 from agxPythonModules.utils.environment import application, init_app, root, simulation
 
@@ -51,7 +50,7 @@ def build_scene():
         init_state=MeshRigidBodyCfg.InitialStateCfg(pos=(0.1, 4, 0.5)),
         cm_frame_visual=True,
     )
-    _ = MeshRigidBody(stone_cfg)
+    stone = MeshRigidBody(stone_cfg)
 
     # --------- smoke test lidar ----------------------
 
@@ -63,6 +62,8 @@ def build_scene():
         debug_vis=True,
     )
     lidar = Lidar(lidar_cfg)
+    for asset in (robot, terrain, stone):
+        asset.add_to_sensor_environment(lidar.environment)
 
     def _cb(_t):
         lidar.update(simulation().getTimeStep())
@@ -73,7 +74,7 @@ def build_scene():
 
     sec.postCallback(_cb)
 
-    application().getSceneDecorator().setBackgroundColor(agxRender.Color.LightSkyBlue().asVec4f())
+    application().getSceneDecorator().setBackgroundColor(agx.Color.LightSkyBlue().asVec4f())
 
 
 def setup_camera(app: agxOSG.ExampleApplication):

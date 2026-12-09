@@ -22,11 +22,9 @@ def _held(increase: Key, decrease: Key, increment: float) -> KeyboardControlCfg.
 
 @configclass
 class KeyboardTeleoperationCfg(ConfigBase):
-    # Keys move while held, as the gamepad: I/K forward/back, J/L left/right, O/U up/down, arrows tilt
-    # (as the right stick), Page Up/Page Down turn about the tool axis (as L1/R1), Y/P gripper, 0 slow mode.
-    # Keys agxRender does not bind (it takes e play/pause, r step, w wireframe, f fullscreen, c camera,
-    # g debug, h help, space, 1-9 scenes, F1-F12). Q, A and T are reserved by the keyboard control
-    # (close, toggle teleoperation, end episode).
+    # Hold I/K, J/L and O/U to translate, the arrows to tilt and
+    # Page Up/Page Down to turn about the tool axis. Press Y to toggle
+    # the gripper and 0 to toggle slow mode.
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "arm_action": KeyboardControlCfg.PoseActionMappingCfg(
@@ -37,12 +35,8 @@ class KeyboardTeleoperationCfg(ConfigBase):
                 rot_y=_held(Key.KEY_UP, Key.KEY_DOWN, 0.05),
                 rot_z=_held(Key.KEY_PAGE_UP, Key.KEY_PAGE_DOWN, 0.05),
             ),
-            GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.ScalarActionMappingCfg(
-                key_increase=Key.KEY_Y,
-                key_decrease=Key.KEY_P,
-                increment=2.0,
-                max_value=1.0,
-                min_value=-1.0,
+            GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.BinaryActionMappingCfg(
+                key=Key.KEY_Y,
             ),
         },
         modifier_mappings={
@@ -58,6 +52,7 @@ class KeyboardTeleoperationCfg(ConfigBase):
 @configclass
 class JoystickTeleoperationCfg(ConfigBase):
     joystick_control = JoystickControlCfg(
+        pause_button=Button.TRIANGLE,
         action_mappings={
             # The action uses relative targets: a magnitude (x the action's scale 0.5) is how far ahead of
             # the measured pose the target is set each action, so it sets the speed (here up to about
@@ -91,11 +86,8 @@ class JoystickTeleoperationCfg(ConfigBase):
                     magnitude=0.05,
                 ),
             ),
-            GOFA_GRIPPER_JOINT_NAME: JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_positive=Button.SQUARE,
-                button_negative=Button.CIRCLE,
-                magnitude=1.0,
-                mode="toggle",
+            GOFA_GRIPPER_JOINT_NAME: JoystickControlCfg.BinaryActionMappingCfg(
+                button=Button.CIRCLE,
             ),
         },
         modifier_mappings={

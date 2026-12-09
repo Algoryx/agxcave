@@ -6,6 +6,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, override
 
 from agxPythonModules.agxRender.environment import simulation
+from agxUtil import convertDampingCoefficientToAttenuation
 
 from agxcave.agxenvs.control.controllers.controller_base_cfg import JointControllerBaseCfg
 from agxcave.agxenvs.control.joint import Joint
@@ -66,7 +67,9 @@ class ImplicitJointController(JointControllerBase):
             self.joint.actuator_stiffness = cfg.stiffness
 
         if cfg.damping is not None:
-            self.joint.actuator_damping = cfg.damping
+            self.joint.actuator_attenuation = convertDampingCoefficientToAttenuation(
+                cfg.damping, self.joint.actuator_stiffness, simulation().getTimeStep()
+            )
 
         self._model_locked_at_zero_speed = self.joint.has_motor_actuator and self.joint.actuator_locked_at_zero_speed
         locked_at_zero_speed = cfg.locked_at_zero_speed

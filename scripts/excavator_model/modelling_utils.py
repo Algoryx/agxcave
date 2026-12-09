@@ -1,7 +1,6 @@
 from typing import Sequence
 
 import agx
-import agxRender
 from agxPythonModules.utils.environment import simulation, application
 
 from agxcave.agxenvs.assets import Articulation
@@ -100,4 +99,4 @@ def decorate_scene():
     camera_data.nearClippingPlane = 0.1
     camera_data.farClippingPlane = 5000
     application().applyCameraData(camera_data)
-    application().getSceneDecorator().setBackgroundColor(agxRender.Color.LightSkyBlue().asVec4f())
+    application().getSceneDecorator().setBackgroundColor(agx.Color.LightSkyBlue().asVec4f())

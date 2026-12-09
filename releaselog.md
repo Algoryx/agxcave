@@ -1,5 +1,33 @@
 # Releases
 
+0.1.30 (2026-12-07):
+  - Add named rectangular area lights to SceneDecoratorCfg for broad indoor lighting. SceneDecorator creates the configured lights and releases them when the scene closes. Light configurations support YAML round-tripping and overrides without changing default scene lighting when no extra lights are configured.
+  - Share sandy worksite environment lighting with the sun direction aligned to the environment map's visible sun and rendering effects across excavator tasks, with finer-grained sand texture scaling configured directly in each task. Add peripheral hills using the native Donut heightfield recipe while retaining existing terrain curricula. Refine the base Komatsu model with muted matte mustard paint and a weathering texture on CAD meshes with existing UVs, blue-green window tint and a worn-steel bucket finish with distinct dark-painted frames, dusty rollers, worn sprockets and separate inner-link and ground-pad materials. Keep camera positions and excavator mechanics unchanged. Update the terrain guide for agxRender, particle rendering options and shared excavator appearance settings.
+  - Refine default GoFa and Schunk OpenPLX finishes with grey/white robot paint, separate joint and flange materials, a satin metallic gripper housing, bright steel fingers and a matte camera bracket. Preserve existing detail colours, robot mechanics and finger geometry across control and tool variants.
+  - Honor partial transparency authored in OpenPLX materials by selecting alpha blending when loading their visuals with agxRender, while leaving opaque materials unchanged. This restores the Komatsu cabin window transparency. Keep the application workaround temporary pending native material-mapping support for constant opacity and alpha maps by default.
+  - Remove the unused legacy enable_shaders option from SceneDecoratorCfg and update task, script and test configurations. agxRender always uses shaders.
+  - Expose rendering effects, shadow settings, HUD visibility, eye adaption and depth-of-field controls through SceneDecoratorCfg, with explicit agxRender defaults for effect switches and documented configuration fields. Apply configured lighting with skyboxes, make environment maps opt-in and allow hiding scene information independently of camera images.
+  - Let deformable terrain GPU soil particles inherit the terrain surface material by default. Configure material sources and optional particle-bound or voxel-grid upsampling through Hydra-compatible enums in DeformableTerrainCfg. Create the terrain renderer during initialization and reuse it across resets. Remove unused specular-color, gamma and legacy particle-mesh rendering controls.
+  - Refine WARA prop materials against setup photographs with matte, subtly scuffed blue plastic bins, felt divider screens, polished rack tubes, realistic part finishes and pale unfinished pallet timber. Add independent grain placement to pallet boards and layers. Bundle textures beside their assets and author UV coordinates without changing mesh vertices, normals, topology, masses or collision geometry.
+  - Improve WARA challenge and easy-lift lighting with two broad neutral ceiling lights, stronger environment fill and a weaker directional key. Disable screen-space reflections to prevent rack flicker. Add a static smooth grey floor with a feathered backdrop transition and an open welded robot stand with worn grey steel finishes. Route red-and-white warning tape behind the robot and outside the left screens, with green backing on the rear branch only. Package workshop JPEG backgrounds.
+  - Fix the Rock Capturing curricula so episode resets use the scheduled rock and excavator starting ranges.
+  - Breaking change: Remove the `AgxCaveRobot.viewer_has_closed()` API.
+  - Finalize SB3 playback recordings through agxRender and report the WebM output path.
+  - Support explicit alpha versions in the release preparation script.
+
+0.1.29 (2026-12-07):
+  - Fix reduced render FPS in `realtimeWrapper` caused by waiting a full frame period after each render finishes.
+  - Add single-input binary toggles for keyboard and joystick, with configurable initial values and unscaled ±1 output. Use them for WARA gripper teleoperation.
+  - Fix missed quick taps and held-input retriggering in teleoperation controls.
+  - Add an ideal force/torque sensor that reports a native lock joint's reaction on a configured body in observer axes.
+  - Add rendering without advancing physics and use it in RealtimeWrapper to keep the viewer responsive during slow simulation playback.
+  - Breaking change: `DelayedImplicitJointControllerCfg.delay` is now a duration in seconds, in order to be independent of command frequency and physics timestep.
+  - Assets can now respond to clock changes outside of physics stepping.
+  - Seed managed environment RNGs at reset and give each SB3 worker a reproducible, distinct random stream.
+    Resumed SB3 training uses the current `agent.seed` for the training process and worker seed calculation.
+  - Breaking change: Rename `agxcave/Trenching-v0` and `agxcave/Trenching-Easy-v0` to `agxcave/BucketFilling-v0` and `agxcave/BucketFilling-Easy-v0`. Remove the Trenching Test, Basic Flat, Vision, and Vision Easy tasks.
+    - In saved `env.yaml` files for the two renamed tasks, set `curriculums.difficulty.func` to `agxcave.agxtasks.excavator.mdp.curriculums:BucketFillingDifficultyCurriculum` before playback.
+
 0.1.28 (2026-11-23):
   - Release AGXCave under the BSD 3-Clause license.
   - GoFa: Lower the arm joints' controller damping.

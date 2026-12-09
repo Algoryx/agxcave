@@ -14,9 +14,6 @@ from agxcave.agxenvs.control.joint import AGXConstraints, Joint, JointType
 from agxcave.agxenvs.control.joint_interface import JointInterface
 
 
-pytestmark = pytest.mark.usefixtures("joint_controller_simulation")
-
-
 def make_joint(name, *, separate=False, position_actuator=False):
     body = agx.RigidBody()
     main = agx.Hinge(body, agx.Frame())
@@ -33,6 +30,7 @@ def make_interface(joints, controllers):
     return interface
 
 
+@pytest.mark.usefixtures("sim_ctx")
 @pytest.mark.parametrize("separate", [False, True])
 @pytest.mark.parametrize("locked", [False, True])
 @pytest.mark.parametrize("delayed", [False, True])
@@ -57,7 +55,7 @@ def test_interface_reset_clears_motor_reference_and_restores_config(separate, lo
 
 
 @pytest.mark.parametrize("locked", [False, True])
-def test_interface_reset_restores_mimic_motor_after_source(sim_ctx, locked):
+def test_interface_reset_restores_mimic_motor_after_source(locked):
     source_joint, source_body, source_constraint = make_joint("source", separate=True)
     mimic_joint, mimic_body, mimic_constraint = make_joint("mimic", separate=True)
     source_cfg = ImplicitJointControllerCfg(locked_at_zero_speed=locked)

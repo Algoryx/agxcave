@@ -1,10 +1,17 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Iterable
+
+import agxCollide
 
 def __getattr__(name: str) -> Any: ...
 
 class LoadResult:
+    def toAgxVisualsMapper(self) -> OpenPlxToAgxVisualsMapper: ...
+    def __getattr__(self, name: str) -> Any: ...
+
+class OpenPlxToAgxVisualsMapper:
+    def getAddedVisualGeometries(self) -> Iterable[agxCollide.Geometry]: ...
     def __getattr__(self, name: str) -> Any: ...
 
 class OptParams:

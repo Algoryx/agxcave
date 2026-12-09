@@ -233,6 +233,7 @@ def _print_command_bindings(
                 f"(step {mapping.increment}, range [{mapping.min_value}, {mapping.max_value}])"
             )
         print(f"  reset all commands: {keyboard_command_cfg.reset_key!s}")
+        print("  other controls: e=pause/resume, r=single-step while paused, n=reset episode")
     elif command_device == "joystick":
         joystick_command_cfg = cast(JoystickCommandControlCfg, command_cfg)
         for name, mapping in joystick_command_cfg.command_mappings.items():
@@ -253,8 +254,6 @@ def _print_command_bindings(
         print("  pause/continue: Square/X")
         print("  step once while paused: Triangle/Y")
         print("  close simulation: Options/Menu")
-    else:
-        print("  other controls: e=pause, PageUp=single-step when paused, n=reset episode")
 
 
 def _print_play_results(

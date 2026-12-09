@@ -1,5 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-
 import argparse
 import importlib
 import logging
@@ -96,7 +94,8 @@ for episode in range(args.num_episodes):
     while not done:
         obs, reward, terminated, truncated, info = env.step(None)
         done = terminated or truncated
-        step_count += 1
+        if not info.get("teleop_paused", False):
+            step_count += 1
         total_reward += float(reward)
 
     reasons = [k for k, v in info["extras"].items() if k.startswith("Episode_Termination") and v == 1]

@@ -219,6 +219,15 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
     assert env.closed
 
 
+def test_play_prints_agxrender_keyboard_playback_controls(capsys):
+    from agxcave.agxtasks.locomotion.config.unitree_h1.command_play_cfg import CommandPlayCfg
+
+    _print_command_bindings("keyboard", CommandPlayCfg().keyboard_command_control)
+
+    output = capsys.readouterr().out
+    assert "e=pause/resume, r=single-step while paused, n=reset episode" in output
+
+
 def test_play_prints_joystick_axis_and_button_command_bindings(capsys):
     command_cfg = cast(
         JoystickCommandControlCfg,
@@ -732,7 +741,7 @@ class _EnumRestorableEnvCfg:
             contact_material=SimpleNamespace(
                 parameters=SimpleNamespace(
                     friction_coefficient=(0.4, ParamDirection.PRIMARY_DIRECTION),
-                    surface_viscosity=(
+                    friction_compliance=(
                         (1e-6, ParamDirection.PRIMARY_DIRECTION),
                         (6e-6, ParamDirection.SECONDARY_DIRECTION),
                     ),
@@ -756,7 +765,7 @@ def test_play_rehydrates_all_enum_types_in_saved_environment_config(tmp_path):
                         0.4,
                         {"_value_": 2, "_name_": "BOTH_PRIMARY_AND_SECONDARY", "_sort_order_": 2},
                     ],
-                    "surface_viscosity": [[1e-6, "PRIMARY_DIRECTION"], [6e-6, "SECONDARY_DIRECTION"]],
+                    "friction_compliance": [[1e-6, "PRIMARY_DIRECTION"], [6e-6, "SECONDARY_DIRECTION"]],
                     "playback_mode": "RUNNING",
                 }
             }
@@ -770,8 +779,8 @@ def test_play_rehydrates_all_enum_types_in_saved_environment_config(tmp_path):
 
     assert env_cfg.parameters is not None
     assert env_cfg.parameters["friction_coefficient"][1] is ParamDirection.BOTH_PRIMARY_AND_SECONDARY
-    assert env_cfg.parameters["surface_viscosity"][0][1] is ParamDirection.PRIMARY_DIRECTION
-    assert env_cfg.parameters["surface_viscosity"][1][1] is ParamDirection.SECONDARY_DIRECTION
+    assert env_cfg.parameters["friction_compliance"][0][1] is ParamDirection.PRIMARY_DIRECTION
+    assert env_cfg.parameters["friction_compliance"][1][1] is ParamDirection.SECONDARY_DIRECTION
     assert env_cfg.parameters["playback_mode"] is _PlaybackMode.RUNNING
 
 

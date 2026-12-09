@@ -1,0 +1,3 @@
+  - Breaking changes to WARA tasks:
+    - Update WARA Challenge tasks to v1 with expanded observations and an adjusted lift rewards.
+    - Remove WARA Lift-Part-Easy task variants and their configuration.

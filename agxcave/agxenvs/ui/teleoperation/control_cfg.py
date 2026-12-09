@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from .control import TeleoperationControl
+from .keyboard.keys import Key
 from .mapping_cfg import (
     ActionMappingCfg,
     ScaleModifierMappingCfg,
@@ -17,6 +18,12 @@ class TeleoperationControlCfg(ConfigBase):
     """
 
     class_type: type[TeleoperationControl] = TeleoperationControl
+
+    pause_key: Key | None = Key.KEY_END
+    """Keyboard pause/resume input, reserved when configured. None disables it.
+
+    Also available during joystick control.
+    """
 
     action_mappings: dict[str, ActionMappingCfg] = {}
     """Mappings that directly control one or more actions.

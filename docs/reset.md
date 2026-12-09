@@ -35,7 +35,7 @@ NumPy generators before building the scene and managers.
    the global streams continue. Later resets without a seed continue the
    existing streams. The reset then clears `extras["log"]`.
 2. Computes curriculum using completed-episode state and statistics. Curriculum
-   updates any generation inputs before the scene resets; trenching synchronizes
+   updates any generation inputs before the scene resets; BucketFilling synchronizes
    terrain recipe difficulty here.
 3. Calls `self.scene.reset()` to reset terrain, assets, asset controllers, and sensors.
 4. Calls `EventManager.apply("reset")` to establish randomized episode state.

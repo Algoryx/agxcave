@@ -9,6 +9,7 @@ PlxPandaWithTool is panda_with_tool.panda:
     panda_rightfinger.contact_geometry.material: PandaFingerMaterial
 
     reference_body: panda_link0
+    world.kinematics.local_transform.position: {0, 0, 0}
     panda_link0.is_dynamic: false
     panda_link0.kinematics.local_transform.position: {0,0,0}
 

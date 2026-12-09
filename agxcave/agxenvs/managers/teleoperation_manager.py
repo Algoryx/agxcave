@@ -101,6 +101,10 @@ class TeleoperationManager(ManagerBase):
             if dev.should_terminate_episode():
                 info["teleop_terminate_episode"] = True
 
+            info["teleop_paused"] = dev.is_paused()
+            # Show the state after polling the device, including pause/resume.
+            info["keybind_info"] = dev.get_info()
+
         return action_tensor, info
 
     # ------------------------------------------------------------------ #
