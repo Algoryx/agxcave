@@ -351,8 +351,9 @@ uv run scripts/imitation_learning/train_lerobot.py \
   --config-path ../../<run_dir>/.hydra \
   --config-name config \
   run_dir=<run_dir> \
-  +resume_from=<run_dir>/train/checkpoints/last/pretrained_model/train_config.json
+  ++resume_from=<run_dir>/train/checkpoints/last/pretrained_model/train_config.json
 ```
+The `++` prefix adds `resume_from` on the first resume and overrides it on later resumes.
 Here, `<run_dir>` is relative to the project root; Hydra resolves
 `--config-path` relative to the training script, hence the `../../` prefix.
 Resume preserves existing training output regardless of `on_exist`.
