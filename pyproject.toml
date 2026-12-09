@@ -70,6 +70,7 @@ exclude-extras = ["saferl"]
 [tool.pytest.ini_options]
 addopts = "-ra -n 5 --maxschedchunk=1"
 testpaths = ["tests"]
+markers = ["requires_gpu: starts an AGX renderer which requires hardware acceleration"]
 filterwarnings = ["ignore::UserWarning:pygame\\.pkgdata"]
 
 [tool.ruff]
