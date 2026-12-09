@@ -3,7 +3,7 @@ import math
 import agx
 import pytest
 
-from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, SensorAnchorCfg
+from agxcave.agxenvs.sensors import Camera, CameraCfg, SensorAnchorCfg
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
@@ -39,8 +39,8 @@ def test_camera_uses_anchor_pose(simulation, source_type, with_body):
     offset = (0.1, 0.2, 0.3)
     rotation = (math.pi / 2, (0, 0, 1))
     with CleanupStack() as cleanup:
-        sensor = CameraSensor(
-            CameraSensorCfg(
+        sensor = Camera(
+            CameraCfg(
                 anchor=SensorAnchorCfg(
                     source_type=source_type, source_name=source_name, sensor_offset=offset, sensor_rotation=rotation
                 ),

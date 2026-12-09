@@ -5,7 +5,7 @@ import agx
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.sensors import CameraSensorCfg, SensorAnchorCfg
+from agxcave.agxenvs.sensors import CameraCfg, SensorAnchorCfg
 from agxcave.agxenvs.utils.agx_math import angle_axis_from
 from agxcave.agxtasks.excavator import mdp
 from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_cfg import (
@@ -40,7 +40,7 @@ def _bucket_camera_anchor() -> SensorAnchorCfg:
 class RockCapturingVisionSceneCfg(SceneCfg):
     robot = HINGE_KOMATSU_EXCAVATOR_CFG
     # Update the scene to include the bucket camera
-    bucket_camera = CameraSensorCfg(
+    bucket_camera = CameraCfg(
         anchor=_bucket_camera_anchor(),
         show_in_viewer=True,
         width=640,

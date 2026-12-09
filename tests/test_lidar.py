@@ -14,7 +14,7 @@ from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.assets.rigid_body_collection_cfg import RigidBodyCollectionCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.sensors import (
-    CameraSensorCfg,
+    CameraCfg,
     ContactSensorCfg,
     HeightScannerCfg,
     Lidar,
@@ -44,7 +44,7 @@ class LidarSceneCfg(InteractiveSceneCfg):
         render_pointcloud=False,
     )
     second_lidar: LidarCfg | None = None
-    camera: CameraSensorCfg | None = None
+    camera: CameraCfg | None = None
     target: BoxRigidBodyCfg | None = BoxRigidBodyCfg(
         name="target",
         size=(1.0, 2.0, 2.0),
@@ -96,7 +96,7 @@ class TerrainScannerSceneCfg(InteractiveSceneCfg):
         height_field_geometry_name="TerrainGeometry", size=(0.0, 0.0), shape=(1, 1)
     )
     contacts: ContactSensorCfg = ContactSensorCfg(model_name="test_model", body_names=("target",))
-    camera: CameraSensorCfg | None = None
+    camera: CameraCfg | None = None
 
 
 @pytest.fixture
@@ -247,7 +247,7 @@ def test_lidar_environment_contains_rigid_terrain(lidar_scene):
 
 
 @pytest.mark.parametrize(
-    "lidar_scene", [LidarSceneCfg(camera=CameraSensorCfg(width=4, height=3, show_in_viewer=False))], indirect=True
+    "lidar_scene", [LidarSceneCfg(camera=CameraCfg(width=4, height=3, show_in_viewer=False))], indirect=True
 )
 def test_camera_read_preserves_lidar_environment_registration(lidar_scene):
     target = cast(RigidBody, lidar_scene.assets["target"])
@@ -267,7 +267,7 @@ def test_camera_read_preserves_lidar_environment_registration(lidar_scene):
 
 
 @pytest.mark.parametrize(
-    "camera_cfg", [None, CameraSensorCfg(width=4, height=3, show_in_viewer=False)], ids=["no-camera", "camera"]
+    "camera_cfg", [None, CameraCfg(width=4, height=3, show_in_viewer=False)], ids=["no-camera", "camera"]
 )
 def test_scene_registers_geometry_only_when_a_native_sensor_needs_it(sim_ctx, camera_cfg):
     scene = InteractiveScene(TerrainScannerSceneCfg(camera=camera_cfg), sim_ctx)

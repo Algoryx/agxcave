@@ -14,20 +14,20 @@ from .sensor import Sensor
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from .camera_sensor_cfg import CameraSensorCfg
+    from .camera_cfg import CameraCfg
 
 
-class CameraSensor(Sensor):
+class Camera(Sensor):
     """Capture images from a camera placed relative to a sensor anchor.
 
     - RGB images have shape ``(H, W, 3)`` and dtype ``uint8``
     - Depth images have shape ``(H, W)`` and dtype ``float32``.
     """
 
-    cfg: CameraSensorCfg
+    cfg: CameraCfg
     camera: agxSensor.Camera
 
-    def __init__(self, cfg: CameraSensorCfg):
+    def __init__(self, cfg: CameraCfg):
         super().__init__(cfg)
         self._output: agxSensor.ICameraOutput | None = None
         self._preview = None

@@ -1,0 +1,1 @@
+  - Breaking change: Remove `Sensor` from the names of `CameraSensor` and `CameraSensorCfg`.

@@ -127,13 +127,13 @@ def test_group_history_settings_restore_from_yaml_and_reset_to_none():
 def builtin_camera(request):
     from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
     from agxcave.agxenvs.mdp.observations import camera_depth, camera_rgb
-    from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg
+    from agxcave.agxenvs.sensors import Camera, CameraCfg
 
     depth = request.param == "depth"
     shape = (2, 4) if depth else (2, 4, 3)
     image = np.arange(np.prod(shape), dtype=np.float32 if depth else np.uint8).reshape(shape)
     with CleanupStack() as cleanup:
-        sensor = CameraSensor(CameraSensorCfg(width=4, height=2, depth_camera=depth))
+        sensor = Camera(CameraCfg(width=4, height=2, depth_camera=depth))
         cleanup.callback(sensor.close)
         output = CameraOutput(image)
         sensor._output = output

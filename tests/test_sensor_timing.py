@@ -19,7 +19,7 @@ from agxcave.agxenvs.managers import (
     TeleoperationManager,
     TerminationManager,
 )
-from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, Lidar, LidarCfg, Sensor, SensorAnchorCfg, SensorCfg
+from agxcave.agxenvs.sensors import Camera, CameraCfg, Lidar, LidarCfg, Sensor, SensorAnchorCfg, SensorCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg, SceneDecoratorCfg
 from agxcave.agxenvs.scene.scene_decorator import StepContext
 from agxcave.agxenvs.utils.cleanup import CleanupStack
@@ -171,7 +171,7 @@ def test_sensor_rejects_invalid_period(period):
 
 @pytest.mark.parametrize("depth, trailing_channel", [(False, False), (True, False), (True, True)])
 def test_camera_holds_owned_sample_until_due_and_discards_it_on_reset(depth, trailing_channel):
-    sensor = CameraSensor(CameraSensorCfg(width=2, height=2, depth_camera=depth, update_period=0.1))
+    sensor = Camera(CameraCfg(width=2, height=2, depth_camera=depth, update_period=0.1))
     shape, dtype = ((2, 2), np.float32) if depth else ((2, 2, 3), np.uint8)
     image = np.ones(shape, dtype=dtype)
     output = CameraOutput(image[..., None] if trailing_channel else image)
@@ -196,7 +196,7 @@ def test_camera_holds_owned_sample_until_due_and_discards_it_on_reset(depth, tra
 
 @pytest.mark.parametrize("depth", [False, True])
 def test_delayed_initial_camera_read_preserves_sampling_schedule(monkeypatch, depth):
-    sensor = CameraSensor(CameraSensorCfg(width=2, height=2, depth_camera=depth, update_period=0.1))
+    sensor = Camera(CameraCfg(width=2, height=2, depth_camera=depth, update_period=0.1))
     shape, dtype = ((2, 2), np.float32) if depth else ((2, 2, 3), np.uint8)
     image = np.ones(shape, dtype=dtype)
     sensor._output = CameraOutput(image)
@@ -223,7 +223,7 @@ def test_camera_observations_preserve_configured_shape_and_validate_mode(depth, 
     from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
     from agxcave.agxenvs.mdp.observations import camera_depth, camera_rgb
 
-    sensor = CameraSensor(CameraSensorCfg(width=5, height=3, depth_camera=depth))
+    sensor = Camera(CameraCfg(width=5, height=3, depth_camera=depth))
     shape = (3, 5, 1) if depth else (3, 5, 3)
     dtype = np.float32 if depth else np.uint8
     sensor._output = CameraOutput(np.full(shape, 128, dtype=dtype) if has_image else None)
@@ -289,8 +289,8 @@ def test_reset_camera_observation_waits_for_current_frame_without_physics(
 ):
     shape, dtype = ((2, 2), np.float32) if depth else ((2, 2, 3), np.uint8)
     with CleanupStack() as cleanup:
-        sensor = CameraSensor(
-            CameraSensorCfg(width=2, height=2, depth_camera=depth, update_period=0.1, show_in_viewer=False)
+        sensor = Camera(
+            CameraCfg(width=2, height=2, depth_camera=depth, update_period=0.1, show_in_viewer=False)
         )
         cleanup.callback(sensor.close)
         import agxRender
@@ -405,7 +405,7 @@ def test_initial_camera_capture_refreshes_moved_geometry_without_sensor_steps(mo
             motion_control="static",
             init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(3.0, 0.0, 0.0)),
         )
-        camera: CameraSensorCfg = CameraSensorCfg(
+        camera: CameraCfg = CameraCfg(
             width=32,
             height=24,
             depth_camera=depth,
@@ -422,7 +422,7 @@ def test_initial_camera_capture_refreshes_moved_geometry_without_sensor_steps(mo
         scene = InteractiveScene(SceneCfg(), context)
         cleanup.callback(scene.close)
         sensor = scene.sensors["camera"]
-        assert isinstance(sensor, CameraSensor)
+        assert isinstance(sensor, Camera)
         target = scene.assets["target"]
         assert isinstance(target, RigidBody)
         images = []
@@ -445,7 +445,7 @@ def test_initial_camera_capture_refreshes_moved_geometry_without_sensor_steps(mo
 def test_camera_requires_render_context_for_initial_capture(sim_ctx, monkeypatch, create_before_capture):
     import agxRender
 
-    sensor = CameraSensor(CameraSensorCfg(width=2, height=2, show_in_viewer=False))
+    sensor = Camera(CameraCfg(width=2, height=2, show_in_viewer=False))
     monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=False))
     if create_before_capture:
         np.testing.assert_array_equal(sensor.data, np.zeros((2, 2, 3), dtype=np.uint8))
@@ -468,7 +468,7 @@ def test_camera_does_not_require_render_context_for_shape_sampling(sim_ctx, monk
         return SimpleNamespace(renderContextReady=False)
 
     monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", render_status)
-    sensor = CameraSensor(CameraSensorCfg(width=2, height=2, show_in_viewer=False))
+    sensor = Camera(CameraCfg(width=2, height=2, show_in_viewer=False))
     for _ in range(3):
         sensor.reset()
         np.testing.assert_array_equal(sensor.data, np.zeros((2, 2, 3), dtype=np.uint8))
@@ -477,7 +477,7 @@ def test_camera_does_not_require_render_context_for_shape_sampling(sim_ctx, monk
 
 def test_reset_does_not_initialize_unused_camera(reset_env):
     with CleanupStack() as cleanup:
-        sensor = CameraSensor(CameraSensorCfg(width=2, height=2, show_in_viewer=False))
+        sensor = Camera(CameraCfg(width=2, height=2, show_in_viewer=False))
         cleanup.callback(sensor.close)
         reset_env._sim_ctx.render_interval = 1
         reset_env.scene = SimpleNamespace(
@@ -495,7 +495,7 @@ def test_reset_can_read_camera_observations_with_rendering_disabled(reset_env, s
     import agxRender
 
     monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=False))
-    sensor = CameraSensor(CameraSensorCfg(width=2, height=2, depth_camera=depth, show_in_viewer=False))
+    sensor = Camera(CameraCfg(width=2, height=2, depth_camera=depth, show_in_viewer=False))
     reset_env._sim_ctx = sim_ctx
     reset_env.scene = SimpleNamespace(
         sensors={"camera": sensor},

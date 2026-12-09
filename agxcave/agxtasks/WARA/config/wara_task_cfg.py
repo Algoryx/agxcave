@@ -39,7 +39,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 from agxcave.agxenvs.scene.scene_decorator_cfg import RectangularLightCfg, SceneDecoratorCfg
 from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, RelaxedBodyCfg, ResetRelaxationCfg
-from agxcave.agxenvs.sensors import CameraSensorCfg, SensorAnchorCfg
+from agxcave.agxenvs.sensors import CameraCfg, SensorAnchorCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.utils.configclass import MISSING, ConfigBase, configclass
 from agxcave.agxtasks.manipulation.lift import mdp
@@ -452,7 +452,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
 
     # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522 and RealSense D405) ------
-    fixed_camera_above = CameraSensorCfg(
+    fixed_camera_above = CameraCfg(
         anchor=SensorAnchorCfg(sensor_offset=FIXED_CAMERA_POSITION, sensor_rotation=FIXED_CAMERA_ROTATION),
         show_in_viewer=False,
         width=SICK_CAMERA_RESOLUTION[0],
@@ -463,7 +463,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         depth_camera=False,
     )
 
-    wrist_mounted_camera = CameraSensorCfg(
+    wrist_mounted_camera = CameraCfg(
         anchor=SensorAnchorCfg(
             source_type="observer",
             source_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name("tool.gripper_house.wrist_camera_frame"),

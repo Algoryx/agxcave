@@ -1,15 +1,15 @@
 from agxcave.agxenvs.utils.configclass import configclass
 
-from .camera_sensor import CameraSensor
+from .camera import Camera
 from .sensor_anchor_cfg import SensorAnchorCfg
 from .sensor_cfg import SensorCfg
 
 
 @configclass
-class CameraSensorCfg(SensorCfg):
+class CameraCfg(SensorCfg):
     """Configuration of a camera sensor."""
 
-    class_type: type = CameraSensor
+    class_type: type = Camera
 
     # Camera parameters
     width: int = 640

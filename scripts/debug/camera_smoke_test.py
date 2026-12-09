@@ -9,13 +9,13 @@ import agxCollide
 import agxRender
 import agxSDK
 
-from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, SensorAnchorCfg
+from agxcave.agxenvs.sensors import Camera, CameraCfg, SensorAnchorCfg
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 from agxcave.agxenvs.sim.simulation_context import ExitException, SimulationContext
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
-def build_scene(simulation: agxSDK.Simulation) -> CameraSensor:
+def build_scene(simulation: agxSDK.Simulation) -> Camera:
     floor = agxCollide.Geometry(agxCollide.Box(6.0, 6.0, 0.1))
     floor.setPosition(agx.Vec3(0.0, 0.0, -0.1))
     simulation.add(floor)
@@ -32,8 +32,8 @@ def build_scene(simulation: agxSDK.Simulation) -> CameraSensor:
     mount.setVelocity(agx.Vec3(0.0, 0.15, 0.0))
     simulation.add(mount)
 
-    return CameraSensor(
-        CameraSensorCfg(
+    return Camera(
+        CameraCfg(
             anchor=SensorAnchorCfg(
                 source_type="body",
                 source_name=mount.getName(),

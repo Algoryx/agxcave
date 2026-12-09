@@ -60,7 +60,7 @@ The main components are:
 * **`<foo>_cm`**, — Define contact materials between the objects in the scene. These configurations control properties such as friction and restitution.
 * **`fixed_camera_above`** — An overhead RGB camera, looking down with image up roughly along +X.
 * **`wrist_mounted_camera`** — An RGB camera attached above the gripper, pointed roughly at the robot's end-effector frame.
-Each camera's pose is set in `CameraSensorCfg.anchor`, with the anchor's +X axis pointing forward and +Z pointing up.
+Each camera's pose is set in `CameraCfg.anchor`, with the anchor's +X axis pointing forward and +Z pointing up.
 * **`scene_decorator`** — Configures visual elements such as the skybox and other scene decoration.
 
 ### 3b. Environment Configuration

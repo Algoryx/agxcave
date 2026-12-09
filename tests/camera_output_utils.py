@@ -1,4 +1,4 @@
-"""Camera output fake matching the native interface consumed by CameraSensor."""
+"""Camera output fake matching the native interface consumed by Camera."""
 
 from types import SimpleNamespace
 
