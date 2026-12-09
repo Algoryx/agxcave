@@ -21,6 +21,7 @@ class _CaptureSceneCfg(InteractiveSceneCfg):
     box: BoxRigidBodyCfg = BoxRigidBodyCfg(motion_control="static")
 
 
+@pytest.mark.requires_gpu
 @pytest.mark.parametrize("render_relaxation", [False, True])
 def test_video_capture_collects_frames_after_episode_reset(tmp_path: Path, render_relaxation: bool):
     """Exercise real scene resets with a single encoder and unequal episode lengths."""

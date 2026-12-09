@@ -76,6 +76,32 @@ def test_viewer_close_releases_orbit_target_references():
     assert viewer._last_orbit_submission is None
 
 
+def test_step_scores_current_command_and_observes_next_command(reset_env):
+    command = 1.0
+    observed_commands: list[float] = []
+
+    def update_command(dt):
+        nonlocal command
+        command = -1.0
+
+    def observe_command():
+        observed_commands.append(command)
+        return {"policy": torch.tensor([command])}
+
+    reset_env.cfg.sim.render_interval = 0
+    reset_env._sim_ctx.step = lambda *, render: None
+    reset_env.action_manager = SimpleNamespace(process_action=lambda action: None, apply_action=lambda: None)
+    reset_env.reward_manager = SimpleNamespace(compute=lambda dt: command, _term_names=[])
+    reset_env.command_manager = SimpleNamespace(compute=update_command)
+    reset_env.observation_manager = SimpleNamespace(compute=observe_command)
+
+    obs, reward, _, _, _ = reset_env.step(torch.zeros(1))
+
+    assert reward == 1.0
+    assert obs["policy"].item() == -1.0
+    assert observed_commands == [-1.0]
+
+
 def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
     calls: list[str] = []
 
