@@ -10,8 +10,7 @@ This guide shows the usual imitation-learning workflow for AGX Cave tasks with
 
 ## Available policies
 
-AGX Cave installs dependencies for the policies below. Listing a policy does not
-guarantee that training or playback has been verified with AGX Cave.
+AGX Cave installs dependencies for the following policies:
 
 - ACT
 - SmolVLA
@@ -38,6 +37,9 @@ guarantee that training or playback has been verified with AGX Cave.
 - G0.5
 - LaWAM
 - Cosmos3 Nano and Edge
+
+> **Note:** Training and inference have been tested with ACT and Diffusion Policy.
+Other listed policies may not have been verified.
 
 ## Prerequisites
 
@@ -233,9 +235,6 @@ training, for example: `dataset_id=agx/my_dataset`. With the default
 You can create your own recipe by copying one of the bundled YAML files to
 `training_configs/lerobot/<your_recipe>.yaml`, adapting its settings, and launching it
 with `--config-name <your_recipe>`.
-
-> **Note:** At the time of writing, the training and inference workflows have been tested
-primarily with ACT and Diffusion Policy.
 
 > **Note:** If you encounter a `torch.OutOfMemoryError: CUDA out of memory error`,
   reducing the batch size may help.
