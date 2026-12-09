@@ -1,1 +1,1 @@
-  - Introduce `SensorAnchorCfg` and use it for positioning in `LidarCfg` and `HeightScannerCfg`.
+  - Introduce `SensorAnchorCfg` and use it for positioning in `CameraSensorCfg`, `HeightScannerCfg`, and `LidarCfg`.

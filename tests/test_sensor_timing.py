@@ -388,8 +388,6 @@ def test_initial_camera_capture_refreshes_moved_geometry_without_sensor_steps(mo
             height=24,
             depth_camera=depth,
             show_in_viewer=False,
-            eye_relative=(0.0, 0.0, 0.0),
-            center_relative=(1.0, 0.0, 0.0),
         )
 
     def reject_sensor_step(environment, dt):
