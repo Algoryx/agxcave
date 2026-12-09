@@ -4,8 +4,11 @@ from collections.abc import Iterator, Sequence
 from typing import Any
 
 import agx
+import agxSDK
 
 def __getattr__(name: str) -> Any: ...
+
+class DeformableObject(agxSDK.Assembly): ...
 
 class KinematicChain:
     SUCCESS: int

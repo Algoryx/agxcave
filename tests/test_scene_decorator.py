@@ -191,7 +191,7 @@ def test_info_visibility_does_not_disable_the_camera_hud(monkeypatch, show_info)
     )
     decorator = SceneDecorator.__new__(SceneDecorator)
     decorator.cfg = SceneDecoratorCfg(info_to_screen=show_info)
-    decorator._hud = object()
+    decorator._hud = scene_decorator_module.agxRender.HudTextHandle()
     decorator.on_context(StepContext(info=["Teleoperation controls"]))
     assert calls == ["Teleoperation controls" if show_info else ""]
 

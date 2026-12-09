@@ -101,9 +101,3 @@ def forwarder_action_env(sim_ctx) -> Generator["ManagerBasedEnv", None, None]:
     # Keep the model's default joint positions so the joints and kinematic chain stay aligned.
     robot_cfg.init_state.joint_pos = None
     yield from _articulation_action_env(sim_ctx, robot_cfg)
-
-
-@pytest.fixture()
-def joint_controller_simulation(sim_ctx):
-    """Provide one simulation context for joint damping and command timing."""
-    return sim_ctx.sim

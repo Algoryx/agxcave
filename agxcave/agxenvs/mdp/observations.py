@@ -1,17 +1,14 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Sequence, cast
 import math
+from typing import TYPE_CHECKING, Sequence, cast
 
 import agx
 import torch
 
-from agxcave.agxenvs.sensors import IdealIMU
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.sensors import IdealIMU
+from agxcave.agxenvs.utils.agx_math import rotation_6d_from
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -62,6 +59,35 @@ def height_scan(
     t = torch.from_numpy(heights)
     t = t.reshape(1, -1) if flatten else t.unsqueeze(0)
     return t.to(device=env.device, dtype=dtype)
+
+
+def end_effector_pose_quat_in_robot_root_frame(
+    env: ManagerBasedEnv,
+    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
+) -> torch.Tensor:
+    """Return ideal (1, 7) TCP pose in the robot reference-body frame as float32.
+
+    Order is [x, y, z, qx, qy, qz, qw], with position in metres. The TCP is
+    selected by ArticulationCfg.ee_frame_name.
+    """
+    pose = _end_effector_pose_in_robot_root_frame(env, robot_cfg)
+    return torch.tensor([*pose.getTranslate(), *pose.getRotate()], dtype=torch.float32, device=env.device).unsqueeze(0)
+
+
+def end_effector_pose_6d_in_robot_root_frame(
+    env: ManagerBasedEnv,
+    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
+) -> torch.Tensor:
+    """Return ideal (1, 9) TCP pose in the robot reference-body frame as float32.
+
+    Position in metres is followed by the first two rotation matrix columns,
+    ordered [x, y, z, R00, R10, R20, R01, R11, R21]. The TCP is selected by
+    ArticulationCfg.ee_frame_name.
+    """
+    pose = _end_effector_pose_in_robot_root_frame(env, robot_cfg)
+    return torch.tensor(
+        [*pose.getTranslate(), *rotation_6d_from(pose.getRotate())], dtype=torch.float32, device=env.device
+    ).unsqueeze(0)
 
 
 def base_lin_vel(
@@ -288,3 +314,13 @@ def get_parameter(
 
 def dummy_observation(env: ManagerBasedEnv) -> torch.Tensor:
     return torch.tensor([1.0], device=env.device).unsqueeze(0)
+
+
+def _end_effector_pose_in_robot_root_frame(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> agx.AffineMatrix4x4:
+    robot = env.scene.articulations[robot_cfg.name]
+    frame_name = robot.cfg.ee_frame_name
+    if frame_name is None:
+        raise ValueError(f"Robot {robot_cfg.name!r} must configure ee_frame_name for end-effector observations.")
+    tool = robot.get_observer_frame(frame_name)
+    # AGX composes transforms using row vectors: world-to-base is applied last.
+    return tool.getTransform() * robot.ref_body.getTransform().inverse()

@@ -183,7 +183,7 @@ TRACK_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
             (1.0, cm_cfg.ParamDirection.PRIMARY_DIRECTION),
             (0.25, cm_cfg.ParamDirection.SECONDARY_DIRECTION),
         ),
-        surface_viscosity=(
+        friction_compliance=(
             (1e-6, cm_cfg.ParamDirection.PRIMARY_DIRECTION),
             (6.0e-6, cm_cfg.ParamDirection.SECONDARY_DIRECTION),
         ),
