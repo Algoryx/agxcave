@@ -10,11 +10,9 @@ from typing import cast
 
 def capture_task(task_id: str, output: Path) -> None:
     """Render a seeded reset state without running a policy or advancing actions."""
-    import agx
-    import agxOSG
-    from agxPythonModules.utils.numpy_utils import create_numpy_array
     import gymnasium as gym
     import numpy as np
+    from PIL import Image
 
     import agxcave.agxtasks  # noqa: F401 - register bundled tasks
     from agxcave.agxenvs import ManagerBasedEnv
@@ -27,41 +25,53 @@ def capture_task(task_id: str, output: Path) -> None:
         cfg.scene.scene_decorator.observations_to_screen = False
         cfg.scene.scene_decorator.rewards_to_screen = False
 
-    env = gym.make(task_id, cfg=cfg, agx_args=["--window", "960", "540"])
-    base = cast(ManagerBasedEnv, env.unwrapped)
-    target = None
-    try:
-        env.reset(seed=0)
-        timer = agx.HighAccuracyTimer(True)
-        for _ in range(3):
-            base.app.executeOneStepWithGraphics(timer)
-
-        target = agxOSG.RenderToImage(960, 540)
-        base.app.addRenderTarget(target)
-        target.setViewMatrixFromOtherCamera(base.app.getCamera())
-        camera = base.app.getCameraData()
-        target.setProjectionMatrixAsPerspective(
-            camera.fieldOfView, 960 / 540, camera.nearClippingPlane, camera.farClippingPlane
+    output = output.resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    # Keep an existing screenshot until the replacement has been rendered.
+    with TemporaryDirectory(prefix=".capture-", dir=output.parent) as directory:
+        env = gym.make(
+            task_id,
+            cfg=cfg,
+            agx_args=[
+                "--width",
+                "960",
+                "--height",
+                "540",
+                # The native viewer consumes capture options at session startup.
+                "--captureImage",
+                "1",
+                "--captureDirectory",
+                directory,
+                "--captureImageName",
+                "screenshot",
+                "--captureFiletype",
+                "png",
+                # Capture every rendered frame while simulation time stays fixed.
+                "--synchronize",
+                "0",
+            ],
         )
-        for _ in range(3):
-            base.app.executeOneStepWithGraphics(timer)
+        base = cast(ManagerBasedEnv, env.unwrapped)
+        try:
+            env.reset(seed=0)
+            # Allow the renderer to initialize and capture the settled reset state.
+            for _ in range(9):
+                base.render()
+        finally:
+            # Session teardown flushes pending GPU readbacks and the PNG writer.
+            env.close()
 
-        pixels = create_numpy_array(target.getImageData(), (540, 960, 4), np.uint8)
-        if not np.any(pixels[:, :, :3] != pixels[0, 0, :3]):
-            raise RuntimeError(f"Screenshot for {task_id} is blank; check OpenGL and display access.")
-
-        output = output.resolve()
-        output.parent.mkdir(parents=True, exist_ok=True)
-        # Keep an existing screenshot until the replacement has been rendered.
-        with TemporaryDirectory(prefix=".capture-", dir=output.parent) as directory:
-            screenshot = Path(directory) / "screenshot.png"
-            if not target.saveImage(str(screenshot)) or not screenshot.is_file():
-                raise RuntimeError(f"AGX did not write a screenshot for {task_id}; check the OpenGL display.")
-            screenshot.replace(output)
-    finally:
-        if target is not None:
-            base.app.removeRenderTarget(target)
-        env.close()
+        screenshots = sorted(Path(directory).glob("screenshot_*.png"))
+        if not screenshots:
+            raise RuntimeError(
+                f"AGX did not write a screenshot for {task_id}; native image capture produced no PNG files."
+            )
+        screenshot = screenshots[-1]
+        with Image.open(screenshot) as image:
+            pixels = np.asarray(image.convert("RGB"))
+        if not np.any(pixels != pixels[0, 0]):
+            raise RuntimeError(f"Screenshot for {task_id} is blank; check the graphics device.")
+        screenshot.replace(output)
 
 
 def main() -> None:
