@@ -88,6 +88,7 @@ def test_imported_visibility_controls_visuals_and_cm_axes(sim_ctx, tmp_path, mon
         asset.close()
 
 
+@pytest.mark.requires_gpu
 @pytest.mark.parametrize("authored_visuals", [False, True])
 @pytest.mark.parametrize("debug_enabled", [False, True])
 def test_hidden_openplx_preserves_debug_renderer_with_graphics(tmp_path, authored_visuals, debug_enabled):
