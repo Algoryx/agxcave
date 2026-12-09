@@ -21,6 +21,7 @@ from agxcave.agxenvs.ui.viewer import Viewer
 from agxcave.agxenvs.utils.dict import get_field_path_type, replace_strings_with_slices
 from agxcave.agxenvs.utils.hydra_utils import _rehydrate_enum_values, hydra_overrides_to_config, hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
+from agxcave.agxrl.playback import playback_capture_args
 from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
 from agxcave.agxrl.sb3.wrappers import (
     EpisodeStatsWrapper,
@@ -326,13 +327,14 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         vec_normalize_path = None
         print("agent.normalize_obs is false. Evaluation will not be normalized.")
 
-    if args_cli.video:
-        if "--captureVideo" not in agx_args:
-            agx_args.extend(["--captureVideo", "1"])
-        if "--videoName" not in agx_args:
-            video_dir = Path(checkpoint_path).parent / "video"
-            video_dir.mkdir(exist_ok=True)
-            agx_args.extend(["--videoName", str(video_dir / f"output_{time.time_ns()}.webm")])
+    capture_path = None
+    if args_cli.video and "--videoName" not in agx_args:
+        video_dir = Path(checkpoint_path).parent / "video"
+        video_dir.mkdir(exist_ok=True)
+        capture_path = str(video_dir / f"output_{time.time_ns()}.webm")
+    agx_args = playback_capture_args(
+        agx_args, capture_video=args_cli.video, video_path=capture_path, render_interval=env_cfg.sim.render_interval
+    )
 
     video_path: Path | None = None
     env: gym.Env | VecEnv = gym.make(args_cli.task, cfg=env_cfg, agx_args=agx_args)

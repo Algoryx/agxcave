@@ -13,12 +13,31 @@ from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
 from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxrl.playback import playback_capture_args
 
 
 @configclass
 class _CaptureSceneCfg(InteractiveSceneCfg):
     scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg()
     box: BoxRigidBodyCfg = BoxRigidBodyCfg(motion_control="static")
+
+
+def test_playback_capture_args_preserve_explicit_options():
+    original = ["--videoName", "custom.webm", "--synchronize", "0"]
+    assert playback_capture_args(original, capture_video=True, video_path=None, render_interval=1) == [
+        *original,
+        "--captureVideo",
+        "1",
+    ]
+    assert original == ["--videoName", "custom.webm", "--synchronize", "0"]
+    assert playback_capture_args(None, capture_video=True, video_path=None, render_interval=1) == [
+        "--captureVideo",
+        "1",
+        "--videoName",
+        "agxcave_eval.webm",
+    ]
+    with pytest.raises(ValueError, match="positive render interval"):
+        playback_capture_args(None, capture_video=True, video_path=None, render_interval=0)
 
 
 @pytest.mark.requires_gpu

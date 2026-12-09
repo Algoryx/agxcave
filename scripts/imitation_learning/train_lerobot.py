@@ -1,30 +1,25 @@
 import logging
-import shutil
 import sys
 from dataclasses import fields
 from pathlib import Path
 from typing import Any, cast
 
+import draccus
 import hydra
 import torch
 from hydra.core.hydra_config import HydraConfig
 from hydra.utils import to_absolute_path
 
 # Must precede lerobot.configs.train to prevent a PyArrow startup crash on Windows.
-from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
+from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata  # isort: skip
 from lerobot.configs import PreTrainedConfig
-from lerobot.configs.default import DatasetConfig, EvalConfig, PeftConfig, WandBConfig
 from lerobot.configs.train import TrainPipelineConfig
 from lerobot.configs.types import FeatureType, PolicyFeature
-from lerobot.optim import LRSchedulerConfig, OptimizerConfig
-from lerobot.policies.factory import make_policy_config
 from lerobot.scripts.lerobot_train import train
-from lerobot.transforms import ImageTransformConfig, ImageTransformsConfig
 from lerobot.utils.feature_utils import dataset_to_policy_features
-from lerobot.utils.sample_weighting import SampleWeightingConfig
 from omegaconf import OmegaConf
 
-from agxcave.agxrl.lerobot.run_utils import training_hydra_output
+from agxcave.agxrl.lerobot.run_utils import prepare_training_output, training_hydra_output
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +53,14 @@ def resolve_lerobot_output_dir(cfg) -> Path | None:
     return hydra_output_dir / "train"
 
 
+def prepare_lerobot_output_dir(cfg, resume: bool) -> Path:
+    """Resolve the training destination and apply the existing-output policy."""
+    output_dir = resolve_lerobot_output_dir(cfg)
+    if output_dir is None:
+        raise ValueError("Could not resolve output directory. Launch training through the LeRobot Hydra entry point.")
+    return prepare_training_output(cfg, output_dir, resume=resume)
+
+
 def flatten_to_cli_args(data: dict, prefix: str = "") -> list[str]:
     args = []
     for key, value in data.items():
@@ -69,74 +72,6 @@ def flatten_to_cli_args(data: dict, prefix: str = "") -> list[str]:
         elif value is not None and not isinstance(value, list):
             args.append(f"--{full_key}={value}")
     return args
-
-
-def make_lerobot_optimizer_config(cfg) -> OptimizerConfig | None:
-    if cfg is None:
-        return None
-
-    data = _as_kwargs(OmegaConf.to_container(cfg, resolve=True), "Optimizer configuration")
-
-    optimizer_type = data.pop("type", data.pop("optimizer", None))
-    if optimizer_type in (None, "policy"):
-        return None
-    optimizer_cls = OptimizerConfig.get_choice_class(optimizer_type)
-    return optimizer_cls(**data)
-
-
-def make_lerobot_scheduler_config(cfg) -> LRSchedulerConfig | None:
-    if cfg is None:
-        return None
-
-    data = _as_kwargs(OmegaConf.to_container(cfg, resolve=True), "Scheduler configuration")
-
-    scheduler_type = data.pop("type", data.pop("scheduler", None))
-    if scheduler_type in (None, "policy"):
-        return None
-
-    scheduler_cls = LRSchedulerConfig.get_choice_class(scheduler_type)
-    return scheduler_cls(**data)
-
-
-def make_lerobot_image_transforms_config(cfg) -> ImageTransformsConfig:
-    if cfg is None:
-        return ImageTransformsConfig()
-
-    data = _as_kwargs(
-        OmegaConf.to_container(cfg, resolve=True) if OmegaConf.is_config(cfg) else dict(cfg),
-        "Image transform configuration",
-    )
-
-    if "tfs" in data and data["tfs"] is not None:
-        tfs = data["tfs"]
-        data["tfs"] = {
-            name: transform_cfg
-            if isinstance(transform_cfg, ImageTransformConfig)
-            else ImageTransformConfig(**_as_kwargs(transform_cfg, f"Transform {name!r}"))
-            for name, transform_cfg in tfs.items()
-        }
-
-    return ImageTransformsConfig(**data)
-
-
-def make_lerobot_dataset_config(cfg, dataset_id, dataset_root) -> DatasetConfig:
-    if cfg is None:
-        return DatasetConfig(repo_id=dataset_id, root=str(dataset_root))
-
-    data = _as_kwargs(OmegaConf.to_container(cfg, resolve=True), "Dataset configuration")
-
-    image_transforms_config = data.pop("image_transforms", None)
-    image_transforms = make_lerobot_image_transforms_config(image_transforms_config)
-
-    data.pop("repo_id", None)
-    data.pop("root", None)
-
-    return DatasetConfig(
-        repo_id=dataset_id,
-        root=str(dataset_root),
-        image_transforms=image_transforms,
-        **data,
-    )
 
 
 def make_lerobot_policy_features(cfg, features: dict[str, PolicyFeature]) -> dict[str, PolicyFeature]:
@@ -179,14 +114,10 @@ def make_lerobot_policy_config(cfg, input_features, output_features, device) -> 
             policy_cfg.output_features = output_features
         return policy_cfg
 
-    policy_type = data.pop("type")
-    return make_policy_config(
-        policy_type=policy_type,
-        input_features=input_features,
-        output_features=output_features,
-        device=device.type,
-        **data,
-    )
+    data.setdefault("device", device.type)
+    data["input_features"] = draccus.encode(input_features)
+    data["output_features"] = draccus.encode(output_features)
+    return draccus.decode(PreTrainedConfig, data)
 
 
 def make_lerobot_train_pipeline_config(cfg, resume: bool = False) -> tuple[TrainPipelineConfig, Path]:
@@ -208,61 +139,40 @@ def make_lerobot_train_pipeline_config(cfg, resume: bool = False) -> tuple[Train
         default_output_features,
     )
 
-    dataset_cfg = make_lerobot_dataset_config(cfg.get("dataset"), cfg.dataset_id, ds_root)
-
     policy_cfg = make_lerobot_policy_config(cfg.policy, input_features, output_features, device)
 
-    output_dir = resolve_lerobot_output_dir(cfg)
-    if output_dir is None:
-        raise ValueError("Could not resolve output directory. Launch training through the LeRobot Hydra entry point.")
-    on_exist = cfg.get("on_exist", "error")
-    exists = output_dir.exists()
-    if exists and not resume:
-        if on_exist == "overwrite":
-            shutil.rmtree(output_dir)
-        else:
-            raise ValueError(
-                f"{output_dir} already exists. Choose another run_dir or set 'on_exist: overwrite' to replace it."
-            )
-
-    optimizer_cfg = make_lerobot_optimizer_config(cfg.get("optimizer"))
-    if optimizer_cfg is None:
-        optimizer_cfg = policy_cfg.get_optimizer_preset()
-
-    scheduler_cfg = make_lerobot_scheduler_config(cfg.get("scheduler"))
-    if scheduler_cfg is None:
-        scheduler_cfg = policy_cfg.get_scheduler_preset()
-
-    explicit_kwargs = {
-        "dataset": dataset_cfg,
-        "policy": policy_cfg,
-        "output_dir": output_dir,
-        "resume": resume,
-        "optimizer": optimizer_cfg,
-        "scheduler": scheduler_cfg,
-        "peft": PeftConfig(**_as_kwargs(cfg.peft, "PEFT configuration")) if cfg.get("peft") else None,
-        "eval": EvalConfig(**_as_kwargs(cfg.get("eval") or {}, "Evaluation configuration")),
-        "wandb": WandBConfig(**_as_kwargs(cfg.get("wandb") or {}, "Weights & Biases configuration")),
-        "sample_weighting": (
-            SampleWeightingConfig(**_as_kwargs(cfg.sample_weighting, "Sample weighting configuration"))
-            if cfg.get("sample_weighting")
-            else None
-        ),
-    }
+    output_dir = prepare_lerobot_output_dir(cfg, resume)
 
     train_pipeline_config_names = {field.name for field in fields(TrainPipelineConfig) if field.init}
-    excluded_keys = WRAPPER_CONFIG_KEYS | set(explicit_kwargs)
-    # Resolve only forwarded fields. Unused default run/sweep paths can require
-    # dataset task metadata that an explicit output directory does not need.
-    train_pipeline_kwargs = {
+    excluded_keys = WRAPPER_CONFIG_KEYS | {"policy", "dataset", "output_dir", "resume"}
+    # Resolve only forwarded fields: unused run paths can depend on task metadata.
+    data = {
         key: OmegaConf.to_container(cfg[key], resolve=True) if OmegaConf.is_config(cfg[key]) else cfg[key]
         for key in train_pipeline_config_names
         if key in cfg and key not in excluded_keys
     }
+    dataset = _as_kwargs(cfg.get("dataset") or {}, "Dataset configuration")
+    dataset.update(repo_id=cfg.dataset_id, root=str(ds_root))
+    if dataset.get("image_transforms") is None:
+        dataset.pop("image_transforms", None)
+    data.update(dataset=dataset, output_dir=str(output_dir), resume=resume)
 
-    kwargs = {**train_pipeline_kwargs, **explicit_kwargs}
-
-    return TrainPipelineConfig(**kwargs), output_dir
+    # Null recipe sections mean upstream defaults; optional empty sections stay disabled.
+    for name in ("eval", "trackio", "parallelism", "accelerator"):
+        if data.get(name) is None:
+            data.pop(name, None)
+    for name in ("peft", "sample_weighting"):
+        if not data.get(name):
+            data.pop(name, None)
+    # Decode the complete upstream schema, including nested dataclasses, enums,
+    # and choice registries. The checkpoint-aware policy has already been loaded.
+    train_cfg = draccus.decode(TrainPipelineConfig, data)
+    train_cfg.policy = policy_cfg
+    if train_cfg.optimizer is None:
+        train_cfg.optimizer = policy_cfg.get_optimizer_preset()
+    if train_cfg.scheduler is None:
+        train_cfg.scheduler = policy_cfg.get_scheduler_preset()
+    return train_cfg, output_dir
 
 
 @training_hydra_output()

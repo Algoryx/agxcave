@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
 from hydra.utils import to_absolute_path
+from hydra.types import RunMode
 from omegaconf import DictConfig, OmegaConf
 
 from agxcave.agxrl.hydra_utils import training_output_defaults
@@ -21,6 +24,7 @@ def training_hydra_output() -> Iterator[None]:
     OmegaConf.register_new_resolver("agxcave_dataset_task", resolve_dataset_task, replace=True)
     OmegaConf.register_new_resolver("agxcave_task_path", task_output_path, replace=True)
     root = "agxcave_outputs/lerobot/${policy.type}/${agxcave_task_path:${task}}"
+    distributed = int(os.environ.get("WORLD_SIZE", "1")) > 1
     run_id = "${now:%Y-%m-%d_%H-%M-%S_%f}"
     with training_output_defaults(
         "agxcave_lerobot",
@@ -28,22 +32,58 @@ def training_hydra_output() -> Iterator[None]:
         "${sweep_dir}",
         application_defaults={
             "task": "${agxcave_dataset_task:${dataset_root},${dataset_id}}",
-            "run_dir": f"{root}/{run_id}",
-            "sweep_dir": f"{root}/sweeps/{run_id}",
+            "run_dir": "" if distributed else f"{root}/{run_id}",
+            "sweep_dir": "" if distributed else f"{root}/sweeps/{run_id}",
         },
         output_validator="agxcave.agxrl.lerobot.run_utils.validate_training_output",
+        write_metadata=not distributed or int(os.environ["RANK"]) == 0,
     ):
         yield
 
 
 def validate_training_output(config: DictConfig, run_dir: Path) -> bool:
     """Reject collisions and return whether overwrite or resume permits reuse."""
+    if int(os.environ.get("WORLD_SIZE", "1")) > 1 and config.hydra.mode == RunMode.MULTIRUN:
+        raise ValueError("Multi-process LeRobot training does not support Hydra multirun. ")
+    _validate_distributed_overwrite(config)
+    if int(os.environ.get("WORLD_SIZE", "1")) > 1:
+        base_dir = config.hydra.run.dir
+        if not base_dir:
+            raise ValueError(
+                "Multi-process LeRobot training requires an explicit shared run_dir or hydra.run.dir. "
+                "Use the same fixed path for every worker."
+            )
     if config.get("resume_from") or config.get("on_exist", "error") == "overwrite":
         return True
     output = run_dir / "train"
     if output.exists():
-        raise ValueError(f"{output} already exists. Choose another run_dir or set 'on_exist: overwrite' to replace it.")
+        raise ValueError(_output_collision_message(output))
     return False
+
+
+def _validate_distributed_overwrite(config: DictConfig) -> None:
+    if int(os.environ.get("WORLD_SIZE", "1")) > 1 and config.get("on_exist", "error") == "overwrite":
+        raise ValueError(
+            "on_exist=overwrite is not supported for multi-process LeRobot training. "
+            "Choose a fresh shared run_dir or clean the directory before launching workers."
+        )
+
+
+def _output_collision_message(output_dir: Path) -> str:
+    if int(os.environ.get("WORLD_SIZE", "1")) > 1:
+        return f"{output_dir} already exists. Choose a fresh shared run_dir or use resume_from to resume training."
+    return f"{output_dir} already exists. Choose another run_dir or set 'on_exist: overwrite' to replace it."
+
+
+def prepare_training_output(config: DictConfig, output_dir: Path, *, resume: bool) -> Path:
+    """Apply output collision policy without allowing concurrent overwrite deletion."""
+    _validate_distributed_overwrite(config)
+    if output_dir.exists() and not resume:
+        if config.get("on_exist", "error") == "overwrite":
+            shutil.rmtree(output_dir)
+        else:
+            raise ValueError(_output_collision_message(output_dir))
+    return output_dir
 
 
 def resolve_dataset_task(dataset_root: str, dataset_id: str) -> str:

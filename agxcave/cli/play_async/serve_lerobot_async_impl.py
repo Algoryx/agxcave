@@ -1,24 +1,18 @@
-"""Run the LeRobot policy server with AGX Cave observation and episode support."""
+"""Serve an explicit remote deployment without importing AGX."""
 
 import argparse
 
-from lerobot.async_inference.configs import PolicyServerConfig
-from lerobot.async_inference.policy_server import serve
+from lerobot.scripts.lerobot_policy_server import serve
+from lerobot.utils import register_third_party_plugins
 
-from agxcave.agxrl.lerobot.async_inference import (
-    patch_lerobot_async_episode_lifecycle,
-    patch_lerobot_async_observation_conversion,
-)
+from agxcave.agxrl.lerobot.remote_contract import load_server_config
 
 
 def run_server(args: argparse.Namespace) -> None:
-    cfg = PolicyServerConfig(
-        host=args.host,
-        port=args.port,
-        fps=args.fps,
-        inference_latency=args.inference_latency,
-        obs_queue_timeout=args.obs_queue_timeout,
-    )
-    patch_lerobot_async_observation_conversion()
-    patch_lerobot_async_episode_lifecycle()
-    serve(cfg)
+    register_third_party_plugins()
+    config = load_server_config(args.config)
+    if args.model:
+        config.model.repo_or_path = args.model
+    if args.device:
+        config.model.device = args.device
+    serve(config)

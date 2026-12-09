@@ -13,7 +13,7 @@ AGX Cave requires AGX Dynamics.
 
 Follow the [AGX Cave Installation Guide](../../../docs/guides/getting_started.md) to install AGX Cave and create the required Python virtual environment.
 
-> **Linux and CUDA:** LeRobot pins torch and torchvision to PyTorch packages built for CUDA 12.8 on Linux. If you encounter PyTorch, CUDA, or dependency errors during installation, see the LeRobot [LeRobot Installation Guide](https://huggingface.co/docs/lerobot/installation?cuda_variant=uv-source#pytorch-cuda-variant-linux-only) and its [Troubleshooting](https://huggingface.co/docs/lerobot/installation?cuda_variant=uv-source#troubleshooting) section.
+> **Linux and CUDA:** LeRobot 0.7.0 uses CUDA 13 PyTorch wheels from PyPI by default, requiring NVIDIA driver 580.65 or newer. For older drivers, follow the CUDA 12 alternative in the [LeRobot Installation Guide](https://huggingface.co/docs/lerobot/installation#pytorch-cuda-variant-linux-only). With `uv sync`, configure the alternative PyTorch index and sources in your project and regenerate its lockfile; preinstalling different wheels alone does not update the locked dependencies.
 
 
 Once AGX Dynamics and AGX Cave are installed, you are ready to:
