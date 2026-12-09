@@ -1,0 +1,1 @@
+  - Fix teleoperation summaries that repeated the previous episode's result. Episodes ended solely by the operator now report "manual termination".

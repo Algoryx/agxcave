@@ -379,6 +379,104 @@ def test_curriculum_computes_before_scene_reset_and_episode_cleanup(reset_env):
     assert reset_env.extras["log"]["Episode_Reward/reward"] == 12.0
 
 
+@pytest.mark.parametrize("task_outcome", [None, "fail"])
+def test_teleoperation_termination_reports_current_episode(reset_env, task_outcome):
+    from agxcave.agxenvs.managers import CurriculumManager, CurriculumTermCfg, TerminationManager, TerminationTermCfg
+    from agxcave.agxenvs.mdp.curriculums import DifficultyCurriculum
+
+    outcome = "success"
+    manual_stop = False
+
+    def end_with_outcome(env: ManagerBasedEnv, reason: str) -> torch.Tensor:
+        done = outcome == reason
+        if done:
+            env.extras["termination_reason"] = reason
+        return torch.tensor(done)
+
+    reset_env.cfg.sim.render_interval = 0
+    reset_env._sim_ctx.step = lambda *, render: None
+    reset_env.action_manager.process_action = lambda action: None
+    reset_env.action_manager.apply_action = lambda: None
+    reset_env.reward = 0.0
+    reset_env.teleoperation_manager = SimpleNamespace(
+        reset=lambda: {},
+        compute=lambda: (torch.zeros(1), {"teleop_terminate_episode": manual_stop}),
+    )
+    reset_env.termination_manager = TerminationManager(
+        SimpleNamespace(
+            success=TerminationTermCfg(func=end_with_outcome, params={"reason": "success"}),
+            fail=TerminationTermCfg(func=end_with_outcome, params={"reason": "fail"}),
+        ),
+        reset_env,
+    )
+    reset_env.curriculum_manager = CurriculumManager(
+        {"difficulty": CurriculumTermCfg(func=DifficultyCurriculum)}, reset_env
+    )
+    curriculum = cast(DifficultyCurriculum, reset_env.curriculum_manager.get_term("difficulty"))
+
+    reset_env.reset()
+    _, _, terminated, truncated, info = reset_env.step(None)
+    assert terminated and not truncated
+    assert info["extras"]["Episode_Termination/success"] == 1
+    assert info["extras"]["termination_reason"] == "success"
+
+    outcome = task_outcome
+    manual_stop = True
+    reset_env.reset()
+    assert list(curriculum.success_list) == [1]
+
+    _, _, terminated, truncated, info = reset_env.step(None)
+    assert terminated and not truncated
+    assert info["teleop_terminate_episode"] is True
+    assert info["extras"]["Episode_Termination/success"] == 0
+    assert info["extras"]["Episode_Termination/fail"] == int(task_outcome == "fail")
+    assert info["extras"].get("termination_reason") == task_outcome
+
+    reset_env.reset()
+    assert list(curriculum.success_list) == ([1, 0] if task_outcome == "fail" else [1])
+
+
+def test_paused_teleoperation_stop_reports_current_episode_after_timeout(reset_env, monkeypatch):
+    from agxcave.agxenvs.managers import TerminationManager, TerminationTermCfg
+    from agxcave.agxtasks.excavator.mdp.terminations import time_out
+
+    monkeypatch.setattr("agxcave.agxenvs.manager_based_env.time.sleep", lambda _: None)
+    reset_env.cfg.sim.render_interval = 0
+    reset_env._sim_ctx.step = lambda *, render: None
+    reset_env._sim_ctx.render = lambda: None
+    reset_env.action_manager.process_action = lambda action: None
+    reset_env.action_manager.apply_action = lambda: None
+    reset_env.reward = 0.0
+    teleop_info = {"teleop_paused": False, "teleop_terminate_episode": False}
+    reset_env.teleoperation_manager = SimpleNamespace(
+        reset=lambda: {},
+        compute=lambda: (torch.zeros(1), teleop_info),
+    )
+    reset_env.termination_manager = TerminationManager(
+        SimpleNamespace(max_steps=TerminationTermCfg(func=time_out, params={"limit": 2}, time_out=True)), reset_env
+    )
+
+    reset_env.reset()
+    reset_env.step(None)
+    _, _, terminated, truncated, info = reset_env.step(None)
+    assert not terminated and truncated
+    assert info["extras"]["termination_reason"] == "fail"
+    assert info["extras"]["Episode_Termination/max_steps"] == 1
+
+    reset_env.reset()
+    _, _, terminated, truncated, _ = reset_env.step(None)
+    assert not terminated and not truncated
+    teleop_info.update(teleop_paused=True, teleop_terminate_episode=True)
+
+    _, _, terminated, truncated, info = reset_env.step(None)
+    assert terminated and not truncated
+    assert reset_env.step_count == 1
+    assert info["extras"].get("termination_reason") is None
+    for metadata in (info["extras"], info["extras"]["log"]):
+        assert metadata["Episode_Termination/teleoperation"] == 1
+        assert metadata["Episode_Termination/max_steps"] == 0
+
+
 @pytest.mark.parametrize("with_events", [False, True])
 def test_reset_initial_consumers_see_zero_episode_counters(reset_env, with_events):
     from agxcave.agxenvs.managers import EventManager, EventTermCfg
