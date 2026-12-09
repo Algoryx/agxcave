@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 from typing import cast
 
@@ -35,11 +36,12 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
     FrictionModelCfg,
 )
-from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
+from agxcave.agxenvs.scene.scene_decorator_cfg import RectangularLightCfg, SceneDecoratorCfg
 from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
+from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, RelaxedBodyCfg, ResetRelaxationCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
+from agxcave.agxenvs.utils.configclass import MISSING, ConfigBase, configclass
 from agxcave.agxtasks.manipulation.lift import mdp
 
 RIGID_CONTACT_YOUNGS_MODULUS = 1.0e9
@@ -72,6 +74,8 @@ PALLET_TOP_OFFSET = -0.071717 + PALLET_HEIGHT / 2
 
 FIXED_CAMERA_POSITION = (0.74252, 0.39614, 1.49402)
 FIXED_CAMERA_ROTATION = Rotation.from_quat((-0.680145, 0.730329, -0.051787, -0.036597))
+
+PART_G_LIFT_MIN_HEIGHT = 0.24
 
 
 def _rack_screens_cfg(rack_cfg: OpenPlxRigidBodyCfg, model_path: Path) -> RigidBodyCollectionCfg:
@@ -112,8 +116,30 @@ def _rack_screens_cfg(rack_cfg: OpenPlxRigidBodyCfg, model_path: Path) -> RigidB
 
 @configclass
 class WaraChallengeSceneCfg(InteractiveSceneCfg):
+    reset_relaxation: ResetRelaxationCfg = ResetRelaxationCfg(max_steps=2000, stable_steps=50)
+
     # ----- Assets ------
     robot: ArticulationCfg = GOFA_12_WARA_SCHUNK_EGU_60_CFG
+
+    floor = OpenPlxRigidBodyCfg(
+        name="floor",
+        plx_cfg=OpenPLXLoadCfg(
+            namespace=None, model_path=WARA_ASSETS_DIR / "workshop/workshop.openplx", model_name="WorkshopFloor"
+        ),
+        body_name="floor",
+        material_name="FloorMaterial",
+        motion_control="static",
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.0, 0.0, -0.298297)),
+    )
+    robot_pedestal = OpenPlxRigidBodyCfg(
+        name="robot_pedestal",
+        plx_cfg=OpenPLXLoadCfg(
+            namespace=None, model_path=WARA_ASSETS_DIR / "workshop/workshop.openplx", model_name="RobotPedestal"
+        ),
+        body_name="pedestal",
+        material_name="PedestalMaterial",
+        motion_control="static",
+    )
 
     # Top pallet is used as the table.
     table = OpenPlxRigidBodyCfg(
@@ -133,6 +159,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
     pallet_middle = table.replace(
         name="pallet_middle",
+        plx_cfg=table.plx_cfg.replace(model_name="pallet_middle"),
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
             pos=(table.init_state.pos[0], table.init_state.pos[1], table.init_state.pos[2] - PALLET_HEIGHT),
             rot=table.init_state.rot,
@@ -140,6 +167,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
     pallet_bottom = table.replace(
         name="pallet_bottom",
+        plx_cfg=table.plx_cfg.replace(model_name="pallet_bottom"),
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
             pos=(table.init_state.pos[0], table.init_state.pos[1], table.init_state.pos[2] - 2 * PALLET_HEIGHT),
             rot=table.init_state.rot,
@@ -246,7 +274,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         position_bounds=((-0.1, 0.1), (-0.03, 0.03), (0.0, 0.0)),
     )
 
-    # Easy-lift task part in the left table box; the right box is empty.
+    # Part in the left table box; the right box is empty.
     part_g = OpenPlxRigidBodyCfg(
         name="part_g",
         plx_cfg=OpenPLXLoadCfg(
@@ -255,6 +283,9 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         body_name="part_g_001",
         material_name="HardPlasticMaterial",
         motion_control="dynamics",
+        relaxation=RelaxationCfg(
+            bodies=(RelaxedBodyCfg(body="part_g", max_linear_velocity=0.01, max_angular_velocity=0.05),)
+        ),
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
             pos=(
                 box_table_left.init_state.pos[0],
@@ -450,13 +481,35 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     # ---- Visuals ----
     scene_decorator = SceneDecoratorCfg(
         sky_box=SkyBoxCfg(
-            image_name="workshop_",
+            image_name="workshop_equirect",
             directory=SKYBOX_DIR,
-            file_type=".png",
+            file_type=".jpg",
             size=500,
         ),
         enable_logo=True,
-        enable_shaders=True,
+        # Broad ceiling fixtures and room fill, with only a weak directional key.
+        sun_color=(1.0, 1.0, 1.0, 1.0),
+        sun_direction=(-0.15, 0.15, 1.0),
+        sun_intensity=0.35,
+        environment_map_intensity=1.0,
+        exposure=1.25,
+        rectangular_lights={
+            "ceiling_key": RectangularLightCfg(
+                position=(-0.6, 0.5, 1.8),
+                normal=(1.0, -0.5, -1.45),
+                right=(0.5, 1.0, 0.0),
+                width=1.2,
+                height=0.5,
+                intensity=10.0,
+            ),
+            "ceiling_fill": RectangularLightCfg(position=(0.8, -0.7, 2.7), width=1.4, height=0.5, intensity=4.0),
+        },
+        enable_bloom=False,
+        enable_fog=False,
+        enable_ssgi=True,
+        # Screen-space reflections shimmer on the rack's thin metal tubes.
+        enable_ssr=False,
+        shadow_map_resolution=2048,
     )
     viewer = ViewerCfg(
         eye=(-0.1629, 2.0104, 0.4636),
@@ -494,6 +547,10 @@ class VisualObservationsCfg(ConfigBase):
             func=mdp.joint_vel_rel,
             params={"asset_cfg": SceneEntityCfg("robot")},
         )
+        ee_pose = ObservationTermCfg(
+            func=mdp.end_effector_pose_6d_in_robot_root_frame,
+            params={"robot_cfg": SceneEntityCfg("robot")},
+        )
 
         def __post_init__(self):
             self.concatenate_terms = True
@@ -509,6 +566,51 @@ class VisualObservationsCfg(ConfigBase):
                 "object_cfg": SceneEntityCfg("part_g"),
             },
         )
+        object_rotation = ObservationTermCfg(
+            func=mdp.object_rotation_6d_in_robot_root_frame,
+            params={
+                "robot_cfg": SceneEntityCfg("robot"),
+                "object_cfg": SceneEntityCfg("part_g"),
+            },
+        )
+        object_position_in_ee_frame = ObservationTermCfg(
+            func=mdp.object_position_in_end_effector_frame,
+            params={
+                "robot_cfg": SceneEntityCfg("robot"),
+                "object_cfg": SceneEntityCfg("part_g"),
+            },
+        )
+        object_rotation_in_ee_frame = ObservationTermCfg(
+            func=mdp.object_rotation_6d_in_end_effector_frame,
+            params={
+                "robot_cfg": SceneEntityCfg("robot"),
+                "object_cfg": SceneEntityCfg("part_g"),
+            },
+        )
+
+        def __post_init__(self):
+            self.concatenate_terms = True
+
+    @configclass
+    class CommandsCfg(ObservationGroupCfg):
+        """Commanded object goal expressed in the robot root frame."""
+
+        target_object_position = ObservationTermCfg(
+            func=mdp.goal_position_in_robot_root_frame,
+            params={
+                "robot_cfg": SceneEntityCfg("robot"),
+                "command_name": "object_goal",
+            },
+        )
+
+        def __post_init__(self):
+            self.concatenate_terms = True
+
+    @configclass
+    class ActionHistoryCfg(ObservationGroupCfg):
+        """Most recent input action, available to the next policy decision."""
+
+        last_action = ObservationTermCfg(func=mdp.last_action)
 
         def __post_init__(self):
             self.concatenate_terms = True
@@ -516,6 +618,8 @@ class VisualObservationsCfg(ConfigBase):
     images: CameraCfg = CameraCfg()
     state: StateCfg = StateCfg()
     environment_state: EnvironmentStateCfg = EnvironmentStateCfg()
+    commands: CommandsCfg = CommandsCfg()
+    action_history: ActionHistoryCfg = ActionHistoryCfg()
 
 
 @configclass
@@ -536,6 +640,7 @@ class EventsCfg(ConfigBase):
                 ),
                 "z": (WaraChallengeSceneCfg().part_g.init_state.pos[2],) * 2,
             },
+            "orientation_range": {"yaw": (-math.pi, math.pi)},
         },
     )
 
@@ -557,7 +662,7 @@ class TerminationsCfg(ConfigBase):
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,
-        params={"limit": 250},
+        params={"limit": 500},
     )
 
 
@@ -574,12 +679,14 @@ class LiftCommandsCfg(ConfigBase):
             cast(str, GOFA_12_WARA_SCHUNK_EGU_60_CFG.ee_frame_name)
         ),
         resampling_time_range=(5.0, 5.0),
-        debug_vis=True,
+        debug_vis=False,
         reached_threshold=0.04,
         position_range={
             "x": (0.40, 0.60),
             "y": (-0.25, 0.25),
-            "z": (0.25, 0.50),
+            # Table-box rims reach about 0.333 m world Z. Keep goals above
+            # them with at least 0.25 m clearance for the part and gripper.
+            "z": (0.60, 0.70),
         },
     )
 
@@ -599,7 +706,7 @@ class RewardsCfg(ConfigBase):
     lifting_object = RewardTermCfg(
         func=mdp.object_is_lifted,
         weight=15.0,
-        params={"minimal_height": 0.04, "object_cfg": SceneEntityCfg("part_g")},
+        params={"minimal_height": PART_G_LIFT_MIN_HEIGHT, "object_cfg": SceneEntityCfg("part_g")},
     )
 
     tracking_goal_coarse = RewardTermCfg(
@@ -607,7 +714,7 @@ class RewardsCfg(ConfigBase):
         weight=16.0,
         params={
             "std": 0.3,
-            "minimal_height": 0.04,
+            "minimal_height": PART_G_LIFT_MIN_HEIGHT,
             "command_name": "object_goal",
             "object_cfg": SceneEntityCfg("part_g"),
         },
@@ -618,7 +725,7 @@ class RewardsCfg(ConfigBase):
         weight=5.0,
         params={
             "std": 0.05,
-            "minimal_height": 0.04,
+            "minimal_height": PART_G_LIFT_MIN_HEIGHT,
             "command_name": "object_goal",
             "object_cfg": SceneEntityCfg("part_g"),
         },
@@ -698,6 +805,7 @@ class WaraTaskSpaceActionEnv(WaraBasicEnvCfg):
             scale=0.5,
             action_bounds=(-0.1, 0.1),
             use_relative_targets=True,
+            tilt_frame="base",
         )
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",

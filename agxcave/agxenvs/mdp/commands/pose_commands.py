@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import torch
 
 import agx
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.managers.command_manager import CommandTerm
 from agxcave.agxenvs.scene.frame import Frame

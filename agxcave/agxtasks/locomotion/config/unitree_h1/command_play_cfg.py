@@ -19,6 +19,8 @@ class CommandPlayCfg:
                 key_positive=agxSDK.GuiEventListener.KEY_Up,
                 key_negative=agxSDK.GuiEventListener.KEY_Down,
                 doc="Up/Down: increase/decrease forward velocity",
+                label="Forward",
+                unit="m/s",
                 increment=0.1,
                 min_value=-1.0,
                 max_value=2.0,
@@ -28,6 +30,8 @@ class CommandPlayCfg:
                 key_positive="a",
                 key_negative="d",
                 doc="a/d: increase/decrease lateral velocity",
+                label="Sideways",
+                unit="m/s",
                 increment=0.1,
                 min_value=-0.5,
                 max_value=0.5,
@@ -37,12 +41,14 @@ class CommandPlayCfg:
                 key_positive=agxSDK.GuiEventListener.KEY_Left,
                 key_negative=agxSDK.GuiEventListener.KEY_Right,
                 doc="Left/Right: increase/decrease yaw velocity",
+                label="Turn",
+                unit="rad/s",
                 increment=0.1,
                 min_value=-1.0,
                 max_value=1.0,
             ),
         },
-        reset_key="z",
+        reset_key="x",
     )
 
     joystick_command_control = JoystickCommandControlCfg(

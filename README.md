@@ -63,14 +63,14 @@ a dependency. Setup workarounds are documented under
 
 AGXCave Version | Recommended AGX Versions
 ----------------|-------------------------
-0.1.26 - 0.1.27 | 2.42.3.1 - 2.42.3.2
+0.1.30 | 2.50.0.0
 
 <details>
 <summary>Previous versions</summary>
 
 AGXCave Version | Recommended AGX Versions
 ----------------|-------------------------
-0.1.26 - 0.1.28 | 2.42.3.1 - 2.42.3.2
+0.1.26 - 0.1.29 | 2.42.3.1 - 2.42.3.2
 0.1.23 - 0.1.25 | 2.42.3.0
 0.1.18 - 0.1.22 | 2.42.2.0
 0.1.16 - 0.1.17 | 2.42.1.1

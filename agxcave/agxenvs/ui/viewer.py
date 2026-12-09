@@ -1,16 +1,14 @@
 """Configure the camera for an AGX simulation environment.
 
 ``Viewer`` sets the camera pose and clipping settings on the AGX
-``ExampleApplication``. In orbit mode, it creates a small tracked marker so the
-mouse and joystick can orbit a world, body, or observer-frame target. AGX's
-camera manipulator handles mouse input; Viewer reads its resulting pose when
-applying joystick deltas and keeps that manipulator installed.
+``agxRender``. In orbit mode it configures the renderer's native orbit camera
+around a world, body, or observer-frame target.
 
 ``ManagerBasedEnv`` creates a Viewer only when the scene has a ``ViewerCfg`` and
 ``render_interval`` is positive. This includes headless runs that still render
 frames; runs with rendering disabled do not create one. The simulation context
-owns the AGX application and performs rendering. Viewer configures its camera
-and retains the orbit marker for the environment's lifetime.
+owns the AGX application and performs rendering. Viewer owns any frame and
+step listener used to follow a moving orbit target.
 """
 
 from __future__ import annotations
@@ -19,9 +17,11 @@ import math
 from typing import TYPE_CHECKING, NamedTuple, cast
 
 import agx
-import agxCollide
-import agxOSG
-from agxPythonModules.utils.environment import application, root, simulation
+import agxRender
+import agxSDK
+from agxPythonModules.agxRender.environment import simulation
+
+from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.common import ViewerCfg
@@ -32,6 +32,39 @@ class _OrbitSubmission(NamedTuple):
     center: agx.Vec3
     up: agx.Vec3
     offset: agx.Vec3
+
+
+class _TrackedOrbit(DeallocateableStepEventListener):
+    """Translate a world-aligned orbit pivot with the selected AGX frame."""
+
+    def __init__(self, origin: agx.Frame, camera: agxRender.CameraData) -> None:
+        super().__init__(agxSDK.StepEventListener.LAST_STEP)
+        self.origin = origin
+        self.pivot = agx.Frame()
+        self.center_offset = camera.center - origin.getTranslate()
+        self.rendered_pivot = agx.Vec3(*camera.center)
+
+    def last(self, _time: float) -> None:
+        self._update_pivot()
+
+    def prepare_render(self) -> None:
+        self._update_pivot()
+        self.rendered_pivot = self.pivot.getTranslate()
+
+    def _update_pivot(self) -> None:
+        self.pivot.setTranslate(self.origin.getTranslate() + self.center_offset)
+
+    def apply_pose(self, camera: agxRender.CameraData) -> None:
+        # Preserve any mouse pan relative to the last drawn pivot, even if physics has moved since.
+        self.center_offset += camera.center - self.rendered_pivot
+        self.rendered_pivot = agx.Vec3(*camera.center)
+        self._update_pivot()
+        options = agxRender.CameraFollowOptions()
+        options.relativePosition = camera.eye - camera.center
+        options.relativeLookDirection = camera.center - camera.eye
+        options.relativeUp = camera.up
+        options.allowUserControl = True
+        agxRender.attachCameraTo(self.pivot, options)
 
 
 def _clamp_preserving_current(value: float, current: float, lower: float, upper: float) -> float:
@@ -46,25 +79,31 @@ class Viewer:
     ) -> None:
         self.cfg = cfg
         self._sim = simulation()
-        self._app = application()
-        self._root = root()
-        self._orbit_marker = None
-        self._orbit_marker_node = None
         self._last_orbit_submission: _OrbitSubmission | None = None
+        self._tracked_orbit: _TrackedOrbit | None = None
         self._camera_mode = self._resolve_camera_mode()
 
-        cam = self._app.getCameraData()
+        cam = agxRender.getCameraData()
         cam.nearClippingPlane = self.cfg.near_clip
         cam.farClippingPlane = self.cfg.far_clip
-
         if self.cfg.fov is not None:
             cam.fieldOfView = self.cfg.fov
 
-        if self._camera_mode == "free":
-            self._set_free_camera_pose(cam)
-        self._app.applyCameraData(cam)
-        if self._camera_mode == "orbit":
-            self._set_orbit_camera()
+        origin = None if cfg.origin_type == "world" else self._get_origin_frame()
+        eye, center, up = agx.Vec3(*cfg.eye), agx.Vec3(*cfg.center), agx.Vec3(*cfg.up)
+        if origin is None:
+            cam.eye, cam.center, cam.up = eye, center, up
+        else:
+            cam.eye = origin.transformPointToWorld(eye)
+            cam.center = origin.transformPointToWorld(center)
+            cam.up = origin.transformVectorToWorld(up)
+        agxRender.applyCameraData(cam)
+
+        if self._camera_mode == "orbit" and origin is not None:
+            tracking = _TrackedOrbit(origin, cam)
+            self._sim.add(tracking)
+            tracking.apply_pose(cam)
+            self._tracked_orbit = tracking
 
     @property
     def camera_mode(self) -> str:
@@ -81,41 +120,10 @@ class Viewer:
             return cfg.camera_mode
         return "free" if cfg.origin_type == "world" else "orbit"
 
-    def _set_free_camera_pose(self, cam) -> None:
-        if self.cfg.origin_type == "world":
-            cam.eye = agx.Vec3(*self.cfg.eye)
-            cam.center = agx.Vec3(*self.cfg.center)
-            cam.up = agx.Vec3(*self.cfg.up)
-            return
-
-        frame = self._get_origin_frame()
-        cam.eye = frame.transformPointToWorld(agx.Vec3(*self.cfg.eye))
-        cam.center = frame.transformPointToWorld(agx.Vec3(*self.cfg.center))
-        cam.up = frame.transformVectorToWorld(agx.Vec3(*self.cfg.up))
-
-    def _set_orbit_camera(self) -> None:
-        """Configure an interactive orbit camera centered on the configured origin frame."""
-        self._last_orbit_submission = None
-        marker = agxCollide.Geometry(agxCollide.Sphere(0.001))
-        marker.setEnableCollisions(False)
-        if self.cfg.origin_type != "world":
-            marker.setParentFrame(self._get_origin_frame())
-        self._sim.add(marker)
-
-        marker_node = agxOSG.createVisual(marker, self._root)
-        agxOSG.setAlpha(marker_node, 0.0)
-        agxOSG.setOrbitCamera(
-            self._app.getViewer(),
-            marker_node,
-            agx.Vec3(*self.cfg.eye),
-            agx.Vec3(*self.cfg.center),
-            agx.Vec3(*self.cfg.up),
-        )
-
-        # AGX's orbit manipulator keeps the node as its target. Retain the
-        # geometry and node as well for the viewer's lifetime.
-        self._orbit_marker = marker
-        self._orbit_marker_node = marker_node
+    def prepare_render(self) -> None:
+        """Use the current target position and remember it for subsequent joystick input."""
+        if self._tracked_orbit is not None:
+            self._tracked_orbit.prepare_render()
 
     def apply_orbit_camera_delta(
         self, *, yaw_delta: float, pitch_delta: float, zoom_delta: float, dt: float = 1.0 / 60.0
@@ -127,15 +135,13 @@ class Viewer:
         if yaw_delta == 0.0 and pitch_delta == 0.0 and zoom_delta == 0.0:
             return
 
-        assert self._orbit_marker_node is not None, "Internal error - uninitialized _orbit_marker_node"
-        assert self._orbit_marker is not None, "Internal error - uninitialized _orbit_marker"
-        camera = self._app.getCameraData()
+        camera = agxRender.getCameraData()
         offset = self._current_orbit_offset(camera)
         rotated_offset, rotated_up = self._rotate_orbit_pose(offset, camera.up, yaw_delta, pitch_delta, zoom_delta)
         up = self._level_orbit_up(rotated_offset, rotated_up, dt)
         self._apply_orbit_pose(camera, rotated_offset, up)
 
-    def _current_orbit_offset(self, camera: agxOSG.CameraData) -> agx.Vec3:
+    def _current_orbit_offset(self, camera: agxRender.CameraData) -> agx.Vec3:
         """Continue joystick motion or adopt a camera pose changed by the mouse."""
         last_submission = self._last_orbit_submission
         if last_submission is not None and (
@@ -143,16 +149,8 @@ class Viewer:
             and (camera.center - last_submission.center).length() <= 1e-6
             and (camera.up - last_submission.up).length() <= 1e-6
         ):
-            # Before the next render, AGX returns the target-relative eye that
-            # applyCameraData wrote into the camera matrix. Continue from our
-            # previous target-relative offset instead of subtracting the marker again.
             return last_submission.offset
-
-        # After rendering, the eye is in world coordinates relative to
-        # the tracked marker. CameraData.center is the manipulator's local
-        # center, used when submitting the target-relative eye below.
-        assert self._orbit_marker is not None, "Internal error - uninitialized _orbit_marker"
-        return camera.eye - self._orbit_marker.getPosition()
+        return camera.eye - camera.center
 
     @staticmethod
     def _rotate_orbit_pose(
@@ -203,16 +201,14 @@ class Viewer:
         # Every up vector is level when looking straight up or down.
         return up
 
-    def _apply_orbit_pose(self, camera: agxOSG.CameraData, offset: agx.Vec3, up: agx.Vec3) -> None:
-        """Submit a target-relative pose and remember AGX's stored camera state."""
-        # Updating CameraData retains the node-tracking mouse manipulator;
-        # setOrbitCamera would replace it on every joystick frame.
+    def _apply_orbit_pose(self, camera: agxRender.CameraData, offset: agx.Vec3, up: agx.Vec3) -> None:
+        """Submit an orbit pose and remember AGX's stored camera state."""
         camera.eye = camera.center + offset
         camera.up = up
-        self._app.applyCameraData(camera)
-        # AGX can orthogonalize the submitted up vector in its view matrix.
-        # Compare future reads against the pose AGX actually stored.
-        applied_camera = self._app.getCameraData()
+        agxRender.applyCameraData(camera)
+        if self._tracked_orbit is not None:
+            self._tracked_orbit.apply_pose(camera)
+        applied_camera = agxRender.getCameraData()
         self._last_orbit_submission = _OrbitSubmission(
             agx.Vec3(*applied_camera.eye),
             agx.Vec3(*applied_camera.center),
@@ -220,7 +216,7 @@ class Viewer:
             agx.Vec3(*offset),
         )
 
-    def _get_origin_frame(self):
+    def _get_origin_frame(self) -> agx.Frame:
         if self.cfg.origin_type == "body":
             body = self._sim.getRigidBody(cast(str, self.cfg.origin_name))
             if body is None:
@@ -236,6 +232,9 @@ class Viewer:
         raise ValueError(f"Unknown origin_type {self.cfg.origin_type}")
 
     def close(self) -> None:
+        if self._tracked_orbit is not None:
+            agxRender.detachCamera()
+            self._sim.remove(self._tracked_orbit)
+            self._tracked_orbit.close()
+            self._tracked_orbit = None
         self._last_orbit_submission = None
-        self._orbit_marker = None
-        self._orbit_marker_node = None

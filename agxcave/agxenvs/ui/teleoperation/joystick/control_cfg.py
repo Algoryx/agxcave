@@ -5,8 +5,10 @@ from typing import Literal, TypeAlias
 from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
 from .control import JoystickControl
+from .buttons import Button
 from .fallback_input_map_cfg import JoystickFallbackInputMapCfg
 from .mapping_cfg import (
+    JoystickBinaryActionMappingCfg,
     JoystickCylindricalActionMappingCfg,
     JoystickPoseActionMappingCfg,
     JoystickPositionActionMappingCfg,
@@ -23,6 +25,7 @@ JoystickActionMappingCfg: TypeAlias = (
     | JoystickPositionActionMappingCfg
     | JoystickCylindricalActionMappingCfg
     | JoystickScalarActionMappingCfg
+    | JoystickBinaryActionMappingCfg
 )
 
 NamingConvention = Literal["Xbox 360", "Xbox Series X", "Playstation 4", "Playstation 5"]
@@ -40,6 +43,7 @@ class JoystickControlCfg(TeleoperationControlCfg):
     PositionActionMappingCfg = JoystickPositionActionMappingCfg
     CylindricalActionMappingCfg = JoystickCylindricalActionMappingCfg
     ScalarActionButtonMappingCfg = JoystickScalarActionButtonMappingCfg
+    BinaryActionMappingCfg = JoystickBinaryActionMappingCfg
     ScalarActionHatMappingCfg = JoystickScalarActionHatMappingCfg
     ScalarActionThumbstickMappingCfg = JoystickScalarActionThumbstickMappingCfg
     ScalarActionTriggerMappingCfg = JoystickScalarActionTriggerMappingCfg
@@ -55,6 +59,9 @@ class JoystickControlCfg(TeleoperationControlCfg):
 
     fallback_input_map: FallbackInputMapCfg | None = None
     """Input mapping for an unsupported device."""
+
+    pause_button: Button | None = None
+    """Optional pause/resume button, reserved from action and modifier mappings."""
 
     def __post_init__(self):
         super().__post_init__()

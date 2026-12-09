@@ -20,7 +20,7 @@ Use an AGX installer and Python build appropriate to your system.
 Source AGX in every shell used to run the simulator. Adjust the installation path:
 
 ```bash
-source /opt/Algoryx/AGX-2.42.3.1/setup_env.bash
+source /opt/Algoryx/AGX-2.50.0.0/setup_env.bash
 agxViewer --version
 ```
 

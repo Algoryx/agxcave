@@ -1,1 +1,0 @@
-  - Fix reduced render FPS in `realtimeWrapper` caused by waiting a full frame period after each render finishes.

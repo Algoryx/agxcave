@@ -30,13 +30,14 @@ def make_interface(joints, controllers):
     return interface
 
 
+@pytest.mark.usefixtures("sim_ctx")
 @pytest.mark.parametrize("separate", [False, True])
 @pytest.mark.parametrize("locked", [False, True])
 @pytest.mark.parametrize("delayed", [False, True])
 def test_interface_reset_clears_motor_reference_and_restores_config(separate, locked, delayed):
     joint, body, actuator_constraint = make_joint("joint", separate=separate)
     if delayed:
-        cfg = DelayedImplicitJointControllerCfg(locked_at_zero_speed=locked, delay=2)
+        cfg = DelayedImplicitJointControllerCfg(locked_at_zero_speed=locked, delay=0.2)
         controller = DelayedImplicitJointController(cfg, joint, "input", CommandMode.VELOCITY)
     else:
         cfg = ImplicitJointControllerCfg(locked_at_zero_speed=locked)

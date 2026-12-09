@@ -9,48 +9,42 @@ import @"brand_1.obj" as ExportedMeshes.brand_1.Root
 import @"brand_2.obj" as ExportedMeshes.brand_2.Root
 import @"connector_block_2.obj" as ExportedMeshes.connector_block_2.Root
 import @"connector_block_1.obj" as ExportedMeshes.connector_block_1.Root
-const mat_1_015 is Visuals.Materials.Material:
+const EGU60FingerSteel is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
 	with Visuals.Materials.SurfaceFeatures.Metallic
-	base_color_tint: { 0.69, 0.69, 0.69, 1.0}
-	roughness: 0
-	metallic: 0
-const mat_11_003 is Visuals.Materials.Material:
+	base_color_tint: {0.58, 0.61, 0.64, 1.0}
+	roughness: 0.32
+	metallic: 0.9
+const EGU60AnodizedAluminium is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
 	with Visuals.Materials.SurfaceFeatures.Metallic
-	base_color_tint: { 0.694118, 0.752941, 0.772549, 1.0}
-	roughness: 0
-	metallic: 0
-const mat_1_016 is Visuals.Materials.Material:
+	base_color_tint: {0.62, 0.65, 0.68, 1.0}
+	roughness: 0.36
+	metallic: 0.85
+# Satin metallic body, distinct from the dark finger mounts and camera bracket.
+const EGU60Housing is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
 	with Visuals.Materials.SurfaceFeatures.Metallic
-	base_color_tint: { 0.117647, 0.117647, 0.117647, 1.0}
-	roughness: 0
-	metallic: 0
-const mat_7_003 is Visuals.Materials.Material:
+	base_color_tint: {0.53, 0.55, 0.56, 1.0}
+	roughness: 0.32
+	metallic: 0.9
+const EGU60BrandBlue is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
 	with Visuals.Materials.SurfaceFeatures.Metallic
-	base_color_tint: { 0, 0.239, 0.416, 1.0}
-	roughness: 0
-	metallic: 0
-const mat_1_017 is Visuals.Materials.Material:
+	base_color_tint: {0.0, 0.16, 0.32, 1.0}
+	roughness: 0.40
+	metallic: 0.0
+const D405CameraHousing is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
 	with Visuals.Materials.SurfaceFeatures.Metallic
-	base_color_tint: { 0.694118, 0.752941, 0.772549, 1.0}
-	roughness: 0
-	metallic: 0
-const mat_1_001 is Visuals.Materials.Material:
-	with Visuals.Materials.SurfaceFeatures.BaseColor
-	with Visuals.Materials.SurfaceFeatures.Roughness
-	with Visuals.Materials.SurfaceFeatures.Metallic
-	base_color_tint: { 0.69, 0.69, 0.69, 1.0}
-	roughness: 0
-	metallic: 0
+	base_color_tint: {0.42, 0.46, 0.49, 1.0}
+	roughness: 0.40
+	metallic: 0.75
 
 trait Finger2Mount:
 	finger_lock_1_connector is Physics3D.Interactions.MateConnector:
@@ -68,7 +62,7 @@ trait slide_block_2Body:
 		main_axis: {0.000000, -1.000000, -0.000000}
 		normal: {1.000000, 0.000000, 0.000000}
 	visual_slide_block_2 is ExportedMeshes.slide_block_2.Root with Visuals.Materials.VisualMaterialOverrideTrait:
-		material_override: mat_11_003
+		material_override: EGU60AnodizedAluminium
 		local_transform.position: {0.000000, 0.000000, 0.000000}
 		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
 		local_transform.scale: {0.001000, 0.001000, 0.001000}
@@ -89,7 +83,7 @@ trait slide_block_1Body:
 		main_axis: {0.000000, 1.000000, 0.000000}
 		normal: {1.000000, 0.000000, 0.000000}
 	visual_slide_block_1 is ExportedMeshes.slide_block_1.Root with Visuals.Materials.VisualMaterialOverrideTrait:
-		material_override: mat_11_003
+		material_override: EGU60AnodizedAluminium
 		local_transform.position: {0.000000, 0.000000, 0.000000}
 		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
 		local_transform.scale: {0.001000, 0.001000, 0.001000}
@@ -110,17 +104,17 @@ trait gripper_houseBody:
 		main_axis: {0.000000, -1.000000, -0.000000}
 		normal: {1.000000, 0.000000, 0.000000}
 	visual_gripper_house is ExportedMeshes.gripper_house.Root with Visuals.Materials.VisualMaterialOverrideTrait:
-		material_override: mat_1_016
+		material_override: EGU60Housing
 		local_transform.position: {0.000000, 0.000000, 0.000000}
 		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
 		local_transform.scale: {0.001000, 0.001000, 0.001000}
 	visual_brand_1 is ExportedMeshes.brand_1.Root with Visuals.Materials.VisualMaterialOverrideTrait:
-		material_override: mat_7_003
+		material_override: EGU60BrandBlue
 		local_transform.position: {0.000000, 0.000000, 0.000000}
 		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
 		local_transform.scale: {0.001000, 0.001000, 0.001000}
 	visual_brand_2 is ExportedMeshes.brand_2.Root with Visuals.Materials.VisualMaterialOverrideTrait:
-		material_override: mat_7_003
+		material_override: EGU60BrandBlue
 		local_transform.position: {0.000000, 0.000000, 0.000000}
 		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
 		local_transform.scale: {0.001000, 0.001000, 0.001000}
@@ -140,7 +134,7 @@ trait connector_block_2Body:
 		main_axis: {0.000000, 0.000000, -1.000000}
 		normal: {1.000000, 0.000000, 0.000000}
 	visual_connector_block_2 is ExportedMeshes.connector_block_2.Root with Visuals.Materials.VisualMaterialOverrideTrait:
-		material_override: mat_1_017
+		material_override: D405CameraHousing
 		local_transform.position: {0.000002, 0.000003, -0.000004}
 		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
 		local_transform.scale: {0.001000, 0.001000, 0.001000}
@@ -160,7 +154,7 @@ trait connector_block_1Body:
 		main_axis: {-0.000000, 0.000000, -1.000000}
 		normal: {-1.000000, -0.000000, -0.000000}
 	visual_connector_block_1 is ExportedMeshes.connector_block_1.Root with Visuals.Materials.VisualMaterialOverrideTrait:
-		material_override: mat_1_017
+		material_override: D405CameraHousing
 		local_transform.position: {0.000002, 0.000001, -0.000004}
 		local_transform.rotation: {0.000000, 0.000000, -0.000000, 1.000000}
 		local_transform.scale: {0.001000, 0.001000, 0.001000}

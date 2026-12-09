@@ -98,10 +98,12 @@ Keyboard controls:
 - `Up` / `Down`: increase or decrease forward velocity.
 - `a` / `d`: increase or decrease lateral velocity.
 - `Left` / `Right`: increase or decrease yaw velocity.
-- `z`: set all commanded velocities to zero.
+- `x`: set all commanded velocities to zero.
 - `n`: reset the episode.
 - `e`: pause or resume simulation stepping.
-- `PageUp`: advance one step while paused.
+- `r`: advance one step while paused.
+
+In agxRender, release the right mouse button to use A/D for H1. Holding it gives those keys to the fly camera.
 
 The configured command ranges are forward velocity `[-1.0, 2.0] m/s`, lateral velocity `[-0.5, 0.5] m/s`, and yaw velocity `[-1.0, 1.0] rad/s`.
 

@@ -13,6 +13,7 @@ from lerobot.async_inference.helpers import visualize_action_queue_size
 from lerobot.configs import FeatureType, PolicyFeature
 
 from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobotConfig
 from agxcave.agxrl.lerobot.async_inference import AgxCaveRobotClient
 from agxcave.cli.argparse_helper import build_agx_args
@@ -84,6 +85,8 @@ def run_client(args: argparse.Namespace) -> None:
         action_receiver_thread = threading.Thread(target=client.receive_actions, daemon=True)
         action_receiver_thread.start()
         client.control_loop(task=args.task_prompt)
+    except ExitException as exc:
+        logger.info("Playback stopped: %s", exc)
     except KeyboardInterrupt:
         logger.info("Interrupted by user; shutting down async client.")
     finally:

@@ -8,7 +8,8 @@ Created to sanity-check if the skybox can be loaded correctly behind objects.
 from agxPythonModules.utils.environment import init_app
 
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
-from agxcave.agxenvs.scene import SceneDecoratorCfg, SkyBoxCfg
+from agxcave.agxenvs.scene import SceneDecoratorCfg
+from agxcave.agxtasks.excavator.scene_cfg import ExcavatorSceneCfg
 
 
 def build_scene():
@@ -20,10 +21,7 @@ def build_scene():
     box_cfg.class_type(box_cfg)
 
     scene_decorator_cfg = SceneDecoratorCfg(
-        sky_box=SkyBoxCfg(
-            image_name="skyboxes/citrus_orchard_",
-            file_type=".dds",
-        ),
+        sky_box=ExcavatorSceneCfg().scene_decorator.sky_box,
     )
     scene_decorator_cfg.class_type(scene_decorator_cfg)
 

@@ -4,10 +4,6 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 
 import agx
-from agxUtil import (
-    convertDampingCoefficientToSpookDamping,
-    convertSpookDampingToDampingCoefficient,
-)
 
 
 AGXActuator = agx.Motor1D | agx.LockController
@@ -143,26 +139,23 @@ class Joint:
 
     @property
     def actuator_stiffness(self) -> float:
-        return self.actuator.getElasticity()
-
-    @property
-    def actuator_damping(self) -> float:
-        spook_damping: float = self.actuator.getDamping()
-        return convertSpookDampingToDampingCoefficient(spook_damping, self.actuator_stiffness)
+        return self.actuator.getStiffness()
 
     @actuator_stiffness.setter
     def actuator_stiffness(
         self,
         stiffness: float,
     ) -> None:
-        self.actuator.setElasticity(stiffness)
+        self.actuator.setStiffness(stiffness)
 
-    @actuator_damping.setter
-    def actuator_damping(
-        self,
-        damping: float,
-    ) -> None:
-        self.actuator.setDamping(convertDampingCoefficientToSpookDamping(damping, self.actuator_stiffness))
+    @property
+    def actuator_attenuation(self) -> float:
+        """Actuator relaxation time measured in physics time steps."""
+        return self.actuator.getAttenuation()
+
+    @actuator_attenuation.setter
+    def actuator_attenuation(self, attenuation: float) -> None:
+        self.actuator.setAttenuation(attenuation)
 
     @property
     def actuator_locked_at_zero_speed(self) -> bool:

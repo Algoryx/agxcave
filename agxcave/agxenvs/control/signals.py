@@ -3,7 +3,7 @@ from typing import Any, Dict
 
 import agxOpenPLX
 from agxPythonModules.openplx.control import PyControlInterface
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 

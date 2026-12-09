@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Sequence
 import logging
 import agxSDK
 import agxOpenPLX
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.control.signals import Signals
 from agxcave.agxenvs.control.joint import Joint, JointType
@@ -83,6 +83,14 @@ class JointInterface(DeallocateableStepEventListener):
         # Therefore, this reset safely resets the sources before the mimics.
         for controller in self._controllers.values():
             controller.reset()
+
+    def on_simulation_time_changed(self, time_shift: float) -> None:
+        """Handle a clock change outside physics stepping, in seconds.
+
+        `time_shift` is defined as new time minus old time.
+        """
+        for controller in self._controllers.values():
+            controller.on_simulation_time_changed(time_shift)
 
     def position(
         self,

@@ -6,10 +6,11 @@ from typing import TYPE_CHECKING, override
 
 import agx
 import agxCollide
-import agxOSG
+import agxRender
 import agxSDK
+import agxSensor
 import agxUtil
-from agxPythonModules.utils.environment import root, simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
@@ -91,25 +92,26 @@ class RigidBody(AssetBase, ABC):
     def _create_visual(self) -> None:
         if not self.cfg.visible:
             return
-        node = agxOSG.createVisual(self._body, root())
+        visual = agxRender.createVisual(self._body)
         r, g, b = self.cfg.color
 
         if self.cfg.texture_file:
-            agxOSG.setDiffuseColor(node, agx.Vec4f(1.0, 1.0, 1.0, 1.0))
+            agxRender.setBaseColor(visual, agx.Vec4f(1.0, 1.0, 1.0, 1.0))
             scale_u, scale_v = self.cfg.texture_scale
-            agxOSG.setTexture(
-                node,
-                self.cfg.texture_file,
-                self.cfg.texture_repeat,
-                agxOSG.DIFFUSE_TEXTURE,
-                scale_u,
-                scale_v,
-            )
+            agxRender.setBaseColorTexturePath(visual, self.cfg.texture_file)
+            agxRender.setTextureScale(visual, scale_u, scale_v)
         else:
-            agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
+            agxRender.setBaseColor(visual, agx.Vec4f(r, g, b, 1.0))
 
         if self.cfg.cm_frame_visual:
-            agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
+            agxRender.createAxes(self._body.getFrame(), self._body.getCmFrame().getLocalMatrix(), 1)
+
+    @override
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
+        for geometry in self._body.getGeometries():
+            # Only add collision geometries.
+            if geometry.getEnableCollisions():
+                environment.add(geometry)
 
     @override
     def get_material(self, name: str) -> agx.Material:
@@ -185,6 +187,7 @@ class OpenPlxRigidBody(RigidBody):
     """Rigid body loaded from a named body in an OpenPLX file."""
 
     cfg: OpenPlxRigidBodyCfg
+    _visual_geometry_uuids: list[agx.Uuid]
 
     @override
     def _initialize_impl(self) -> None:
@@ -205,7 +208,14 @@ class OpenPlxRigidBody(RigidBody):
         cfg = self.cfg
         load_cfg = cfg.plx_cfg if cfg.visible else cfg.plx_cfg.replace(visible=False)
         openplx_load = load_cfg.class_type(load_cfg)
+        # Unlike articulations, rigid bodies do not use OpenPLX signals. Keep
+        # the compiled scene local so it is released after extracting the body.
         result, assembly = openplx_load.load()
+
+        # We need to know which geometries to add to the sensor environment.
+        self._visual_geometry_uuids = [
+            geometry.getUuid() for geometry in result.toAgxVisualsMapper().getAddedVisualGeometries()
+        ]
 
         # Make sure there is exactly one rigidbody in the model
         bodies = collect_bodies(assembly)
@@ -234,7 +244,14 @@ class OpenPlxRigidBody(RigidBody):
 
         # But at least visualize cm-frame
         if self.cfg.visible and self.cfg.cm_frame_visual:
-            agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
+            agxRender.createAxes(self._body.getFrame(), self._body.getCmFrame().getLocalMatrix(), 1)
+
+    @override
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
+        for geometry in self._body.getGeometries():
+            # Only add collision geometries.
+            if geometry.getEnableCollisions() and geometry.getUuid() not in self._visual_geometry_uuids:
+                environment.add(geometry)
 
 
 class BoxRigidBody(RigidBody):
@@ -275,12 +292,22 @@ class MeshRigidBody(RigidBody):
     cfg: MeshRigidBodyCfg
 
     def replace_mesh(self, mesh_file: Path, visual_mesh_file: Path, scale: tuple[float, float, float]) -> None:
-        """Replace the collision and visual mesh
+        """Replace the collision and visual mesh.
 
-        Geometry settings are retained and the mass properties are updated.
+        Preserve geometry settings, update mass properties, and refresh any
+        existing sensor environment registration.
         """
         shape = self._build_mesh(mesh_file, visual_mesh_file, scale)
-        self._body.getGeometries()[0].replace(0, shape)
+        geometry = self._body.getGeometries()[0]
+        # AGX snapshots mesh vertices when the geometry is added to the sensor environment.
+        # We therefore need to re-add the geometry each time the mesh is potentially updated.
+        environment = agxSensor.Environment.get(self.sim)
+        was_registered = environment.remove(geometry) if environment is not None else False
+        try:
+            geometry.replace(0, shape)
+        finally:
+            if was_registered and environment is not None:
+                environment.add(geometry)
         self._body.updateMassProperties()
 
     @override

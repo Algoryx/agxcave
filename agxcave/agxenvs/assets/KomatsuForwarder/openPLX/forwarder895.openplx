@@ -197,6 +197,69 @@ Forwarder895 is Forwarder895Basic:
             coefficient: friction_coefficient
 
 
+    # Imported CAD visual finishes; no changes to collision geometry or dynamics.
+    ClawInner.visual_ClawInner_Geometry_001_0 becomes ForwarderSteelVisual
+    ClawLink.visual_ClawLink_Geometry_001_0 becomes ForwarderSteelVisual
+    ClawLink.visual_ClawLink_Geometry_002_0 becomes ForwarderSteelVisual
+    ClawOuter.visual_ClawOuter_Geometry_001_0 becomes ForwarderSteelVisual
+    CraneArm.visual_CraneArm_Geometry_001_0 becomes ForwarderCranePaintVisual
+    CraneBase.visual_CraneBase_Geometry_001_0 becomes ForwarderCranePaintVisual
+    CraneBaseRot.visual_CraneBaseRot_Geometry_001_0 becomes ForwarderCranePaintVisual
+    CraneCylinder.visual_CraneCylinder_Geometry_001_0 becomes ForwarderCranePaintVisual
+    CraneCylinderRod.visual_CraneCylinderRod_Geometry_001_0 becomes ForwarderChromeVisual
+    CraneExtension.visual_CraneExtension_Geometry_001_0 becomes ForwarderCranePaintVisual
+    CraneExtension.visual_CraneExtension_Geometry_003_0 becomes ForwarderSteelVisual
+    CraneLink.visual_CraneLink_Geometry_001_0 becomes ForwarderCranePaintVisual
+    CraneLinkArm.visual_CraneLinkArm_Geometry_001_0 becomes ForwarderCranePaintVisual
+    CraneOuterArm.visual_CraneOuterArm_Geometry_001_0 becomes ForwarderCranePaintVisual
+    CraneUpperCylinder.visual_CraneUpperCylinder_Geometry_001_0 becomes ForwarderCranePaintVisual
+    CraneUpperCylinderRod.visual_CraneUpperCylinderRod_Geometry_001_0 becomes ForwarderChromeVisual
+    CylinderFrameLeft.visual_CylinderFrameLeft_Geometry_001_0 becomes ForwarderDarkPaintVisual
+    CylinderFrameRight.visual_CylinderFrameRight_Geometry_001_0 becomes ForwarderDarkPaintVisual
+    FrontFrame.visual_FrontFrame_Geometry_001_0 becomes ForwarderRedPaintVisual
+    FrontFrame.visual_FrontFrame_Geometry_004_0 becomes ForwarderDarkPaintVisual
+    FrontFrame.visual_FrontFrame_Geometry_045_0 becomes ForwarderRubberVisual
+    FrontFrame.visual_FrontFrame_Geometry_078_0 becomes ForwarderGlassVisual
+    FrontFrame.visual_FrontFrame_Geometry_134_0 becomes ForwarderSteelVisual
+    FrontRim_fl.visual_FrontRim_fl_Geometry_001_0 becomes ForwarderRimPaintVisual
+    FrontRim_fr.visual_FrontRim_fr_Geometry_001_0 becomes ForwarderRimPaintVisual
+    FrontRim_rl.visual_FrontRim_rl_Geometry_001_0 becomes ForwarderRimPaintVisual
+    FrontRim_rr.visual_FrontRim_rr_Geometry_001_0 becomes ForwarderRimPaintVisual
+    FrontTire_fl.visual_CollisionCylinder becomes ForwarderHiddenCollisionVisual
+    FrontTire_fl.visual_FrontTire_fl_Geometry_001_0 becomes ForwarderRubberVisual
+    FrontTire_fr.visual_CollisionCylinder becomes ForwarderHiddenCollisionVisual
+    FrontTire_fr.visual_FrontTire_fr_Geometry_001_0 becomes ForwarderRubberVisual
+    FrontTire_rl.visual_CollisionCylinder becomes ForwarderHiddenCollisionVisual
+    FrontTire_rl.visual_FrontTire_rl_Geometry_001_0 becomes ForwarderRubberVisual
+    FrontTire_rr.visual_CollisionCylinder becomes ForwarderHiddenCollisionVisual
+    FrontTire_rr.visual_FrontTire_rr_Geometry_001_0 becomes ForwarderRubberVisual
+    Gripper.visual_Gripper_Geometry_001_0 becomes ForwarderDarkPaintVisual
+    Gripper.visual_Gripper_Geometry_002_0 becomes ForwarderSteelVisual
+    PistonRodFrameLeft.visual_PistonRodFrameLeft_Geometry_001_0 becomes ForwarderChromeVisual
+    PistonRodFrameRight.visual_PistonRodFrameRight_Geometry_001_0 becomes ForwarderChromeVisual
+    RearFrame.visual_RearFrame_Geometry_001_0 becomes ForwarderDarkPaintVisual
+    RearFrame.visual_RearFrame_Geometry_469_0 becomes ForwarderRedPaintVisual
+    RearRim_fl.visual_RearRim_fl_Geometry_001_0 becomes ForwarderRimPaintVisual
+    RearRim_fr.visual_RearRim_fr_Geometry_001_0 becomes ForwarderRimPaintVisual
+    RearRim_rl.visual_RearRim_rl_Geometry_001_0 becomes ForwarderRimPaintVisual
+    RearRim_rr.visual_RearRim_rr_Geometry_001_0 becomes ForwarderRimPaintVisual
+    RearTire_fl.visual_CollisionCylinder becomes ForwarderHiddenCollisionVisual
+    RearTire_fl.visual_RearTire_fl_Geometry_001_0 becomes ForwarderRubberVisual
+    RearTire_fr.visual_CollisionCylinder becomes ForwarderHiddenCollisionVisual
+    RearTire_fr.visual_RearTire_fr_Geometry_001_0 becomes ForwarderRubberVisual
+    RearTire_rl.visual_CollisionCylinder becomes ForwarderHiddenCollisionVisual
+    RearTire_rl.visual_RearTire_rl_Geometry_001_0 becomes ForwarderRubberVisual
+    RearTire_rr.visual_CollisionCylinder becomes ForwarderHiddenCollisionVisual
+    RearTire_rr.visual_RearTire_rr_Geometry_001_0 becomes ForwarderRubberVisual
+    Rotator.visual_Rotator_Geometry_001_0 becomes ForwarderDarkPaintVisual
+    RotatorHead.visual_RotatorHead_Geometry_001_0 becomes ForwarderDarkPaintVisual
+    Swing_fl.visual_Swing_fl_Geometry_001_0 becomes ForwarderDarkPaintVisual
+    Swing_fr.visual_Swing_fr_Geometry_001_0 becomes ForwarderDarkPaintVisual
+    Swing_rl.visual_Swing_rl_Geometry_001_0 becomes ForwarderDarkPaintVisual
+    Swing_rr.visual_Swing_rr_Geometry_001_0 becomes ForwarderDarkPaintVisual
+    Waist.visual_Waist_Geometry_001_0 becomes ForwarderDarkPaintVisual
+
+
 ForwarderWithCommonSignals is Forwarder895:
     signal_interface is Physics.Signals.SignalInterface:
         enable: true
