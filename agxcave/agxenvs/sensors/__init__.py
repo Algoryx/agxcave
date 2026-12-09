@@ -1,4 +1,5 @@
 from .sensor_cfg import SensorCfg
+from .sensor_anchor_cfg import SensorAnchorCfg
 from .sensor import Sensor
 from .camera_sensor import CameraSensor
 from .camera_sensor_cfg import CameraSensorCfg
