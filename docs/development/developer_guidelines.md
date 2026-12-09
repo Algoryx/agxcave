@@ -127,11 +127,20 @@ uv run python scripts/generate_task_catalogue.py --screenshots
 uv run python scripts/generate_task_catalogue.py --check
 ```
 
-The generator discovers bundled tasks and SB3/LeRobot policies under
-`pretrained/<task ID>/<framework>/`. Run with AGX sourced and Git LFS assets fetched.
+The generator discovers bundled tasks and SB3/LeRobot policies under `pretrained/<task ID>/<framework>/`.
+
+ Run with AGX sourced and Git LFS assets fetched.
 `--screenshots` captures missing images using each task's configured camera and
 initial reset state. Use `--refresh-screenshots`
 after scene or camera changes, or omit capture flags to reuse existing images.
+
+To refresh only one task's screenshot while regenerating the full catalogue, pass
+its task ID. Without a task ID, `--refresh-screenshots` refreshes all tasks:
+
+```bash
+uv run python scripts/generate_task_catalogue.py --refresh-screenshots agxcave/BucketFilling-Easy-v0
+```
+
 `--check` reports stale Markdown and missing screenshots without writing files.
 
 Commit the generated Markdown and `docs/tasks/screenshots/*.png` so readers can

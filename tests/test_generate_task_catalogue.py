@@ -301,6 +301,68 @@ def test_failed_capture_is_reported_and_other_tasks_continue(
     assert f"Screenshot failed for {tasks[0].id}" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    "arguments, expected_captures",
+    [
+        (["--refresh-screenshots", "agxcave/Demo-v1"], ["agxcave/Demo-v1"]),
+        (["--refresh-screenshots"], ["agxcave/Demo-v0", "agxcave/Demo-v1", "agxcave/Demo-v2"]),
+        (["--screenshots"], ["agxcave/Demo-v2"]),
+        ([], []),
+    ],
+)
+def test_cli_selects_screenshot_tasks_and_keeps_full_catalogue(
+    catalogue_root: Path, monkeypatch: pytest.MonkeyPatch, arguments: list[str], expected_captures: list[str]
+) -> None:
+    from agxcave import agxtasks
+    from scripts import generate_task_catalogue
+
+    specs = [task_spec(f"agxcave/Demo-v{version}") for version in range(3)]
+    for spec in specs[:2]:
+        image = catalogue_root / screenshot_path(spec.id)
+        image.parent.mkdir(parents=True, exist_ok=True)
+        image.write_bytes(b"existing image")
+    captured = []
+
+    def run(command: list[str], **kwargs) -> subprocess.CompletedProcess[str]:
+        captured.append(command[2])
+        Path(command[3]).write_bytes(b"new image")
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(generate_task_catalogue, "REPOSITORY", catalogue_root)
+    monkeypatch.setattr(agxtasks, "iter_registered_task_specs", lambda: iter(specs))
+    monkeypatch.setattr(sys, "argv", ["generate_task_catalogue.py", *arguments])
+
+    assert generate_task_catalogue.main() == 0
+
+    assert captured == expected_captures
+    for spec in specs[:2]:
+        expected = b"new image" if spec.id in expected_captures else b"existing image"
+        assert (catalogue_root / screenshot_path(spec.id)).read_bytes() == expected
+    assert (catalogue_root / CATALOGUE).read_text() == render_catalogue(collect_tasks(specs, catalogue_root))
+
+
+def test_cli_rejects_unknown_refresh_task_without_writing(
+    catalogue_root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from agxcave import agxtasks
+    from scripts import generate_task_catalogue
+
+    target = catalogue_root / CATALOGUE
+    target.write_text("existing catalogue\n")
+    monkeypatch.setattr(generate_task_catalogue, "REPOSITORY", catalogue_root)
+    monkeypatch.setattr(agxtasks, "iter_registered_task_specs", lambda: iter([task_spec()]))
+    monkeypatch.setattr(sys, "argv", ["generate_task_catalogue.py", "--refresh-screenshots", "agxcave/Unknown-v0"])
+
+    with pytest.raises(SystemExit) as error:
+        generate_task_catalogue.main()
+
+    assert error.value.code == 2
+    assert "Unknown bundled task: agxcave/Unknown-v0" in capsys.readouterr().err
+    assert target.read_text() == "existing catalogue\n"
+    assert not (catalogue_root / screenshot_path("agxcave/Demo-v0")).exists()
+
+
 @pytest.mark.skipif(sys.platform == "linux" and not os.environ.get("DISPLAY"), reason="Requires an OpenGL display")
 def test_captures_real_task_scene_as_png(tmp_path: Path) -> None:
     output = tmp_path / "franka.png"

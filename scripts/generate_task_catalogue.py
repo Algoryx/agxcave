@@ -1,7 +1,7 @@
 """Generate docs/tasks/catalogue.md from registered tasks and bundled policies.
 
 Run from a checkout with AGX sourced:
-    uv run python scripts/generate_task_catalogue.py [--screenshots | --refresh-screenshots | --check]
+    uv run python scripts/generate_task_catalogue.py [--screenshots | --refresh-screenshots [TASK_ID] | --check]
 """
 
 from __future__ import annotations
@@ -315,7 +315,11 @@ def main() -> int:
         "--screenshots", action="store_true", help="Capture missing task screenshots before generating Markdown."
     )
     modes.add_argument(
-        "--refresh-screenshots", action="store_true", help="Recapture all task screenshots before generating Markdown."
+        "--refresh-screenshots",
+        nargs="?",
+        const="",
+        metavar="TASK_ID",
+        help="Recapture the specified task's screenshot, or all task screenshots when no task ID is given.",
     )
     args = parser.parse_args()
 
@@ -324,8 +328,13 @@ def main() -> int:
 
     tasks = collect_tasks(iter_registered_task_specs(), REPOSITORY)
     failures = []
-    if args.screenshots or args.refresh_screenshots:
-        failures = capture_screenshots(tasks, REPOSITORY, refresh=args.refresh_screenshots)
+    if args.screenshots or args.refresh_screenshots is not None:
+        capture_tasks = tasks
+        if args.refresh_screenshots:
+            capture_tasks = [task for task in tasks if task.id == args.refresh_screenshots]
+            if not capture_tasks:
+                parser.error(f"Unknown bundled task: {args.refresh_screenshots}")
+        failures = capture_screenshots(capture_tasks, REPOSITORY, refresh=args.refresh_screenshots is not None)
         tasks = collect_tasks(iter_registered_task_specs(), REPOSITORY)
     result = update_catalogue(REPOSITORY, render_catalogue(tasks), check=args.check)
     if args.check:
