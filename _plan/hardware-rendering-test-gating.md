@@ -16,15 +16,14 @@ startup failure.
 1. Register the `requires_gpu` marker in `pyproject.toml`. Mark the offscreen
    bucket-filling case, the two OpenPLX visual-mapping cases with
    `render_interval=1`, the four rigid-body graphics visibility cases, and the
-   two native video-capture cases. Audit the remaining renderer entry points,
-   including fixtures enabled by `--view-agx`. Apply the guard to that option
-   only when it requests real rendering.
-2. Add the policy to the shared pytest configuration. Follow AGX's
-   `NO_GPU` convention and skip marked cases before renderer startup when it is set.
-   Otherwise, check GPU availability only when a selected test needs it.
-   Reuse one result per local pytest invocation across xdist workers. Keep
-   that result in the current run's temporary state and coordinate the first
-   probe so concurrent workers cannot start duplicate probes.
+   two native video-capture cases. Audit the remaining renderer entry points.
+2. Check marked cases in `pytest_runtest_setup` before fixture setup. Use the same
+   `require_gpu()` helper in fixtures when `--view-agx` enables rendering. Follow
+   AGX's `NO_GPU` convention and skip rendering cases without probing when it is
+   set. Otherwise, check GPU availability only when a selected test needs it.
+   Reuse one result per local Linux pytest invocation across xdist workers.
+   Keep that result in the current run's temporary state and coordinate the
+   first probe so concurrent workers cannot start duplicate probes.
 3. Use AGX's subprocess probe as the model. Start a minimal offscreen session,
    step a few frames, and check `agxRender.isSoftwareGraphicsAdapter()`.
    Inherit the test environment so the probe sees the same drivers as pytest.
@@ -43,6 +42,8 @@ startup failure.
 
 - Verify that `NO_GPU=1` skips all renderer cases without starting a probe.
   Confirm that unmarked tests and the `render_interval=0` OpenPLX cases run.
+- Verify that a marked test's module-scoped fixture never starts when
+  `NO_GPU=1` is set or the probe reports an unusable GPU.
 - Cover successful hardware detection, software adapter rejection, missing
   containment, probe crash, and timeout. Verify skip reasons and strict CI
   failures. Check that CPU-only selections and collection-only runs launch

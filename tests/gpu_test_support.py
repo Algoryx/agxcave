@@ -1,11 +1,15 @@
-"""Memory-bounded detection of a hardware adapter usable by agxRender."""
+"""GPU requirements and memory-bounded renderer detection for tests."""
 
 from dataclasses import asdict, dataclass
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+
+import pytest
+from xdist import is_xdist_worker
 
 
 _MEMORY_MAX = 4 * 1024**3
@@ -19,7 +23,41 @@ class GpuProbeResult:
     """Whether the probe could not start AGX under a verified memory limit."""
 
 
-def shared_linux_gpu_probe(directory: Path) -> GpuProbeResult:
+_GPU_PROBE_RESULT = pytest.StashKey[GpuProbeResult]()
+
+
+def require_gpu(session: pytest.Session) -> None:
+    """Skip or fail the test when AGX rendering is unavailable."""
+    if "NO_GPU" in os.environ:
+        pytest.skip("NO_GPU is set: AGX rendering is disabled for this test run")
+
+    result = _get_gpu_probe_result(session)
+    if not result.reason:
+        return
+    if result.containment_unavailable and session.config.getoption("--run-rendering-tests"):
+        return
+
+    message = f"no usable GPU verified for AGX rendering ({result.reason})"
+    if os.environ.get("AGXCAVE_REQUIRE_GPU_TESTS") == "1":
+        pytest.fail(f"{message}. AGXCAVE_REQUIRE_GPU_TESTS=1 requires a GPU")
+    else:
+        pytest.skip(message)
+
+
+def _get_gpu_probe_result(session: pytest.Session) -> GpuProbeResult:
+    config = session.config
+    if _GPU_PROBE_RESULT not in config.stash:
+        basetemp = config.getoption("basetemp")
+        # xdist assigns local workers separate directories under the shared base directory.
+        if sys.platform.startswith("linux") and is_xdist_worker(session) and basetemp is not None:
+            result = _probe_linux_gpu_with_shared_cache(Path(basetemp).parent)
+        else:
+            result = _probe_gpu()
+        config.stash[_GPU_PROBE_RESULT] = result
+    return config.stash[_GPU_PROBE_RESULT]
+
+
+def _probe_linux_gpu_with_shared_cache(directory: Path) -> GpuProbeResult:
     """Share one probe result among local Linux xdist workers."""
     import fcntl
 
@@ -28,14 +66,16 @@ def shared_linux_gpu_probe(directory: Path) -> GpuProbeResult:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if result_path.exists():
             return GpuProbeResult(**json.loads(result_path.read_text(encoding="utf-8")))
-        result = probe_gpu()
-        pending_path = result_path.with_suffix(".tmp")
-        pending_path.write_text(json.dumps(asdict(result)), encoding="utf-8")
-        pending_path.replace(result_path)
-        return result
+        else:
+            result = _probe_linux_gpu()
+            # Publish the cache atomically so an interrupted write leaves no partial result.
+            pending_path = result_path.with_suffix(".tmp")
+            pending_path.write_text(json.dumps(asdict(result)), encoding="utf-8")
+            pending_path.replace(result_path)
+            return result
 
 
-def probe_gpu() -> GpuProbeResult:
+def _probe_gpu() -> GpuProbeResult:
     if sys.platform.startswith("linux"):
         return _probe_linux_gpu()
     return GpuProbeResult("no supported memory-capped probe launcher", containment_unavailable=True)
