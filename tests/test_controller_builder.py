@@ -1,5 +1,6 @@
 import agx
 import pytest
+from agxPythonModules.agxRender.environment import simulation
 from openplx.Physics.Signals import (
     AngleInput,
     AngularVelocity1DInput,
@@ -21,8 +22,16 @@ from agxcave.agxenvs.control.joint import Affine, AGXConstraints, Joint, JointTy
 from agxcave.agxenvs.control.signals import Signals
 
 
+pytestmark = pytest.mark.usefixtures("sim_ctx")
+
+
 def make_joint(name: str) -> Joint:
-    hinge = agx.Hinge()
+    sim = simulation()
+    body = agx.RigidBody()
+    hinge = agx.Hinge(body, agx.Frame())
+    sim.add(body)
+    sim.add(hinge)
+    assert hinge.getValid()
     return Joint(
         name=name,
         group_name=name,
@@ -299,7 +308,6 @@ def test_velocity_controller_limits_output_and_preserves_target(
     assert controller.target.velocity == target
 
 
-@pytest.mark.usefixtures("sim_ctx")
 @pytest.mark.parametrize(
     ("signal_type", "controller_cfg", "expected_attr", "expected_value"),
     [

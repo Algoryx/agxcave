@@ -8,6 +8,8 @@ from agxPythonModules.agxRender.environment import simulation
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 
 if TYPE_CHECKING:
+    import agxSensor
+
     from .asset_cfg import AssetBaseCfg
 
 
@@ -41,6 +43,11 @@ class AssetBase(ABC):
 
     @abstractmethod
     def _create_visual(self):
+        raise NotImplementedError("Must implement in subclass")
+
+    @abstractmethod
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
+        """Add the asset's collision geometries to the given sensor environment."""
         raise NotImplementedError("Must implement in subclass")
 
     def _get_spawn_transform(self):

@@ -7,6 +7,8 @@ import pytest
 
 pytest.importorskip("agx")
 
+import agxSensor
+
 from agxcave.agxenvs import ManagerBasedEnv, ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import (
     Articulation,
@@ -95,6 +97,9 @@ class _CustomAsset(AssetBase):
         pass
 
     def _create_visual(self):
+        pass
+
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
         pass
 
     def reset(self):

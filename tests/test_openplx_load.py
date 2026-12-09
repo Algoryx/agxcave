@@ -285,3 +285,48 @@ def test_unitree_h1_uses_authored_visual_finishes(application):
         assert (color.x(), color.y(), color.z(), color.w()) == pytest.approx(rgba)
         assert agxRender.getRoughness(visual) == pytest.approx(roughness)
         assert agxRender.getMetalness(visual) == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize("disable_base_collisions", [False, True])
+def test_articulation_registers_only_collision_enabled_physical_geometries(sim_ctx, disable_base_collisions):
+    import agxSensor
+
+    cfg = FRANKA_PANDA_CFG.copy()
+
+    class ConfiguredOpenPLXArticulation(OpenPLXArticulation):
+        def load(self):
+            result, assembly = super().load()
+            if disable_base_collisions:
+                body = assembly.getRigidBody(cfg.plx_cfg.get_full_name(cfg.reference_body_name))
+                assert body is not None
+                for geometry in body.getGeometries():
+                    if geometry.getName().endswith(".contact_geometry"):
+                        geometry.setEnableCollisions(False)
+            return result, assembly
+
+    cfg.plx_cfg.class_type = ConfiguredOpenPLXArticulation
+    robot = Articulation(cfg)
+    try:
+        environment = agxSensor.Environment.getOrCreate(sim_ctx.sim)
+        assert environment is not None
+        robot.add_to_sensor_environment(environment)
+        physical_count = visual_count = disabled_count = 0
+        for body in robot.assembly.getRigidBodies():
+            for geometry in body.getGeometries():
+                if geometry.getName().endswith(".contact_geometry"):
+                    if disable_base_collisions and body.getName() == cfg.plx_cfg.get_full_name(cfg.reference_body_name):
+                        assert geometry.isEnabled()
+                        assert not geometry.getEnableCollisions()
+                        assert not environment.remove(geometry), "Collision-disabled physical geometry was registered"
+                        disabled_count += 1
+                    else:
+                        assert environment.remove(geometry), "Physical geometry was not registered"
+                        physical_count += 1
+                else:
+                    assert not environment.remove(geometry), "Visual geometry was registered"
+                    visual_count += 1
+        assert physical_count > 0
+        assert visual_count > 0
+        assert disabled_count == int(disable_base_collisions)
+    finally:
+        robot.close()
