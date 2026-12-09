@@ -40,6 +40,7 @@ def test_playback_capture_args_preserve_explicit_options():
         playback_capture_args(None, capture_video=True, video_path=None, render_interval=0)
 
 
+@pytest.mark.requires_gpu
 @pytest.mark.parametrize("render_relaxation", [False, True])
 def test_video_capture_collects_frames_after_episode_reset(tmp_path: Path, render_relaxation: bool):
     """Exercise real scene resets with a single encoder and unequal episode lengths."""

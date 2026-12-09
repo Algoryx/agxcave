@@ -40,7 +40,13 @@ GOFA_DEFAULT_JOINT_POSITIONS = {
 GOFA_ARM_JOINTS = tuple(GOFA_DEFAULT_JOINT_POSITIONS.keys())
 # The WARA gripper is mounted turned 90 deg about the flange: joint_6 at 0 rad (not pi/2) keeps its wrist
 # camera on the side facing forward (+x, towards the WARA boxes).
-GOFA_WARA_DEFAULT_JOINT_POSITIONS = {**GOFA_DEFAULT_JOINT_POSITIONS, "joint_6": 0.0}
+GOFA_WARA_DEFAULT_JOINT_POSITIONS = {
+    **GOFA_DEFAULT_JOINT_POSITIONS,
+    "joint_2": -0.5345518309,
+    "joint_3": 0.8493553902,
+    "joint_5": 1.2559927675,
+    "joint_6": 0.0,
+}
 
 GOFA_BUNDLE_DEPENDENCY_PATHS = (
     Path(__file__).resolve().parents[1] / "grippers/schunk_EGP_C",

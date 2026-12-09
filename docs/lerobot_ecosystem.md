@@ -98,7 +98,7 @@ Pass AGX viewer arguments after `--`.
 ### Collect data by teleoperating:
 ```bash
 uv run scripts/imitation_learning/collect_dataset.py \
-  --task agxcave/Wara-Challenge-Task-Space-v0 \
+  --task agxcave/Wara-Challenge-Task-Space-v1 \
   --dataset-id agx/teleop_wara_challenge \
   --task-instruction "Lift the part" \
   --teleop-device keyboard \

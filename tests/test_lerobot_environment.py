@@ -15,7 +15,7 @@ def test_lerobot_environment_creation_registers_tasks():
 
         from agxcave.agxrl.lerobot.environment import create_env
 
-        task = "agxcave/Wara-Challenge-Task-Space-v0"
+        task = "agxcave/Wara-Challenge-Task-Space-v1"
 
         class ConfigReached(Exception):
             pass

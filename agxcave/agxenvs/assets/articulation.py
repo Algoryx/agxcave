@@ -21,6 +21,8 @@ from agxcave.agxenvs.utils.openplx import get_agx_name
 from .kinematic_chain import KinematicChain
 
 if TYPE_CHECKING:
+    import agxSensor
+
     from .articulation_cfg import ArticulationCfg
 
 logger = logging.getLogger(__name__)
@@ -41,8 +43,8 @@ class Articulation(AssetBase):
     joint_interface: JointInterface
     _assembly: agxSDK.Assembly
     _openplx_result: agxOpenPLX.LoadResult | None
-    _constraints: list
-    _bodies: list
+    _constraints: list[agx.Constraint]
+    _bodies: list[agx.RigidBody]
     _materials: dict[str, agx.Material]
     _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
@@ -63,6 +65,11 @@ class Articulation(AssetBase):
         # Load OpenPLX scene
         openplx_load = cfg.plx_cfg.class_type(cfg.plx_cfg)
         self._openplx_result, self._assembly = openplx_load.load()
+
+        # We need to know which geometries to add to the sensor environment.
+        self._visual_geometry_uuids = [
+            geometry.getUuid() for geometry in self._openplx_result.toAgxVisualsMapper().getAddedVisualGeometries()
+        ]
 
         # Joint interface handles all the actuated joints and their signals
         self.joint_interface = JointInterface(self)
@@ -157,6 +164,14 @@ class Articulation(AssetBase):
     @override
     def _create_visual(self):
         pass
+
+    @override
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
+        for body in self._bodies:
+            for geometry in body.getGeometries():
+                # Only add collision geometries.
+                if geometry.getEnableCollisions() and geometry.getUuid() not in self._visual_geometry_uuids:
+                    environment.add(geometry)
 
     @override
     def reset(self):

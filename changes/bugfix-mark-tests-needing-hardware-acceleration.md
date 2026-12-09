@@ -1,0 +1,1 @@
+  - Skip rendering tests when AGX cannot verify a usable GPU.

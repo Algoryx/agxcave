@@ -12,8 +12,24 @@ import sys
 
 import pytest
 
+import gpu_test_support
+
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--run-rendering-tests",
+        action="store_true",
+        help="Trust a known-working GPU when a memory-capped AGX renderer probe is unavailable.",
+    )
+
+
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """Check marked tests before pytest's runner starts fixture setup."""
+    if item.get_closest_marker("requires_gpu") is not None:
+        gpu_test_support.require_gpu(item.session)
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -84,9 +100,3 @@ def forwarder_action_env(sim_ctx) -> Generator["ManagerBasedEnv", None, None]:
     # Keep the model's default joint positions so the joints and kinematic chain stay aligned.
     robot_cfg.init_state.joint_pos = None
     yield from _articulation_action_env(sim_ctx, robot_cfg)
-
-
-@pytest.fixture()
-def joint_controller_simulation(sim_ctx):
-    """Provide one simulation context for joint damping and command timing."""
-    return sim_ctx.sim

@@ -1,0 +1,2 @@
+  - Fix lidar not detecting rigid terrain.
+  - Allow lidar to run in scenes without deformable terrain.
