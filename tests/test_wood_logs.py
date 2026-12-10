@@ -160,6 +160,11 @@ def _mesh_edge_counts(meshes):
     return edges
 
 
+@pytest.mark.parametrize(
+    ("num_segments", "taper_ratio", "bend"),
+    [(1, 1.0, 0.0), (3, 1.0, 0.0), (3, 0.8, 0.0), (3, 1.0, 0.2), (3, 0.8, 0.2)],
+    ids=["single", "straight", "tapered", "bent", "tapered-and-bent"],
+)
 def test_log_visual_segments_have_closed_surfaces(application, monkeypatch, num_segments, taper_ratio, bend):
     cfg = CylinderLogCfg(
         visible=False,
