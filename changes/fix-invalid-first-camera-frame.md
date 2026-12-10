@@ -1,1 +1,1 @@
-  - Fix: CameraSensor now makes sure the first frame after reset is valid.
+  - Ensure CameraSensor returns a valid frame on the first read after reset.
