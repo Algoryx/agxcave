@@ -30,6 +30,7 @@ from agxcave.agxenvs.assets.wood_logs.wood_log import (
     MeshLog,
     MultiSquareLog,
     SquareLog,
+    _build_cylinder_visual_mesh,
 )
 from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
     LOG_CFG_TYPES,
@@ -160,6 +161,35 @@ def _mesh_edge_counts(meshes):
     return edges
 
 
+@pytest.mark.parametrize("cap_start", [False, True])
+@pytest.mark.parametrize("cap_end", [False, True])
+def test_native_bark_mesh_preserves_uvs_and_only_caps_requested_ends(application, cap_start, cap_end):
+    mesh = _build_cylinder_visual_mesh(2.0, 0.6, cap_start=cap_start, cap_end=cap_end)
+    vertices = np.array([tuple(vertex) for vertex in mesh.vertices])
+    normals = np.array([tuple(normal) for normal in mesh.normals])
+    uvs = np.array([tuple(uv) for uv in mesh.texCoords])
+    triangles = np.asarray(mesh.indices).reshape(-1, 3)
+    assert len(vertices) == len(normals) == len(uvs)
+    assert np.all((uvs >= 0) & (uvs <= 1))
+    side_vertices = normals[:, 1] == 0
+    np.testing.assert_allclose(uvs[side_vertices, 1], vertices[side_vertices, 1] / 2 + 0.5)
+    face_normals = np.cross(
+        vertices[triangles[:, 1]] - vertices[triangles[:, 0]],
+        vertices[triangles[:, 2]] - vertices[triangles[:, 0]],
+    )
+    assert np.all(np.sum(face_normals * normals[triangles].mean(axis=1), axis=1) > 0)
+    for sign, capped in ((-1, cap_start), (1, cap_end)):
+        cap_triangles = np.all(vertices[triangles, 1] == sign, axis=1)
+        assert bool(cap_triangles.any()) == capped
+        if capped:
+            np.testing.assert_allclose(normals[triangles[cap_triangles], 1], sign)
+            area = np.linalg.norm(face_normals[cap_triangles], axis=1).sum() / 2
+            assert area == pytest.approx(32 / 2 * 0.3**2 * np.sin(2 * np.pi / 32))
+    edges = _mesh_edge_counts([mesh])
+    assert all(count in (1, 2) for count in edges.values())
+    assert sum(count == 1 for count in edges.values()) == 32 * (2 - cap_start - cap_end)
+
+
 @pytest.mark.parametrize(
     ("num_segments", "taper_ratio", "bend"),
     [(1, 1.0, 0.0), (3, 1.0, 0.0), (3, 0.8, 0.0), (3, 1.0, 0.2), (3, 0.8, 0.2)],
@@ -194,6 +224,12 @@ def test_log_visual_segments_have_closed_surfaces(application, monkeypatch, num_
             edges = _mesh_edge_counts(meshes)
             assert edges
             assert all(count == 2 for count in edges.values())
+            bark_y = np.array([vertex.y() for vertex in meshes[0].vertices])
+            bark_triangles = np.asarray(meshes[0].indices).reshape(-1, 3)
+            for cut_end in meshes[1:]:
+                assert not np.any(
+                    np.all(np.isclose(bark_y[bark_triangles], cut_end.vertices[0].y(), rtol=0, atol=1e-12), axis=1)
+                )
     finally:
         log.close()
 
@@ -228,9 +264,11 @@ def test_cylinder_visuals_follow_segmented_collision_geometry(application, monke
                 tuple(collision.getRotate() * agx.Vec3.Y_AXIS())
             )
             assert frame == log.body.getFrame()
-            assert mesh.vertices[0].y() == pytest.approx(-1.0)
-            assert mesh.vertices[1].y() == pytest.approx(1.0)
-            assert mesh.vertices[0].x() == pytest.approx(log._visual_segments[index][3] / 2)
+            assert min(vertex.y() for vertex in mesh.vertices) == pytest.approx(-1.0)
+            assert max(vertex.y() for vertex in mesh.vertices) == pytest.approx(1.0)
+            assert max(np.hypot(vertex.x(), vertex.z()) for vertex in mesh.vertices) == pytest.approx(
+                log._visual_segments[index][3] / 2
+            )
         for sign, (mesh, frame, _) in zip((-1, 1), calls[1::2]):
             assert frame == log.body.getFrame()
             assert all(normal.y() == sign for normal in mesh.normals)

@@ -7,6 +7,7 @@ import agx
 import agxCollide
 import agxIO
 import agxRender
+import agxUtil
 import numpy as np
 
 from agxcave.agxenvs.assets.rigid_body import RigidBody
@@ -518,45 +519,32 @@ def process_log_properties(properties):
 def _build_cylinder_visual_mesh(
     length: float, diameter: float, sides: int = 32, *, cap_start: bool = False, cap_end: bool = False
 ) -> agxRender.MeshData:
-    """Build a UV-mapped Y-axis cylinder with optional bark caps at its internal ends."""
-    vertices, normals, uvs, indices = agx.Vec3Vector(), agx.Vec3Vector(), agx.Vec2Vector(), agx.UInt32Vector()
-    radius = diameter / 2
-    for i in range(sides + 1):
-        angle = 2 * np.pi * i / sides
-        x, z = np.cos(angle), np.sin(angle)
-        for y, v in ((-length / 2, 0), (length / 2, 1)):
-            vertices.append(agx.Vec3(radius * x, y, radius * z))
-            normals.append(agx.Vec3(x, 0, z))
-            uvs.append(agx.Vec2(i / sides, v))
-        if i < sides:
-            for index in (2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2):
-                indices.append(index)
-    for sign, capped in ((-1, cap_start), (1, cap_end)):
-        if not capped:
-            continue
-        center = len(vertices)
-        vertices.append(agx.Vec3(0, sign * length / 2, 0))
-        normals.append(agx.Vec3(0, sign, 0))
-        uvs.append(agx.Vec2(0.5, 0.5))
-        for i in range(sides + 1):
-            angle = 2 * np.pi * i / sides
-            x, z = np.cos(angle), np.sin(angle)
-            vertices.append(agx.Vec3(radius * x, sign * length / 2, radius * z))
-            normals.append(agx.Vec3(0, sign, 0))
-            uvs.append(agx.Vec2(0.5 + x / 2, 0.5 + z / 2))
-            if i < sides:
-                triangle = (center, center + i + 1, center + i + 2)
-                for index in triangle if sign < 0 else reversed(triangle):
-                    indices.append(index)
+    """Use AGX's cylinder mesh, retaining bark caps only at internal segment ends."""
+    data = agxUtil.PrimitiveMeshGenerator.createCylinderRenderData(diameter / 2, length, sides)
     mesh = agxRender.MeshData()
-    mesh.vertices, mesh.normals, mesh.texCoords, mesh.indices = vertices, normals, uvs, indices
+    mesh.vertices = data.getVertexArray()
+    mesh.normals = data.getNormalArray()
+    mesh.texCoords = data.getTexCoordArray()
+    # Preserve the bark's existing longitudinal texture direction.
+    for index, normal in enumerate(mesh.normals):
+        if normal.y() == 0:
+            uv = mesh.texCoords[index]
+            mesh.texCoords[index] = agx.Vec2(uv.x(), 1 - uv.y())
+    indices = data.getIndexArray()
+    for offset in range(0, len(indices), 3):
+        triangle = (indices[offset], indices[offset + 1], indices[offset + 2])
+        normal_y = mesh.normals[triangle[0]].y()
+        # Remove outer caps so the growth-ring faces never overlap bark triangles.
+        if normal_y == 0 or (normal_y < 0 and cap_start) or (normal_y > 0 and cap_end):
+            for index in triangle:
+                mesh.indices.append(index)
     return mesh
 
 
 def _build_cut_end_mesh(
     length: float, diameter: float, sign: int, sides: int = 32, rings: int = 14, *, seed: int = 0
 ) -> agxRender.MeshData:
-    """Build warm end grain with an offset pith and irregular growth rings."""
+    """Build visuals for the cut ends of logs."""
     rng = np.random.default_rng(seed)
     pith_x, pith_z = rng.uniform(-0.12, 0.12, size=2) * diameter / 2
     phases = rng.uniform(0, 2 * np.pi, size=3)
