@@ -123,7 +123,7 @@ def test_group_history_settings_restore_from_yaml_and_reset_to_none():
 
 
 @pytest.fixture(params=["rgb", "depth"])
-def builtin_camera(request, monkeypatch):
+def builtin_camera(request):
     from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
     from agxcave.agxenvs.mdp.observations import camera_depth, camera_rgb
     from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg
@@ -134,8 +134,6 @@ def builtin_camera(request, monkeypatch):
     sensor = CameraSensor(CameraSensorCfg(width=4, height=2, depth_camera=depth))
     output = CameraOutput(image)
     sensor._output = output
-    sensor._camera_initialized = True
-    monkeypatch.setattr(sensor, "_ensure_camera_created", lambda: None)
     env = SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
     term = ObservationTermCfg(
         func=camera_depth if depth else camera_rgb, params={"camera_cfg": SceneEntityCfg(name="camera")}

@@ -1,0 +1,1 @@
+  - Ensure CameraSensor returns a valid frame on the first read after reset.
