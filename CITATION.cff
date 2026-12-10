@@ -7,11 +7,8 @@ authors:
 repository-code: "https://github.com/Algoryx/agxcave"
 license: BSD-3-Clause
 preferred-citation:
-  type: unpublished
-  status: preprint
-  title: >-
-    AGX Cave: A Physics-Based Learning Framework for Autonomous Heavy
-    Machinery and Mobile Robots
+  type: generic
+  title: "AGX Cave: A Physics-Based Learning Framework for Autonomous Heavy Machinery and Mobile Robots"
   authors:
     - {given-names: Karam, family-names: Daaboul}
     - {given-names: Viktor, family-names: Wiberg}
