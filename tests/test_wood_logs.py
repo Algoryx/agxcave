@@ -717,7 +717,7 @@ def test_explicit_mapping_survives_nested_hydra_and_yaml_environment_round_trip(
 
     saved = yaml.safe_load(yaml.safe_dump(_cfg_to_yaml_data(env_cfg)))
     restored_env = template.copy()
-    restored_env.from_dict(_rehydrate_path_values(saved, restored_env))
+    restored_env.from_dict(cast(dict, _rehydrate_path_values(saved, restored_env)))
     restored_env.validate()
     restored = LogPile(restored_env.scene.log_pile)
     assert list(restored.assets) == ["z_hex", "a_square"]
@@ -1244,7 +1244,7 @@ def test_nested_hydra_override_enables_updates_and_disables_segmented_geometry(a
     # YAML playback updates the existing one-segment config from a straight default.
     saved = yaml.safe_load(yaml.safe_dump(_cfg_to_yaml_data(env_cfg)))
     restored = SegmentedLogOverrideEnvCfg()
-    restored.from_dict(_rehydrate_path_values(saved, restored))
+    restored.from_dict(cast(dict, _rehydrate_path_values(saved, restored)))
     restored_log_cfg = restored.scene.log_pile.wood_log_cfg
     assert restored_log_cfg is not None
     assert _segmented_geometry(restored_log_cfg).num_segments == 2
