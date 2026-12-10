@@ -1,1 +1,1 @@
-  - Update visual material for `Log` instances.
+  - Add configurable visual materials for `Log` instances.

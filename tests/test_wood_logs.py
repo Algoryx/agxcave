@@ -50,19 +50,52 @@ from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
 )
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs.utils.hydra_utils import hydra_overrides_to_config
+from agxcave.cli.play.play_sb3_impl import _load_play_env_cfg, _rehydrate_path_values
+from agxcave.cli.train_impl import _cfg_to_yaml_data, _save_resolved_configs
 
 
+def test_log_texture_paths_survive_saved_config_relocation(monkeypatch, tmp_path):
+    from agxcave.cli import config_path_utils
+
+    @configclass
+    class LogTextureEnvCfg(ConfigBase):
+        log: CylinderLogCfg = CylinderLogCfg()
+
+    cfg = LogTextureEnvCfg()
+    _save_resolved_configs(str(tmp_path), cfg, {})
+    saved = cast(dict, yaml.safe_load((tmp_path / "env.yaml").read_text()))
+    prefix = "agxcave://agxenvs/assets/wood_logs/textures/"
+    assert saved["log"]["texture_file"] == prefix + "pine_bark_diff_2k.jpg"
+    assert saved["log"]["normal_texture_file"] == prefix + "pine_bark_nor_gl_2k.jpg"
+    assert saved["log"]["surface_texture_file"] == prefix + "pine_bark_arm_2k.jpg"
+    assert saved["log"]["cut_end_texture_file_1"] == prefix + "pine_endgrain_01.png"
+    assert saved["log"]["cut_end_texture_file_2"] == prefix + "pine_endgrain_02.png"
+
+    relocated_root = tmp_path / "other-installation" / "agxcave"
+    monkeypatch.setattr(config_path_utils, "agxcave_package_root", lambda: relocated_root)
+    restored = _load_play_env_cfg(str(tmp_path / "model.zip"), LogTextureEnvCfg(), "LogTextureTest-v0")
+    textures = relocated_root / "agxenvs/assets/wood_logs/textures"
+    assert restored.log.texture_file == textures / "pine_bark_diff_2k.jpg"
+    assert restored.log.normal_texture_file == textures / "pine_bark_nor_gl_2k.jpg"
+    assert restored.log.surface_texture_file == textures / "pine_bark_arm_2k.jpg"
+    assert restored.log.cut_end_texture_file_1 == textures / "pine_endgrain_01.png"
+    assert restored.log.cut_end_texture_file_2 == textures / "pine_endgrain_02.png"
+
+
+@pytest.mark.parametrize("disable_bark", [False, True])
 @pytest.mark.parametrize("disable_normal", [False, True])
 @pytest.mark.parametrize("disable_surface", [False, True])
-def test_log_bark_maps_load_on_native_visuals(application, monkeypatch, disable_normal, disable_surface):
+def test_log_bark_maps_load_on_native_visuals(application, monkeypatch, disable_bark, disable_normal, disable_surface):
     cfg = CylinderLogCfg(visible=False, texture_scale=(2.0, 3.0))
-    expected_normal = "" if disable_normal else cfg.normal_texture_file
-    expected_surface = "" if disable_surface else cfg.surface_texture_file
+    expected_normal = "" if disable_bark or disable_normal else str(cfg.normal_texture_file)
+    expected_surface = "" if disable_bark or disable_surface else str(cfg.surface_texture_file)
     overrides = []
+    if disable_bark:
+        overrides.append("texture_file=null")
     if disable_normal:
-        overrides.append('normal_texture_file=""')
+        overrides.append("normal_texture_file=null")
     if disable_surface:
-        overrides.append('surface_texture_file=""')
+        overrides.append("surface_texture_file=null")
     cfg.from_dict(cast(dict, OmegaConf.to_container(hydra_overrides_to_config(overrides))))
     log = CylinderLog(cfg)
     visuals = []
@@ -80,14 +113,15 @@ def test_log_bark_maps_load_on_native_visuals(application, monkeypatch, disable_
         assert len(visuals) == 3
         bark, *ends = visuals
         assert bark.isValid()
-        assert agxRender.getBaseColorTexturePath(bark) == cfg.texture_file
+        assert agxRender.getBaseColorTexturePath(bark) == ("" if disable_bark else str(cfg.texture_file))
+        assert tuple(agxRender.getBaseColor(bark)) == pytest.approx((*cfg.color, 1) if disable_bark else (1, 1, 1, 1))
         assert agxRender.getNormalTexturePath(bark) == expected_normal
         assert agxRender.getSurfaceTexturePath(bark) == expected_surface
         scale = agxRender.getTextureScale(bark)
-        assert (scale.x(), scale.y()) == pytest.approx(cfg.texture_scale)
-        for end in ends:
+        assert (scale.x(), scale.y()) == pytest.approx((1, 1) if disable_bark else cfg.texture_scale)
+        for end, expected_texture in zip(ends, (cfg.cut_end_texture_file_1, cfg.cut_end_texture_file_2), strict=True):
             texture = agxRender.getBaseColorTexturePath(end)
-            assert texture in cfg.cut_end_texture_files
+            assert texture == str(expected_texture)
             assert Path(texture).is_file()
             scale = agxRender.getTextureScale(end)
             assert (scale.x(), scale.y()) == pytest.approx((1, 1))
@@ -97,10 +131,21 @@ def test_log_bark_maps_load_on_native_visuals(application, monkeypatch, disable_
         log.close()
 
 
-@pytest.mark.parametrize("variant_count", [0, 1, 2], ids=["plain", "single-texture", "texture-variants"])
-def test_cut_end_appearance_is_repeatable_without_advancing_random_streams(application, monkeypatch, variant_count):
+@pytest.mark.parametrize(
+    ("disable_first", "disable_second"),
+    [(True, True), (False, True), (True, False), (False, False)],
+    ids=["both-plain", "start-textured", "end-textured", "both-textured"],
+)
+def test_cut_end_appearance_is_repeatable_without_advancing_random_streams(
+    application, monkeypatch, disable_first, disable_second
+):
     cfg = CylinderLogCfg(name="repeatable-grain", visible=False)
-    cfg.cut_end_texture_files = cfg.cut_end_texture_files[:variant_count]
+    overrides = []
+    if disable_first:
+        overrides.append("cut_end_texture_file_1=null")
+    if disable_second:
+        overrides.append("cut_end_texture_file_2=null")
+    cfg.from_dict(cast(dict, OmegaConf.to_container(hydra_overrides_to_config(overrides))))
     log = CylinderLog(cfg)
     visuals = []
     create_mesh_visual = agxRender.createMeshVisual
@@ -119,12 +164,14 @@ def test_cut_end_appearance_is_repeatable_without_advancing_random_streams(appli
         for _ in range(2):
             log._create_visual()
             ends = []
-            for visual in visuals[-2:]:
+            for visual, expected_texture in zip(
+                visuals[-2:], (cfg.cut_end_texture_file_1, cfg.cut_end_texture_file_2), strict=True
+            ):
                 texture = agxRender.getBaseColorTexturePath(visual)
                 color = tuple(agxRender.getBaseColor(visual))
                 rotation = agxRender.getTextureRotation(visual)
-                if variant_count:
-                    assert texture in cfg.cut_end_texture_files
+                if expected_texture is not None:
+                    assert texture == str(expected_texture)
                     assert color == pytest.approx((1, 1, 1, 1))
                     assert any(rotation == pytest.approx(angle) for angle in (0, np.pi / 2, np.pi, 3 * np.pi / 2))
                 else:
@@ -351,7 +398,7 @@ def test_cylinder_visuals_follow_segmented_collision_geometry(application, monke
         log.close()
 
 
-@pytest.mark.parametrize(("texture_file", "cm_frame_visual"), [("", False), ("custom.jpg", True)])
+@pytest.mark.parametrize(("texture_file", "cm_frame_visual"), [(None, False), (Path("custom.jpg"), True)])
 def test_log_collision_visual_uses_body_and_configured_appearance(
     application, monkeypatch, texture_file, cm_frame_visual
 ):
@@ -377,7 +424,7 @@ def test_log_collision_visual_uses_body_and_configured_appearance(
 
     assert bodies == [log.body]
     assert colors[0] == pytest.approx((1, 1, 1, 1) if texture_file else (*cfg.color, 1))
-    assert textures == ([texture_file] if texture_file else [])
+    assert textures == ([str(texture_file)] if texture_file else [])
     assert scales == ([cfg.texture_scale] if texture_file else [])
     assert len(axes) == int(cm_frame_visual)
     if cm_frame_visual:
@@ -658,9 +705,9 @@ def test_explicit_mapping_survives_nested_hydra_and_yaml_environment_round_trip(
     env_cfg.validate()
     expected = LogPile(env_cfg.scene.log_pile)
 
-    saved = yaml.safe_load(OmegaConf.to_yaml(OmegaConf.create(env_cfg.to_dict())))
+    saved = yaml.safe_load(yaml.safe_dump(_cfg_to_yaml_data(env_cfg)))
     restored_env = template.copy()
-    restored_env.from_dict(saved)
+    restored_env.from_dict(_rehydrate_path_values(saved, restored_env))
     restored_env.validate()
     restored = LogPile(restored_env.scene.log_pile)
     assert list(restored.assets) == ["z_hex", "a_square"]
@@ -1185,9 +1232,9 @@ def test_nested_hydra_override_enables_updates_and_disables_segmented_geometry(a
     assert len(_shapes(LogPile(env_cfg.scene.log_pile.copy()).logs[0])) == 2
 
     # YAML playback updates the existing one-segment config from a straight default.
-    saved = yaml.safe_load(OmegaConf.to_yaml(OmegaConf.create(env_cfg.to_dict())))
+    saved = yaml.safe_load(yaml.safe_dump(_cfg_to_yaml_data(env_cfg)))
     restored = SegmentedLogOverrideEnvCfg()
-    restored.from_dict(saved)
+    restored.from_dict(_rehydrate_path_values(saved, restored))
     restored_log_cfg = restored.scene.log_pile.wood_log_cfg
     assert restored_log_cfg is not None
     assert _segmented_geometry(restored_log_cfg).num_segments == 2

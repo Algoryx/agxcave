@@ -61,18 +61,17 @@ class WoodLogCfg(RigidBodyCfg):
     diameter: float = 0.4
     length: float = 5.5
     color = (0.4, 0.2, 0.2)
-    """Color of the log. A non-empty ``texture_file`` overrides this."""
-    texture_file: str = str(Path(__file__).parent / "textures" / "pine_bark_diff_2k.jpg")
-    """Texture path. An empty string uses ``color`` instead."""
-    normal_texture_file: str = str(Path(__file__).parent / "textures" / "pine_bark_nor_gl_2k.jpg")
-    """OpenGL normal map for textured bark meshes; an empty string disables it."""
-    surface_texture_file: str = str(Path(__file__).parent / "textures" / "pine_bark_arm_2k.jpg")
-    """Packed AO/roughness/metallic map for textured bark meshes; an empty string disables it."""
-    cut_end_texture_files: tuple[str, ...] = (
-        str(Path(__file__).parent / "textures" / "pine_endgrain_01.png"),
-        str(Path(__file__).parent / "textures" / "pine_endgrain_02.png"),
-    )
-    """End-grain albedo variants selected deterministically per log; an empty tuple uses a plain wood color."""
+    """Color of the log. A configured ``texture_file`` overrides this."""
+    texture_file: Path | None = Path(__file__).parent / "textures" / "pine_bark_diff_2k.jpg"
+    """Texture path. None uses ``color`` instead."""
+    normal_texture_file: Path | None = Path(__file__).parent / "textures" / "pine_bark_nor_gl_2k.jpg"
+    """OpenGL normal map for textured bark meshes; None disables it."""
+    surface_texture_file: Path | None = Path(__file__).parent / "textures" / "pine_bark_arm_2k.jpg"
+    """Packed AO/roughness/metallic map for textured bark meshes; None disables it."""
+    cut_end_texture_file_1: Path | None = Path(__file__).parent / "textures" / "pine_endgrain_01.png"
+    """Texture file for first cut-end face of log; None uses a plain wood color."""
+    cut_end_texture_file_2: Path | None = Path(__file__).parent / "textures" / "pine_endgrain_02.png"
+    """Texture file for second cut-end face of log; None uses a plain wood color."""
     use_mesh_visual: bool = True
     """Render bark and cut-end meshes; False renders the collision geometry."""
     material_name = "LogMaterial"

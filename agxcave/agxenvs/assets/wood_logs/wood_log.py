@@ -216,11 +216,11 @@ class Log(RigidBody):
         texture = self.cfg.texture_file
         if texture:
             agxRender.setBaseColor(visual, agx.Vec4f(1, 1, 1, 1))
-            agxRender.setBaseColorTexturePath(visual, texture)
+            agxRender.setBaseColorTexturePath(visual, str(texture))
             if self.cfg.normal_texture_file:
-                agxRender.setNormalTexturePath(visual, self.cfg.normal_texture_file)
+                agxRender.setNormalTexturePath(visual, str(self.cfg.normal_texture_file))
             if self.cfg.surface_texture_file:
-                agxRender.setSurfaceTexturePath(visual, self.cfg.surface_texture_file)
+                agxRender.setSurfaceTexturePath(visual, str(self.cfg.surface_texture_file))
             agxRender.setTextureScale(visual, *self.cfg.texture_scale)
         else:
             agxRender.setBaseColor(visual, agx.Vec4f(*self.cfg.color, 1))
@@ -234,13 +234,13 @@ class Log(RigidBody):
             self.body.getFrame(),
             transform,
         )
-        textures = self.cfg.cut_end_texture_files
-        if textures:
+        texture = self.cfg.cut_end_texture_file_1 if sign < 0 else self.cfg.cut_end_texture_file_2
+        if texture is not None:
             identity = f"{self.cfg.name}:{self.length}:{self.diameter}".encode()
             seed = int.from_bytes(hashlib.blake2b(identity, digest_size=8).digest(), "little")
             agxRender.setBaseColor(visual, agx.Vec4f(1, 1, 1, 1))
-            agxRender.setBaseColorTexturePath(visual, textures[seed % len(textures)])
-            agxRender.setTextureRotation(visual, (seed // len(textures) % 4) * np.pi / 2)
+            agxRender.setBaseColorTexturePath(visual, str(texture))
+            agxRender.setTextureRotation(visual, (seed % 4) * np.pi / 2)
         else:
             agxRender.setBaseColor(visual, agx.Vec4f(1, 0.88, 0.70, 1))
         agxRender.setRoughness(visual, 0.95)
