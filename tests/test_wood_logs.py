@@ -63,6 +63,31 @@ def test_log_bark_texture_default_and_override():
     assert CylinderLogCfg(texture_file="custom.jpg").texture_file == "custom.jpg"
 
 
+def test_named_logs_have_distinct_repeatable_cut_faces_without_advancing_the_pile_rng(application, monkeypatch):
+    rng = np.random.default_rng(42)
+    logs = [CylinderLog(CylinderLogCfg(name=name, visible=False), rng=rng) for name in ("Log_1", "Log_2", "Log_1")]
+    state = copy.deepcopy(rng.bit_generator.state)
+    meshes = []
+    create_mesh_visual = agxRender.createMeshVisual
+
+    def capture_visual(mesh, *args):
+        meshes.append(mesh)
+        return create_mesh_visual(mesh, *args)
+
+    monkeypatch.setattr(agxRender, "createMeshVisual", capture_visual)
+    try:
+        for log in logs:
+            log.cfg.visible = True
+            log._create_visual()
+        cut_faces = [np.array([tuple(vertex) for vertex in meshes[index].vertices]) for index in (1, 4, 7)]
+        assert not np.array_equal(cut_faces[0], cut_faces[1])
+        assert np.array_equal(cut_faces[0], cut_faces[2])
+        assert rng.bit_generator.state == state
+    finally:
+        for log in logs:
+            log.close()
+
+
 def test_log_bark_maps_load_on_native_visuals(application, monkeypatch):
     cfg = CylinderLogCfg(visible=False, texture_scale=(2.0, 3.0))
     log = CylinderLog(cfg)
@@ -87,7 +112,7 @@ def test_log_bark_maps_load_on_native_visuals(application, monkeypatch):
         assert (scale.x(), scale.y()) == pytest.approx(cfg.texture_scale)
         for end in ends:
             color = agxRender.getBaseColor(end)
-            assert tuple(color) == pytest.approx((1, 1, 1, 1))
+            assert tuple(color) == pytest.approx((1, 0.88, 0.70, 1))
             assert not agxRender.getNormalTexturePath(end)
             assert not agxRender.getSurfaceTexturePath(end)
     finally:

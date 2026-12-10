@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from typing import TYPE_CHECKING, Any, Tuple
 
 import agx
@@ -207,11 +208,12 @@ class Log(RigidBody):
         self, transform: agx.AffineMatrix4x4, length: float, diameter: float, *, sign: int
     ) -> None:
         """Create a cut face at the negative or positive end of a segment's Y axis."""
+        identity = f"{self.cfg.name}:{self.length}:{self.diameter}".encode()
+        seed = int.from_bytes(hashlib.blake2b(identity, digest_size=8).digest(), "little")
         visual = agxRender.createMeshVisual(
-            _build_cut_end_mesh(length, diameter, sign), self.body.getFrame(), transform
+            _build_cut_end_mesh(length, diameter, sign, seed=seed), self.body.getFrame(), transform
         )
-        # The mesh owns the wood tones; avoid multiplying them by another brown tint.
-        agxRender.setBaseColor(visual, agx.Vec4f(1, 1, 1, 1))
+        agxRender.setBaseColor(visual, agx.Vec4f(1, 0.88, 0.70, 1))
         agxRender.setRoughness(visual, 0.95)
         agxRender.setMetalness(visual, 0.0)
 
@@ -517,33 +519,53 @@ def _build_cylinder_visual_mesh(length: float, diameter: float, sides: int = 32)
 
 
 def _build_cut_end_mesh(
-    length: float, diameter: float, sign: int, sides: int = 32, rings: int = 80
+    length: float, diameter: float, sign: int, sides: int = 32, rings: int = 14, *, seed: int = 0
 ) -> agxRender.MeshData:
-    """Create honey-colored heartwood, lighter sapwood and fine, uneven growth rings."""
+    """Build warm end grain with an offset pith and irregular growth rings."""
+    rng = np.random.default_rng(seed)
+    pith_x, pith_z = rng.uniform(-0.12, 0.12, size=2) * diameter / 2
+    phases = rng.uniform(0, 2 * np.pi, size=3)
+    # Unequal annual growth.
+    boundaries = np.concatenate(([0.0], np.cumsum(rng.uniform(0.65, 1.35, size=rings))))
+    boundaries = (boundaries / boundaries[-1]) ** 1.3
+    contrast = rng.uniform(0.10, 0.18, size=rings)
+    warmth = rng.uniform(-0.025, 0.025)
+    radial_samples = []
+    for ring in range(rings):
+        inner, outer = boundaries[ring : ring + 2]
+        # Give latewood enough width and contrast to remain visible at pile-view distances.
+        for offset, shade in ((0.0, 1.0), (0.55, 1.0), (0.76, 1 - contrast[ring]), (0.97, 1.0)):
+            radial_samples.append((inner + (outer - inner) * offset, shade))
+    radial_samples.append((1.0, 1.0))
+
     vertices, normals, colors, indices = agx.Vec3Vector(), agx.Vec3Vector(), agx.Vec4fVector(), agx.UInt32Vector()
-    for ring in range(rings + 1):
-        # Increase ring spacing toward the bark, keeping more rings near the pith.
-        fraction = (ring / rings) ** 1.5
+    for sample, (fraction, shade) in enumerate(radial_samples):
         radius = diameter / 2 * fraction
-        sapwood = min(1.0, max(0.0, (fraction - 0.50) / 0.35))
-        sapwood = sapwood * sapwood * (3 - 2 * sapwood)
-        shade = 0.88 if ring % 4 == 1 else 1.0
-        wood_color = (
-            0.50 + 0.18 * sapwood,
-            0.32 + 0.21 * sapwood,
-            0.17 + 0.17 * sapwood,
-        )
         for i in range(sides + 1):
             angle = 2 * np.pi * i / sides
-            # Gentle waviness breaks the perfect target pattern without moving the bark seam.
-            waviness = 1 + 0.018 * (1 - fraction) * (np.sin(3 * angle) + 0.4 * np.sin(7 * angle))
+            # Both the offset and waviness vanish at the circular bark seam.
+            waviness = 1 + 0.035 * (1 - fraction) * (
+                np.sin(3 * angle + phases[0]) + 0.4 * np.sin(7 * angle + phases[1] + fraction * 3)
+            )
             vertices.append(
-                agx.Vec3(radius * waviness * np.cos(angle), sign * length / 2, radius * waviness * np.sin(angle))
+                agx.Vec3(
+                    (1 - fraction) * pith_x + radius * waviness * np.cos(angle),
+                    sign * length / 2,
+                    (1 - fraction) * pith_z + radius * waviness * np.sin(angle),
+                )
             )
             normals.append(agx.Vec3(0, sign, 0))
+            # A gentle, uneven color transition avoids a pale annulus around every log.
+            sapwood = min(1.0, max(0.0, (fraction - 0.62 - 0.04 * np.sin(2 * angle + phases[2])) / 0.38))
+            sapwood = sapwood * sapwood * (3 - 2 * sapwood)
+            wood_color = (
+                0.62 + warmth + 0.04 * sapwood,
+                0.41 + warmth * 0.6 + 0.06 * sapwood,
+                0.235 + warmth * 0.3 + 0.055 * sapwood,
+            )
             colors.append(agx.Vec4f(*(channel * shade for channel in wood_color), 1))
-            if ring < rings and i < sides:
-                a = ring * (sides + 1) + i
+            if sample < len(radial_samples) - 1 and i < sides:
+                a = sample * (sides + 1) + i
                 b = a + sides + 1
                 triangles = (a, b, a + 1, a + 1, b, b + 1)
                 for index in triangles if sign < 0 else reversed(triangles):
