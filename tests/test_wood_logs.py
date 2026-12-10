@@ -49,10 +49,21 @@ from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
     TestLogCfg as RandomDiameterLogCfg,
 )
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+from agxcave.agxenvs.utils.hydra_utils import hydra_overrides_to_config
 
 
-def test_log_bark_maps_load_on_native_visuals(application, monkeypatch):
+@pytest.mark.parametrize("disable_normal", [False, True])
+@pytest.mark.parametrize("disable_surface", [False, True])
+def test_log_bark_maps_load_on_native_visuals(application, monkeypatch, disable_normal, disable_surface):
     cfg = CylinderLogCfg(visible=False, texture_scale=(2.0, 3.0))
+    expected_normal = "" if disable_normal else cfg.normal_texture_file
+    expected_surface = "" if disable_surface else cfg.surface_texture_file
+    overrides = []
+    if disable_normal:
+        overrides.append('normal_texture_file=""')
+    if disable_surface:
+        overrides.append('surface_texture_file=""')
+    cfg.from_dict(cast(dict, OmegaConf.to_container(hydra_overrides_to_config(overrides))))
     log = CylinderLog(cfg)
     visuals = []
     create_mesh_visual = agxRender.createMeshVisual
@@ -70,8 +81,8 @@ def test_log_bark_maps_load_on_native_visuals(application, monkeypatch):
         bark, *ends = visuals
         assert bark.isValid()
         assert agxRender.getBaseColorTexturePath(bark) == cfg.texture_file
-        assert agxRender.getNormalTexturePath(bark) == cfg.normal_texture_file
-        assert agxRender.getSurfaceTexturePath(bark) == cfg.surface_texture_file
+        assert agxRender.getNormalTexturePath(bark) == expected_normal
+        assert agxRender.getSurfaceTexturePath(bark) == expected_surface
         scale = agxRender.getTextureScale(bark)
         assert (scale.x(), scale.y()) == pytest.approx(cfg.texture_scale)
         for end in ends:

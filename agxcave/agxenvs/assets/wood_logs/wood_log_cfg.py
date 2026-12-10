@@ -64,10 +64,10 @@ class WoodLogCfg(RigidBodyCfg):
     """Color of the log. A non-empty ``texture_file`` overrides this."""
     texture_file: str = str(Path(__file__).parent / "textures" / "pine_bark_diff_2k.jpg")
     """Texture path. An empty string uses ``color`` instead."""
-    normal_texture_file: str | None = str(Path(__file__).parent / "textures" / "pine_bark_nor_gl_2k.jpg")
-    """OpenGL normal map for textured bark meshes; None disables it."""
-    surface_texture_file: str | None = str(Path(__file__).parent / "textures" / "pine_bark_arm_2k.jpg")
-    """Packed AO/roughness/metallic map for textured bark meshes; None disables it."""
+    normal_texture_file: str = str(Path(__file__).parent / "textures" / "pine_bark_nor_gl_2k.jpg")
+    """OpenGL normal map for textured bark meshes; an empty string disables it."""
+    surface_texture_file: str = str(Path(__file__).parent / "textures" / "pine_bark_arm_2k.jpg")
+    """Packed AO/roughness/metallic map for textured bark meshes; an empty string disables it."""
     cut_end_texture_files: tuple[str, ...] = (
         str(Path(__file__).parent / "textures" / "pine_endgrain_01.png"),
         str(Path(__file__).parent / "textures" / "pine_endgrain_02.png"),
