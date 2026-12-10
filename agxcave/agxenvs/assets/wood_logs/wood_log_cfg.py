@@ -74,7 +74,7 @@ class WoodLogCfg(RigidBodyCfg):
     )
     """End-grain albedo variants selected deterministically per log; an empty tuple uses a plain wood color."""
     use_mesh_visual: bool = True
-    """Render cylindrical bark and cut-end meshes; False renders the collision geometry. Requires visible=True."""
+    """Render bark and cut-end meshes; False renders the collision geometry."""
     material_name = "LogMaterial"
     segmented_geometry: SegmentedGeometryCfg = SegmentedGeometryCfg()
     """Geometry settings; num_segments=1 creates a straight log. MeshLogCfg requires one segment."""

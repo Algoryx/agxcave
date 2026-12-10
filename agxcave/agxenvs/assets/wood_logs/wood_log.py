@@ -110,7 +110,7 @@ class Log(RigidBody):
         axis = self._longitudinal_axis()
         segmented_geometry = self.cfg.segmented_geometry
         if segmented_geometry.num_segments < 2:
-            self._visual_segments.append((agx.Vec3(), agx.Quat(), self.length, self.diameter))
+            self._visual_segments.append((agx.Vec3(), agx.Quat(), self.length, self.diameter, self.diameter))
             self._add_segment(
                 geometry, center=agx.Vec3(), orientation=agx.Quat(), length=self.length, diameter=self.diameter
             )
@@ -141,13 +141,15 @@ class Log(RigidBody):
             orientation = orientation * bend
             center = endpoint + orientation * (axis * (segment_length / 2))
             diameter = float((diameters[index] + diameters[index + 1]) / 2)
-            self._visual_segments.append((center, orientation, segment_length, diameter))
+            self._visual_segments.append(
+                (center, orientation, segment_length, float(diameters[index]), float(diameters[index + 1]))
+            )
             self._add_segment(
                 geometry,
                 center=center,
                 orientation=orientation,
                 length=segment_length,
-                # Taper is stepped: each segment has a constant cross-section.
+                # Collision shapes retain a constant cross-section per segment.
                 diameter=diameter,
             )
             endpoint = endpoint + orientation * (axis * segment_length)
@@ -175,20 +177,21 @@ class Log(RigidBody):
         if not self.cfg.use_mesh_visual or not self.cfg.visible:
             super()._create_visual()
             return
-        segments = self._visual_segments or [(agx.Vec3(), agx.Quat(), self.length, self.diameter)]
-        for segment_index, (center, orientation, length, diameter) in enumerate(segments):
+        segments = self._visual_segments or [(agx.Vec3(), agx.Quat(), self.length, self.diameter, self.diameter)]
+        for segment_index, (center, orientation, length, start_diameter, end_diameter) in enumerate(segments):
             transform = agx.AffineMatrix4x4(orientation, center)
             self._create_bark_visual(
                 transform,
                 length,
-                diameter,
+                start_diameter,
+                end_diameter,
                 cap_start=segment_index > 0,
                 cap_end=segment_index < len(segments) - 1,
             )
             if segment_index == 0:
-                self._create_cut_end_visual(transform, length, diameter, sign=-1)
+                self._create_cut_end_visual(transform, length, start_diameter, sign=-1)
             if segment_index == len(segments) - 1:
-                self._create_cut_end_visual(transform, length, diameter, sign=1)
+                self._create_cut_end_visual(transform, length, end_diameter, sign=1)
         if self.cfg.cm_frame_visual:
             agxRender.createAxes(self.body.getFrame(), self.body.getCmFrame().getLocalMatrix(), 1)
 
@@ -197,13 +200,14 @@ class Log(RigidBody):
         transform: agx.AffineMatrix4x4,
         length: float,
         diameter: float,
+        end_diameter: float,
         *,
         cap_start: bool = False,
         cap_end: bool = False,
     ) -> None:
-        """Create a segment's bark side and optional internal end caps."""
+        """Create a tapered bark segment and optional internal end caps."""
         visual = agxRender.createMeshVisual(
-            _build_visual_mesh(length, diameter, cap_start=cap_start, cap_end=cap_end),
+            _build_visual_mesh(length, diameter, end_diameter=end_diameter, cap_start=cap_start, cap_end=cap_end),
             self.body.getFrame(),
             transform,
         )
@@ -529,11 +533,15 @@ def _build_visual_mesh(
     diameter: float,
     sides: int = 32,
     *,
+    end_diameter: float | None = None,
     cap_start: bool = False,
     cap_end: bool = False,
     include_side: bool = True,
 ) -> agxRender.MeshData:
-    """Select side and cap faces from AGX's cylinder mesh without overlapping end surfaces."""
+    """Taper AGX's cylinder mesh and select side and cap faces without overlapping end surfaces."""
+    if end_diameter is None:
+        end_diameter = diameter
+    radius_slope = (diameter - end_diameter) / (2 * length)
     data = agxUtil.PrimitiveMeshGenerator.createCylinderRenderData(diameter / 2, length, sides)
     mesh = agxRender.MeshData()
     face_normals = {0.0} if include_side else set()
@@ -547,11 +555,18 @@ def _build_visual_mesh(
     ):
         if normal.y() not in face_normals:
             continue
+        is_side = normal.y() == 0
+        fraction = vertex.y() / length + 0.5
+        scale = 1 + (end_diameter / diameter - 1) * fraction
+        vertex = agx.Vec3(vertex.x() * scale, vertex.y(), vertex.z() * scale)
+        if is_side:
+            normal = agx.Vec3(normal.x(), radius_slope, normal.z())
+            normal.normalize()
         vertex_indices[index] = len(mesh.vertices)
         mesh.vertices.append(vertex)
         mesh.normals.append(normal)
         # Preserve the bark's existing longitudinal texture direction.
-        mesh.texCoords.append(agx.Vec2(uv.x(), 1 - uv.y()) if normal.y() == 0 else uv)
+        mesh.texCoords.append(agx.Vec2(uv.x(), 1 - uv.y()) if is_side else uv)
     indices = data.getIndexArray()
     for offset in range(0, len(indices), 3):
         triangle = (indices[offset], indices[offset + 1], indices[offset + 2])
