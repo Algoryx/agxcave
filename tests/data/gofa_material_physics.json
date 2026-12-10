@@ -1,0 +1,83 @@
+{
+  "GoFa/models/gofa_12_variants.openplx": {
+    "model": "GoFa12WithWARASchunkEGU60AndPositionControl",
+    "bodies": [
+      {
+        "name": "gofa.GoFa12WithWARASchunkEGU60AndPositionControl.base",
+        "mass": 0.01,
+        "volumes": []
+      },
+      {
+        "name": "gofa.GoFa12WithWARASchunkEGU60AndPositionControl.base_link",
+        "mass": 6.063509588257264,
+        "volumes": [
+          0.006063509588257264,
+          0.0
+        ]
+      },
+      {
+        "name": "gofa.GoFa12WithWARASchunkEGU60AndPositionControl.flange",
+        "mass": 0.01,
+        "volumes": []
+      },
+      {
+        "name": "gofa.GoFa12WithWARASchunkEGU60AndPositionControl.link_1",
+        "mass": 12.1,
+        "volumes": [
+          0.0054419630352703354,
+          0.0
+        ]
+      },
+      {
+        "name": "gofa.GoFa12WithWARASchunkEGU60AndPositionControl.link_2",
+        "mass": 10.7,
+        "volumes": [
+          0.009413907744067675,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "name": "gofa.GoFa12WithWARASchunkEGU60AndPositionControl.link_3",
+        "mass": 5.91,
+        "volumes": [
+          0.0035754692886030403,
+          0.0
+        ]
+      },
+      {
+        "name": "gofa.GoFa12WithWARASchunkEGU60AndPositionControl.link_4",
+        "mass": 4.86,
+        "volumes": [
+          0.004108868608611049,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "name": "gofa.GoFa12WithWARASchunkEGU60AndPositionControl.link_5",
+        "mass": 4.15,
+        "volumes": [
+          0.0032113002627541937,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "name": "gofa.GoFa12WithWARASchunkEGU60AndPositionControl.link_6",
+        "mass": 0.813,
+        "volumes": [
+          0.0002075989405969313,
+          0.0
+        ]
+      },
+      {
+        "name": "gofa.GoFa12WithWARASchunkEGU60AndPositionControl.tool0",
+        "mass": 0.01,
+        "volumes": []
+      }
+    ]
+  }
+}

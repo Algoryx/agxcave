@@ -67,6 +67,17 @@ def test_event_manager_apply_executes_terms_once_in_configuration_order():
         assert term.metrics["applications"].item() == 7.0
 
 
+def test_get_term_cfg_exposes_parameters_used_by_the_active_event():
+    manager, env = make_manager()
+    manager.get_term_cfg("first").params["label"] = "updated"
+
+    manager.apply("reset")
+
+    assert env.calls == ["updated", "second"]
+    with pytest.raises(ValueError, match="Reset event 'missing' not found"):
+        manager.get_term_cfg("missing")
+
+
 @pytest.mark.parametrize("mode", ["pre_reset", "interval"])
 def test_event_manager_rejects_unsupported_modes(mode):
     manager, env = make_manager()

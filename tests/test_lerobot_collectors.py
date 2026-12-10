@@ -134,6 +134,51 @@ def test_collect_episode_records_observation_before_action_step():
     np.testing.assert_array_equal(frame["action"], np.array([3.0], dtype=np.float32))
 
 
+@pytest.mark.parametrize("terminate_while_paused", [False, True])
+def test_collect_episode_skips_paused_frames_and_preserves_policy_state(terminate_while_paused):
+    class PausedEnv(FakeEnv):
+        def step(self, action):
+            self._steps += 1
+            if self._steps <= 3:
+                # A real paused environment never computes a fresh observation.
+                return (
+                    self._obs,
+                    0.0,
+                    terminate_while_paused,
+                    False,
+                    {
+                        "teleop_paused": True,
+                        "action_source": "none",
+                    },
+                )
+            return super().step(action)
+
+    env = PausedEnv(ActionAcceptance.ACCEPTED)
+    dataset = FakeDataset()
+    policy_calls = []
+
+    def policy(obs):
+        policy_calls.append(obs)
+        return np.array([3.0], dtype=np.float32)
+
+    collector = LeRobotCollector(
+        cast(gym.Env, env),
+        cast(LeRobotDataset, dataset),
+        FEATURES,
+        task_name="lift cube",
+        control="policy",
+        policy=policy,
+    )
+    frames = collector.collect_episode()
+    assert len(policy_calls) == 1
+    assert frames == (0 if terminate_while_paused else 1)
+    assert len(dataset.frames) == frames
+    if not terminate_while_paused:
+        np.testing.assert_array_equal(dataset.frames[0]["observation.state"], [10.0, 0.0])
+        np.testing.assert_array_equal(dataset.frames[0]["action"], [3.0])
+        assert collector._evaluated_task_space_actions == 1
+
+
 def test_collect_episode_filters_rejected_task_space_action_by_default():
     env = FakeEnv(ActionAcceptance.REJECTED)
     dataset = FakeDataset()

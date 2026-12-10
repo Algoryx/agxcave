@@ -41,25 +41,21 @@ class KeyboardTeleoperationCfg(ConfigBase):
                 min_value=None,
             ),
             "joint_5": KeyboardControlCfg.ScalarActionMappingCfg(
-                key_increase=Key.KEY_F1,
-                key_decrease=Key.KEY_F2,
+                key_increase=Key.KEY_U,
+                key_decrease=Key.KEY_I,
                 increment=0.5,
                 max_value=None,
                 min_value=None,
             ),
             "joint_6": KeyboardControlCfg.ScalarActionMappingCfg(
-                key_increase=Key.KEY_F3,
-                key_decrease=Key.KEY_F4,
+                key_increase=Key.KEY_J,
+                key_decrease=Key.KEY_K,
                 increment=0.5,
                 max_value=None,
                 min_value=None,
             ),
-            GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.ScalarActionMappingCfg(
-                key_increase=Key.KEY_O,
-                key_decrease=Key.KEY_P,
-                increment=2.0,
-                max_value=1.0,
-                min_value=-1.0,
+            GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.BinaryActionMappingCfg(
+                key=Key.KEY_O,
             ),
         }
     )

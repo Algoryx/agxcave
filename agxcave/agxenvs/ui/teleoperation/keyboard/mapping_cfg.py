@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
+    BinaryActionMappingCfg,
     CylindricalActionMappingCfg,
     PoseActionMappingCfg,
     PositionActionMappingCfg,
@@ -10,10 +11,21 @@ from ..mapping_cfg import (
 )
 from .keys import Key
 from .mapping import (
+    KeyboardBinaryActionMapping,
     KeyboardCylindricalActionMapping,
     KeyboardScalarActionMapping,
     KeyboardScaleModifierMapping,
 )
+
+
+@configclass
+class KeyboardBinaryActionMappingCfg(BinaryActionMappingCfg):
+    """Toggle retained +1/-1 commands, ignoring scale modifiers."""
+
+    class_type: type[KeyboardBinaryActionMapping] = KeyboardBinaryActionMapping
+
+    key: Key = MISSING
+    """Input that toggles between -1 and +1 on each press."""
 
 
 @configclass

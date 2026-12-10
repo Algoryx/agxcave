@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import agx
-import agxOSG
-from agxPythonModules.utils.environment import simulation, root
+import agxRender
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.utils.agx_math import AgxPose
 
@@ -20,9 +20,8 @@ class Frame:
     def __init__(self, cfg: FrameCfg) -> None:
         cfg.validate()
         self.cfg = cfg
-        self._root: agxOSG.osg.Group = root()
         self.observer_frame: agx.ObserverFrame = agx.ObserverFrame(cfg.name)
-        self._visual: agxOSG.osg.Group | None = None
+        self._axes: agxRender.AxesHandle | None = None
         self.reset()
         simulation().add(self.observer_frame)
         self.set_debug_vis(cfg.debug_vis)
@@ -49,8 +48,8 @@ class Frame:
 
     def set_debug_vis(self, enabled: bool) -> None:
         """Show/hide axes without changing the live frame or creating it implicitly."""
-        if enabled and self._visual is None:
-            self._visual = agxOSG.createVisual(self.observer_frame, self._root, self.cfg.visual_scale)
-        elif not enabled and self._visual is not None:
-            self._root.removeChild(self._visual)
-            self._visual = None
+        if enabled and self._axes is None:
+            self._axes = agxRender.createAxes(self.observer_frame.getFrame(), self.cfg.visual_scale)
+        elif not enabled and self._axes is not None:
+            agxRender.destroyAxes(self._axes)
+            self._axes = None

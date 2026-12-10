@@ -1,19 +1,19 @@
 # Created by blender-openplx exporter
 import @"part_b.obj" as ExportedMeshes.part_b.Root
 
-const TemporaryMaterial is Visuals.Materials.Material:
+const CastAluminium is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
 	with Visuals.Materials.SurfaceFeatures.Metallic
-	base_color_tint: { 1, 0, 0.531968, 1.0}
-	roughness: 1
-	metallic: 0
+	base_color_tint: {0.56, 0.59, 0.62, 1.0}
+	roughness: 0.42
+	metallic: 1
 
 trait part_bBody:
 	kinematics.local_transform.position: {-0.200000, 0.200000, 0.000000}
 	kinematics.local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
 	visual_part_b is ExportedMeshes.part_b.Root with Visuals.Materials.VisualMaterialOverrideTrait:
-		material_override: TemporaryMaterial
+		material_override: CastAluminium
 		local_transform.position: {0.000000, 0.000000, 0.000000}
 		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
 		scale: {1.000000, 1.000000, 1.000000}

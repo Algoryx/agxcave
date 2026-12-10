@@ -9,12 +9,8 @@ EXPECTED_TASK_IDS = {
     "agxcave/Rock-Capturing-Easy-v0",
     "agxcave/Rock-Capturing-Easy-v1",
     "agxcave/Rock-Capturing-Vision-v0",
-    "agxcave/Trenching-v0",
-    "agxcave/Trenching-Easy-v0",
-    "agxcave/Trenching-Test-v0",
-    "agxcave/Trenching-Basic-Flat-v0",
-    "agxcave/Trenching-Vision-v0",
-    "agxcave/Trenching-Vision-Easy-v0",
+    "agxcave/BucketFilling-v0",
+    "agxcave/BucketFilling-Easy-v0",
     "agxcave/Excavator-Reach-v0",
     "agxcave/Excavator-Reach-Easy-v0",
     "agxcave/Excavator-Reach-3d-v0",
@@ -25,10 +21,15 @@ EXPECTED_TASK_IDS = {
 
 def _assert_lists_expected_tasks(output: str):
     printed_task_ids = {line.removeprefix("  - ").strip() for line in output.splitlines() if line.startswith("  - ")}
+    assert {task for task in printed_task_ids if task.startswith("agxcave/BucketFilling")} == {
+        "agxcave/BucketFilling-v0",
+        "agxcave/BucketFilling-Easy-v0",
+    }
+    assert not any(task.startswith("agxcave/Trenching") for task in printed_task_ids)
     present_task_ids = EXPECTED_TASK_IDS & printed_task_ids
 
     assert len(present_task_ids) >= 5, (
-        "Expected task listing to print at least five known AGXCave tasks, "
+        "Expected task listing to print at least five known AGX Cave tasks, "
         f"but found {len(present_task_ids)}: {sorted(present_task_ids)}\n\n"
         f"Output:\n{output}"
     )

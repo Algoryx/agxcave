@@ -10,8 +10,8 @@ const shared_rack_a_0bab58_export is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.Roughness
 	with Visuals.Materials.SurfaceFeatures.Metallic
 	base_color_tint: { 0.8, 0.8, 0.8, 1.0}
-	roughness: 0.5
-	metallic: 0
+	roughness: 0.38
+	metallic: 0.85
 
 trait rack_aBody:
 	kinematics.local_transform.position: {1.302210, -0.035129, 0.103914}

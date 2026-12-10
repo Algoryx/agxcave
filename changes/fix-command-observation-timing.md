@@ -1,0 +1,1 @@
+  - Fix a one-step delay before policies see new commands, such as updated velocity targets in Unitree H1 locomotion.

@@ -1,0 +1,452 @@
+# Imitation learning with LeRobot
+
+This guide shows the usual imitation-learning workflow for AGX Cave tasks with
+[LeRobot](https://huggingface.co/docs/lerobot/main/en/):
+
+1. collect demonstrations from an AGX Cave environment,
+2. inspect the generated LeRobot dataset,
+3. fine-tune a policy,
+4. run the trained policy back inside AGX Cave.
+
+## Available policies
+
+AGX Cave installs dependencies for the following policies:
+
+- ACT
+- SmolVLA
+- π0 (Pi0)
+- π0-Fast (Pi0Fast)
+- π0.5 (Pi05)
+- NVIDIA GR00T N1.7
+- X-VLA
+- Multitask DiT Policy
+- WALL-X
+- Diffusion Policy
+- EO-1
+- MolmoAct2
+- VLA-JEPA
+- DM0.5
+- FastWAM
+- LongWAM
+- Flux3
+- Evo1
+- FineART-VLA
+- LingBot-VA
+- LingBot-VLA 2.0
+- WALL-OSS 0.5
+- G0.5
+- LaWAM
+- Cosmos3 Nano and Edge
+
+> **Note:** Training and inference have been tested with ACT and Diffusion Policy.
+Other listed policies may not have been verified.
+
+## Prerequisites
+
+Training and playing policies with the LeRobot ecosystem requires Python 3.12 or later and the `lerobot` extra (also included in `learn`):
+
+```bash
+uv sync --extra lerobot
+```
+
+> **Note**: Some LeRobot policies needs specifically Python 3.12 or Python 3.13. This includes Gr00t and HIL-SERL.
+
+
+### Hugging Face Authentication
+To access pretrained models from Hugging Face, you need to log in with a Hugging Face access token on the machine that will train or run the policy. Some models also require accepting their license terms on Hugging Face before access is granted.
+```bash
+uv run hf auth login
+```
+
+## Setting up compatible AGX Cave task
+AGX Cave tasks can be recorded in LeRobot format using their observation groups. To train or run a specific policy, ensure the dataset provides the features that policy expects. Typically this includes `state`, and `images` and/or `environment_state`.
+
+WARA Challenge defines these groups in [its observation config](../../agxcave/agxtasks/WARA/config/wara_task_cfg.py).
+
+
+## Dataset Names and Paths
+
+LeRobot identifies datasets with a `repo_id`, for example
+`agx/my_dataset`. In AGX Cave local runs, that id is stored under the
+dataset root:
+
+```text
+datasets/agx/my_dataset
+```
+
+## Collect Demonstrations
+
+Use `scripts/imitation_learning/collect_dataset.py` to record episodes from an
+AGX Cave task into LeRobot format.
+
+See all collection options with:
+
+```bash
+uv run scripts/imitation_learning/collect_dataset.py --help
+```
+
+Collection behavior to keep in mind:
+
+- Human control requires one environment and a visible window. Parallel collection
+  (`--num-envs`) supports random or policy control.
+- Episodes end at the maximum-step timeout unless `--keep-task-terminations` is set.
+- Frames with actions rejected by inverse kinematics are filtered by default.
+  `--keep-infeasible-actions` retains them and adds `annotation.action_was_accepted`
+  (`-1`: not evaluated, `0`: rejected, `1`: accepted).
+- `--realtime` controls simulation pacing without changing the recorded `--fps`.
+
+Pass AGX viewer arguments after `--`.
+
+### Collect data by teleoperating:
+```bash
+uv run scripts/imitation_learning/collect_dataset.py \
+  --task agxcave/Wara-Challenge-Task-Space-v1 \
+  --dataset-id agx/teleop_wara_challenge \
+  --task-instruction "Lift the part" \
+  --teleop-device keyboard \
+  --control human \
+  --num-episodes 10 \
+  --on-exist append
+```
+
+### Collect data with pretrained policy:
+
+You can also collect observations while replaying an RL-trained policy. Use --task for the environment you want to record, and --policy-task for the environment configuration used to train the policy. They may be the same. Setting them differently lets you record additional or different observations while retaining an action space compatible with the trained policy.
+```bash
+uv run scripts/imitation_learning/collect_dataset.py \
+  --task <name-of-task-with-desired-observations> \
+  --dataset-id agx/<name> \
+  --task-instruction "solve task" \
+  --control policy \
+  --policy-task <name-of-task-with-pretrained-policy> \
+  --policy-run-dir agxcave_outputs/sb3/<task>/<experiment>/<timestamp> \
+  --headless \
+  --num-episodes 30 \
+  --num-envs 4 \
+  --on-exist overwrite
+```
+
+
+
+## Inspect the Dataset
+
+Before training, it may be useful to inspect the dataset to see that it looks correct.
+
+### Dataset visualization
+Open the dataset viewer and inspect the collected data:
+
+```bash
+uv run lerobot-dataset-viz \
+  --mode local \
+  --root datasets/agx/my_dataset \
+  --repo-id agx/my_dataset \
+  --episode-index 0
+```
+> **Note**: Currently, metrics logged under `environment_state` is not being displayed by the viz. (Hardcoded in `.venv/lib/python3.12/site-packages/lerobot/scripts/lerobot_dataset_viz.py`)
+
+### Replay collected episodes
+Replay episodes 0, 2, 5, 6, and 7:
+
+```bash
+uv run scripts/imitation_learning/replay_lerobot.py \
+  --dataset-id agx/my_dataset \
+  --episodes 0,2,5-7
+```
+
+> **Note:** The replay only reproduces the recorded actions. Any randomness in the environment initialization is applied again when the episode is replayed. As a result, randomized objects or initial positions may differ from the original recording, which can make a successful episode appear to fail.
+
+
+## Edit Dataset
+LeRobot provides the option to edit datasets with `lerobot-edit-dataset`. For all options, refer to the LeRobot documentation.
+
+To delete episodes 0, 2, and 5 in a dataset, use:
+
+```bash
+uv run lerobot-edit-dataset \
+  --root datasets/agx/<your_dataset> \
+  --repo_id agx/<your_dataset> \
+  --new_root datasets/agx/<your_new_dataset> \
+  --operation.type delete_episodes \
+  --operation.episode_indices "[0, 2, 5]"
+```
+
+To create a new dataset without some of the collected features, use:
+```bash
+uv run lerobot-edit-dataset \
+  --root datasets/agx/<your_dataset> \
+  --repo_id agx/<your_dataset> \
+  --new_root datasets/agx/<your_new_dataset> \
+  --operation.type remove_feature \
+  --operation.feature_names "['observation.images.over_the_shoulder_view', 'observation.images.side_view', 'observation.images.first_person_view']"
+```
+
+### Convert between action spaces
+
+Use `scripts/imitation_learning/convert_action_space.py` to create a copy of a dataset with its actions converted to a different action space.
+
+For example, to convert end-effector actions to joint actions:
+
+```bash
+uv run scripts/imitation_learning/convert_action_space.py \
+  --dataset-id agx/<original_dataset> \
+  --new-dataset-id agx/<converted_dataset> \
+  --task-new-dataset agxcave/<name-of-task-with-joint-space-actions> \
+  --operation ee_to_joint \
+  --on-exist overwrite
+```
+
+The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its statistics. The source task defaults to the original dataset's `robot_type` metadata; override it with `--task`. `--task-new-dataset` supplies the target action scale and offset and becomes the converted dataset's `robot_type`.
+
+`--source-action-term` selects the action term on the source task to convert (default: `arm_action`). Its position is resolved from the source task's action manager, so the dataset action layout must match that task. The same term name is used to obtain the target scale and offset from `--task-new-dataset`. Use `--converted-scale` and `--converted-offset` to override those target values.
+
+> **Note:** `joint_to_ee` and `ee_to_joint` only support absolute (positional) actions. If the source dataset uses relative actions, convert them to absolute actions first.
+
+To convert between absolute and relative actions, use `abs_to_rel` or `rel_to_abs`:
+
+```bash
+uv run scripts/imitation_learning/convert_action_space.py \
+  --dataset-id agx/<absolute_action_dataset> \
+  --new-dataset-id agx/<new_dataset> \
+  --operation abs_to_rel \
+  --on-exist overwrite
+```
+
+For absolute/relative conversions, the task stored as `robot_type` in the source dataset metadata determines whether actions are interpreted in joint or end-effector space.
+Only the selected action term is converted. Action dimensions belonging to other terms, such as gripper commands, are copied unchanged.
+
+> **Note:** For conversions that use joint state, the script assumes that the first `N` entries in the feature selected by `--state-feature` correspond to the joint positions, expressed either as absolute positions or relative to the robot's initial pose. The selected feature defaults to `observation.state`. Use `--joint-position-mode absolute` when the joint positions are absolute, or `--joint-position-mode rel_init` when they are relative to the robot's initial pose.
+
+
+## Train Models
+Detailed documentation for all available policies can be found in the LeRobot [Documentation](https://huggingface.co/docs/lerobot/main/en/index).
+
+Use `scripts/imitation_learning/train_lerobot.py` for policy fine-tuning.
+Bundled training recipes are located in
+[`training_configs/lerobot`](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/tree/main/training_configs/lerobot), relative to the repository root.
+The bundled recipes are `act`, `diffusion`, and `gr00t`;
+select one by filename stem using `--config-name` and override settings with
+Hydra's dotted syntax.
+
+The bundled recipes leave `dataset_id` unset (`???`). Supply the ID of a dataset under `dataset_root`, either
+by changing the recipe's `dataset_id` value or by overriding it when launching
+training, for example: `dataset_id=agx/my_dataset`. With the default
+`dataset_root: datasets`, this resolves to `datasets/agx/my_dataset`.
+
+You can create your own recipe by copying one of the bundled YAML files to
+`training_configs/lerobot/<your_recipe>.yaml`, adapting its settings, and launching it
+with `--config-name <your_recipe>`.
+
+> **Note:** If you encounter a `torch.OutOfMemoryError: CUDA out of memory error`,
+  reducing the batch size may help.
+
+### Configuration Shape
+The wrapper supplies task lookup and Hydra output defaults. A custom recipe
+only needs its dataset, policy, and training settings, for example:
+
+```yaml
+defaults:
+  - override hydra/job_logging: disabled  # Suppress the creation of an (empty) log file
+  - _self_
+
+dataset_root: datasets
+dataset_id: ???
+
+device: cuda
+steps: 20_000
+batch_size: 32
+
+policy:
+  type: "groot"
+  push_to_hub: false
+
+```
+
+### Output paths
+
+The default run directory is
+`agxcave_outputs/lerobot/<policy.type>/<task>/<timestamp>/`, relative to the
+launch directory.
+
+- Training output: `<run_dir>/train`
+- Latest model: `<run_dir>/train/checkpoints/last/pretrained_model`
+- Saved configuration: `<run_dir>/.hydra`
+
+Set `run_dir=/path/to/run` to choose another location; the wrapper does not read
+an `output_dir` setting. New runs stop if `train/` already exists. For
+single-process training, `on_exist=overwrite` replaces it.
+
+Sweep jobs use
+`agxcave_outputs/lerobot/<policy.type>/<task>/sweeps/<timestamp>/<job-number>/`.
+Override the location with `sweep_dir=/path/to/sweep`. When sweeping over multiple
+datasets, supply a shared `task=<task-id>` or an explicit `sweep_dir`.
+
+### Dataset Image Transforms
+
+Configure augmentation under `dataset.image_transforms`; see LeRobot's
+[image transforms documentation](https://huggingface.co/docs/lerobot/v0.7.0/lerobot-dataset-v3#image-transforms)
+for the available settings.
+
+### Launching training
+
+The following two commands launch the training script according to the settings
+in `gr00t.yaml` and `diffusion.yaml`, respectively. Replace the example dataset
+ID with the ID of your local dataset.
+
+```bash
+uv run scripts/imitation_learning/train_lerobot.py \
+  --config-name gr00t \
+  dataset_id=agx/my_dataset
+```
+```bash
+uv run scripts/imitation_learning/train_lerobot.py \
+  --config-name diffusion \
+  dataset_id=agx/my_dataset
+```
+
+Command-line settings override the selected recipe without editing its YAML file.
+For example, this trains Diffusion Policy with a batch size of 16 and a horizon
+of 32. Dots select nested settings such as `policy.horizon`:
+```bash
+uv run scripts/imitation_learning/train_lerobot.py \
+  --config-name diffusion \
+  dataset_id=agx/my_dataset \
+  batch_size=16 \
+  policy.horizon=32
+```
+
+For distributed launch, use `torchrun`. Use `--nproc_per_node` to select the number of GPU
+processes; the example below starts one process.
+```bash
+uv run torchrun --standalone --nproc_per_node=1 \
+  scripts/imitation_learning/train_lerobot.py \
+  --config-name act \
+  dataset_id=agx/my_dataset \
+  run_dir=agxcave_outputs/lerobot/act/<my-run>
+```
+
+Multi-process training requires an explicit `run_dir` and does not support `on_exist=overwrite` or Hydra multirun. To run multiple trials, launch each with a separate `torchrun` command and a distinct `run_dir`.
+
+See LeRobot's [multi-GPU training guide](https://huggingface.co/docs/lerobot/v0.7.0/multi_gpu_training) for FSDP2 and other distributed training options.
+
+### Fine-tuning and Resuming
+
+Fine-tuning starts a new run from saved policy weights, with fresh optimizer state
+and a training step count of zero. Resuming restores the weights, optimizer state,
+and training step to continue an interrupted run.
+
+To fine-tune, use `policy.path` to load a saved policy's configuration and weights:
+```bash
+uv run scripts/imitation_learning/train_lerobot.py \
+  --config-name gr00t \
+  dataset_id=agx/my_dataset \
+  +policy.path=<your_pretrained_path>
+```
+
+To resume, load the original run's saved configuration and point `resume_from` to the
+checkpoint's `train_config.json`. Set `run_dir` to keep writing to the original
+directory:
+```bash
+uv run scripts/imitation_learning/train_lerobot.py \
+  --config-path ../../<run_dir>/.hydra \
+  --config-name config \
+  run_dir=<run_dir> \
+  ++resume_from=<run_dir>/train/checkpoints/last/pretrained_model/train_config.json
+```
+The `++` prefix adds `resume_from` on the first resume and overrides it on later resumes.
+Here, `<run_dir>` is relative to the project root; Hydra resolves
+`--config-path` relative to the training script, hence the `../../` prefix.
+Resume preserves existing training output regardless of `on_exist`.
+
+## Inference
+
+Pass the saved `pretrained_model` directory to the playback commands. Playback
+restores its policy configuration and pre/post-processors.
+
+The task environment must expose the same observation and action feature names
+and shapes as the checkpoint. Playback validates this before evaluating the
+policy.
+
+
+## Run Synchronous Inference
+
+Synchronous inference runs policy evaluation and simulation in the same process:
+
+```bash
+uv run agxcave play lerobot agxcave/<task-id> <path>/pretrained_model
+```
+
+See all playback options with:
+
+```bash
+uv run agxcave play lerobot --help
+```
+
+## Run Asynchronous Inference
+
+Run the policy in a server process while an AGX Cave client runs the simulation.
+The client continues executing predicted actions while the policy
+computes the next action chunk, reducing pauses caused by inference.
+
+Exporting the deployment configuration and running the client require a sourced
+AGX Dynamics environment. The server requires the LeRobot extra and can run
+without AGX.
+
+First, create `deployment.yaml` from your task and checkpoint:
+
+```bash
+uv run agxcave play-async lerobot export-contract \
+  agxcave/<task-id> <path>/pretrained_model \
+  --deployment my-policy
+```
+
+Start the server in one terminal:
+
+```bash
+uv run agxcave play-async lerobot server
+```
+
+Leave the server running. In a second terminal, source AGX, change to the same
+directory, and start the client:
+
+```bash
+uv run agxcave play-async lerobot client \
+  agxcave/<task-id> my-policy \
+  --num-episodes 2
+```
+
+Use the same task ID and deployment name (`my-policy` in this example) in the
+export and client commands.
+
+The commands use `deployment.yaml` by default. For another file, use `--output`
+when exporting, `--config` on the server, and `--contract` on the client.
+
+To run the server on a separate machine:
+
+1. Export the configuration with `--listen-endpoint tcp/0.0.0.0:7447`.
+2. Copy the YAML file and checkpoint to the server machine, keeping the YAML file
+   on the client machine too.
+3. Start the server there with `--model <server-path>/pretrained_model` to override
+   the checkpoint path stored in the YAML file.
+4. Start the client with `--endpoint tcp/<server-host>:7447` to connect to the
+   server.
+
+Playback outputs are saved to
+`agxcave_outputs/lerobot/<deployment>/<task>/<timestamp>/play/`.
+Use `--output-dir` to choose a different output directory and `--video` to record
+playback. See each command’s `--help` for additional options.
+
+## Hydra Sweep
+
+Use `--multirun` with comma-separated values to run every combination. This example
+launches four sequential training jobs:
+
+```bash
+uv run scripts/imitation_learning/train_lerobot.py \
+  --config-name diffusion \
+  --multirun \
+  dataset_id=agx/my_dataset \
+  policy.horizon=16,32 \
+  policy.n_action_steps=8,16
+```
+
+[All guides](../README.md#guides)

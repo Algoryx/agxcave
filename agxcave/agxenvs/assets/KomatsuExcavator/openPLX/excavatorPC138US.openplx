@@ -233,6 +233,265 @@ KomatsuExcavator is KomatsuExcavatorBasic:
         source: Bucket.B6_ObserverRoto
 
 
+    # Imported CAD visual materials are part of this excavator model.
+    Body:
+        visual_upper_body_lower_front1 becomes ExcavatorTexturedPaintVisual
+        visual_DarkCabinParts becomes ExcavatorTrimVisual
+        visual_CabinBottom becomes ExcavatorPaintVisual
+        visual_Cabin becomes ExcavatorPaintVisual
+        visual_Solid becomes ExcavatorSteelVisual
+        visual_Solid_1 becomes ExcavatorSteelVisual
+        visual_Solid_2 becomes ExcavatorSteelVisual
+        visual_Solid_3 becomes ExcavatorTrimVisual
+        visual_Solid_4 becomes ExcavatorTrimVisual
+        visual_Solid_5 becomes ExcavatorTrimVisual
+        visual_Solid_6 becomes ExcavatorTrimVisual
+        visual_Solid_7 becomes ExcavatorTrimVisual
+        visual_Solid_8 becomes ExcavatorTrimVisual
+        visual_FrontWindow becomes ExcavatorGlassVisual
+        visual_LowerDoorWindow becomes ExcavatorGlassVisual
+        visual_UpperDoorWindow becomes ExcavatorGlassVisual
+        visual_SideWindow becomes ExcavatorGlassVisual
+        visual_BackWindow becomes ExcavatorGlassVisual
+        visual_SideWindow2 becomes ExcavatorGlassVisual
+        visual_Solid_9 becomes ExcavatorPaintVisual
+        visual_upper_body_lower_front1_1 becomes ExcavatorTrimVisual
+        visual_Solid_10 becomes ExcavatorPaintVisual
+        visual_Solid_11 becomes ExcavatorPaintVisual
+
+    Boom:
+        `visual_boom-1` becomes ExcavatorTexturedPaintVisual
+        `visual_boom-12` becomes ExcavatorPaintVisual
+        `visual_thub-3` becomes ExcavatorSteelVisual
+        `visual_thub-1` becomes ExcavatorSteelVisual
+        `visual_thub-2` becomes ExcavatorSteelVisual
+
+    Arm:
+        `visual_arm-1` becomes ExcavatorTexturedPaintVisual
+        `visual_thub-5` becomes ExcavatorSteelVisual
+        `visual_thub-1` becomes ExcavatorSteelVisual
+        `visual_thub-8` becomes ExcavatorSteelVisual
+        `visual_spacer35mm-1` becomes ExcavatorPaintVisual
+        `visual_spacer35mm-1_1` becomes ExcavatorPaintVisual
+        visual_Solid becomes ExcavatorSteelVisual
+        visual_Solid_1 becomes ExcavatorSteelVisual
+        `visual_spacer35mm-1_2` becomes ExcavatorPaintVisual
+        `visual_spacer35mm-1_3` becomes ExcavatorPaintVisual
+
+    Bucket:
+        visual_Bucket becomes ExcavatorDarkSteelVisual
+        `visual_tilt_rot_lower-1` becomes ExcavatorDarkSteelVisual
+        visual_Solid becomes ExcavatorDarkSteelVisual
+        visual_Solid_1 becomes ExcavatorDarkSteelVisual
+        visual_Solid_2 becomes ExcavatorDarkSteelVisual
+        visual_Solid_3 becomes ExcavatorDarkSteelVisual
+        visual_Solid_4 becomes ExcavatorDarkSteelVisual
+        visual_Solid_5 becomes ExcavatorDarkSteelVisual
+        visual_Solid_6 becomes ExcavatorDarkSteelVisual
+        visual_Solid_7 becomes ExcavatorDarkSteelVisual
+        visual_Solid_8 becomes ExcavatorDarkSteelVisual
+        visual_Solid_9 becomes ExcavatorDarkSteelVisual
+        visual_Solid_10 becomes ExcavatorDarkSteelVisual
+        visual_Solid_11 becomes ExcavatorDarkSteelVisual
+        visual_Solid_12 becomes ExcavatorDarkSteelVisual
+        visual_Solid_13 becomes ExcavatorDarkSteelVisual
+        visual_Solid_14 becomes ExcavatorDarkSteelVisual
+        visual_Solid_15 becomes ExcavatorDarkSteelVisual
+        visual_Solid_16 becomes ExcavatorDarkSteelVisual
+        visual_Solid_17 becomes ExcavatorDarkSteelVisual
+        visual_Solid_18 becomes ExcavatorDarkSteelVisual
+        visual_Solid_19 becomes ExcavatorDarkSteelVisual
+        visual_Solid_20 becomes ExcavatorDarkSteelVisual
+        visual_Solid_21 becomes ExcavatorDarkSteelVisual
+        visual_Solid_22 becomes ExcavatorDarkSteelVisual
+        visual_Solid_23 becomes ExcavatorDarkSteelVisual
+        visual_Solid_24 becomes ExcavatorDarkSteelVisual
+        visual_Solid_25 becomes ExcavatorDarkSteelVisual
+        visual_Solid_26 becomes ExcavatorDarkSteelVisual
+        visual_Solid_27 becomes ExcavatorDarkSteelVisual
+        visual_Solid_28 becomes ExcavatorDarkSteelVisual
+        visual_Solid_29 becomes ExcavatorDarkSteelVisual
+        visual_Solid_30 becomes ExcavatorDarkSteelVisual
+        visual_Solid_31 becomes ExcavatorDarkSteelVisual
+        visual_Solid_32 becomes ExcavatorDarkSteelVisual
+        visual_Solid_33 becomes ExcavatorDarkSteelVisual
+        visual_Solid_34 becomes ExcavatorDarkSteelVisual
+        visual_Solid_35 becomes ExcavatorDarkSteelVisual
+        visual_Solid_36 becomes ExcavatorDarkSteelVisual
+        visual_Solid_37 becomes ExcavatorDarkSteelVisual
+        visual_Solid_38 becomes ExcavatorDarkSteelVisual
+        visual_Solid_39 becomes ExcavatorDarkSteelVisual
+        visual_Solid_40 becomes ExcavatorDarkSteelVisual
+        visual_Solid_41 becomes ExcavatorDarkSteelVisual
+        visual_Solid_42 becomes ExcavatorDarkSteelVisual
+        visual_Solid_43 becomes ExcavatorDarkSteelVisual
+        visual_Solid_44 becomes ExcavatorDarkSteelVisual
+        visual_Solid_45 becomes ExcavatorDarkSteelVisual
+        visual_Solid_46 becomes ExcavatorDarkSteelVisual
+        visual_Solid_47 becomes ExcavatorDarkSteelVisual
+        visual_Solid_48 becomes ExcavatorDarkSteelVisual
+        visual_Solid_49 becomes ExcavatorDarkSteelVisual
+        visual_Solid_50 becomes ExcavatorDarkSteelVisual
+        visual_Solid_51 becomes ExcavatorDarkSteelVisual
+        visual_Solid_52 becomes ExcavatorDarkSteelVisual
+
+    TiltRotAttachmentPlate:
+        `visual_tilt_rot_attachment_plate-1` becomes ExcavatorTrimVisual
+        visual_Solid becomes ExcavatorSteelVisual
+        `visual_tilt_rot_thubs-1` becomes ExcavatorSteelVisual
+        `visual_tilt_rot_thubs-1_1` becomes ExcavatorSteelVisual
+        visual_Solid_1 becomes ExcavatorSteelVisual
+        visual_Solid_2 becomes ExcavatorSteelVisual
+
+    TiltRotRodLeft:
+        `visual_cylinder staff-1` becomes ExcavatorChromeVisual
+        `visual_tilt_rot_thubs-1` becomes ExcavatorSteelVisual
+
+    TiltRotRodRight:
+        `visual_cylinder staff-1` becomes ExcavatorChromeVisual
+        `visual_tilt_rot_thubs-1` becomes ExcavatorSteelVisual
+
+    BucketRod:
+        `visual_cylinder staff-1` becomes ExcavatorChromeVisual
+        visual_ColllisionBucketRod becomes ExcavatorSteelVisual
+
+    BucketCylinder:
+        `visual_cylinder shell 140cmx13cm-1` becomes ExcavatorTexturedPaintVisual
+        visual_CollisionBucketCylinder becomes ExcavatorSteelVisual
+        `visual_cylinder end 140cm65mm-1` becomes ExcavatorPaintVisual
+        `visual_cylinder head 110mm-1` becomes ExcavatorSteelVisual
+        `visual_thub20x100-1` becomes ExcavatorSteelVisual
+
+    ArmRod:
+        `visual_cylinder staff-1` becomes ExcavatorChromeVisual
+
+    ArmCylinder:
+        `visual_cylinder shell 140cmx13cm-1` becomes ExcavatorTexturedPaintVisual
+        `visual_cylinder head 110mm-1` becomes ExcavatorSteelVisual
+        `visual_cylinder end 140cm65mm-1` becomes ExcavatorPaintVisual
+        `visual_thub20x100-1` becomes ExcavatorSteelVisual
+
+    BoomRodLeft:
+        `visual_cylinder staff-1` becomes ExcavatorChromeVisual
+
+    BoomCylinderLeft:
+        `visual_cylinder shell 140cmx13cm-1` becomes ExcavatorTexturedPaintVisual
+        `visual_cylinder end 140cm65mm-1` becomes ExcavatorPaintVisual
+        `visual_cylinder head 110mm-1` becomes ExcavatorSteelVisual
+        `visual_thub20x100-1` becomes ExcavatorSteelVisual
+
+    BoomRodRight:
+        `visual_cylinder staff-1` becomes ExcavatorChromeVisual
+
+    BoomCylinderRight:
+        `visual_cylinder shell 140cmx13cm-1` becomes ExcavatorTexturedPaintVisual
+        `visual_cylinder end 140cm65mm-1` becomes ExcavatorPaintVisual
+        `visual_cylinder head 110mm-1` becomes ExcavatorSteelVisual
+        `visual_thub20x100-1` becomes ExcavatorSteelVisual
+
+    LeftTiltRotCylinder:
+        `visual_cylinder end 140cm65mm-1` becomes ExcavatorTexturedPaintVisual
+        `visual_cylinder shell 140cmx13cm-1` becomes ExcavatorPaintVisual
+        `visual_small_head 65mm-1` becomes ExcavatorSteelVisual
+        `visual_thub20x100-1` becomes ExcavatorSteelVisual
+
+    RightTiltRotCylinder:
+        `visual_small_head 65mm-1` becomes ExcavatorSteelVisual
+        `visual_cylinder end 140cm65mm-1` becomes ExcavatorTexturedPaintVisual
+        `visual_thub20x100-1` becomes ExcavatorSteelVisual
+        `visual_cylinder shell 140cmx13cm-1` becomes ExcavatorPaintVisual
+
+    TiltRotMiddle:
+        `visual_tilt_rot_thubs-5` becomes ExcavatorSteelVisual
+        `visual_tilt_rot_thubs-5_1` becomes ExcavatorSteelVisual
+        `visual_tilt_rot_middle-1` becomes ExcavatorTrimVisual
+        visual_Solid becomes ExcavatorSteelVisual
+
+    LinkCylinderArm:
+        `visual_link_cylinder_arm-2` becomes ExcavatorTexturedPaintVisual
+        visual_Collision becomes ExcavatorSteelVisual
+        `visual_link_cylinder_arm-2_1` becomes ExcavatorPaintVisual
+        `visual_thub-6` becomes ExcavatorSteelVisual
+
+    LinkCylinderTilt:
+        `visual_link_cylinder_tilt-1` becomes ExcavatorTexturedPaintVisual
+        `visual_thub-8` becomes ExcavatorSteelVisual
+        `visual_thub-6` becomes ExcavatorSteelVisual
+
+    # Separate painted frames, dusty rollers and worn sprocket contact surfaces.
+    LeftRoller:
+        `visual_LeftRoller` becomes ExcavatorRollerSteelVisual
+        `visual_LeftRollerCollision` becomes ExcavatorRollerSteelVisual
+    LeftRoller1:
+        `visual_LeftRollerCollision 7` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    LeftRoller2:
+        `visual_LeftRollerCollision 6` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    LeftRoller3:
+        `visual_LeftRollerCollision 5` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    LeftRoller4:
+        `visual_LeftRollerCollision 4` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    LeftRoller5:
+        `visual_LeftRollerCollision 3` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    LeftRoller6:
+        `visual_LeftRollerCollision 2` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    LeftRoller7:
+        `visual_LeftRollerCollision 1` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    LeftSprocket:
+        `visual_LeftSprocket` becomes ExcavatorSprocketSteelVisual
+        `visual_LeftSprocketCollision` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+        `visual_extra_side` becomes ExcavatorUndercarriagePaintVisual
+    LeftUpperRoller:
+        `visual_Collision` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    RightRoller:
+        `visual_RightRoller` becomes ExcavatorRollerSteelVisual
+        `visual_RightRollerCollision` becomes ExcavatorRollerSteelVisual
+    RightRoller1:
+        `visual_RightRollerCollision 7` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    RightRoller2:
+        `visual_RightRollerCollision 6` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    RightRoller3:
+        `visual_RightRollerCollision 5` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    RightRoller4:
+        `visual_RightRollerCollision 4` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    RightRoller5:
+        `visual_RightRollerCollision 3` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    RightRoller6:
+        `visual_RightRollerCollision 2` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    RightRoller7:
+        `visual_RightRollerCollision 1` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    RightSprocket:
+        `visual_RightSprocket` becomes ExcavatorSprocketSteelVisual
+        `visual_RightSprocketCollision` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+        `visual_extra_side` becomes ExcavatorUndercarriagePaintVisual
+    RightUpperRoller:
+        `visual_Collision` becomes ExcavatorRollerSteelVisual
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+    UnderCarriage:
+        `visual_Solid` becomes ExcavatorUndercarriagePaintVisual
+        `visual_Solid_1` becomes ExcavatorUndercarriagePaintVisual
+        `visual_Solid_2` becomes ExcavatorUndercarriagePaintVisual
+        `visual_Solid_3` becomes ExcavatorUndercarriagePaintVisual
+        `visual_Solid_4` becomes ExcavatorUndercarriagePaintVisual
+        `visual_under_carriage1.0-1` becomes ExcavatorUndercarriagePaintVisual
+
+
 ExcavatorWithCommonSignals is KomatsuExcavator:
     signal_interface is Physics.Signals.SignalInterface:
         enable: true

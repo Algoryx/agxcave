@@ -11,10 +11,9 @@ removed. This revision makes no claim to preserve the old guard's speedup.
 ## Native dependency and readiness
 
 The implementation requires `Terrain.isAvalanching()` and
-`Terrain.hasQueuedAvalancheVertices()` from AGX MR 4873, reviewed at
-`421714b3c4140603a683451b7897bf450209afb4`. Both methods are exposed in Python by
-that commit. The installed patched AGX-2.42.3.1-67c3295a4a binary lacks them.
-Keep the merge blocked until a compatible AGX build passes native validation.
+`Terrain.hasQueuedAvalancheVertices()`. The Python bindings are available in
+AGX 2.50.0.0. The earlier patched AGX 2.42.3.1 build used for H1 training
+predates these APIs. [AGX MR 4873](https://git.algoryx.se/algoryx/agx/-/merge_requests/4873)
 
 The scene steps before collecting status. Readiness requires no actual last-step
 avalanche movement and no queued candidates. These are different native signals:
@@ -62,5 +61,5 @@ framework/guarded_avalanche_review_20261118, avalanche_skip_scan_validation_2026
 and avalanche_api_review_20261118. Those measurements describe earlier policies,
 not the performance of this revised native-status implementation.
 
-See [terrain configuration](terrains.md#terrain-readiness-during-reset) for usage
-and [the reset lifecycle](reset.md) for scene orchestration.
+See [terrain configuration](guides/terrains.md#terrain-readiness-during-reset) for usage
+and [the reset lifecycle](reference/reset.md) for scene orchestration.

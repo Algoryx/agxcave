@@ -1,8 +1,8 @@
 from typing import Callable, Literal
 from dataclasses import dataclass
 
+import agx
 import agxSDK
-import agxRender
 from agxPythonModules.utils.environment import simulation, application
 
 
@@ -17,7 +17,7 @@ class JointOverlay(agxSDK.StepEventListener):
     def __init__(
         self,
         start_row: int = 0,
-        color: agxRender.Color | None = None,
+        color: agx.Color | None = None,
         font_size: float | None = None,
     ):
         super().__init__()
@@ -25,7 +25,7 @@ class JointOverlay(agxSDK.StepEventListener):
         self._sd = application().getSceneDecorator()
         if font_size is not None:
             self._sd.setFontSize(font_size)
-        self._color = (color or agxRender.Color.OrangeRed()).asVec4f()
+        self._color = (color or agx.Color.OrangeRed()).asVec4f()
         self._start_row = start_row
         self._lines: list[JointOverlay.Line] = []
 

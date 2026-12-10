@@ -9,17 +9,25 @@ import pytest
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required to import Viewer.")
 
 import agx
-import agxCollide
-import agxOSG
-import agxSDK
-import osg
+import agxRender
 
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.ui import Viewer
 
 
-def _viewer_for_origin(origin_type: str, origin_name: str, simulation) -> Viewer:
+def _patch_camera(monkeypatch, backend):
+    monkeypatch.setattr(agxRender, "getCameraData", backend.getCameraData)
+    monkeypatch.setattr(agxRender, "applyCameraData", backend.applyCameraData)
+
+
+def _uninitialized_viewer() -> Viewer:
     viewer = Viewer.__new__(Viewer)
+    viewer._tracked_orbit = None
+    return viewer
+
+
+def _viewer_for_origin(origin_type: str, origin_name: str, simulation) -> Viewer:
+    viewer = _uninitialized_viewer()
     viewer.cfg = cast(ViewerCfg, SimpleNamespace(origin_type=origin_type, origin_name=origin_name))
     viewer._sim = simulation
     return viewer
@@ -51,75 +59,96 @@ def test_viewer_cfg_allows_world_origin_orbit_camera():
     assert cfg.camera_mode == "orbit"
 
 
-def test_viewer_orbit_state_preserves_configured_pose_on_first_joystick_update(monkeypatch):
+@pytest.mark.parametrize("origin_type", ["body", "observer"])
+@pytest.mark.parametrize("camera_mode", ["orbit", "auto"])
+def test_moving_orbit_tracks_translation_and_keeps_joystick_pose(sim_ctx, monkeypatch, origin_type, camera_mode):
+    if origin_type == "body":
+        target = agx.RigidBody()
+        target.setName("target")
+        target.setMotionControl(agx.RigidBody.STATIC)
+    else:
+        target = agx.ObserverFrame("target")
+    target.setPosition(agx.Vec3(4, 2, 1))
+    sim_ctx.sim.add(target)
+
+    camera = agxRender.CameraData()
+    _patch_camera(monkeypatch, SimpleNamespace(getCameraData=lambda: camera, applyCameraData=lambda _: None))
+    attachments = []
+    detached = []
+    monkeypatch.setattr(agxRender, "attachCameraTo", lambda frame, options: attachments.append((frame, options)))
+    monkeypatch.setattr(agxRender, "detachCamera", lambda: detached.append(True))
+    cfg = ViewerCfg(
+        camera_mode=camera_mode, origin_type=origin_type, origin_name="target", eye=(-3, -2, 1), center=(1, 0, 0.5)
+    )
+    viewer = Viewer(cfg)
+    try:
+        pivot, options = attachments[-1]
+        assert options.allowUserControl
+        assert tuple(pivot.getTranslate()) == pytest.approx((5, 2, 1.5))
+        assert tuple(options.relativePosition) == pytest.approx((-4, -2, 0.5))
+
+        target.setPosition(agx.Vec3(7, 3, 2))
+        target.setRotation(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()))
+        sim_ctx.step()
+        assert tuple(pivot.getTranslate()) == pytest.approx((8, 3, 2.5))
+        assert tuple(pivot.transformVectorToWorld(agx.Vec3.X_AXIS())) == pytest.approx((1, 0, 0))
+
+        # The user panned the current view. Keep that pan when the joystick adjusts
+        # the pose, even though physics has advanced since the last rendered frame.
+        pan = agx.Vec3(0, 1, 0)
+        camera.eye += pan
+        camera.center += pan
+        viewer.apply_orbit_camera_delta(yaw_delta=0.3, pitch_delta=0.0, zoom_delta=0.2)
+        assert attachments[-1][0] == pivot
+        assert tuple(pivot.getTranslate()) == pytest.approx((8, 4, 2.5))
+        options = attachments[-1][1]
+        assert tuple(options.relativePosition) == pytest.approx(tuple(camera.eye - camera.center))
+        assert tuple(options.relativeLookDirection) == pytest.approx(tuple(camera.center - camera.eye))
+
+        # A reset can move the target before a paused draw, without stepping physics.
+        target.setPosition(agx.Vec3(1, 0, 0))
+        viewer.prepare_render()
+        assert tuple(pivot.getTranslate()) == pytest.approx((2, 1, 0.5))
+    finally:
+        viewer.close()
+    assert detached == [True]
+    target.setPosition(agx.Vec3(2, 0, 0))
+    sim_ctx.step()
+    assert tuple(pivot.getTranslate()) == pytest.approx((2, 1, 0.5))
+
+
+def test_viewer_orbit_state_preserves_configured_pose_on_first_joystick_update(sim_ctx, monkeypatch):
     """The first relative joystick update must start from the configured orbit pose."""
-    from agxcave.agxenvs.ui import viewer as viewer_module
-
-    marker = SimpleNamespace(
-        setEnableCollisions=lambda _enabled: None,
-        setParentFrame=lambda _frame: None,
-        getPosition=lambda: agx.Vec3(0.0, 0.0, 0.0),
-    )
-    marker_node = agxOSG.GeometryNode()
-    orbit_camera_calls = []
-    joystick_camera_calls = []
-
-    monkeypatch.setattr(viewer_module.agxCollide, "Geometry", lambda _shape: marker)
-    monkeypatch.setattr(viewer_module.agxCollide, "Sphere", lambda _radius: object())
-    monkeypatch.setattr(viewer_module.agxOSG, "createVisual", lambda _marker, _root: marker_node)
-    monkeypatch.setattr(viewer_module.agxOSG, "setAlpha", lambda _node, _alpha: None)
-    monkeypatch.setattr(
-        viewer_module.agxOSG,
-        "setOrbitCamera",
-        lambda *args: orbit_camera_calls.append(args),
-    )
-
-    viewer = Viewer.__new__(Viewer)
-    viewer.cfg = ViewerCfg(
-        eye=(-3.0, 0.0, 1.0),
-        center=(0.0, 0.0, 0.0),
-        up=(0.0, 0.0, 1.0),
-    )
-    viewer._sim = cast(agxSDK.Simulation, SimpleNamespace(add=lambda _marker: None))
-    viewer._app = cast(
-        agxOSG.ExampleApplication,
+    camera = agxRender.CameraData()
+    calls = []
+    _patch_camera(
+        monkeypatch,
         SimpleNamespace(
-            getViewer=lambda: object(),
-            getCameraData=lambda: SimpleNamespace(
-                eye=agx.Vec3(-3.0, 0.0, 1.0),
-                center=agx.Vec3(0.0, 0.0, 0.0),
-                up=agx.Vec3(1.0, 0.0, 3.0) * (1.0 / math.sqrt(10.0)),
-            ),
-            applyCameraData=lambda data: joystick_camera_calls.append((data.eye, data.center, data.up)),
+            getCameraData=lambda: camera,
+            applyCameraData=lambda data: calls.append((data.eye, data.center, data.up)),
         ),
     )
-    viewer._root = cast(osg.Group, object())
-    viewer._camera_mode = "orbit"
-
-    viewer._set_orbit_camera()
+    cfg = ViewerCfg(camera_mode="orbit", eye=(-3.0, 0.0, 1.0), center=(0.0, 0.0, 0.0), up=(0.0, 0.0, 1.0))
+    viewer = Viewer(cfg)
+    assert tuple(calls[-1][0]) == viewer.cfg.eye
+    calls.clear()
     viewer.apply_orbit_camera_delta(yaw_delta=0.0, pitch_delta=0.0, zoom_delta=0.0)
+    assert calls == []
     viewer.apply_orbit_camera_delta(yaw_delta=0.1, pitch_delta=0.0, zoom_delta=0.0)
-
-    assert len(orbit_camera_calls) == 1
-    assert len(joystick_camera_calls) == 1
-    eye, center, up = joystick_camera_calls[0]
+    assert len(calls) == 1
+    eye, center, up = calls[0]
     assert tuple(eye) == pytest.approx((-3.0 * math.cos(0.1), -3.0 * math.sin(0.1), 1.0))
     assert tuple(center) == (0.0, 0.0, 0.0)
     assert up.length() == pytest.approx(1.0)
 
 
-def test_viewer_orbit_camera_clamps_pitch_and_zoom():
-    viewer = Viewer.__new__(Viewer)
+def test_viewer_orbit_camera_clamps_pitch_and_zoom(monkeypatch):
+    viewer = _uninitialized_viewer()
     calls = []
     viewer._camera_mode = "orbit"
-    viewer._orbit_marker_node = agxOSG.GeometryNode()
     viewer._last_orbit_submission = None
-    viewer._orbit_marker = cast(
-        agxCollide.Geometry,
-        SimpleNamespace(getPosition=lambda: agx.Vec3(0.0, 0.0, 0.0)),
-    )
-    viewer._app = cast(
-        agxOSG.ExampleApplication,
+    _patch_camera(
+        monkeypatch,
         SimpleNamespace(
             getCameraData=lambda: SimpleNamespace(
                 eye=agx.Vec3(0.0, -1.0, 0.0),
@@ -140,24 +169,19 @@ def test_viewer_orbit_camera_clamps_pitch_and_zoom():
     assert tuple(up) == pytest.approx((0.0, math.sin(limit), math.cos(limit)))
 
 
-def test_joystick_orbit_continues_from_mouse_adjusted_camera():
-    """Use the live pose relative to a moving orbit target, including mouse zoom."""
-    viewer = Viewer.__new__(Viewer)
+def test_joystick_orbit_continues_from_mouse_adjusted_camera(monkeypatch):
+    """Continue from the live world pose after mouse movement."""
+    viewer = _uninitialized_viewer()
     calls = []
     viewer._camera_mode = "orbit"
-    viewer._orbit_marker_node = agxOSG.GeometryNode()
     viewer._last_orbit_submission = None
-    viewer._orbit_marker = cast(
-        agxCollide.Geometry,
-        SimpleNamespace(getPosition=lambda: agx.Vec3(10.0, 0.0, 0.0)),
-    )
     live_camera = SimpleNamespace(
-        eye=agx.Vec3(8.0, -4.0, 4.0),
+        eye=agx.Vec3(-2.0, -4.0, 4.0),
         center=agx.Vec3(0.0, 0.0, 0.0),
         up=agx.Vec3(2.0, 4.0, 5.0) * (1.0 / math.sqrt(45.0)),
     )
-    viewer._app = cast(
-        agxOSG.ExampleApplication,
+    _patch_camera(
+        monkeypatch,
         SimpleNamespace(
             getCameraData=lambda: live_camera,
             applyCameraData=lambda data: calls.append((data.eye, data.center, data.up)),
@@ -175,19 +199,13 @@ def test_joystick_orbit_continues_from_mouse_adjusted_camera():
     assert up.length() == pytest.approx(1.0)
 
 
-def test_joystick_zoom_accumulates_between_renders_and_resyncs_after_mouse_move():
-    """A target-relative eye must not be mistaken for a world-space eye."""
-    viewer = Viewer.__new__(Viewer)
+def test_joystick_zoom_accumulates_between_renders_and_resyncs_after_mouse_move(monkeypatch):
+    """Zoom accumulates from submissions and adopts subsequent mouse changes."""
+    viewer = _uninitialized_viewer()
     viewer._camera_mode = "orbit"
-    viewer._orbit_marker_node = agxOSG.GeometryNode()
     viewer._last_orbit_submission = None
-    marker_position = agx.Vec3(10.0, 0.0, 0.0)
-    viewer._orbit_marker = cast(
-        agxCollide.Geometry,
-        SimpleNamespace(getPosition=lambda: marker_position),
-    )
     camera_state = SimpleNamespace(
-        eye=agx.Vec3(10.0, -3.0, 0.0),
+        eye=agx.Vec3(0.0, -3.0, 0.5),
         center=agx.Vec3(0.0, 0.0, 0.5),
         up=agx.Vec3(0.0, 0.0, 1.0),
     )
@@ -209,8 +227,8 @@ def test_joystick_zoom_accumulates_between_renders_and_resyncs_after_mouse_move(
         camera_state.up = projected_up * (1.0 / projected_up.length())
         submitted_eyes.append(tuple(data.eye))
 
-    viewer._app = cast(
-        agxOSG.ExampleApplication,
+    _patch_camera(
+        monkeypatch,
         SimpleNamespace(getCameraData=get_camera_data, applyCameraData=apply_camera_data),
     )
 
@@ -219,13 +237,12 @@ def test_joystick_zoom_accumulates_between_renders_and_resyncs_after_mouse_move(
     assert submitted_eyes[0] == pytest.approx((0.0, -3.0 * math.exp(-0.01), 0.5))
     assert submitted_eyes[1] == pytest.approx((0.0, -3.0 * math.exp(-0.02), 0.5))
 
-    # A rendered AGX frame puts the tracked eye back in world coordinates.
-    camera_state.eye = marker_position + camera_state.eye - camera_state.center
+    # A render without mouse movement preserves the submitted world pose.
     viewer.apply_orbit_camera_delta(yaw_delta=0.0, pitch_delta=0.0, zoom_delta=0.01)
     assert submitted_eyes[2] == pytest.approx((0.0, -3.0 * math.exp(-0.03), 0.5))
 
     # Mouse movement changes the live world pose; the next joystick update starts there.
-    camera_state.eye = agx.Vec3(8.0, -4.0, 0.0)
+    camera_state.eye = agx.Vec3(-2.0, -4.0, 0.5)
     viewer.apply_orbit_camera_delta(yaw_delta=0.0, pitch_delta=0.0, zoom_delta=0.01)
     assert submitted_eyes[3] == pytest.approx((-2.0 * math.exp(-0.01), -4.0 * math.exp(-0.01), 0.5))
 
@@ -234,16 +251,13 @@ def test_joystick_zoom_accumulates_between_renders_and_resyncs_after_mouse_move(
     ("yaw_delta", "pitch_delta", "zoom_delta"),
     [(0.01, 0.0, 0.0), (0.0, 0.01, 0.0), (0.0, 0.0, 0.01)],
 )
-def test_joystick_camera_gradually_levels_mouse_roll(yaw_delta: float, pitch_delta: float, zoom_delta: float):
+def test_joystick_camera_gradually_levels_mouse_roll(
+    monkeypatch, yaw_delta: float, pitch_delta: float, zoom_delta: float
+):
     """Any joystick camera input must ease a mouse-rolled camera upright."""
-    viewer = Viewer.__new__(Viewer)
+    viewer = _uninitialized_viewer()
     viewer._camera_mode = "orbit"
-    viewer._orbit_marker_node = agxOSG.GeometryNode()
     viewer._last_orbit_submission = None
-    viewer._orbit_marker = cast(
-        agxCollide.Geometry,
-        SimpleNamespace(getPosition=lambda: agx.Vec3(0.0, 0.0, 0.0)),
-    )
     live_camera = SimpleNamespace(
         eye=agx.Vec3(0.0, -3.0, 1.0),
         center=agx.Vec3(0.0, 0.0, 0.0),
@@ -258,8 +272,8 @@ def test_joystick_camera_gradually_levels_mouse_roll(yaw_delta: float, pitch_del
         live_camera.center = center
         live_camera.up = up
 
-    viewer._app = cast(
-        agxOSG.ExampleApplication,
+    _patch_camera(
+        monkeypatch,
         SimpleNamespace(getCameraData=lambda: live_camera, applyCameraData=apply_camera_data),
     )
 
@@ -279,16 +293,11 @@ def test_joystick_camera_gradually_levels_mouse_roll(yaw_delta: float, pitch_del
     assert roll_error(poses[-1]) < 0.05
 
 
-def test_joystick_orbit_keeps_the_mouse_manipulator():
+def test_joystick_orbit_keeps_the_mouse_manipulator(monkeypatch):
     """Repeated joystick camera updates must not replace the mouse manipulator."""
-    viewer = Viewer.__new__(Viewer)
+    viewer = _uninitialized_viewer()
     viewer._camera_mode = "orbit"
-    viewer._orbit_marker_node = agxOSG.GeometryNode()
     viewer._last_orbit_submission = None
-    viewer._orbit_marker = cast(
-        agxCollide.Geometry,
-        SimpleNamespace(getPosition=lambda: agx.Vec3(0.0, 0.0, 0.0)),
-    )
     camera = SimpleNamespace(
         eye=agx.Vec3(0.0, -3.0, 1.0),
         center=agx.Vec3(0.0, 0.0, 0.0),
@@ -316,7 +325,7 @@ def test_joystick_orbit_keeps_the_mouse_manipulator():
 
     app = App()
     original_manipulator = app.getCameraManipulator()
-    viewer._app = cast(agxOSG.ExampleApplication, app)
+    _patch_camera(monkeypatch, app)
 
     viewer.apply_orbit_camera_delta(yaw_delta=0.1, pitch_delta=0.0, zoom_delta=0.0)
     viewer.apply_orbit_camera_delta(yaw_delta=0.1, pitch_delta=0.0, zoom_delta=0.0)
@@ -338,31 +347,26 @@ def test_joystick_orbit_keeps_the_mouse_manipulator():
     ],
 )
 def test_viewer_resolves_camera_mode(camera_mode: str, origin_type: str, expected_mode: str):
-    viewer = Viewer.__new__(Viewer)
+    viewer = _uninitialized_viewer()
     viewer.cfg = cast(ViewerCfg, SimpleNamespace(camera_mode=camera_mode, origin_type=origin_type))
 
     assert viewer._resolve_camera_mode() == expected_mode
 
 
 def test_viewer_exposes_resolved_camera_mode():
-    viewer = Viewer.__new__(Viewer)
+    viewer = _uninitialized_viewer()
     viewer._camera_mode = "orbit"
 
     assert viewer.camera_mode == "orbit"
 
 
-def _viewer_with_live_camera(eye: agx.Vec3, up: agx.Vec3 | None = None) -> tuple[Viewer, list]:
-    viewer = Viewer.__new__(Viewer)
+def _viewer_with_live_camera(monkeypatch, eye: agx.Vec3, up: agx.Vec3 | None = None) -> tuple[Viewer, list]:
+    viewer = _uninitialized_viewer()
     calls = []
     viewer._camera_mode = "orbit"
-    viewer._orbit_marker_node = agxOSG.GeometryNode()
     viewer._last_orbit_submission = None
-    viewer._orbit_marker = cast(
-        agxCollide.Geometry,
-        SimpleNamespace(getPosition=lambda: agx.Vec3(0.0, 0.0, 0.0)),
-    )
-    viewer._app = cast(
-        agxOSG.ExampleApplication,
+    _patch_camera(
+        monkeypatch,
         SimpleNamespace(
             getCameraData=lambda: SimpleNamespace(
                 eye=eye,
@@ -380,11 +384,13 @@ def _viewer_with_live_camera(eye: agx.Vec3, up: agx.Vec3 | None = None) -> tuple
     [(0.0, 89.0), (0.1, 89.0), (-0.01, 89.0 - math.degrees(0.01))],
 )
 def test_joystick_orbit_does_not_snap_mouse_elevation_beyond_pitch_limit(
-    pitch_delta: float, expected_elevation_deg: float
+    monkeypatch, pitch_delta: float, expected_elevation_deg: float
 ):
     """A mouse pose past the pitch limit is kept unless joystick input moves it back inside."""
     elevation = math.radians(89.0)
-    viewer, calls = _viewer_with_live_camera(agx.Vec3(0.0, -3.0 * math.cos(elevation), 3.0 * math.sin(elevation)))
+    viewer, calls = _viewer_with_live_camera(
+        monkeypatch, agx.Vec3(0.0, -3.0 * math.cos(elevation), 3.0 * math.sin(elevation))
+    )
 
     viewer.apply_orbit_camera_delta(yaw_delta=0.1, pitch_delta=pitch_delta, zoom_delta=0.0)
 
@@ -406,10 +412,10 @@ def test_joystick_orbit_does_not_snap_mouse_elevation_beyond_pitch_limit(
     ],
 )
 def test_joystick_orbit_does_not_snap_mouse_distance_beyond_zoom_limits(
-    distance: float, zoom_delta: float, expected_distance: float
+    monkeypatch, distance: float, zoom_delta: float, expected_distance: float
 ):
     """A mouse zoom past the distance limits is kept unless joystick input moves it back inside."""
-    viewer, calls = _viewer_with_live_camera(agx.Vec3(0.0, -distance, 0.0))
+    viewer, calls = _viewer_with_live_camera(monkeypatch, agx.Vec3(0.0, -distance, 0.0))
 
     viewer.apply_orbit_camera_delta(yaw_delta=0.1, pitch_delta=0.0, zoom_delta=zoom_delta)
 
@@ -424,10 +430,10 @@ def test_joystick_orbit_does_not_snap_mouse_distance_beyond_zoom_limits(
     [(0.1, 0.0, 0.0), (0.0, 0.1, 0.0), (0.0, -0.1, 0.0), (0.0, 0.0, 0.1)],
 )
 def test_joystick_orbit_handles_exactly_vertical_view(
-    eye_z: float, yaw_delta: float, pitch_delta: float, zoom_delta: float
+    monkeypatch, eye_z: float, yaw_delta: float, pitch_delta: float, zoom_delta: float
 ):
     """A mouse pose looking straight up or down must not break joystick input."""
-    viewer, calls = _viewer_with_live_camera(agx.Vec3(0.0, 0.0, eye_z), up=agx.Vec3(0.0, 1.0, 0.0))
+    viewer, calls = _viewer_with_live_camera(monkeypatch, agx.Vec3(0.0, 0.0, eye_z), up=agx.Vec3(0.0, 1.0, 0.0))
 
     viewer.apply_orbit_camera_delta(yaw_delta=yaw_delta, pitch_delta=pitch_delta, zoom_delta=zoom_delta)
 
@@ -446,10 +452,10 @@ def test_joystick_orbit_handles_exactly_vertical_view(
     ],
 )
 def test_joystick_pitch_leaves_vertical_view_along_screen_up(
-    eye_z: float, pitch_delta: float, expected_eye: tuple[float, float, float]
+    monkeypatch, eye_z: float, pitch_delta: float, expected_eye: tuple[float, float, float]
 ):
     """Pitching away from a vertical view moves the eye along the camera's screen up axis."""
-    viewer, calls = _viewer_with_live_camera(agx.Vec3(0.0, 0.0, eye_z), up=agx.Vec3(0.0, 1.0, 0.0))
+    viewer, calls = _viewer_with_live_camera(monkeypatch, agx.Vec3(0.0, 0.0, eye_z), up=agx.Vec3(0.0, 1.0, 0.0))
 
     viewer.apply_orbit_camera_delta(yaw_delta=0.0, pitch_delta=pitch_delta, zoom_delta=0.0)
 

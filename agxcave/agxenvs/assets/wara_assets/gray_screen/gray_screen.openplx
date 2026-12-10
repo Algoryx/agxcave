@@ -1,14 +1,12 @@
+import @"felt_albedo.png" as FeltAlbedo
 import @"gray_screen.obj" as ExportedMeshes.gray_screen.Root
-import @"shared_gray_screen_47648e_basecolor.png" as ExportedTextures.shared_gray_screen_47648e_basecolor
-import @"shared_gray_screen_47648e_roughness.png" as ExportedTextures.shared_gray_screen_47648e_roughness
-import @"shared_gray_screen_47648e_metallic.png" as ExportedTextures.shared_gray_screen_47648e_metallic
 const shared_gray_screen_47648e_export is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
 	with Visuals.Materials.SurfaceFeatures.Metallic
-	base_color_map: ExportedTextures.shared_gray_screen_47648e_basecolor
-	roughness_map: ExportedTextures.shared_gray_screen_47648e_roughness
-	metallic_map: ExportedTextures.shared_gray_screen_47648e_metallic
+	base_color_map: FeltAlbedo
+	roughness: 0.95
+	metallic: 0.0
 trait gray_screenBody:
 	visual_gray_screen is ExportedMeshes.gray_screen.Root with Visuals.Materials.VisualMaterialOverrideTrait:
 		material_override: shared_gray_screen_47648e_export

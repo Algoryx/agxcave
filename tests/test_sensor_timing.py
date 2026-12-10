@@ -8,6 +8,8 @@ import torch
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, Lidar, LidarCfg, Sensor, SensorCfg
 
+from camera_output_utils import CameraOutput
+
 
 class RecordingSensor(Sensor):
     def _initialize_impl(self):
@@ -113,14 +115,14 @@ def test_force_recompute_refreshes_due_buffers_without_data_access():
     assert sensor.data == 2
 
 
-def test_lidar_holds_owned_sample_and_handles_empty_returns_and_reset(monkeypatch):
+def test_lidar_holds_owned_sample_and_handles_empty_returns_and_reset(monkeypatch, sim_ctx):
     import importlib
 
     lidar_module = importlib.import_module("agxcave.agxenvs.sensors.lidar")
     points = np.ones((2, 4), dtype=np.float32)
     view = SimpleNamespace(size=lambda: len(points), begin=lambda: SimpleNamespace(ptr=lambda: 0))
     sensor = Lidar(LidarCfg(origin_type="world", render_pointcloud=False, update_period=0.1))
-    monkeypatch.setattr(sensor, "_output", SimpleNamespace(view=lambda: view))
+    monkeypatch.setattr(sensor, "output", SimpleNamespace(view=lambda: view))
     monkeypatch.setattr(lidar_module, "create_numpy_array", lambda *args: points)
 
     np.testing.assert_array_equal(sensor.data, points)
@@ -157,8 +159,8 @@ def test_camera_holds_owned_sample_until_due_and_discards_it_on_reset(monkeypatc
     sensor = CameraSensor(CameraSensorCfg(width=2, height=2, depth_camera=depth, update_period=0.1))
     shape, dtype = ((2, 2), np.float32) if depth else ((2, 2, 3), np.uint8)
     image = np.ones(shape, dtype=dtype)
-    camera = SimpleNamespace(image=image[..., None] if trailing_channel else image)
-    monkeypatch.setattr(sensor, "camera", camera, raising=False)
+    output = CameraOutput(image[..., None] if trailing_channel else image)
+    sensor._output = output
     sensor._camera_initialized = True
     monkeypatch.setattr(sensor, "_ensure_camera_created", lambda: None)
 
@@ -172,7 +174,7 @@ def test_camera_holds_owned_sample_until_due_and_discards_it_on_reset(monkeypatc
     image.fill(3)
     sensor.reset()
     np.testing.assert_array_equal(sensor.data, image)
-    camera.image = None
+    output.image = None
     sensor.reset()
     assert sensor.data.shape == shape
     assert sensor.data.dtype == dtype
@@ -188,9 +190,7 @@ def test_camera_observations_preserve_configured_shape_and_validate_mode(monkeyp
     sensor = CameraSensor(CameraSensorCfg(width=5, height=3, depth_camera=depth))
     shape = (3, 5, 1) if depth else (3, 5, 3)
     dtype = np.float32 if depth else np.uint8
-    monkeypatch.setattr(
-        sensor, "camera", SimpleNamespace(image=np.full(shape, 128, dtype=dtype) if has_image else None), raising=False
-    )
+    sensor._output = CameraOutput(np.full(shape, 128, dtype=dtype) if has_image else None)
     sensor._camera_initialized = True
     monkeypatch.setattr(sensor, "_ensure_camera_created", lambda: None)
     env = SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
