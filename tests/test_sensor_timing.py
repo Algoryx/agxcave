@@ -295,10 +295,10 @@ def test_reset_camera_observation_waits_for_current_frame_without_physics(
 
     class Environment:
         def step(self, dt):
-            assert dt == 0
+            pytest.fail("Initial camera capture must not step the shared sensor environment")
 
         def fetchStepResults(self):
-            pass
+            pytest.fail("Initial camera capture must not fetch results from unrelated sensors")
 
         def updateGraphics(self, render_manager):
             pass
@@ -352,6 +352,66 @@ def test_reset_camera_observation_waits_for_current_frame_without_physics(
     assert sim_ctx.sim.getTimeStamp() == 0
     assert output.framerate == 10
     assert agxRender.getCameraSensorSynchronous(sensor.camera) == original_synchronous
+
+
+@pytest.mark.requires_gpu
+@pytest.mark.parametrize("depth", [False, True])
+def test_initial_camera_capture_refreshes_moved_geometry_without_sensor_steps(monkeypatch, depth):
+    import agx
+
+    from agxcave.agxenvs.assets.rigid_body import RigidBody
+    from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
+    from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+    from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
+    from agxcave.agxenvs.utils.configclass import configclass
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        target: BoxRigidBodyCfg = BoxRigidBodyCfg(
+            name="target",
+            color=(1.0, 0.0, 0.0),
+            motion_control="static",
+            init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(3.0, 0.0, 0.0)),
+        )
+        camera: CameraSensorCfg = CameraSensorCfg(
+            width=32,
+            height=24,
+            depth_camera=depth,
+            show_in_viewer=False,
+            eye_relative=(0.0, 0.0, 0.0),
+            center_relative=(1.0, 0.0, 0.0),
+        )
+
+    def reject_sensor_step(environment, dt):
+        pytest.fail("Initial camera capture must not step the shared sensor environment")
+
+    monkeypatch.setattr(agxSensor.Environment, "step", reject_sensor_step)
+    context = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=[])
+    scene = None
+    try:
+        scene = InteractiveScene(SceneCfg(), context)
+        sensor = scene.sensors["camera"]
+        assert isinstance(sensor, CameraSensor)
+        target = scene.assets["target"]
+        assert isinstance(target, RigidBody)
+        images = []
+        for distance in (3.0, 5.0):
+            scene.reset()
+            target.body.setPosition(agx.Vec3(distance, 0.0, 0.0))
+            sensor.prepare_initial_observation(context.render)
+            image = sensor.data.copy()
+            assert context.sim.getTimeStamp() == 0
+            if depth:
+                assert image[12, 16] == pytest.approx(distance - 0.5, abs=0.1)
+            else:
+                red, green, blue = image[12, 16]
+                assert red > green and red > blue, "Expected the red target box in every initial camera frame"
+            images.append(image)
+        assert not np.array_equal(images[0], images[1]), "Camera returned the frame from before the target moved"
+    finally:
+        if scene is not None:
+            scene.close()
+        context.close()
 
 
 @pytest.mark.parametrize("create_before_capture", [False, True])

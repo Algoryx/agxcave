@@ -204,8 +204,6 @@ class CameraSensor(Sensor):
         try:
             for _ in range(8):
                 output.capture()
-                environment.step(0.0)
-                environment.fetchStepResults()
                 environment.updateGraphics(simulation().getRenderManager())
                 render()
                 if output.hasUnreadData(False):
