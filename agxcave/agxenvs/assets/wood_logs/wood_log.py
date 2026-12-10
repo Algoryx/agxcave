@@ -174,10 +174,10 @@ class Log(RigidBody):
 
     def _create_visual(self) -> None:
         """Render log meshes or the configured collision geometry."""
-        if not self.cfg.use_mesh_visual or not self.cfg.visible:
+        if not self.cfg.use_mesh_visual or not self.cfg.visible or not self._visual_segments:
             super()._create_visual()
             return
-        segments = self._visual_segments or [(agx.Vec3(), agx.Quat(), self.length, self.diameter, self.diameter)]
+        segments = self._visual_segments
         for segment_index, (center, orientation, length, start_diameter, end_diameter) in enumerate(segments):
             transform = agx.AffineMatrix4x4(orientation, center)
             self._create_bark_visual(

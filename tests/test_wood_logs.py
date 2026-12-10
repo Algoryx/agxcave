@@ -576,12 +576,22 @@ def test_rejects_unsupported_or_truncated_pile_file(tmp_path, contents, message)
         load_pile_info(path)
 
 
-def test_from_properties_restores_mesh_source_and_geometry(application, tmp_path):
+def test_from_properties_restores_mesh_source_and_geometry(application, tmp_path, monkeypatch):
+    visual_bodies = []
+    create_visual = agxRender.createVisual
+
+    def capture_visual(body):
+        visual_bodies.append(body)
+        return create_visual(body)
+
+    monkeypatch.setattr(agxRender, "createVisual", capture_visual)
+    monkeypatch.setattr(agxRender, "createMeshVisual", lambda *args: pytest.fail("Unexpected procedural log visual"))
     mesh_file = tmp_path / "tetrahedron.obj"
     mesh_file.write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n")
     original = MeshLog(MeshLogCfg(mesh_file=str(mesh_file), diameter=0.4, length=2.0))
     properties = original.get_properties()
     restored = Log.from_properties(properties)
+    assert visual_bodies == [original.body, restored.body]
     assert type(restored) is MeshLog
     assert type(restored.cfg) is MeshLogCfg
     assert restored.get_properties() == properties
