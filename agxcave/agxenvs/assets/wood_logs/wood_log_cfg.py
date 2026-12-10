@@ -65,9 +65,14 @@ class WoodLogCfg(RigidBodyCfg):
     texture_file: str = str(Path(__file__).parent / "textures" / "pine_bark_diff_2k.jpg")
     """Texture path. An empty string uses ``color`` instead."""
     normal_texture_file: str | None = str(Path(__file__).parent / "textures" / "pine_bark_nor_gl_2k.jpg")
-    """OpenGL normal map for textured bark meshes; None disables it. Override when changing ``texture_file``."""
+    """OpenGL normal map for textured bark meshes; None disables it."""
     surface_texture_file: str | None = str(Path(__file__).parent / "textures" / "pine_bark_arm_2k.jpg")
-    """Packed AO/roughness/metallic map for textured bark meshes; None disables it. Override with ``texture_file``."""
+    """Packed AO/roughness/metallic map for textured bark meshes; None disables it."""
+    cut_end_texture_files: tuple[str, ...] = (
+        str(Path(__file__).parent / "textures" / "pine_endgrain_01.png"),
+        str(Path(__file__).parent / "textures" / "pine_endgrain_02.png"),
+    )
+    """End-grain albedo variants selected deterministically per log; an empty tuple uses a plain wood color."""
     use_mesh_visual: bool = True
     """Render cylindrical bark and cut-end meshes; False renders the collision geometry. Requires visible=True."""
     material_name = "LogMaterial"

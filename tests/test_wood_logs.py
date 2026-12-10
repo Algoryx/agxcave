@@ -7,6 +7,7 @@ import pickle
 import random
 import struct
 from collections import Counter
+from pathlib import Path
 from typing import cast
 
 import agx
@@ -30,7 +31,7 @@ from agxcave.agxenvs.assets.wood_logs.wood_log import (
     MeshLog,
     MultiSquareLog,
     SquareLog,
-    _build_cylinder_visual_mesh,
+    _build_visual_mesh,
 )
 from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
     LOG_CFG_TYPES,
@@ -74,8 +75,55 @@ def test_log_bark_maps_load_on_native_visuals(application, monkeypatch):
         scale = agxRender.getTextureScale(bark)
         assert (scale.x(), scale.y()) == pytest.approx(cfg.texture_scale)
         for end in ends:
+            texture = agxRender.getBaseColorTexturePath(end)
+            assert texture in cfg.cut_end_texture_files
+            assert Path(texture).is_file()
+            scale = agxRender.getTextureScale(end)
+            assert (scale.x(), scale.y()) == pytest.approx((1, 1))
             assert not agxRender.getNormalTexturePath(end)
             assert not agxRender.getSurfaceTexturePath(end)
+    finally:
+        log.close()
+
+
+@pytest.mark.parametrize("variant_count", [0, 1, 2], ids=["plain", "single-texture", "texture-variants"])
+def test_cut_end_appearance_is_repeatable_without_advancing_random_streams(application, monkeypatch, variant_count):
+    cfg = CylinderLogCfg(name="repeatable-grain", visible=False)
+    cfg.cut_end_texture_files = cfg.cut_end_texture_files[:variant_count]
+    log = CylinderLog(cfg)
+    visuals = []
+    create_mesh_visual = agxRender.createMeshVisual
+
+    def capture_visual(*args):
+        visual = create_mesh_visual(*args)
+        visuals.append(visual)
+        return visual
+
+    monkeypatch.setattr(agxRender, "createMeshVisual", capture_visual)
+    numpy_state = pickle.dumps(np.random.get_state())
+    python_state = random.getstate()
+    appearances = []
+    try:
+        cfg.visible = True
+        for _ in range(2):
+            log._create_visual()
+            ends = []
+            for visual in visuals[-2:]:
+                texture = agxRender.getBaseColorTexturePath(visual)
+                color = tuple(agxRender.getBaseColor(visual))
+                rotation = agxRender.getTextureRotation(visual)
+                if variant_count:
+                    assert texture in cfg.cut_end_texture_files
+                    assert color == pytest.approx((1, 1, 1, 1))
+                    assert any(rotation == pytest.approx(angle) for angle in (0, np.pi / 2, np.pi, 3 * np.pi / 2))
+                else:
+                    assert not texture
+                    assert color == pytest.approx((1, 0.88, 0.70, 1))
+                ends.append((texture, color, rotation))
+            appearances.append(ends)
+        assert appearances[0] == appearances[1]
+        assert pickle.dumps(np.random.get_state()) == numpy_state
+        assert random.getstate() == python_state
     finally:
         log.close()
 
@@ -153,7 +201,7 @@ def _mesh_edge_counts(meshes):
         vertices = [tuple(round(value, 10) for value in vertex) for vertex in mesh.vertices]
         for indices in np.asarray(mesh.indices).reshape(-1, 3):
             a, b, c = (vertices[int(index)] for index in indices)
-            # Growth-ring meshes repeat the pith vertex, producing degenerate triangles.
+            # Ignore degenerate triangles when checking surface boundaries.
             if len({a, b, c}) < 3:
                 continue
             for start, end in ((a, b), (b, c), (c, a)):
@@ -164,7 +212,7 @@ def _mesh_edge_counts(meshes):
 @pytest.mark.parametrize("cap_start", [False, True])
 @pytest.mark.parametrize("cap_end", [False, True])
 def test_native_bark_mesh_preserves_uvs_and_only_caps_requested_ends(application, cap_start, cap_end):
-    mesh = _build_cylinder_visual_mesh(2.0, 0.6, cap_start=cap_start, cap_end=cap_end)
+    mesh = _build_visual_mesh(2.0, 0.6, cap_start=cap_start, cap_end=cap_end)
     vertices = np.array([tuple(vertex) for vertex in mesh.vertices])
     normals = np.array([tuple(normal) for normal in mesh.normals])
     uvs = np.array([tuple(uv) for uv in mesh.texCoords])
@@ -188,6 +236,21 @@ def test_native_bark_mesh_preserves_uvs_and_only_caps_requested_ends(application
     edges = _mesh_edge_counts([mesh])
     assert all(count in (1, 2) for count in edges.values())
     assert sum(count == 1 for count in edges.values()) == 32 * (2 - cap_start - cap_end)
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_cut_end_is_a_single_flat_cap_with_planar_uvs(application, sign):
+    mesh = _build_visual_mesh(2.0, 0.6, cap_start=sign < 0, cap_end=sign > 0, include_side=False)
+    assert 0 < len(mesh.indices) // 3 <= 32
+    assert len(mesh.vertices) == len(mesh.normals) == len(mesh.texCoords)
+    assert not len(mesh.colors)
+    assert all(vertex.y() == sign for vertex in mesh.vertices)
+    assert all(tuple(normal) == (0, sign, 0) for normal in mesh.normals)
+    uvs = np.array([tuple(uv) for uv in mesh.texCoords])
+    assert np.all((uvs >= 0) & (uvs <= 1))
+    for offset in range(0, len(mesh.indices), 3):
+        a, b, c = (mesh.vertices[mesh.indices[offset + index]] for index in range(3))
+        assert ((b - a) ^ (c - a)).y() * sign > 0
 
 
 @pytest.mark.parametrize(
@@ -219,7 +282,7 @@ def test_log_visual_segments_have_closed_surfaces(application, monkeypatch, num_
         cfg.visible = True
         log._create_visual()
         assert len(meshes_by_segment) == num_segments
-        assert sum(bool(len(mesh.colors)) for meshes in meshes_by_segment.values() for mesh in meshes) == 2
+        assert sum(len(meshes) for meshes in meshes_by_segment.values()) == num_segments + 2
         for meshes in meshes_by_segment.values():
             edges = _mesh_edge_counts(meshes)
             assert edges

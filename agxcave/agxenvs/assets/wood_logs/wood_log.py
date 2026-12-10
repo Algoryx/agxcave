@@ -203,7 +203,7 @@ class Log(RigidBody):
     ) -> None:
         """Create a segment's bark side and optional internal end caps."""
         visual = agxRender.createMeshVisual(
-            _build_cylinder_visual_mesh(length, diameter, cap_start=cap_start, cap_end=cap_end),
+            _build_visual_mesh(length, diameter, cap_start=cap_start, cap_end=cap_end),
             self.body.getFrame(),
             transform,
         )
@@ -225,12 +225,20 @@ class Log(RigidBody):
         self, transform: agx.AffineMatrix4x4, length: float, diameter: float, *, sign: int
     ) -> None:
         """Create a cut face at the negative or positive end of a segment's Y axis."""
-        identity = f"{self.cfg.name}:{self.length}:{self.diameter}".encode()
-        seed = int.from_bytes(hashlib.blake2b(identity, digest_size=8).digest(), "little")
         visual = agxRender.createMeshVisual(
-            _build_cut_end_mesh(length, diameter, sign, seed=seed), self.body.getFrame(), transform
+            _build_visual_mesh(length, diameter, cap_start=sign < 0, cap_end=sign > 0, include_side=False),
+            self.body.getFrame(),
+            transform,
         )
-        agxRender.setBaseColor(visual, agx.Vec4f(1, 0.88, 0.70, 1))
+        textures = self.cfg.cut_end_texture_files
+        if textures:
+            identity = f"{self.cfg.name}:{self.length}:{self.diameter}".encode()
+            seed = int.from_bytes(hashlib.blake2b(identity, digest_size=8).digest(), "little")
+            agxRender.setBaseColor(visual, agx.Vec4f(1, 1, 1, 1))
+            agxRender.setBaseColorTexturePath(visual, textures[seed % len(textures)])
+            agxRender.setTextureRotation(visual, (seed // len(textures) % 4) * np.pi / 2)
+        else:
+            agxRender.setBaseColor(visual, agx.Vec4f(1, 0.88, 0.70, 1))
         agxRender.setRoughness(visual, 0.95)
         agxRender.setMetalness(visual, 0.0)
 
@@ -516,83 +524,38 @@ def process_log_properties(properties):
     return cfg.class_type, cfg, list_to_agx_affine_matrix4x4(properties["transform"])
 
 
-def _build_cylinder_visual_mesh(
-    length: float, diameter: float, sides: int = 32, *, cap_start: bool = False, cap_end: bool = False
+def _build_visual_mesh(
+    length: float,
+    diameter: float,
+    sides: int = 32,
+    *,
+    cap_start: bool = False,
+    cap_end: bool = False,
+    include_side: bool = True,
 ) -> agxRender.MeshData:
-    """Use AGX's cylinder mesh, retaining bark caps only at internal segment ends."""
+    """Select side and cap faces from AGX's cylinder mesh without overlapping end surfaces."""
     data = agxUtil.PrimitiveMeshGenerator.createCylinderRenderData(diameter / 2, length, sides)
     mesh = agxRender.MeshData()
-    mesh.vertices = data.getVertexArray()
-    mesh.normals = data.getNormalArray()
-    mesh.texCoords = data.getTexCoordArray()
-    # Preserve the bark's existing longitudinal texture direction.
-    for index, normal in enumerate(mesh.normals):
-        if normal.y() == 0:
-            uv = mesh.texCoords[index]
-            mesh.texCoords[index] = agx.Vec2(uv.x(), 1 - uv.y())
+    face_normals = {0.0} if include_side else set()
+    if cap_start:
+        face_normals.add(-1.0)
+    if cap_end:
+        face_normals.add(1.0)
+    vertex_indices = {}
+    for index, (vertex, normal, uv) in enumerate(
+        zip(data.getVertexArray(), data.getNormalArray(), data.getTexCoordArray())
+    ):
+        if normal.y() not in face_normals:
+            continue
+        vertex_indices[index] = len(mesh.vertices)
+        mesh.vertices.append(vertex)
+        mesh.normals.append(normal)
+        # Preserve the bark's existing longitudinal texture direction.
+        mesh.texCoords.append(agx.Vec2(uv.x(), 1 - uv.y()) if normal.y() == 0 else uv)
     indices = data.getIndexArray()
     for offset in range(0, len(indices), 3):
         triangle = (indices[offset], indices[offset + 1], indices[offset + 2])
-        normal_y = mesh.normals[triangle[0]].y()
-        # Remove outer caps so the growth-ring faces never overlap bark triangles.
-        if normal_y == 0 or (normal_y < 0 and cap_start) or (normal_y > 0 and cap_end):
+        if all(index in vertex_indices for index in triangle):
             for index in triangle:
-                mesh.indices.append(index)
-    return mesh
-
-
-def _build_cut_end_mesh(
-    length: float, diameter: float, sign: int, sides: int = 32, rings: int = 14, *, seed: int = 0
-) -> agxRender.MeshData:
-    """Build visuals for the cut ends of logs."""
-    rng = np.random.default_rng(seed)
-    pith_x, pith_z = rng.uniform(-0.12, 0.12, size=2) * diameter / 2
-    phases = rng.uniform(0, 2 * np.pi, size=3)
-    # Unequal annual growth.
-    boundaries = np.concatenate(([0.0], np.cumsum(rng.uniform(0.65, 1.35, size=rings))))
-    boundaries = (boundaries / boundaries[-1]) ** 1.3
-    contrast = rng.uniform(0.10, 0.18, size=rings)
-    warmth = rng.uniform(-0.025, 0.025)
-    radial_samples = []
-    for ring in range(rings):
-        inner, outer = boundaries[ring : ring + 2]
-        # Give latewood enough width and contrast to remain visible at pile-view distances.
-        for offset, shade in ((0.0, 1.0), (0.55, 1.0), (0.76, 1 - contrast[ring]), (0.97, 1.0)):
-            radial_samples.append((inner + (outer - inner) * offset, shade))
-    radial_samples.append((1.0, 1.0))
-
-    vertices, normals, colors, indices = agx.Vec3Vector(), agx.Vec3Vector(), agx.Vec4fVector(), agx.UInt32Vector()
-    for sample, (fraction, shade) in enumerate(radial_samples):
-        radius = diameter / 2 * fraction
-        for i in range(sides + 1):
-            angle = 2 * np.pi * i / sides
-            # Both the offset and waviness vanish at the circular bark seam.
-            waviness = 1 + 0.035 * (1 - fraction) * (
-                np.sin(3 * angle + phases[0]) + 0.4 * np.sin(7 * angle + phases[1] + fraction * 3)
-            )
-            vertices.append(
-                agx.Vec3(
-                    (1 - fraction) * pith_x + radius * waviness * np.cos(angle),
-                    sign * length / 2,
-                    (1 - fraction) * pith_z + radius * waviness * np.sin(angle),
-                )
-            )
-            normals.append(agx.Vec3(0, sign, 0))
-            # A gentle, uneven color transition avoids a pale annulus around every log.
-            sapwood = min(1.0, max(0.0, (fraction - 0.62 - 0.04 * np.sin(2 * angle + phases[2])) / 0.38))
-            sapwood = sapwood * sapwood * (3 - 2 * sapwood)
-            wood_color = (
-                0.62 + warmth + 0.04 * sapwood,
-                0.41 + warmth * 0.6 + 0.06 * sapwood,
-                0.235 + warmth * 0.3 + 0.055 * sapwood,
-            )
-            colors.append(agx.Vec4f(*(channel * shade for channel in wood_color), 1))
-            if sample < len(radial_samples) - 1 and i < sides:
-                a = sample * (sides + 1) + i
-                b = a + sides + 1
-                triangles = (a, b, a + 1, a + 1, b, b + 1)
-                for index in triangles if sign < 0 else reversed(triangles):
-                    indices.append(index)
-    mesh = agxRender.MeshData()
-    mesh.vertices, mesh.normals, mesh.colors, mesh.indices = vertices, normals, colors, indices
+                mesh.indices.append(vertex_indices[index])
     return mesh
