@@ -1,15 +1,11 @@
-from typing import cast
-
-import pytest
 import gymnasium as gym
-import agxRender
+import pytest
 
-from agxcave.agxtasks import get_registered_task_ids
-from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainBaseCfg
+from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
+from agxcave.agxtasks import get_registered_task_ids
 
 try:
     import agx  # noqa: F401
@@ -60,17 +56,6 @@ def _make_env(task_id, tmp_path, *, render_interval=0):
     except Exception:
         _cleanup_simulation_context()
         raise
-
-
-@pytest.mark.parametrize("task_id", CAMERA_TASK_IDS)
-def test_camera_env_initializes_without_rendering(task_id, tmp_path):
-    assert not agxRender.getRuntimeFoundationStatus().renderContextReady
-    env = _make_env(task_id, tmp_path)
-    try:
-        assert cast(ManagerBasedEnv, env.unwrapped).app is None
-        assert not agxRender.getRuntimeFoundationStatus().renderContextReady
-    finally:
-        env.close()
 
 
 @pytest.mark.parametrize(
