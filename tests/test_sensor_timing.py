@@ -2,14 +2,16 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
-import agxSensor
 import pytest
 import torch
 
+pytest.importorskip("agxSensor", reason="Source the local AGX Dynamics environment before running sensor timing tests.")
+
+import agxSensor
+from camera_output_utils import CameraOutput
+
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, Lidar, LidarCfg, Sensor, SensorCfg
-
-from camera_output_utils import CameraOutput
 
 
 class RecordingSensor(Sensor):
@@ -278,7 +280,15 @@ def test_reset_camera_observation_waits_for_current_frame_without_physics(
 
     monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=True))
     sensor._ensure_camera_created()
-    original_synchronous = agxRender.getCameraSensorSynchronous(sensor.camera)
+
+    def assert_synchronization_inherits_default():
+        original_default = agxRender.getCameraSensorSynchronousDefault()
+        try:
+            for synchronous in (False, True):
+                agxRender.setCameraSensorSynchronousDefault(synchronous)
+                assert agxRender.getCameraSensorSynchronous(sensor.camera) == synchronous
+        finally:
+            agxRender.setCameraSensorSynchronousDefault(original_default)
 
     class Output(CameraOutput):
         unread = True
@@ -335,14 +345,14 @@ def test_reset_camera_observation_waits_for_current_frame_without_physics(
                 reset_env.reset()
             assert len(renders) == 8
             assert output.framerate == 10
-            assert agxRender.getCameraSensorSynchronous(sensor.camera) == original_synchronous
+            assert_synchronization_inherits_default()
             # A failed first read must retry capture, rather than return the zero cache.
             render_delay = 1
             np.testing.assert_array_equal(sensor.data, np.full(shape, pixel_value, dtype=dtype))
             assert len(renders) == 9
             assert sim_ctx.sim.getTimeStamp() == 0
             assert output.framerate == 10
-            assert agxRender.getCameraSensorSynchronous(sensor.camera) == original_synchronous
+            assert_synchronization_inherits_default()
             return
         obs, _ = reset_env.reset()
         np.testing.assert_array_equal(obs["camera"], np.full(shape, pixel_value, dtype=dtype))
@@ -351,7 +361,7 @@ def test_reset_camera_observation_waits_for_current_frame_without_physics(
     assert len(renders) == 2 * render_delay
     assert sim_ctx.sim.getTimeStamp() == 0
     assert output.framerate == 10
-    assert agxRender.getCameraSensorSynchronous(sensor.camera) == original_synchronous
+    assert_synchronization_inherits_default()
 
 
 @pytest.mark.requires_gpu

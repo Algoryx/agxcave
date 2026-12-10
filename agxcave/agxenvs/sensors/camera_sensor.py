@@ -198,8 +198,6 @@ class CameraSensor(Sensor):
         output = self._ensure_camera_created()
         output.hasUnreadData(True)
         environment = agxSensor.Environment.getOrCreate(simulation())
-        synchronous = agxRender.getCameraSensorSynchronous(self.camera)
-        agxRender.setCameraSensorSynchronous(self.camera, True)
         output.setManualCapture()
         try:
             for _ in range(8):
@@ -210,7 +208,6 @@ class CameraSensor(Sensor):
                     self._latest_frame = self._read_frame().copy()
                     return
         finally:
-            agxRender.setCameraSensorSynchronous(self.camera, synchronous)
             output.setConstantCapture(
                 1.0 / self.cfg.update_period if self.cfg.update_period > 0 else 1.0 / simulation().getTimeStep()
             )
