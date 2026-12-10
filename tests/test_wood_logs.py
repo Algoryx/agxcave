@@ -6,6 +6,7 @@ import math
 import pickle
 import random
 import struct
+from collections import Counter
 from typing import cast
 
 import agx
@@ -142,6 +143,54 @@ def _geometry_snapshot(log):
             )
         )
     return np.array(snapshot)
+
+
+def _mesh_edge_counts(meshes):
+    """Count shared edges after welding coincident UV seams and flat-normal vertices."""
+    edges = Counter()
+    for mesh in meshes:
+        vertices = [tuple(round(value, 10) for value in vertex) for vertex in mesh.vertices]
+        for indices in np.asarray(mesh.indices).reshape(-1, 3):
+            a, b, c = (vertices[int(index)] for index in indices)
+            # Growth-ring meshes repeat the pith vertex, producing degenerate triangles.
+            if len({a, b, c}) < 3:
+                continue
+            for start, end in ((a, b), (b, c), (c, a)):
+                edges[tuple(sorted((start, end)))] += 1
+    return edges
+
+
+def test_log_visual_segments_have_closed_surfaces(application, monkeypatch, num_segments, taper_ratio, bend):
+    cfg = CylinderLogCfg(
+        visible=False,
+        length=4.0,
+        diameter=0.6,
+        segmented_geometry=SegmentedGeometryCfg(
+            num_segments=num_segments,
+            taper_ratio=taper_ratio,
+            segment_bends=tuple((bend, -bend / 2) for _ in range(num_segments)),
+        ),
+    )
+    log = CylinderLog(cfg)
+    meshes_by_segment = {}
+    create_mesh_visual = agxRender.createMeshVisual
+
+    def capture_visual(mesh, frame, transform):
+        meshes_by_segment.setdefault(tuple(transform.getTranslate()), []).append(mesh)
+        return create_mesh_visual(mesh, frame, transform)
+
+    monkeypatch.setattr(agxRender, "createMeshVisual", capture_visual)
+    try:
+        cfg.visible = True
+        log._create_visual()
+        assert len(meshes_by_segment) == num_segments
+        assert sum(bool(len(mesh.colors)) for meshes in meshes_by_segment.values() for mesh in meshes) == 2
+        for meshes in meshes_by_segment.values():
+            edges = _mesh_edge_counts(meshes)
+            assert edges
+            assert all(count == 2 for count in edges.values())
+    finally:
+        log.close()
 
 
 def test_cylinder_visuals_follow_segmented_collision_geometry(application, monkeypatch):

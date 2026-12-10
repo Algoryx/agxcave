@@ -177,7 +177,13 @@ class Log(RigidBody):
         segments = self._visual_segments or [(agx.Vec3(), agx.Quat(), self.length, self.diameter)]
         for segment_index, (center, orientation, length, diameter) in enumerate(segments):
             transform = agx.AffineMatrix4x4(orientation, center)
-            self._create_bark_visual(transform, length, diameter)
+            self._create_bark_visual(
+                transform,
+                length,
+                diameter,
+                cap_start=segment_index > 0,
+                cap_end=segment_index < len(segments) - 1,
+            )
             if segment_index == 0:
                 self._create_cut_end_visual(transform, length, diameter, sign=-1)
             if segment_index == len(segments) - 1:
@@ -185,10 +191,20 @@ class Log(RigidBody):
         if self.cfg.cm_frame_visual:
             agxRender.createAxes(self.body.getFrame(), self.body.getCmFrame().getLocalMatrix(), 1)
 
-    def _create_bark_visual(self, transform: agx.AffineMatrix4x4, length: float, diameter: float) -> None:
-        """Create a segment's cylinder side with bark texture or configured color."""
+    def _create_bark_visual(
+        self,
+        transform: agx.AffineMatrix4x4,
+        length: float,
+        diameter: float,
+        *,
+        cap_start: bool = False,
+        cap_end: bool = False,
+    ) -> None:
+        """Create a segment's bark side and optional internal end caps."""
         visual = agxRender.createMeshVisual(
-            _build_cylinder_visual_mesh(length, diameter), self.body.getFrame(), transform
+            _build_cylinder_visual_mesh(length, diameter, cap_start=cap_start, cap_end=cap_end),
+            self.body.getFrame(),
+            transform,
         )
         agxRender.setRoughness(visual, 0.95)
         agxRender.setMetalness(visual, 0.0)
@@ -499,8 +515,10 @@ def process_log_properties(properties):
     return cfg.class_type, cfg, list_to_agx_affine_matrix4x4(properties["transform"])
 
 
-def _build_cylinder_visual_mesh(length: float, diameter: float, sides: int = 32) -> agxRender.MeshData:
-    """Build the UV-mapped side of a Y-axis cylinder."""
+def _build_cylinder_visual_mesh(
+    length: float, diameter: float, sides: int = 32, *, cap_start: bool = False, cap_end: bool = False
+) -> agxRender.MeshData:
+    """Build a UV-mapped Y-axis cylinder with optional bark caps at its internal ends."""
     vertices, normals, uvs, indices = agx.Vec3Vector(), agx.Vec3Vector(), agx.Vec2Vector(), agx.UInt32Vector()
     radius = diameter / 2
     for i in range(sides + 1):
@@ -513,6 +531,23 @@ def _build_cylinder_visual_mesh(length: float, diameter: float, sides: int = 32)
         if i < sides:
             for index in (2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2):
                 indices.append(index)
+    for sign, capped in ((-1, cap_start), (1, cap_end)):
+        if not capped:
+            continue
+        center = len(vertices)
+        vertices.append(agx.Vec3(0, sign * length / 2, 0))
+        normals.append(agx.Vec3(0, sign, 0))
+        uvs.append(agx.Vec2(0.5, 0.5))
+        for i in range(sides + 1):
+            angle = 2 * np.pi * i / sides
+            x, z = np.cos(angle), np.sin(angle)
+            vertices.append(agx.Vec3(radius * x, sign * length / 2, radius * z))
+            normals.append(agx.Vec3(0, sign, 0))
+            uvs.append(agx.Vec2(0.5 + x / 2, 0.5 + z / 2))
+            if i < sides:
+                triangle = (center, center + i + 1, center + i + 2)
+                for index in triangle if sign < 0 else reversed(triangle):
+                    indices.append(index)
     mesh = agxRender.MeshData()
     mesh.vertices, mesh.normals, mesh.texCoords, mesh.indices = vertices, normals, uvs, indices
     return mesh
