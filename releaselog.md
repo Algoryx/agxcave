@@ -29,7 +29,7 @@
     - In saved `env.yaml` files for the two renamed tasks, set `curriculums.difficulty.func` to `agxcave.agxtasks.excavator.mdp.curriculums:BucketFillingDifficultyCurriculum` before playback.
 
 0.1.28 (2026-11-23):
-  - Release AGXCave under the BSD 3-Clause license.
+  - Release AGX Cave under the BSD 3-Clause license.
   - GoFa: Lower the arm joints' controller damping.
   - WARA teleoperation: Lower gamepad speeds and change the start pose.
   - Scene overlay: Speed up rendered steps with camera observations.
@@ -79,7 +79,7 @@
     - Support seeded pile generation and individually configured logs with fixed pile-relative poses through `LogPileCfg`.
     - Preserve each log's material name and expose all configured materials for contact-material lookup.
     - Breaking change: Remove `LogPile.apply_material`.
-    - Save pile files in a versioned format that preserves geometry settings. The new loader also supports the original format; older AGXCave versions cannot read the new format.
+    - Save pile files in a versioned format that preserves geometry settings. The new loader also supports the original format; older AGX Cave versions cannot read the new format.
     - Breaking change: Replace `set_properties` with `set_pose`; add `Log.from_properties` to reconstruct logs from saved properties.
   - Trenching:
     - Fix trenching bucket curl limits: `get_bucket_curl()` returns the hinge angle (rad), but the full and partially filled bucket terminations and the bucket curling reward compared it with cylinder extension limits (m). The limits are now angles (`bucket_curl_angle_threshold` on the terminations), so a curled bucket ends the episode again.
@@ -243,7 +243,7 @@
 0.1.18 (2026-08-24):
   - Updated to AGX 2.42.2.0
     - Updated OpenPLX models to OpenPLX 0.26.7
-    - IMPORTANT: Stay on AGXCave 0.1.17 and AGX 2.42.1.1 for now if you are using the Franka Panda. The Franka Panda has visual artifacts with this AGX version, we expect a patch release soon.
+    - IMPORTANT: Stay on AGX Cave 0.1.17 and AGX 2.42.1.1 for now if you are using the Franka Panda. The Franka Panda has visual artifacts with this AGX version, we expect a patch release soon.
   - Commandline arguments are consistently using hyphens instead of underscore. E.g `--num_episodes` is now `--num-episodes`.
 
 0.1.17 (2026-08-19):
@@ -337,7 +337,7 @@
     - (untuned) SB3/SafeRL PPO configs
   - Configurable `friction_model` for contact materials (crucial for grasping)
   - Fix: Apply material to rigid body assets
-  - Added the `create-agxcave-project` CLI wizard for generating standalone AGXCave task projects, including package scaffolding, Gymnasium task registration, environment config templates, and optional SB3 PPO config.
+  - Added the `create-agxcave-project` CLI wizard for generating standalone AGX Cave task projects, including package scaffolding, Gymnasium task registration, environment config templates, and optional SB3 PPO config.
   - Added a robotic arm tutorial that walks through project setup, scene/action/command/observation/reward/termination/curriculum config, training, and play.
   - Improved headless workflows:
     - `SimulationCfg.render_mode` was removed; use `SimulationCfg.render_interval = 0` to disable rendering and avoid creating a graphics context.

@@ -1,6 +1,6 @@
 # Safe Reinforcement Learning
 
-AGXCave integrates a Safe RL framework that supports constrained optimization algorithms, including **PPO-Lagrangian** and **SAC-Lagrangian**. These algorithms jointly maximize task reward while satisfying safety cost constraints.
+AGX Cave integrates a Safe RL framework that supports constrained optimization algorithms, including **PPO-Lagrangian** and **SAC-Lagrangian**. These algorithms jointly maximize task reward while satisfying safety cost constraints.
 
 Installation note: install the `saferl` extra (`uv sync --extra saferl`, also included in `learn`). The Git package is published with the distribution name `safe-rl-lib`, while the Python import path remains `safe_rl`.
 
@@ -11,7 +11,7 @@ Train a Safe RL agent using the `scripts/reinforcement_learning/saferl/train.py`
 ### Training with PPO
 
 ```bash
-python scripts/reinforcement_learning/saferl/train.py \
+uv run scripts/reinforcement_learning/saferl/train.py \
     --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm ppo \
     --headless \
@@ -23,7 +23,7 @@ python scripts/reinforcement_learning/saferl/train.py \
 ### Training with SAC
 
 ```bash
-python scripts/reinforcement_learning/saferl/train.py \
+uv run scripts/reinforcement_learning/saferl/train.py \
     --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm sac \
     --headless \
@@ -77,7 +77,7 @@ Evaluate a trained Safe RL policy using `scripts/reinforcement_learning/saferl/p
 ### Evaluating a PPO Policy
 
 ```bash
-python scripts/reinforcement_learning/saferl/play.py \
+uv run scripts/reinforcement_learning/saferl/play.py \
     --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm ppo \
     --load-run 2026-03-05_13-34-25 \
@@ -88,7 +88,7 @@ python scripts/reinforcement_learning/saferl/play.py \
 ### Evaluating a SAC Policy
 
 ```bash
-python scripts/reinforcement_learning/saferl/play.py \
+uv run scripts/reinforcement_learning/saferl/play.py \
     --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm sac \
     --load-run 2026-03-05_13-34-25 \
@@ -125,3 +125,5 @@ Each task provides separate Safe RL config entry points for PPO and SAC. These a
 - `saferl_sac_cfg_entry_point` — SAC-Lagrangian config
 
 The configs define network architecture, hyperparameters, cost limits, and environment settings. See `agxcave/agxtasks/excavator/reaching/config/agents/` for examples.
+
+[All guides](../README.md#guides)

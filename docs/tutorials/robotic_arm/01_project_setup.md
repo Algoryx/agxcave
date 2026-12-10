@@ -4,7 +4,7 @@
 
 **Next:** [`SceneCfg`](02_scene_cfg.md)
 
-Use `create-agxcave-project` to generate a standalone AGXCave project with its own
+Use `create-agxcave-project` to generate a standalone AGX Cave project with its own
 Python package, Gymnasium task registration, environment config template, and
 SB3 PPO training config.
 
@@ -126,7 +126,7 @@ implement the config template.
 
 ## `pyproject.toml`
 
-Check the generated AGXCave dependency:
+Check the generated AGX Cave dependency:
 
 ```toml
 dependencies = [
@@ -139,7 +139,7 @@ an SB3 config, keep the package data section so the YAML file is included:
 
 ```toml
 [tool.setuptools.package-data]
-"excavator_sandbox" = ["*.yaml"]
+"pandasandbox" = ["*.yaml"]
 ```
 
 ## Package `__init__.py`
@@ -154,7 +154,6 @@ gym.register(
     kwargs={
         "env_cfg_entry_point": f"{CONFIG_BASE}.custom_task_cfg:CustomTaskEnvCfg",
         "sb3_ppo_cfg_entry_point": f"{CONFIG_BASE}:sb3_ppo_cfg.yaml",
-        "teleoperation_cfg_entry_point": "agxcave.agxtasks.excavator.teleoperation_cfg",
     },
 )
 ```

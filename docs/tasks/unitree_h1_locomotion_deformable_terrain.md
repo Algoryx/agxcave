@@ -7,9 +7,8 @@ from [rigid-ground H1 locomotion](unitree_h1_locomotion.md), with the same rewar
 fine-tuning; training from scratch has not been validated.
 
 For installation, AGX setup and the generic CLI, see the
-[getting-started guide](../getting_started.md). This experiment branch was
-validated with AGX 2.50 master at `281abcb2c7`, which provides agxRender,
-the external-deformer edge-selection fix, and OpenPLX support for deformers.
+[getting-started guide](../guides/getting_started.md). The task uses AGX
+2.50.0.0, which provides agxRender and native OpenPLX foot deformers.
 The bundled sand-trained checkpoint was trained on AGX 2.42.3.1 with the
 edge-selection fix backported.
 
@@ -145,9 +144,9 @@ the default budget nor the maximum curriculum level guarantees convergence.
 The thread environment variables apply to the learner and its spawned
 workers. They limit parallel work in OpenMP, BLAS, and Numba for the
 many-worker configuration. AGX simulation threads are configured separately.
-See [terrain/sensor configuration](../terrains.md) for the opt-in live-height
-scanner and its restrictions. Terrain resets retain the full native avalanche
-scan; the guarded reset optimization is reviewed separately.
+See [terrain/sensor configuration](../guides/terrains.md) for the opt-in live-height
+scanner and its restrictions. Terrain resets queue the full native avalanche
+evaluation.
 
 Outputs use the usual layout:
 
@@ -234,7 +233,7 @@ The profile configures a flat patch for generated heightfields; an explicitly
 authored heightfield source retains its own source behavior.
 
 Keyboard controls are shared with rigid locomotion: `Up/Down` forward/backward,
-`a/d` lateral, `Left/Right` yaw, `z` stop, `n` new episode, `e` pause and `PageUp`
+`a/d` lateral, `Left/Right` yaw, `x` stop, `n` new episode, `e` pause and `r`
 single-step. Replace `keyboard` with `joystick` for the same task's gamepad
 interface and orbit-camera controls; see the
 [locomotion controls](unitree_h1_locomotion.md#joystick-command-control).
@@ -302,7 +301,7 @@ agxcave/agxenvs/assets/unitree_h1/
 └── openPLX/unitree_h1_deformable.openplx  # native tools on the original foot bodies
 ```
 
-Run the checks in the [developer guidelines](../developer_guidelines.md), including
+Run the checks in the [developer guidelines](../development/developer_guidelines.md), including
 both task configurations, checkpoint inference, repeated native reset/step/close,
 terrain progression and fixed-difficulty playback. Changes to soil, grid or
 curriculum need evaluation beyond successful imports/configuration parsing.

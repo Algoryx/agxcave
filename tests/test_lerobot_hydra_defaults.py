@@ -45,6 +45,53 @@ def run_recipe(monkeypatch, config_dir, args):
     return runs
 
 
+@pytest.mark.parametrize("mode", ["default", "overwrite"])
+def test_distributed_output_requires_explicit_directory_without_overwrite(monkeypatch, tmp_path, minimal_recipe, mode):
+    monkeypatch.setenv("WORLD_SIZE", "2")
+    monkeypatch.setenv("RANK", "0")
+    # This check must fail before any rendezvous or training starts.
+    monkeypatch.delenv("MASTER_ADDR", raising=False)
+    monkeypatch.delenv("MASTER_PORT", raising=False)
+    args = []
+    if mode == "overwrite":
+        args += ["run_dir=selected", "+on_exist=overwrite"]
+    message = "explicit shared" if mode == "default" else "overwrite"
+    with pytest.raises(SystemExit, match=message):
+        run_recipe(monkeypatch, minimal_recipe, args)
+    assert not list(tmp_path.rglob(".hydra"))
+
+
+@pytest.mark.parametrize("rank", [0, 1])
+@pytest.mark.parametrize("sweep_dir", [False, True])
+def test_distributed_multirun_is_rejected_before_training(monkeypatch, tmp_path, minimal_recipe, rank, sweep_dir):
+    monkeypatch.setenv("WORLD_SIZE", "2")
+    monkeypatch.setenv("RANK", str(rank))
+    args = ["-m", "seed=1,2"]
+    if sweep_dir:
+        args.append("sweep_dir=selected")
+
+    with pytest.raises(SystemExit, match="Hydra"):
+        run_recipe(monkeypatch, minimal_recipe, args)
+
+    assert not list(tmp_path.rglob(".hydra"))
+    assert not (tmp_path / "selected").exists()
+
+
+@pytest.mark.parametrize("rank", [0, 1])
+@pytest.mark.parametrize("direct_hydra", [False, True])
+def test_distributed_explicit_directory_needs_no_output_rendezvous(
+    monkeypatch, tmp_path, minimal_recipe, rank, direct_hydra
+):
+    monkeypatch.setenv("WORLD_SIZE", "2")
+    monkeypatch.setenv("RANK", str(rank))
+    monkeypatch.delenv("MASTER_ADDR", raising=False)
+    monkeypatch.delenv("MASTER_PORT", raising=False)
+    option = "hydra.run.dir" if direct_hydra else "run_dir"
+    runs = run_recipe(monkeypatch, minimal_recipe, [f"{option}=selected"])
+    assert runs == [(tmp_path / "selected", tmp_path)]
+    assert (tmp_path / "selected" / ".hydra" / "config.yaml").exists() == (rank == 0)
+
+
 @pytest.mark.parametrize("multirun", [False, True])
 def test_minimal_recipe_gets_task_paths_and_metadata_without_hydra_settings(
     monkeypatch, tmp_path, minimal_recipe, multirun

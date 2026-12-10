@@ -72,28 +72,8 @@ Task owners should:
 
 ## H1 playback profile
 
-`UnitreeH1-Locomotion-v0` defines these playback defaults:
-
-| Setting | Training starts with | Playback |
-| --- | --- | --- |
-| Gait period | 0.64 s | 0.54872 s |
-| Forward velocity commands | -0.5 to 0.5 m/s | -1 to 2 m/s |
-| Curriculum advancement | Enabled | Disabled |
-
-The profile preserves the configured lateral/yaw ranges (registered defaults:
-±0.5 m/s and ±1 rad/s), command resampling interval (default: 10 s), and random
-gait phase on reset. The `vel_prog` term remains active as the gait-phase provider.
-H1 currently configures no observation noise or randomization events to disable.
-Other tasks still inherit the base no-op until their owners add profiles.
-
-These are evaluation conditions, including for an intermediate checkpoint. To
-evaluate SB3 playback at another known gait period, for example, add
-`--hydra-override env.curriculums.vel_prog.params.initial_cycle_time=0.6` to the
-play command. To narrow forward commands, add
-`--hydra-override "env.commands.base_velocity.ranges.lin_vel_x=[-0.5,0.5]"`.
-The gait period must be finite and greater than zero. Explicit overrides apply
-after the profile, so they can also deliberately re-enable progression with
-`--hydra-override env.commands.base_velocity.curriculum=true`.
+See the [H1 playback profile](../tasks/unitree_h1_locomotion.md#playback-profile)
+for task-specific defaults and evaluation overrides.
 
 ## Configuration precedence
 
@@ -132,7 +112,7 @@ Sync playback opts in directly; async playback sets `AgxCaveRobotConfig.apply_pl
 to true. The helper and robot config default to false for other workflows.
 
 ### Migrating saved joint command delays
-In older `env.yaml` files (AGXCave version <= 0.1.28), delayed joint controllers stored delay as a count of target submissions. Convert each saved value to simulation seconds by dividing by the original number of target submissions per simulated second. For an excavator that received 60 commands per simulated second:
+In older `env.yaml` files (AGX Cave version <= 0.1.28), delayed joint controllers stored delay as a count of target submissions. Convert each saved value to simulation seconds by dividing by the original number of target submissions per simulated second. For an excavator that received 60 commands per simulated second:
 
 | Old YAML | Updated YAML |
 |---|---|

@@ -86,6 +86,7 @@ def training_output_defaults(
     *,
     application_defaults: dict[str, str] | None = None,
     output_validator: str | None = None,
+    write_metadata: bool = True,
 ) -> Iterator[None]:
     """Supply framework defaults while preserving YAML and CLI precedence.
 
@@ -111,6 +112,8 @@ def training_output_defaults(
     else:
         raise ValueError("Hydra configuration is missing its default output group.")
     training_config.job.chdir = False
+    if not write_metadata:
+        training_config.output_subdir = None
     if output_validator is not None:
         training_config.callbacks = {
             "agxcave_output_guard": {
