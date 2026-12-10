@@ -14,10 +14,11 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
     JointPositionActionCfg,
     TaskSpacePoseActionCfg,
     TaskSpacePositionActionCfg,
+    TiltFrame,
 )
 from agxcave.agxenvs.mdp.actions.ik_objectives import POSE
 from agxcave.agxenvs.mdp.actions.joint_actions import JointPositionAction
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction, resolve_relative_tool_rotation
 from agxcave.agxenvs.utils import agx_math
 
 InitGuessTypes = Literal["action", "joint_pos", "rel_init_joint_pos"] | None
@@ -79,7 +80,38 @@ def _apply_affine_map(q: Sequence[float], joints: Sequence[Any] | dict[str, Any]
     return [joint.affine.map_position(q_value) for joint, q_value in zip(joints, q, strict=True)]
 
 
+def _relative_tool_rotation_components(
+    current: agx.Quat,
+    target: agx.Quat,
+    tilt_frame: TiltFrame,
+    heading: float,
+) -> agx.Vec3:
+    """Invert the live action's rotation convention."""
+    if tilt_frame == "ee":
+        angle, axis = agx_math.angle_axis_from(target * current.inverse())
+        return axis * angle
+
+    z_axis = agx.Vec3(0.0, 0.0, 1.0)
+    base_from_current = current.inverse()
+    # Removing a trial tool turn leaves a tilt in the base frame. Its quaternion's Z component is
+    # z0*cos(turn/2) + z_pi*sin(turn/2). Choose a turn that makes it zero, so the tilt axis is in XY.
+    z0 = (base_from_current * target).z()
+    z_pi = (base_from_current * agx.Quat(-math.pi, z_axis) * target).z()
+    turn = 0.0
+    if math.hypot(z0, z_pi) > 1e-12:
+        turn = (2.0 * math.atan2(z0, -z_pi) + math.pi) % (2.0 * math.pi) - math.pi
+
+    tilt = base_from_current * agx.Quat(-turn, z_axis) * target
+    angle, axis = agx_math.angle_axis_from(tilt)
+    tilt_vector = axis * ((angle + math.pi) % (2.0 * math.pi) - math.pi)
+    if tilt_frame == "heading":
+        tilt_vector = agx.Quat(-heading, z_axis) * tilt_vector
+    return agx.Vec3(tilt_vector.x(), tilt_vector.y(), turn)
+
+
 class FromTaskSpaceConverter(TaskSpaceAction[agx_math.AgxPose]):
+    cfg: TaskSpacePoseActionCfg | TaskSpacePositionActionCfg
+
     # Position-only conversion preserves the end-effector orientation at the initial IK guess.
     IK_OBJECTIVE = POSE
 
@@ -111,17 +143,14 @@ class FromTaskSpaceConverter(TaskSpaceAction[agx_math.AgxPose]):
             "FromTaskSpaceConverter converts offline actions and cannot apply simulation actions."
         )
 
-    def _get_pose(
+    def _get_pose_and_joint_state(
         self,
-        state: Sequence[float] | None = None,
-        init_guess_type: InitGuessTypes = "joint_pos",
-    ):
-        if state is None:
-            state = self._get_current_q()
-            init_guess_type = None
+        state: Sequence[float] | None,
+        init_guess_type: InitGuessTypes,
+    ) -> tuple[agx.Vec3, agx.Quat, list[float]]:
         q = self._q_from_init_guess(state, init_guess_type)
         quat, pos = self._chain.compute_FK_b(q)
-        return pos, quat
+        return pos, quat, q
 
     def _q_from_init_guess(
         self,
@@ -205,20 +234,23 @@ class FromTaskSpaceConverter(TaskSpaceAction[agx_math.AgxPose]):
         action: Sequence[float],
         state: Sequence[float] | None = None,
         init_guess_type: InitGuessTypes = "joint_pos",
+        *,
+        target_tilt_frame: TiltFrame | None = None,
         **kwargs,
     ) -> list[float]:
         ee_pose, extra_action = self._resolve_extra_action(action)
         self.process_actions(torch.tensor(ee_pose))
         processed_action = self.processed_actions.tolist()
-        current_pos, current_quat = self._get_pose(state, init_guess_type)
+        current_pos, current_quat, q = self._get_pose_and_joint_state(state, init_guess_type)
         rel_pos = np.asarray(processed_action[:3]) - np.asarray(current_pos)
         converted_physical_action = list(rel_pos)
-        if self.action_dim == 6:
-            action_quat = agx_math.quat_from_angle_axis(agx.Vec3(*(float(value) for value in processed_action[3:6])))
-            rel_rot_quat = action_quat * current_quat.inverse()
-            angle, axis = agx_math.angle_axis_from(rel_rot_quat)
-            rel_rot_vec = axis * angle
-            converted_physical_action.extend(rel_rot_vec)
+        if isinstance(self.cfg, TaskSpacePoseActionCfg):
+            tilt_frame = target_tilt_frame if target_tilt_frame is not None else self.cfg.tilt_frame
+            heading = q[0] if tilt_frame == "heading" else 0.0
+            action_quat = agx_math.quat_from_angle_axis(agx.Vec3(*processed_action[3:6]))
+            converted_physical_action.extend(
+                _relative_tool_rotation_components(current_quat, action_quat, tilt_frame, heading)
+            )
         converted_action = _invert_new_action_term_transform(
             converted_physical_action,
             self._converted_action_scale,
@@ -237,15 +269,16 @@ class FromTaskSpaceConverter(TaskSpaceAction[agx_math.AgxPose]):
         ee_pose, extra_action = self._resolve_extra_action(action)
         self.process_actions(torch.tensor(ee_pose))
         processed_action = self.processed_actions.tolist()
-        current_pos, current_quat = self._get_pose(state, init_guess_type)
+        current_pos, current_quat, q = self._get_pose_and_joint_state(state, init_guess_type)
         abs_pos = np.asarray(processed_action[:3]) + np.asarray(current_pos)
         converted_physical_action = list(abs_pos)
-        if self.action_dim == 6:
-            action_quat = agx_math.quat_from_angle_axis(agx.Vec3(*(float(value) for value in processed_action[3:6])))
-            abs_rot_quat = action_quat * current_quat
-            angle, axis = agx_math.angle_axis_from(abs_rot_quat)
-            abs_rot_vec = axis * angle
-            converted_physical_action.extend(abs_rot_vec)
+        if isinstance(self.cfg, TaskSpacePoseActionCfg):
+            tilt_frame = self.cfg.tilt_frame
+            heading = q[0] if tilt_frame == "heading" else 0.0
+            delta = agx.Vec3(*processed_action[3:6])
+            target = resolve_relative_tool_rotation(current_quat, delta, tilt_frame, heading)
+            angle, axis = agx_math.angle_axis_from(target)
+            converted_physical_action.extend(axis * angle)
         converted_action = _invert_new_action_term_transform(
             converted_physical_action,
             self._converted_action_scale,

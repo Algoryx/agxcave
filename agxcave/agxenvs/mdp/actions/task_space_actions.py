@@ -22,6 +22,25 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def resolve_relative_tool_rotation(
+    current: agx.Quat,
+    delta: agx.Vec3,
+    tilt_frame: actions_cfg.TiltFrame,
+    heading: float = 0.0,
+) -> agx.Quat:
+    """Apply a relative pose command using the configured axes."""
+    if tilt_frame == "ee":
+        return agx_math.quat_from_angle_axis(delta) * current
+
+    tilt = agx.Vec3(delta.x(), delta.y(), 0.0)
+    z_axis = agx.Vec3(0.0, 0.0, 1.0)
+    if tilt_frame == "heading":
+        tilt = agx.Quat(heading, z_axis) * tilt
+    # AGX composes left to right. Turn about tool Z, then tilt about the base axes.
+    turn = agx.Quat(delta.z(), z_axis)
+    return turn * current * agx_math.quat_from_angle_axis(tilt)
+
+
 class TaskSpaceAction[TargetT](ActionTerm):
     """Base class for task-space actions driven by a kinematic chain."""
 
@@ -216,21 +235,13 @@ class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
         super().process_actions(actions)
         q = self._get_current_q()
         rotation, position = self._chain.compute_FK_b(q=q)
-        if self.cfg.tilt_frame == "ee":
-            target_rotation = self._resolve_rotation_target_b(rotation)
+        if self._use_relative_targets:
+            delta = agx.Vec3(*self._processed_actions.tolist()[3:])
+            heading = q[0] if self.cfg.tilt_frame == "heading" else 0.0
+            target_rotation = resolve_relative_tool_rotation(rotation, delta, self.cfg.tilt_frame, heading)
         else:
-            target_rotation = self._tilt_and_turn(rotation, q)
+            target_rotation = self._resolve_rotation_target_b(rotation)
         self._target = (target_rotation, self._resolve_position_target_b(position))
-
-    def _tilt_and_turn(self, rotation: agx.Quat, q: list[float]) -> agx.Quat:
-        """rot_x, rot_y about the tilt frame's x and y; rot_z about the end effector's own z axis."""
-        rot_x, rot_y, rot_z = self._processed_actions.tolist()[3:]
-        tilt = agx.Vec3(rot_x, rot_y, 0.0)
-        if self.cfg.tilt_frame == "heading":
-            tilt = agx.Quat(q[0], agx.Vec3(0.0, 0.0, 1.0)) * tilt
-        # AGX composes rotations left to right: d * q turns about q's own axes, q * d about the base's.
-        turn = agx_math.quat_from_angle_axis(agx.Vec3(0.0, 0.0, rot_z))
-        return turn * rotation * agx_math.quat_from_angle_axis(tilt)
 
     def apply_actions(self) -> None:
         q = self._get_current_q()

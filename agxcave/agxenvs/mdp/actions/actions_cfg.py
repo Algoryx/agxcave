@@ -14,6 +14,7 @@ from .ik_methods_cfg import (
 )
 
 CommandType = Literal["position", "pose", "linear_velocity", "twist", "cylindrical_position", "cylindrical_velocity"]
+TiltFrame = Literal["ee", "base", "heading"]
 
 
 @configclass
@@ -116,7 +117,7 @@ class TaskSpacePoseActionCfg(TaskSpaceActionCfg[AgxPose]):
     # other way than in "base".
     # Possible solution: give the end effector's orientation relative to the last joint (z out of it, and
     # a reference for x or y) and define the rotations from that.
-    tilt_frame: Literal["ee", "base", "heading"] = "ee"
+    tilt_frame: TiltFrame = "ee"
     """Axes of the relative rot_x and rot_y: "ee": the end effector's x and y; "base": the chain base
     frame's x and y; "heading": the base frame's x and y turned about z by the chain's first joint (the
     way the robot faces). rot_z is always about the end effector's own z axis. The rotations are about

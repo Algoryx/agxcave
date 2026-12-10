@@ -23,6 +23,7 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
     JointPositionActionCfg,
     TaskSpaceActionCfg,
     TaskSpacePoseActionCfg,
+    TiltFrame,
 )
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.lerobot.convert_spaces import (
@@ -157,6 +158,8 @@ def parse_args() -> argparse.Namespace:
 def _resolve_processor(
     converter: FromTaskSpaceConverter | FromJointSpaceConverter,
     operation: str,
+    *,
+    target_tilt_frame: TiltFrame | None = None,
 ) -> Callable:
     if operation == "ee_to_joint":
         if not isinstance(converter, FromTaskSpaceConverter):
@@ -167,6 +170,8 @@ def _resolve_processor(
             raise RuntimeError("Source actions are in task space and cannot be converted from joint space.")
         return converter.transform_action_space
     if operation == "abs_to_rel":
+        if target_tilt_frame is not None and isinstance(converter, FromTaskSpaceConverter):
+            return functools.partial(converter.absolute_to_relative_action, target_tilt_frame=target_tilt_frame)
         return converter.absolute_to_relative_action
     if operation == "rel_to_abs":
         return converter.relative_to_absolute_action
@@ -326,6 +331,7 @@ def _parse_new_action_space_from_task(
 ) -> tuple[
     float | Sequence[float] | None,
     float | Sequence[float] | None,
+    TiltFrame | None,
 ]:
     from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
@@ -365,7 +371,8 @@ def _parse_new_action_space_from_task(
         converted_action_offset = getattr(arm_action, "offset", None)
         if type(converted_action_offset) is dict:
             converted_action_offset = list(converted_action_offset.values())
-    return converted_action_scale, converted_action_offset
+    target_tilt_frame = arm_action.tilt_frame if isinstance(arm_action, TaskSpacePoseActionCfg) else None
+    return converted_action_scale, converted_action_offset, target_tilt_frame
 
 
 def _convert_action(
@@ -526,8 +533,9 @@ def main() -> None:
     _warn_if_source_action_is_relative(source_action_cfg, args.source_action_term, args.operation)
     converted_action_scale = args.converted_scale
     converted_action_offset = args.converted_offset
+    target_tilt_frame = None
     if args.task_new_dataset is not None:
-        converted_action_scale, converted_action_offset = _parse_new_action_space_from_task(
+        converted_action_scale, converted_action_offset, target_tilt_frame = _parse_new_action_space_from_task(
             args.task_new_dataset,
             args.source_action_term,
             args.operation,
@@ -551,7 +559,7 @@ def main() -> None:
             converted_action_scale=converted_action_scale,
             converted_action_offset=converted_action_offset,
         )
-        converter_processor = _resolve_processor(converter, args.operation)
+        converter_processor = _resolve_processor(converter, args.operation, target_tilt_frame=target_tilt_frame)
         action_manager = man_env.action_manager
         _validate_action_layout(original_ds.meta.features, action_manager)
         source_action_slice = _resolve_action_term_slice(action_manager, args.source_action_term)
