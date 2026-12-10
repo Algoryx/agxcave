@@ -56,6 +56,7 @@ class JointControllerBase(ABC):
         velocity: float | None = None,
         effort: float | None = None,
     ) -> None:
+        """Submit joint target updates."""
         if position is not None:
             self._target.position = position
         if velocity is not None:
@@ -68,17 +69,11 @@ class JointControllerBase(ABC):
 
     @abstractmethod
     def compute(self) -> float:
-        """Process the actuator group actions and compute the articulation actions.
-
-        It computes the articulation actions based on the actuator model type
-
-        Args:
-            control_action: The joint action instance comprising of the desired joint positions,
-                joint velocities and (feed-forward) joint efforts.
-            joint_pos: The current joint positions of the joints in the group.
-            joint_vel: The current joint velocities of the joints in the group.
-
-        Returns:
-            The computed desired joint position, velocity, or effort command.
-        """
+        """Compute the actuator command."""
         raise NotImplementedError
+
+    def on_simulation_time_changed(self, time_shift: float) -> None:
+        """Handle a clock change outside physics stepping, in seconds.
+
+        `time_shift` is defined as new time minus old time.
+        """

@@ -1,0 +1,207 @@
+import @"pedestal_box.obj" as PedestalBoxMesh
+import @"pedestal_albedo.png" as PedestalAlbedo
+import @"pedestal_roughness.png" as PedestalRoughness
+import @"pedestal_metallic.png" as PedestalMetallic
+import @"floor_edge.obj" as FloorEdgeMesh
+import @"floor_edge_alpha.png" as FloorEdgeAlpha
+import @"warning_tape_red.obj" as RedTapeMesh
+import @"warning_tape_white.obj" as WhiteTapeMesh
+import @"warning_tape_green.obj" as GreenTapeMesh
+import @"floor.obj" as FloorMesh
+
+const Concrete is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    # Smooth, warm grey workshop concrete; avoid coarse aggregate at this scale.
+    base_color_tint: {0.46, 0.44, 0.41, 1.0}
+    roughness: 0.72
+    metallic: 0.0
+
+# Feather only the far perimeter into the photographic floor. The workcell
+# itself remains opaque and uses the full static collision slab.
+const ConcreteEdge is Concrete:
+    with Visuals.Materials.SurfaceFeatures.Transparency
+    alpha: 0.98
+    alpha_map: FloorEdgeAlpha
+
+# Worn grey finish with smoother exposed metal at the actual face edges.
+const PedestalSteel is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_map: PedestalAlbedo
+    # Compensate the dark scan so the stand reads as grey under workshop fill light.
+    base_color_tint: {1.65, 1.70, 1.75, 1.0}
+    roughness_map: PedestalRoughness
+    roughness: 1.0
+    metallic_map: PedestalMetallic
+    metallic: 1.0
+
+const SafetyRed is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.58, 0.035, 0.025, 1.0}
+    roughness: 0.5
+    metallic: 0.0
+
+const SafetyWhite is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.75, 0.74, 0.69, 1.0}
+    roughness: 0.5
+    metallic: 0.0
+
+const SafetyGreen is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.015, 0.15, 0.09, 1.0}
+    roughness: 0.5
+    metallic: 0.0
+
+WorkshopFloor is Physics3D.System:
+    floor is Physics3D.Bodies.RigidBody:
+        is_dynamic: false
+        inertia.mass: 1000.0
+        collision is Physics3D.Geometries.Box:
+            size: {80, 80, 0.1}
+            local_transform.position: {0, 0, -0.05}
+        visual is FloorMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            material_override: Concrete
+        floor_edge is FloorEdgeMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            material_override: ConcreteEdge
+        tape_red is RedTapeMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            material_override: SafetyRed
+        tape_white is WhiteTapeMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            material_override: SafetyWhite
+        tape_green is GreenTapeMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            material_override: SafetyGreen
+
+RobotPedestal is Physics3D.System:
+    # Open welded stand with four legs and small mounting feet, as in the reference.
+    # The top remains at the robot's original base height (Z = 0).
+    height is Real: 0.298297
+    plate_rotation is Math.Quat: Math.Quat.angle_axis(Math.Functions.deg_to_rad(45.0), Math.Vec3.Z_AXIS())
+    pedestal is Physics3D.Bodies.RigidBody:
+        is_dynamic: false
+        inertia.mass: 80.0
+        top_plate is Physics3D.Geometries.Box:
+            size: {0.26, 0.26, 0.008}
+            local_transform.rotation: plate_rotation
+            local_transform.position: {0, 0, -0.004}
+        top_plate_visual is PedestalBoxMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            local_transform.scale: {0.26, 0.26, 0.008}
+            local_transform.rotation: plate_rotation
+            local_transform.position: {0, 0, -0.004}
+            material_override: PedestalSteel
+        leg_front_left is Physics3D.Geometries.Box:
+            size: {0.022, 0.022, height - 0.020}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(-0.105, -0.105, -height * 0.5 + 0.002))
+        leg_front_left_visual is PedestalBoxMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            local_transform.scale: {0.022, 0.022, height - 0.020}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(-0.105, -0.105, -height * 0.5 + 0.002))
+            material_override: PedestalSteel
+        foot_front_left is Physics3D.Geometries.Box:
+            size: {0.065, 0.065, 0.012}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(-0.105, -0.105, -height + 0.006))
+        foot_front_left_visual is PedestalBoxMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            local_transform.scale: {0.065, 0.065, 0.012}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(-0.105, -0.105, -height + 0.006))
+            material_override: PedestalSteel
+        leg_front_right is Physics3D.Geometries.Box:
+            size: {0.022, 0.022, height - 0.020}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0.105, -0.105, -height * 0.5 + 0.002))
+        leg_front_right_visual is PedestalBoxMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            local_transform.scale: {0.022, 0.022, height - 0.020}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0.105, -0.105, -height * 0.5 + 0.002))
+            material_override: PedestalSteel
+        foot_front_right is Physics3D.Geometries.Box:
+            size: {0.065, 0.065, 0.012}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0.105, -0.105, -height + 0.006))
+        foot_front_right_visual is PedestalBoxMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            local_transform.scale: {0.065, 0.065, 0.012}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0.105, -0.105, -height + 0.006))
+            material_override: PedestalSteel
+        leg_back_left is Physics3D.Geometries.Box:
+            size: {0.022, 0.022, height - 0.020}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(-0.105, 0.105, -height * 0.5 + 0.002))
+        leg_back_left_visual is PedestalBoxMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            local_transform.scale: {0.022, 0.022, height - 0.020}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(-0.105, 0.105, -height * 0.5 + 0.002))
+            material_override: PedestalSteel
+        foot_back_left is Physics3D.Geometries.Box:
+            size: {0.065, 0.065, 0.012}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(-0.105, 0.105, -height + 0.006))
+        foot_back_left_visual is PedestalBoxMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            local_transform.scale: {0.065, 0.065, 0.012}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(-0.105, 0.105, -height + 0.006))
+            material_override: PedestalSteel
+        leg_back_right is Physics3D.Geometries.Box:
+            size: {0.022, 0.022, height - 0.020}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0.105, 0.105, -height * 0.5 + 0.002))
+        leg_back_right_visual is PedestalBoxMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            local_transform.scale: {0.022, 0.022, height - 0.020}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0.105, 0.105, -height * 0.5 + 0.002))
+            material_override: PedestalSteel
+        foot_back_right is Physics3D.Geometries.Box:
+            size: {0.065, 0.065, 0.012}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0.105, 0.105, -height + 0.006))
+        foot_back_right_visual is PedestalBoxMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            local_transform.scale: {0.065, 0.065, 0.012}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0.105, 0.105, -height + 0.006))
+            material_override: PedestalSteel
+        front_rail is Physics3D.Geometries.Box:
+            size: {0.21, 0.022, 0.022}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0, -0.105, -height + 0.045))
+        front_rail_visual is PedestalBoxMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            local_transform.scale: {0.21, 0.022, 0.022}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0, -0.105, -height + 0.045))
+            material_override: PedestalSteel
+        back_rail is Physics3D.Geometries.Box:
+            size: {0.21, 0.022, 0.022}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0, 0.105, -height + 0.045))
+        back_rail_visual is PedestalBoxMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            local_transform.scale: {0.21, 0.022, 0.022}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0, 0.105, -height + 0.045))
+            material_override: PedestalSteel
+        left_rail is Physics3D.Geometries.Box:
+            size: {0.022, 0.21, 0.022}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(-0.105, 0, -height + 0.045))
+        left_rail_visual is PedestalBoxMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            local_transform.scale: {0.022, 0.21, 0.022}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(-0.105, 0, -height + 0.045))
+            material_override: PedestalSteel
+        right_rail is Physics3D.Geometries.Box:
+            size: {0.022, 0.21, 0.022}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0.105, 0, -height + 0.045))
+        right_rail_visual is PedestalBoxMesh with Visuals.Materials.VisualMaterialOverrideTrait:
+            local_transform.scale: {0.022, 0.21, 0.022}
+            local_transform.rotation: plate_rotation
+            local_transform.position: plate_rotation.rotate(Math.Vec3.from_xyz(0.105, 0, -height + 0.045))
+            material_override: PedestalSteel

@@ -9,22 +9,22 @@ class KeyboardTeleoperationCfg(ConfigBase):
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "boom_left_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
-                key_increase=Key.KEY_F1,
-                key_decrease=Key.KEY_F2,
+                key_increase=Key.KEY_1,
+                key_decrease=Key.KEY_2,
                 increment=0.1,
                 max_value=0.5,
                 min_value=-0.5,
             ),
             "arm_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
-                key_increase=Key.KEY_F3,
-                key_decrease=Key.KEY_F4,
+                key_increase=Key.KEY_3,
+                key_decrease=Key.KEY_4,
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
             ),
             "bucket_curl_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
-                key_increase=Key.KEY_F5,
-                key_decrease=Key.KEY_F6,
+                key_increase=Key.KEY_5,
+                key_decrease=Key.KEY_6,
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
@@ -37,15 +37,15 @@ class KeyboardTeleoperationCfg(ConfigBase):
                 min_value=-1.0,
             ),
             "bucket_left_tilt_prismatic_joint": KeyboardControlCfg.ScalarActionMappingCfg(
-                key_increase=Key.KEY_F7,
-                key_decrease=Key.KEY_F8,
+                key_increase=Key.KEY_7,
+                key_decrease=Key.KEY_8,
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
             ),
             "slew_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
-                key_increase=Key.KEY_F9,
-                key_decrease=Key.KEY_F10,
+                key_increase=Key.KEY_9,
+                key_decrease=Key.KEY_0,
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,

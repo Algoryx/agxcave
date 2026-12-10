@@ -4,10 +4,12 @@ from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
 
 import agx
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 
 if TYPE_CHECKING:
+    import agxSensor
+
     from .asset_cfg import AssetBaseCfg
 
 
@@ -41,6 +43,11 @@ class AssetBase(ABC):
 
     @abstractmethod
     def _create_visual(self):
+        raise NotImplementedError("Must implement in subclass")
+
+    @abstractmethod
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
+        """Add the asset's collision geometries to the given sensor environment."""
         raise NotImplementedError("Must implement in subclass")
 
     def _get_spawn_transform(self):
@@ -91,3 +98,9 @@ class AssetBase(ABC):
     @abstractmethod
     def get_material(self, name: str) -> agx.Material:
         raise NotImplementedError("Must implement in subclass")
+
+    def on_simulation_time_changed(self, time_shift: float) -> None:
+        """Handle a clock change outside physics stepping, in seconds.
+
+        `time_shift` is defined as new time minus old time.
+        """

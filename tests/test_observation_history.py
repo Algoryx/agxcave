@@ -18,6 +18,8 @@ from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.noise import NoiseCfg
 
+from camera_output_utils import CameraOutput
+
 
 def values(env: SimpleNamespace, offset: float = 0.0) -> torch.Tensor:
     return env.value if offset == 0 else env.value + offset
@@ -133,8 +135,8 @@ def builtin_camera(request, monkeypatch):
     with CleanupStack() as cleanup:
         sensor = CameraSensor(CameraSensorCfg(width=4, height=2, depth_camera=depth))
         cleanup.callback(sensor.close)
-        camera = SimpleNamespace(image=image)
-        monkeypatch.setattr(sensor, "camera", camera, raising=False)
+        output = CameraOutput(image)
+        sensor._output = output
         sensor._camera_initialized = True
         monkeypatch.setattr(sensor, "_ensure_camera_created", lambda: None)
         env = SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
@@ -142,7 +144,7 @@ def builtin_camera(request, monkeypatch):
             func=camera_depth if depth else camera_rgb, params={"camera_cfg": SceneEntityCfg(name="camera")}
         )
         expected_hwc = image[..., None] if depth else image.astype(np.float32) / 255
-        yield env, sensor, camera, term, expected_hwc
+        yield env, sensor, output, term, expected_hwc
 
 
 @pytest.mark.parametrize("flatten", [True, False])

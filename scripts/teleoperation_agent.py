@@ -1,5 +1,3 @@
-"""Run interactive teleoperation episodes and report their termination causes."""
-
 import argparse
 import importlib
 import logging
@@ -18,29 +16,38 @@ logger = logging.getLogger(__name__)
 def log_episode_summary(step_count: int, total_reward: float, info: dict) -> None:
     """Log episode completion and task termination metadata."""
     extras = info["extras"]
-    teleop_terminated = info.get("teleop_terminate_episode", False)
+    outcome = "unknown"
+
     if info["action_source"] == "none":
-        # Stepping the environment without an action does not evaluate termination conditions. We can therefore only
-        # report teleoperation metrics.
-        reasons = []
-        outcome = "teleoperation" if teleop_terminated else "unknown"
+        # Report only the operator flag because idle and paused steps skip task termination checks.
+        # NOTE: This will break if "Episode_Termination/teleoperation" is ever renamed.
+        # TODO: Perhaps we should ensure extras is cleared of "Episode_Termination/*" at the start of each episode.
+        teleoperation_reason = "Episode_Termination/teleoperation"
+        reasons = [teleoperation_reason] if extras.get(teleoperation_reason) == 1 else []
     else:
-        reasons = [k for k, v in extras.items() if k.startswith("Episode_Termination") and v == 1]
+        reasons = [key for key, value in extras.items() if key.startswith("Episode_Termination/") and value == 1]
         outcome = extras.get("termination_reason", "unknown")
+
+    # Ensure teleoperation termination doesn't override an existing outcome like "success".
+    did_teleoperation_terminate = info.get("teleop_terminate_episode", False)
+    if did_teleoperation_terminate and outcome == "unknown":
+        outcome = "manual"
+
     logger.info(
-        "Episode complete: %d steps, reward: %.2f, termination : %s due to : %s",
+        "Episode complete: %d steps, reward: %.2f, termination: %s due to: %s",
         step_count,
         total_reward,
         outcome,
         reasons,
     )
-    if teleop_terminated:
+    # This is redundant info but presented extra clearly in the terminal to the user.
+    if did_teleoperation_terminate:
         logger.info("Episode terminated by teleoperation")
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, force=True)
-    parser = argparse.ArgumentParser(description="AGXCave Teleoperation Agent")
+    parser = argparse.ArgumentParser(description="AGX Cave Teleoperation Agent")
     parser.add_argument("--task", required=True, help="AGX task name (e.g., agxcave/Rock-Capturing-Vision-v0)")
     parser.add_argument(
         "--device",
@@ -120,7 +127,8 @@ def main() -> None:
         while not done:
             obs, reward, terminated, truncated, info = env.step(None)
             done = terminated or truncated
-            step_count += 1
+            if not info.get("teleop_paused", False):
+                step_count += 1
             total_reward += float(reward)
 
         log_episode_summary(step_count, total_reward, info)

@@ -8,8 +8,8 @@ from functools import singledispatchmethod
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-import agxOSG
 import agxSDK
+import agxRender
 
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.asset_base import AssetBase
@@ -22,7 +22,7 @@ from agxcave.agxenvs.scene.frame_cfg import FrameCfg
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
 from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
-from agxcave.agxenvs.scene.scene_decorator import SceneDecorator, StepContext
+from agxcave.agxenvs.scene.scene_decorator import StepContext
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.terrains import TerrainBase, TerrainBaseCfg
@@ -30,6 +30,8 @@ from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 if TYPE_CHECKING:
+    import agxSensor
+
     from agxcave.agxenvs.scene import InteractiveSceneCfg
 
 logger = logging.getLogger(__name__)
@@ -88,12 +90,14 @@ class InteractiveScene:
         # Clean up partially constructed scene resources on failure. The exception then propagates to the caller.
         with CleanupStack() as rollback:
             rollback.callback(self.close)
-            self.scene_decorator: SceneDecorator = cfg.scene_decorator.class_type(cfg.scene_decorator)
+            # TODO: Should this also be a property instead, and then add an if None check in close before closing this?
+            self.scene_decorator = cfg.scene_decorator.class_type(cfg.scene_decorator)
 
             logger.debug("Initializing InteractiveScene...")
             self._build_scene()
 
             self._viewer = self._create_viewer()
+            self._sim_ctx.viewer = self._viewer
             # Remove cleanup callbacks from the stack so that they don't automatically run at the end of this block.
             rollback.pop_all()
 
@@ -148,14 +152,14 @@ class InteractiveScene:
         return self._sim_ctx.sim
 
     @property
-    def app(self) -> agxOSG.ExampleApplication | None:
+    def app(self) -> agxRender.Application | None:
         """Application owned by the simulation context."""
         return self._sim_ctx.app
 
     @property
-    def root(self) -> agxOSG.osg.Group | None:
-        """Scene root owned by the simulation context."""
-        return self._sim_ctx.root
+    def root(self) -> None:
+        """agxRender visuals are global and do not use a scene root."""
+        return None
 
     def _build_scene(self) -> None:
         """Build enabled entity config fields in dependency phases.
@@ -189,7 +193,29 @@ class InteractiveScene:
             for name, cfg in entries:
                 self._add_entity(cfg, name)
 
+        self._attach_scene_geometry_to_sensors()
         logger.debug("Scene initialization complete.")
+
+    def _attach_scene_geometry_to_sensors(self) -> None:
+        """Adds geometry to the sensor environment once when a sensor needs it."""
+        # Pass local references to the callback instead of self to pevent cyclical references that are slower for Python
+        # to garbage collect.
+        assets = self._assets.values()
+        terrain = self._terrain
+        is_geometry_registered = False
+
+        def register_geometry(environment: agxSensor.Environment) -> None:
+            nonlocal is_geometry_registered
+            if is_geometry_registered:
+                return
+            for asset in assets:
+                asset.add_to_sensor_environment(environment)
+            if terrain is not None:
+                terrain.add_to_sensor_environment(environment)
+            is_geometry_registered = True
+
+        for sensor in self._sensors.values():
+            sensor.attach_scene_geometry(register_geometry)
 
     def _create_viewer(self) -> Viewer | None:
         """Create the camera controller when configured and rendering is enabled."""
@@ -264,16 +290,6 @@ class InteractiveScene:
         """Update the display overlay from the supplied step context."""
         self.scene_decorator.on_context(context)
 
-    def update_sensors(self, dt: float) -> None:
-        """Advance sensor clocks by the elapsed physics timestep."""
-        for sensor in self.sensors.values():
-            sensor.update(dt)
-
-    def reset_sensors(self) -> None:
-        """Invalidate sensor buffers and reset clocks."""
-        for sensor in self.sensors.values():
-            sensor.reset()
-
     def reset(self) -> None:
         """Reset terrain, assets, configured frame poses, then sensor buffers.
 
@@ -289,16 +305,18 @@ class InteractiveScene:
         for frame in self.frames.values():
             frame.reset()
 
-        self.reset_sensors()
+        for sensor in self.sensors.values():
+            sensor.reset()
 
     def close(self) -> None:
-        """Close the camera controller and sensors, hide frames, then close assets and terrain.
+        """Close the viewer and sensors, hide frame axes, then close assets, terrain and decorator.
 
         Every cleanup is attempted, even when one raises. Simulation teardown
         handles remaining AGX objects.
         """
         # Callbacks run in reverse registration order when the block exits, even if one raises.
         with CleanupStack() as cleanup:
+            cleanup.callback(self.scene_decorator.close)
             if self._terrain is not None:
                 cleanup.callback(self._terrain.close)
             for asset in reversed(self._assets.values()):
@@ -308,6 +326,9 @@ class InteractiveScene:
             for sensor in reversed(self._sensors.values()):
                 cleanup.callback(sensor.close)
             if self._viewer is not None:
+                # TODO: If the viewer is added to the context, the context should be responsible for closing it.
+                if self._sim_ctx.viewer is self._viewer:
+                    self._sim_ctx.viewer = None
                 cleanup.callback(self._viewer.close)
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
@@ -323,7 +344,7 @@ class InteractiveScene:
             for name, asset in self.assets.items()
             if asset.cfg.relaxation.enabled
         ]
-        self._sim_ctx.reset_sim_and_capture_time()
+        self._reset_time()
         try:
             with ResetRelaxation(
                 participants,
@@ -341,7 +362,19 @@ class InteractiveScene:
 
                 return relaxation.max_steps_result()
         finally:
+            self._reset_time()
+
+    def _reset_time(self) -> None:
+        """Rewind the clocks and notify assets of the simulation time shift."""
+        sim = self._sim_ctx.sim
+        previous_time = sim.getTimeStamp()
+        try:
             self._sim_ctx.reset_sim_and_capture_time()
+        finally:
+            time_shift = sim.getTimeStamp() - previous_time
+            if time_shift != 0.0:
+                for asset in self.assets.values():
+                    asset.on_simulation_time_changed(time_shift)
 
     def get_asset(self, name: str) -> AssetBase | None:
         """Return a top-level asset by config field name, or None if absent."""

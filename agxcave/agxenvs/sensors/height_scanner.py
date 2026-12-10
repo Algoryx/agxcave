@@ -9,9 +9,8 @@ import agx
 import agxCollide
 import agxSDK
 import agxUtil
-import agxOSG
 import agxRender
-from agxPythonModules.utils.environment import simulation, root
+from agxPythonModules.agxRender.environment import simulation
 from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 
 from agxcave.agxenvs.sensors.sensor import Sensor
@@ -332,6 +331,7 @@ class HeightScanner(Sensor):
             agxUtil.setEnableCollisions(rb, False)
 
         simulation().add(assembly)
-        if root() is not None:
-            vis = agxOSG.createVisual(assembly, root())
-            agxOSG.setDiffuseColor(vis, agxRender.Color.Red())
+        agxRender.createVisual(assembly)
+        for body in assembly.getRigidBodies():
+            for geometry in body.getGeometries():
+                agxRender.setBaseColor(agxRender.findVisual(geometry), agx.Color.Red())

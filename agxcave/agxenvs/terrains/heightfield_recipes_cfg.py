@@ -138,16 +138,26 @@ class GaussianHillRandomCfg(HeightfieldRecipeCfg):
 @configclass
 class MountansInHorizonCfg(HeightfieldRecipeCfg):
     width: float = 30
+    height_scale: float = 0.5
 
     @property
     def modules(self):
         return [
             ("Basic", 10),
-            ("Add", 1.5),  # Get noise in [1.5, 2.5]
-            ("Scale", 0.5),
+            ("Add", 1.5),
+            ("Scale", self.height_scale),
             ("Donut", {"width": self.width}),
-            ("Combine", "Prod"),
+            ("CombineLast", "Prod"),
         ]
+
+
+@configclass
+class AndMountainsInHorizonCfg(MountansInHorizonCfg):
+    """Add peripheral hills without scaling or replacing the preceding terrain."""
+
+    @property
+    def modules(self):
+        return [("ToPrimary", {})] + super().modules + [("CombineLast", "Add")]
 
 
 # Explicit function

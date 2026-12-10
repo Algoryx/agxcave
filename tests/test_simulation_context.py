@@ -13,6 +13,7 @@ from hydra.core.config_store import ConfigStore
 
 try:
     import agx
+    import agxRender
     import agxSDK
     import agxcave.agxenvs.sim.simulation_context as simulation_context_module
     from agxcave.agxenvs import ManagerBasedEnvCfg
@@ -27,56 +28,51 @@ except Exception:
 
 
 def _start_viewer(monkeypatch):
-    init_simulation_calls = []
+    calls = []
 
     class App:
-        def init(self, _parser):
-            pass
+        def __init__(self):
+            self._options = SimpleNamespace()
+
+        def parseArgumentList(self, args):
+            calls.append(("parse", args))
+            return True
+
+        def options(self):
+            return self._options
 
         def setAutoStepping(self, _enabled):
-            pass
+            calls.append(("auto", _enabled))
 
-        def initSimulation(self, simulation, initialize_graphics):
-            init_simulation_calls.append((simulation, initialize_graphics))
-
-        def getSceneRoot(self):
-            return "internal-root"
-
-        def getScene(self):
-            return "active-scene"
+        def beginSession(self):
+            calls.append(("begin",))
+            return True
 
     app = App()
-    monkeypatch.setattr(simulation_context_module.agxIO, "ArgumentParser", lambda args: tuple(args))
-    monkeypatch.setattr(simulation_context_module.agxOSG, "ExampleApplication", lambda: app)
-    monkeypatch.setattr(simulation_context_module.agx, "HighAccuracyTimer", lambda enabled: enabled)
+    monkeypatch.setattr(simulation_context_module.agxRender, "Application", lambda: app)
 
     context = SimulationContext.__new__(SimulationContext)
     context._sim = cast(agxSDK.Simulation, SimpleNamespace())
+    context._render_interval = 1
+    context._cfg = SimulationCfg(headless=True)
 
     result = context._start_viewer([])
 
-    return context, app, init_simulation_calls, result
+    return context, app, calls, result
 
 
-def test_start_viewer_initializes_simulation_graphics(monkeypatch):
-    context, app, init_simulation_calls, result = _start_viewer(monkeypatch)
-    returned_app, timer, _root = result
+def test_start_viewer_initializes_renderer_session(monkeypatch):
+    context, app, calls, result = _start_viewer(monkeypatch)
 
-    assert init_simulation_calls == [(context._sim, True)]
-    assert returned_app is app
-    assert timer is True
-
-
-def test_start_viewer_uses_active_scene_group(monkeypatch):
-    _context, _app, _init_simulation_calls, result = _start_viewer(monkeypatch)
-    _returned_app, _timer, root = result
-
-    assert root == "active-scene"
+    assert result is app
+    assert calls == [("parse", []), ("auto", False), ("begin",)]
+    assert app.options().simulation is context._sim
+    assert app.options().headless
 
 
 def test_reset_sim_and_capture_time_without_graphics(sim_ctx):
     assert sim_ctx.render_interval == 0
-    assert sim_ctx.app.getVideoServerCapture() is None
+    assert sim_ctx.app is None
     sim_ctx.step()
     assert sim_ctx.sim.getTimeStamp() > 0.0
 
@@ -89,9 +85,7 @@ def test_reset_sim_and_capture_time_without_graphics(sim_ctx):
 
 @pytest.mark.parametrize("render_interval", [0, 3])
 def test_wrapped_simulation_context_preserves_render_interval(sim_ctx, render_interval):
-    context = SimulationContext.create_from_agx_env(
-        sim_ctx.sim, sim_ctx.app, sim_ctx.root, render_interval=render_interval
-    )
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, sim_ctx.app, render_interval=render_interval)
     assert context.render_interval == render_interval
 
 
@@ -307,3 +301,90 @@ def test_context_validates_mutated_config_before_applying_to_agx(monkeypatch):
     monkeypatch.setattr(agx, "setNumThreads", lambda _: pytest.fail("AGX was configured"))
     with pytest.raises(ValueError, match="num_threads"):
         SimulationContext(cfg, agx_args=None)
+
+
+def test_render_reports_ended_application_session(sim_ctx):
+    from agxcave.agxenvs.sim.simulation_context import ExitException
+
+    # A real Application without an active session returns false from stepFrame().
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, agxRender.Application())
+    before = sim_ctx.sim.getTimeStamp()
+    with pytest.raises(ExitException, match="viewer session ended"):
+        context.render()
+    assert sim_ctx.sim.getTimeStamp() == before
+
+
+def test_render_does_not_advance_physics():
+    from unittest.mock import Mock
+
+    context = SimulationContext.__new__(SimulationContext)
+    context._app = Mock()
+    context._app.getAutoStepping.return_value = False
+    context._app.stepFrame.return_value = True
+    context._sim = Mock()
+    context.viewer = Mock()
+    context._render_interval = 1
+
+    context.render()
+
+    context.viewer.prepare_render.assert_called_once_with()
+    context._app.stepFrame.assert_called_once_with()
+    context._sim.stepForward.assert_not_called()
+    context._render_interval = 0
+    context.render()
+    assert context._app.stepFrame.call_count == 1
+
+
+class FrameApplication:
+    """Model the renderer's frame contract with a real AGX simulation."""
+
+    def __init__(self, sim):
+        self.sim = sim
+        self.auto_stepping = False
+
+    def getAutoStepping(self):
+        return self.auto_stepping
+
+    def setAutoStepping(self, enabled):
+        self.auto_stepping = enabled
+
+    def stepFrame(self):
+        if self.auto_stepping:
+            self.sim.stepForward()
+        return True
+
+
+@pytest.mark.parametrize("auto_stepping", [False, True])
+def test_render_preserves_physics_and_autostepping(sim_ctx, auto_stepping):
+    app = FrameApplication(sim_ctx.sim)
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, cast(agxRender.Application, app))
+    app.setAutoStepping(auto_stepping)
+    before = sim_ctx.sim.getTimeStamp()
+
+    context.render()
+
+    assert sim_ctx.sim.getTimeStamp() == before
+    assert app.getAutoStepping() == auto_stepping
+    # The external application's normal stepping behavior must still work afterward.
+    assert app.stepFrame()
+    expected = before + sim_ctx.dt if auto_stepping else before
+    assert sim_ctx.sim.getTimeStamp() == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("auto_stepping", [False, True])
+def test_render_restores_autostepping_after_error(sim_ctx, monkeypatch, auto_stepping):
+    app = FrameApplication(sim_ctx.sim)
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, cast(agxRender.Application, app))
+    app.setAutoStepping(auto_stepping)
+    before = sim_ctx.sim.getTimeStamp()
+
+    def fail_render():
+        assert not app.getAutoStepping()
+        raise RuntimeError("Rendering failed")
+
+    monkeypatch.setattr(app, "stepFrame", fail_render)
+    with pytest.raises(RuntimeError, match="Rendering failed"):
+        context.render()
+
+    assert app.getAutoStepping() == auto_stepping
+    assert sim_ctx.sim.getTimeStamp() == before

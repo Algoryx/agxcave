@@ -60,6 +60,7 @@ class DummyEnv(gym.Env):
         self.sim = sim
         self.advances = advances
         self.step_count = 0
+        self.render_count = 0
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
@@ -71,6 +72,9 @@ class DummyEnv(gym.Env):
         if self.advances:
             self.sim.timestamp += self.sim.dt
         return self.step_count, 1.0, False, False, {}
+
+    def render(self):
+        self.render_count += 1
 
 
 def test_selected_observation_groups(wrappers_module):
@@ -256,6 +260,9 @@ def wrappers_module(monkeypatch):
     app = FakeApplication()
     binds = []
 
+    def unbind(name):
+        binds[:] = [binding for binding in binds if binding["name"] != name]
+
     class HighAccuracyTimer:
         def __init__(self, enabled):
             self.enabled = enabled
@@ -268,7 +275,7 @@ def wrappers_module(monkeypatch):
     )
 
     environment_module = _make_module(
-        "agxPythonModules.utils.environment",
+        "agxPythonModules.agxRender.environment",
         simulation=lambda: sim,
         application=lambda: app,
     )
@@ -277,8 +284,14 @@ def wrappers_module(monkeypatch):
         "agxPythonModules.utils.callbacks",
         KeyboardCallback=types.SimpleNamespace(
             Mode=types.SimpleNamespace(NATIVE="native"),
+            KEY_Up="up",
+            KEY_Down="down",
+            KEY_Left="left",
+            KEY_Right="right",
             KEY_Page_Up="page_up",
+            KEY_Page_Down="page_down",
             bind=lambda **kwargs: binds.append(kwargs),
+            unbind=unbind,
         ),
     )
 
@@ -361,6 +374,7 @@ def wrappers_module(monkeypatch):
 
     parent_modules = [
         "agxPythonModules",
+        "agxPythonModules.agxRender",
         "agxPythonModules.utils",
         "agxcave.agxenvs",
         "agxcave.agxenvs.sim",
@@ -375,8 +389,16 @@ def wrappers_module(monkeypatch):
         monkeypatch.setitem(sys.modules, module_name, parent_module)
 
     monkeypatch.setitem(sys.modules, "agx", agx_module)
+    monkeypatch.setitem(
+        sys.modules,
+        "agxRender",
+        _make_module(
+            "agxRender",
+            viewerSessionShouldStep=lambda: True,
+        ),
+    )
     monkeypatch.setitem(sys.modules, "agxOSG", agx_osg_module)
-    monkeypatch.setitem(sys.modules, "agxPythonModules.utils.environment", environment_module)
+    monkeypatch.setitem(sys.modules, "agxPythonModules.agxRender.environment", environment_module)
     monkeypatch.setitem(sys.modules, "agxPythonModules.utils.callbacks", callback_module)
     monkeypatch.setitem(sys.modules, "agxcave.agxenvs.sim.simulation_context", sim_context_module)
     monkeypatch.setitem(sys.modules, "agxcave.agxenvs.ui.command_control_cfg", command_control_cfg_module)
@@ -401,15 +423,7 @@ def wrappers_module(monkeypatch):
     monkeypatch.setitem(sys.modules, module_name, module)
     spec.loader.exec_module(module)
 
-    realtime_path = Path(__file__).resolve().parents[1] / "agxcave" / "agxenvs" / "realtime_wrapper.py"
-    realtime_spec = importlib.util.spec_from_file_location("_agxcave_test_realtime", realtime_path)
-    assert realtime_spec is not None and realtime_spec.loader is not None
-    realtime_module = importlib.util.module_from_spec(realtime_spec)
-    realtime_spec.loader.exec_module(realtime_module)
-
-    return types.SimpleNamespace(
-        module=module, realtime=realtime_module, sim=sim, app=app, binds=binds, joystick=FakeJoystick, events=events
-    )
+    return types.SimpleNamespace(module=module, sim=sim, app=app, binds=binds, joystick=FakeJoystick, events=events)
 
 
 def install_clock(monkeypatch, wrappers, clock_values):
@@ -425,106 +439,6 @@ def install_clock(monkeypatch, wrappers, clock_values):
     return sleeps
 
 
-def test_realtime_wrapper_sleeps_until_wall_clock_matches_simulation_time(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.realtime
-    sleeps = install_clock(monkeypatch, wrappers, [99.0, 100.0, 100.0, 100.02, 100.02, 100.099, 100.1])
-
-    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim))
-    env.reset()
-    env.step(0)
-    env.step(0)
-
-    assert sleeps == pytest.approx([0.079])
-
-
-@pytest.mark.parametrize(("factor", "expected_sleep"), [(0.5, 0.179), (2.0, 0.029)])
-def test_realtime_wrapper_scales_simulation_time(wrappers_module, monkeypatch, factor, expected_sleep):
-    wrappers = wrappers_module.realtime
-    target = 100.0 + 0.1 / factor
-    sleeps = install_clock(monkeypatch, wrappers, [99.0, 100.0, 100.0, 100.02, 100.02, target - 0.001, target])
-    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=factor)
-    env.reset()
-    env.step(0)
-    env.step(0)
-    assert sleeps == pytest.approx([expected_sleep])
-
-
-def test_realtime_wrapper_limits_spin_wait_at_slow_speeds(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.realtime
-    sleeps = install_clock(monkeypatch, wrappers, [0.0, 0.0, 0.0, 0.0, 0.0, 99.99, 99.9995, 100.0])
-    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=0.001)
-    env._sleep_overshoots.append(0.1)
-
-    env.reset()
-    env.step(0)
-    env.step(0)
-
-    assert sleeps == pytest.approx([99.99])
-
-
-@pytest.mark.parametrize("factor", [0, -1, float("nan"), float("inf")])
-def test_realtime_wrapper_rejects_invalid_factor(wrappers_module, factor):
-    with pytest.raises(ValueError, match="real_time_factor"):
-        wrappers_module.realtime.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=factor)
-
-
-def test_realtime_wrapper_resets_reference_when_simulation_does_not_advance(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.realtime
-    sleeps = install_clock(monkeypatch, wrappers, [10.0, 20.0, 20.0, 50.0, 50.0, 50.02, 50.02, 50.099, 50.1])
-
-    base_env = DummyEnv(wrappers_module.sim, advances=False)
-    env = wrappers.RealtimeWrapper(base_env)
-    env.reset()
-    env.step(0)
-
-    base_env.advances = True
-    env.step(0)
-    env.step(0)
-
-    assert sleeps == pytest.approx([0.079])
-
-
-def test_realtime_guard_adapts_and_bounds_overshoot(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.realtime
-    install_clock(monkeypatch, wrappers, [0.0])
-    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim))
-
-    assert env._spin_guard() == pytest.approx(0.001)
-    env._sleep_overshoots.extend([0.00002] * 19 + [0.002])
-    assert env._spin_guard() == pytest.approx(0.0001)
-    env._sleep_overshoots.append(0.003)
-    assert env._spin_guard() == pytest.approx(0.002)
-    env._sleep_overshoots.clear()
-    env._sleep_overshoots.append(0.1)
-    assert env._spin_guard() == pytest.approx(0.01)
-    env.real_time_factor = 1000
-    assert env._spin_guard() == pytest.approx(0.1 / 1000 / 4)
-
-
-def test_realtime_guard_records_oversleep_but_not_spin_only_wait(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.realtime
-    sleeps = install_clock(monkeypatch, wrappers, [0.0, 0.0, 0.0, 0.092, 0.1, 0.9995, 1.0])
-    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim))
-
-    env._wait_until(0.1, 0.01)
-    assert sleeps == pytest.approx([0.09])
-    assert list(env._sleep_overshoots) == pytest.approx([0.002])
-    env._wait_until(1.0, 0.01)
-    assert len(env._sleep_overshoots) == 1
-
-
-def test_realtime_guard_preserves_recent_samples_on_reset(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.realtime
-    install_clock(monkeypatch, wrappers, [0.0, 0.0])
-    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim))
-    env._sleep_overshoots.extend(range(130))
-
-    env.reset()
-
-    assert len(env._sleep_overshoots) == 128
-    assert env._sleep_overshoots[0] == 2
-
-
 def test_keyboard_listener_wrapper_does_not_use_wall_clock(wrappers_module, monkeypatch):
     wrappers = wrappers_module.module
 
@@ -537,7 +451,7 @@ def test_keyboard_listener_wrapper_does_not_use_wall_clock(wrappers_module, monk
     wrapper = wrappers.KeyBoardListenerWrapper(env)
     obs, reward, done, truncated, info = wrapper.step(0)
 
-    assert len(wrappers_module.binds) == 3
+    assert [binding["key"] for binding in wrappers_module.binds] == ["n"]
     assert obs == 1
     assert reward == 1.0
     assert done is False
@@ -549,7 +463,8 @@ def test_keyboard_listener_wrapper_does_not_use_wall_clock(wrappers_module, monk
 
 def test_keyboard_listener_wrapper_can_pause_before_the_first_step(wrappers_module):
     wrappers = wrappers_module.module
-    wrapper = wrappers.KeyBoardListenerWrapper(DummyEnv(wrappers_module.sim))
+    env = DummyEnv(wrappers_module.sim)
+    wrapper = wrappers.KeyBoardListenerWrapper(env)
 
     assert wrapper.reset() == (0, {})
     wrapper.toggle_stepping()
@@ -558,34 +473,83 @@ def test_keyboard_listener_wrapper_can_pause_before_the_first_step(wrappers_modu
     # resumes, rather than returning the uninitialized ``None`` cache.
     assert wrapper.step(0) == (0, 0, False, False, {})
     assert wrapper.step(0) == (0, 0, False, False, {})
+    assert env.render_count == 2
 
     wrapper.toggle_stepping()
     assert wrapper.step(0) == (1, 1.0, False, False, {})
 
 
-def test_optional_realtime_wrapper_uses_realtime_by_default(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.realtime
-    install_clock(monkeypatch, wrappers, [1.0])
+@pytest.mark.parametrize("paused", [False, True])
+def test_keyboard_listener_restarts_one_episode_per_key_press(wrappers_module, monkeypatch, paused):
+    wrappers = wrappers_module.module
+    wrapper = wrappers.KeyBoardListenerWrapper(DummyEnv(wrappers_module.sim))
+    (binding,) = wrappers_module.binds
+    assert binding["key"] == "n"
+    callback = binding["callback"]
+    monkeypatch.setattr(wrappers.agxRender, "viewerSessionShouldStep", lambda: not paused)
+    wrapper.reset()
 
-    base_env = DummyEnv(wrappers_module.sim)
-    env = wrappers.optional_realtime_wrapper(base_env)
+    callback(types.SimpleNamespace(isKeyDown=True))
+    assert wrapper.step(0)[2:4] == (True, True)
+    wrapper.reset()
 
-    assert isinstance(env, wrappers.RealtimeWrapper)
-    assert env.env is base_env
+    callback(types.SimpleNamespace(isKeyDown=False))
+    assert wrapper.step(0)[2:4] == (False, False)
+
+    wrapper.close()
+    assert wrappers_module.binds == []
 
 
-def test_optional_realtime_wrapper_can_disable_realtime(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.realtime
+def test_command_control_hud_has_its_own_position_and_color(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.module
+    env = CommandDummyEnv(wrappers_module.sim)
+    decorator_cfg = types.SimpleNamespace(info_to_screen=True, font_size=18.0)
+    env.scene.scene_decorator = types.SimpleNamespace(cfg=decorator_cfg)
 
-    def fail_perf_counter():
-        raise AssertionError("RealtimeWrapper should not be created when real_time is disabled")
+    label = object()
+    created = []
+    updates = []
+    destroyed = []
 
-    monkeypatch.setattr(wrappers, "time", types.SimpleNamespace(perf_counter=fail_perf_counter, sleep=lambda _: None))
+    def create_label(text, position, size, color):
+        created.append((text, position, size, color))
+        return label
 
-    base_env = DummyEnv(wrappers_module.sim)
-    env = wrappers.optional_realtime_wrapper(base_env, real_time=False)
+    monkeypatch.setattr(wrappers.agx, "Vec2f", lambda *values: values, raising=False)
+    monkeypatch.setattr(wrappers.agx, "Vec4f", lambda *values: values, raising=False)
+    monkeypatch.setattr(wrappers.agxRender, "createHudText", create_label, raising=False)
+    monkeypatch.setattr(wrappers.agxRender, "setHudText", lambda *args: updates.append(args), raising=False)
+    monkeypatch.setattr(wrappers.agxRender, "destroyHudText", destroyed.append, raising=False)
 
-    assert env is base_env
+    mapping = types.SimpleNamespace(
+        index=0,
+        key_positive=wrappers.kc.KEY_Up,
+        key_negative=wrappers.kc.KEY_Down,
+        label="Forward",
+        unit="m/s",
+        increment=0.1,
+        min_value=-1.0,
+        max_value=2.0,
+    )
+    cfg = types.SimpleNamespace(
+        command_term_name="base_velocity", command_mappings={"lin_vel_x": mapping}, reset_key="z"
+    )
+    wrapper = wrappers.KeyboardCommandControlWrapper(env, cfg)
+    wrapper.reset()
+    initial_text = "Command targets\n\nForward   +0.00 m/s   ·   ↑ / ↓\n\nz Zero commands   ·   e Pause / resume   ·   n New episode"
+    assert created == [(initial_text, (0.006, 0.02), 18.0, (0.0, 0.0, 0.0, 1.0))]
+
+    wrapper.current_command[0] = 0.5
+    wrapper.step(0)
+    assert updates == [(label, initial_text.replace("+0.00", "+0.50"))]
+
+    decorator_cfg.info_to_screen = False
+    wrapper.step(0)
+    assert updates[-1] == (label, "")
+    torch.testing.assert_close(env.command_manager.override, torch.tensor([0.5, 0.0, 0.0]))
+
+    wrapper.close()
+    assert destroyed == [label]
 
 
 def test_joystick_command_control_sets_direct_values_and_resets(wrappers_module):
@@ -752,8 +716,7 @@ def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappe
     joystick.axis_values["right-x"] = 0.5
     joystick.axis_values["right-y"] = -0.5
     joystick.hat_values["y"] = 1.0
-    wrappers_module.app.render_frame()
-    wrappers_module.app.render_frame()
+    wrapper.step(0)
     wrapper.step(0)
 
     assert (
@@ -817,11 +780,12 @@ def test_joystick_camera_listener_releases_references_on_close(wrappers_module, 
     viewer_ref = weakref.ref(viewer)
     joystick_ref = weakref.ref(joystick)
 
-    wrappers_module.app.render_frame()
+    listener = wrapper._camera_listener
+    wrapper.step(0)
     assert len(camera_updates) == 1
 
     wrapper.close()
-    wrappers_module.app.render_frame()
+    listener.update()
     assert len(camera_updates) == 1
 
     wrappers_module.joystick.latest = None
@@ -894,10 +858,10 @@ def test_joystick_camera_listener_updates_on_every_jittered_60hz_frame(wrappers_
     )
     command_wrapper = wrappers.JoystickCommandControlWrapper(env, cfg)
     keyboard_wrapper = wrappers.KeyBoardListenerWrapper(command_wrapper)
-    wrappers.JoystickPlayControlWrapper(keyboard_wrapper, cfg)
+    wrapper = wrappers.JoystickPlayControlWrapper(keyboard_wrapper, cfg)
 
     for _ in range(4):
-        wrappers_module.app.render_frame()
+        wrapper.step(0)
 
     # Frames slightly under 1/60 s apart are applied; a back-to-back redraw is skipped.
     assert [update["dt"] for update in camera_updates] == pytest.approx([0.0165, 0.017, 0.0165])

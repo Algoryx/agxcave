@@ -54,18 +54,15 @@ class SceneCfg(InteractiveSceneCfg):
 
 def main(args):
     # Initialize sim, app and root in a manner in which things work
-    _, sim, app, root, timer = simple_env_setup(args)
+    _, sim, app, _, timer = simple_env_setup(args)
 
     # Decide which scene configuration to use
-    from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import SceneCfg
+    from agxcave.agxtasks.excavator.bucket_filling.config.bucket_filling_cfg import SceneCfg
 
     scene_cfg = SceneCfg()
-    # from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import TrenchingSceneCfg
-    # scene_cfg = TrenchingSceneCfg()
-    # scene_cfg = SceneCfg()
 
     # Create scene
-    sim_ctx = SimulationContext.create_from_agx_env(sim, app, root, timer=timer)
+    sim_ctx = SimulationContext.create_from_agx_env(sim)
     scene = InteractiveScene(scene_cfg, sim_ctx=sim_ctx)
 
     # Get robot, reset terrain

@@ -197,9 +197,6 @@ def reset_env():
         scene_decorator = None
         sensors = {}
 
-        def reset_sensors(self):
-            pass
-
         def reset(self):
             pass
 
@@ -210,8 +207,9 @@ def reset_env():
             return ResetRelaxationResult(steps=0, stable=True)
 
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
-    env._sim_ctx = SimpleNamespace(device=torch.device("cpu"))
+    env._pending_gymnasium_seed = None
     env.cfg = SimpleNamespace(sim=SimpleNamespace(dt=0.01), decimation=2, costs=None)
+    env._sim_ctx = SimpleNamespace(device=torch.device("cpu"), dt=env.cfg.sim.dt)
     env.scene = Scene()
     env.extras = {}
     env.command_manager = Manager()

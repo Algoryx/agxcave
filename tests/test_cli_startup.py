@@ -22,8 +22,8 @@ import pytest
         ("cli", ["play", "lerobot", "--help"], "--task-prompt"),
         ("cli", ["play-async", "--help"], "lerobot"),
         ("cli", ["play-async", "lerobot", "--help"], "server"),
-        ("cli", ["play-async", "lerobot", "server", "--help"], "--obs-queue-timeout"),
-        ("cli", ["play-async", "lerobot", "client", "--help"], "--server-address"),
+        ("cli", ["play-async", "lerobot", "server", "--help"], "--config"),
+        ("cli", ["play-async", "lerobot", "client", "--help"], "--endpoint"),
         ("lerobot-cli", ["--help"], "--task-prompt"),
         ("saferl", ["--help"], "--algorithm"),
     ],
@@ -104,10 +104,25 @@ def test_playback_help_does_not_import_lerobot(entry_point: str, arguments: list
 
 
 def test_async_policy_server_starts_without_agx(tmp_path):
+    from lerobot.inference import FeatureSpec
+    from agxcave.agxrl.lerobot.remote_contract import save_server_config
+    from lerobot_remote_helpers import contract, save_act_checkpoint
+
+    model = tmp_path / "model"
+    save_act_checkpoint(model)
+    config = contract()
+    config.model.repo_or_path = str(model)
+    config.zenoh.listen_endpoints = ["tcp/127.0.0.1:0"]
+    config.features.append(
+        FeatureSpec("observation.environment_state", (2,), "float32", names=("object", "target"), semantics="task-v1")
+    )
+    config_path = tmp_path / "server.yaml"
+    save_server_config(config, config_path)
     script = dedent(
         """
         import importlib.abc
         import sys
+        from threading import Timer
 
         class RejectAGX(importlib.abc.MetaPathFinder):
             def find_spec(self, fullname, path=None, target=None):
@@ -119,61 +134,40 @@ def test_async_policy_server_starts_without_agx(tmp_path):
                     raise ImportError(f"Policy server tried to import an AGX dependency: {fullname}")
 
         sys.meta_path.insert(0, RejectAGX())
-
-        import grpc
-
-        original_server = grpc.server
+        from lerobot.remote_inference import PolicyServer
+        original_serve = PolicyServer.serve
         started = []
-
-        def create_server(*args, **kwargs):
-            server = original_server(*args, **kwargs)
-            # Bind a free port while exercising the real gRPC service and CLI.
-            original_bind = server.add_insecure_port
-            server.add_insecure_port = lambda address: original_bind("127.0.0.1:0")
-            original_start = server.start
-
-            def start():
-                original_start()
-                started.append(server)
-
-            def wait_for_termination():
-                server.stop(grace=0).wait(timeout=10)
-
-            server.start = start
-            server.wait_for_termination = wait_for_termination
-            return server
-
-        grpc.server = create_server
-
+        def bounded_serve(self):
+            timer = Timer(1, self.stop)
+            timer.start()
+            try:
+                started.append(self)
+                return original_serve(self)
+            finally:
+                timer.cancel()
+        PolicyServer.serve = bounded_serve
         from agxcave.cli.cli import main
-
-        sys.argv = ["agxcave", "play-async", "lerobot", "server", "--host", "127.0.0.1"]
+        sys.argv = ["agxcave", "play-async", "lerobot", "server", "--config", sys.argv[1]]
         main()
         assert len(started) == 1
-        from lerobot.async_inference import helpers
-        from lerobot.async_inference.policy_server import PolicyServer
-        from agxcave.agxrl.lerobot.async_inference import prepare_raw_observation
-        assert helpers.prepare_raw_observation is prepare_raw_observation
-        assert PolicyServer._predict_action_chunk._agxcave_episode_patch
         print("Server started without AGX")
         """
     )
-    # Remove both AGX's environment variable and its Python/native library paths.
     environment = {key: value for key, value in os.environ.items() if not key.startswith("AGX")}
     environment.pop("PYTHONPATH", None)
     environment.pop("LD_LIBRARY_PATH", None)
+    environment.update(OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
     result = subprocess.run(
-        [sys.executable, "-B", "-c", script],
+        [sys.executable, "-B", "-c", script, str(config_path)],
         cwd=tmp_path,
         env=environment,
         capture_output=True,
         text=True,
         timeout=120,
     )
-
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Server started without AGX" in result.stdout
-    assert list((tmp_path / "logs").glob("policy_server_*.log"))
+    assert "Policy server ready" in result.stderr + result.stdout
 
 
 @pytest.mark.parametrize(

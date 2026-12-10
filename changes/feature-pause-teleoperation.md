@@ -1,0 +1,1 @@
+  - Add teleoperation pause/resume with a configurable key (End by default) and optional gamepad button. LeRobot collection skips paused frames.

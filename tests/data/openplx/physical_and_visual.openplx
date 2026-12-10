@@ -1,0 +1,10 @@
+physical_and_visual is Physics3D.System:
+    body is Physics3D.Bodies.RigidBody:
+        physical is Physics3D.Geometries.Box:
+            size: {1.0, 1.0, 1.0}
+        disabled_physical is Physics3D.Geometries.Sphere:
+            radius: 0.2
+            enable_collisions: false
+        visual is Visuals.Geometries.Box:
+            size: {1.2, 1.2, 1.2}
+        inertia.mass: 1.0

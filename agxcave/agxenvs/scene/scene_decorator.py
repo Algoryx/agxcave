@@ -6,10 +6,8 @@ import numpy as np
 
 import agx
 import agxRender
-from agxPythonModules.utils.environment import application
 
 if TYPE_CHECKING:
-    import agxOSG
     from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 
 
@@ -26,30 +24,81 @@ class StepContext:
 class SceneDecorator:
     def __init__(self, cfg: SceneDecoratorCfg):
         self.cfg = cfg
-        self.app = application()
-        self.sd: agxOSG.SceneDecorator = self.app.getSceneDecorator()
+        self._lights: dict[str, agxRender.LightHandle] = {}
+        agxRender.setEnableLogo(self.cfg.enable_logo)
+        agxRender.setEnableShadows(self.cfg.enable_shadows)
+        agxRender.setEnableEyeAdaption(self.cfg.enable_eye_adaption)
+        agxRender.setExposure(self.cfg.exposure)
+        self._configure_render_settings()
 
-        self.sd.setBackgroundColor(agx.Vec4f(*self.cfg.background_colour))
-        self.sd.setEnableLogo(self.cfg.enable_logo)
-        # Let --useShaders cmdline flag have precedence
-        if not self.sd.getEnableShaderState():
-            self.sd.setEnableShaderState(self.cfg.enable_shaders)
-        self.sd.setEnableShadows(self.cfg.enable_shadows)
-        self.sd.setShadowMethod(self.cfg.shadow_method)
-        self.sd.setFontSize(self.cfg.font_size)
+        sun = agxRender.getDefaultSunLight()
+        agxRender.setLightDirection(sun, agx.Vec3f(*self.cfg.sun_direction).normal())
+        agxRender.setLightColor(sun, agx.Vec4f(*self.cfg.sun_color))
+        agxRender.setLightIntensity(sun, self.cfg.sun_intensity)
+        for name, light in self.cfg.rectangular_lights.items():
+            self._lights[name] = agxRender.createRectangularLight(
+                agx.Vec3f(*light.position),
+                agx.Vec3f(*light.normal).normal(),
+                agx.Vec3f(*light.right).normal(),
+                light.width,
+                light.height,
+                agx.Vec4f(*light.color),
+                light.intensity,
+            )
 
         if self.cfg.sky_box is not None:
+            # An explicit background color overrides the renderer sky/environment map.
+            agxRender.resetBackground()
             skybox_cls = self.cfg.sky_box.class_type
             skybox_cls(self.cfg.sky_box)
+        else:
+            # Ambient environment lighting is optional behind the solid background.
+            if self.cfg.environment_map is None:
+                agxRender.removeEnvironmentMap()
+            else:
+                if not agxRender.setEnvironmentMap(self.cfg.environment_map):
+                    raise RuntimeError(f"agxRender could not load environment map: {self.cfg.environment_map}")
+            agxRender.setBackgroundColor(agx.Vec4f(*self.cfg.background_colour))
+
+        if self.cfg.sky_box is not None or self.cfg.environment_map is not None:
+            agxRender.setEnvironmentMapIntensity(self.cfg.environment_map_intensity)
 
         # simple colors
-        self.c_header = agxRender.Color.OrangeRed().asVec4f()
-        self.c_act = agxRender.Color.OrangeRed().asVec4f()
-        self.c_obs = agxRender.Color.OrangeRed().asVec4f()
-        self.c_rew = agxRender.Color.OrangeRed().asVec4f()
-        self.c_info = agxRender.Color.OrangeRed().asVec4f()
+        self.c_header = agx.Color.OrangeRed()
+        self.c_act = agx.Color.OrangeRed()
+        self.c_obs = agx.Color.OrangeRed()
+        self.c_rew = agx.Color.OrangeRed()
+        self.c_info = agx.Color.OrangeRed()
+        self._hud = agxRender.createHudText("", agx.Vec2f(0.02, 0.02), self.cfg.font_size, self.c_header)
 
-        self._max_rows = getattr(self.cfg, "max_rows", 24)
+    def close(self) -> None:
+        """Release owned lights without changing other scene lighting."""
+        for light in self._lights.values():
+            agxRender.destroyLight(light)
+        self._lights.clear()
+
+    def _configure_render_settings(self) -> None:
+        """Apply all configured renderer effects explicitly for this scene."""
+        for enabled, setter in (
+            (self.cfg.enable_bloom, agxRender.setEnableBloom),
+            (self.cfg.enable_fog, agxRender.setEnableFog),
+            (self.cfg.enable_ssgi, agxRender.setEnableSSGI),
+            (self.cfg.enable_ssr, agxRender.setEnableSSR),
+            (self.cfg.enable_raytraced_diffuse, agxRender.setEnableRaytracedDiffuse),
+            (self.cfg.enable_surfel_gi, agxRender.setEnableSurfelGI),
+            (self.cfg.enable_ddgi, agxRender.setEnableDDGI),
+            (self.cfg.hud_visible, agxRender.setHudVisible),
+        ):
+            setter(enabled)
+        method = {
+            0: agxRender.ShadowMethod.SHADOW_MAPS,
+            1: agxRender.ShadowMethod.RAY_TRACED,
+        }[self.cfg.shadow_method]
+        agxRender.setShadowMethod(method)
+        agxRender.setShadowMapResolution(self.cfg.shadow_map_resolution)
+        settings = agxRender.getDepthOfField()
+        settings.enabled = self.cfg.enable_depth_of_field
+        agxRender.setDepthOfField(settings)
 
     def _fmt(self, name: str, vals: np.ndarray, prec: int = 3) -> str:
         if vals.ndim == 1:
@@ -58,24 +107,17 @@ class SceneDecorator:
 
     def on_context(self, ctx: StepContext) -> None:
         """Render HUD sections: info, actions, observations."""
-        row = 0
         sep = "-" * 50
-
-        def write_block(start_row: int, lines: list[str], color) -> int:
-            """Write a block at start_row and return how many rows to advance."""
-            if not lines:
-                return 0
-            self.sd.setText(start_row, "\n".join(lines), color)
-            return len(lines) // 2 + 1
+        lines: list[str] = []
 
         # Info (e.g., teleop)
-        if ctx.info:
-            row += write_block(row, list(ctx.info), self.c_info)
+        if self.cfg.info_to_screen and ctx.info:
+            lines.extend(ctx.info)
 
         # Actions
         if self.cfg.actions_to_screen and ctx.actions:
             act_lns = ["Actions", sep, *(self._fmt(name, np.array(v)) for name, v in ctx.actions)]
-            row += write_block(row, act_lns, self.c_act)
+            lines.extend(act_lns)
 
         # Observations
         if self.cfg.observations_to_screen and ctx.observations:
@@ -84,13 +126,11 @@ class SceneDecorator:
                 sep,
                 *(self._fmt(name, np.array(v)) for name, v in ctx.observations),
             ]
-            row += write_block(row, obs_lns, self.c_obs)
+            lines.extend(obs_lns)
 
         # rewards
         if self.cfg.rewards_to_screen and ctx.rewards:
             obs_lns = ["Rewards", sep, *(self._fmt(name, np.array(v)) for name, v in ctx.rewards)]
-            row += write_block(row, obs_lns, self.c_rew)
+            lines.extend(obs_lns)
 
-        # Clear remaining rows so old text doesn't linger
-        for r in range(row, self._max_rows):
-            self.sd.setText(r, "", self.c_header)
+        agxRender.setHudText(self._hud, "\n".join(lines))

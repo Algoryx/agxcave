@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import sys
 from typing import Literal
+
+import agxRender
+import agxSDK
+from agxPythonModules.agxRender.environment import create_or_set_script_context
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
@@ -44,6 +49,12 @@ if __name__ == "__main__":
         )
         brick_wall.reset()
 
-    from agxPythonModules.utils.environment import init_app
-
-    init = init_app(name=__name__, scenes=[(build_scene, 1)])
+    sim = agxSDK.Simulation()
+    create_or_set_script_context(sim)
+    build_scene()
+    app = agxRender.Application()
+    if not app.parseArgumentList(sys.argv):
+        raise RuntimeError("agxRender.Application.parseArgumentList failed")
+    app.options().simulation = sim
+    if not app.run():
+        raise RuntimeError("agxRender.Application.run failed")

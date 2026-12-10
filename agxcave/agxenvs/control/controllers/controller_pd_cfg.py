@@ -2,27 +2,29 @@ import math
 
 from agxcave.agxenvs.utils.configclass import configclass
 
-from . import controller_pd
 from .controller_base_cfg import JointControllerBaseCfg
+from .controller_pd import DelayedImplicitJointController, IdealPDJointController, ImplicitJointController
 
 
 @configclass
 class IdealPDJointControllerCfg(JointControllerBaseCfg):
     """Configuration for an ideal PD controller."""
 
-    class_type: type = controller_pd.IdealPDJointController
+    class_type: type[IdealPDJointController] = IdealPDJointController
 
 
 @configclass
 class ImplicitJointControllerCfg(JointControllerBaseCfg):
     """Configuration for an implicit constraint based controller."""
 
-    class_type: type = controller_pd.ImplicitJointController
-    locked_at_zero_speed: bool = False
+    class_type: type[ImplicitJointController] = ImplicitJointController
+
+    locked_at_zero_speed: bool | None = None
     """Motor spring locking applied at construction and reset.
 
+    None preserves the setting on the actuator loaded from the model.
     Both True and False override the native model setting. True requires a
-    Motor1D actuator; False also supports position (LockController) actuators.
+    Motor1D actuator. None and False also support position (LockController) actuators.
     """
 
     velocity_deadband: tuple[float, float] = (0.0, 0.0)
@@ -83,12 +85,12 @@ class ImplicitJointControllerCfg(JointControllerBaseCfg):
 class DelayedImplicitJointControllerCfg(ImplicitJointControllerCfg):
     """Configuration for an implicit controller with command delay."""
 
-    class_type: type = controller_pd.DelayedImplicitJointController
+    class_type: type[DelayedImplicitJointController] = DelayedImplicitJointController
 
-    delay: int = 0
-    """Number of simulation steps to delay commands."""
+    delay: float = 0.0
+    """Duration in simulation seconds before commands become effective."""
 
     def validate(self) -> None:
         super().validate()
-        if self.delay < 0:
-            raise ValueError("delay must be non-negative")
+        if not math.isfinite(self.delay) or self.delay < 0:
+            raise ValueError("delay must be non-negative and finite")

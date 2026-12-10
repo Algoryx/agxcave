@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import logging
 import random
+import time
 from collections.abc import Sequence
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import agxSDK
 import gymnasium as gym
@@ -39,8 +40,7 @@ from agxcave.agxenvs.utils.cleanup import CleanupStack
 from .manager_based_env_cfg import ManagerBasedEnvCfg
 
 if TYPE_CHECKING:
-    import agxOSG
-    import osg
+    import agxRender
 
     from agxcave.agxenvs.managers.observation_manager import GroupObservation
 
@@ -63,8 +63,9 @@ class ManagerBasedEnv(gym.Env):
         super().__init__()
         cfg.validate()
         self.cfg = cfg
+        self._pending_gymnasium_seed = cfg.seed
 
-        # Seed all RNGs used by reset randomization and policies.
+        # Seed the global RNGs before building the scene and managers.
         if cfg.seed is not None:
             ManagerBasedEnv.seed(cfg.seed)
 
@@ -103,13 +104,15 @@ class ManagerBasedEnv(gym.Env):
         return self._sim_ctx.sim
 
     @property
-    def app(self) -> agxOSG.ExampleApplication:
+    def app(self) -> agxRender.Application:
         """Application owned by the simulation context."""
-        return self._sim_ctx.app
+        # The constructor creates the context so the application is guaranteed to exist.
+        return cast(agxRender.Application, self._sim_ctx.app)
 
+    # TODO: Remove always None property.
     @property
-    def root(self) -> osg.Group | None:
-        """Scene root owned by the simulation context."""
+    def root(self) -> None:
+        """Legacy scene root."""
         return self._sim_ctx.root
 
     @property
@@ -128,7 +131,9 @@ class ManagerBasedEnv(gym.Env):
     def reset(
         self, *, seed: int | None = None, options: dict | None = None
     ) -> tuple[dict[str, GroupObservation], dict[str, Any]]:
-        # 1) Seed the RNG if provided
+        gymnasium_seed = seed if seed is not None else self._pending_gymnasium_seed
+        super().reset(seed=gymnasium_seed)
+        self._pending_gymnasium_seed = None
         if seed is not None:
             ManagerBasedEnv.seed(seed)
 
@@ -138,7 +143,10 @@ class ManagerBasedEnv(gym.Env):
         # or manager statistics are cleared, and prepares the next scene reset.
         self.curriculum_manager.compute()
 
+        self.extras.pop("termination_reason", None)
+
         relaxation_result = self._reset_scene_state()
+
         self.extras["log"].update(
             {
                 "ResetRelaxation/steps": relaxation_result.steps,
@@ -197,17 +205,25 @@ class ManagerBasedEnv(gym.Env):
             action = action_override
             action_source = "teleop"
         terminated = bool(info.get("teleop_terminate_episode", False))
-        truncated = False
-
+        paused = bool(info.get("teleop_paused", False))
         info["action_source"] = action_source
 
-        # If no action is provided, we don't need to compute observations, rewards, costs, events
-        if action is None:
-            should_render = self._advance_physics()
-            if should_render:
+        if paused or action is None:
+            truncated = False
+            if paused:
                 self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
-            self._update_episode_extras(terminated, truncated)
-            info["extras"] = self.extras
+                self._sim_ctx.render()
+                # Limit CPU polling while paused, since physics no longer paces the loop.
+                # TODO: We shouldn't sleep for a fixed time. We need to account for the time it took to render.
+                time.sleep(1 / 60)
+                info["action_source"] = "none"
+            else:
+                should_render = self._advance_physics()
+                if should_render:
+                    self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
+            if terminated:
+                self._log_task_termination_flags()
+            self._update_episode_info(info, terminated=terminated, truncated=truncated, should_merge_log=False)
             return self._last_obs, 0.0, terminated, truncated, deepcopy(info)
 
         # Process action if provided, from keyboard or from agent
@@ -221,38 +237,33 @@ class ManagerBasedEnv(gym.Env):
                 self._update_step_overlay(info.get("keybind_info"))
 
         self._advance_episode_counters()
-        # Post‐step: recompute observations, rewards, costs, events
-        self.obs_buf = self.observation_manager.compute()
 
         # Task termination check
         self.termination_manager.compute()
-        task_terminated = self.termination_manager.terminated
-        task_truncated = self.termination_manager.time_outs
-        if task_terminated or task_truncated:
-            termination_metrics = self.termination_manager.get_step_metrics()
-            self.extras.update(termination_metrics)
-            if "log" in self.extras:
-                self.extras["log"].update(termination_metrics)
-        terminated |= task_terminated
-        truncated |= task_truncated
+        terminated |= self.termination_manager.terminated
+        truncated = self.termination_manager.time_outs
+        if terminated or truncated:
+            self._log_task_termination_flags()
 
-        # Reward/cost computations
+        # Score the transition using the command that the policy observed.
         self.reward = self.reward_manager.compute(dt=self.step_dt)
         self.cost_buf = self.cost_manager.compute(dt=self.step_dt)
         if self.cfg.costs is not None:
             info["cost"] = self.cost_buf
         self.command_manager.compute(dt=self.step_dt)
 
+        # The next action should see the updated command in its observation.
+        self.obs_buf = self.observation_manager.compute()
         self._last_obs = self.obs_buf
 
-        self._update_step_extras(terminated, truncated)
-        info["extras"] = self.extras
+        self._update_step_extras(info, terminated=terminated, truncated=truncated)
 
         # Snapshot metadata only; observations retain their existing buffer semantics.
         return self.obs_buf, float(self.reward), terminated, truncated, deepcopy(info)
 
-    def render(self):
-        pass
+    def render(self) -> None:
+        """Draw the current state without advancing physics."""
+        self._sim_ctx.render()
 
     def close(self) -> None:
         if self._is_closed:
@@ -364,7 +375,8 @@ class ManagerBasedEnv(gym.Env):
         self.event_manager.apply(mode="reset")
         relaxation_result = self.scene.post_reset_relaxation()
         # Reset setup may have queried sensors before relaxation completed.
-        self.scene.reset_sensors()
+        for sensor in self.scene.sensors.values():
+            sensor.reset_after_relaxation(relaxation_result.steps)
         return relaxation_result
 
     def _reset_episode_counters(self) -> None:
@@ -399,7 +411,8 @@ class ManagerBasedEnv(gym.Env):
         self._sim_step_count += 1
         should_render = self.cfg.sim.render_interval > 0 and (self._sim_step_count % self.cfg.sim.render_interval) == 0
         self._sim_ctx.step(render=should_render)
-        self.scene.update_sensors(self._sim_ctx.dt)
+        for sensor in self.scene.sensors.values():
+            sensor.update(self._sim_ctx.dt)
         return should_render
 
     def _advance_episode_counters(self) -> None:
@@ -407,22 +420,39 @@ class ManagerBasedEnv(gym.Env):
         self.step_count += 1
         self.total_step_count += 1
 
-    def _update_step_extras(self, terminated: bool, truncated: bool) -> None:
-        """Update step reporting in place, merging retained episode logs last."""
+    def _log_task_termination_flags(self) -> None:
+        """Record the latest task flags in the episode metadata and log."""
+        metrics = self.termination_manager.get_step_metrics()
+        self.extras.update(metrics)
+        if "log" in self.extras:
+            self.extras["log"].update(metrics)
+
+    def _update_step_extras(self, info: dict[str, Any], *, terminated: bool, truncated: bool) -> None:
+        """Publish reward, curriculum, and episode metadata for an action step."""
         # Managers own metric names and units; the environment chooses when to log them.
         self.extras.update(self.reward_manager.get_step_metrics())
         self.extras.update(self.curriculum_manager.get_step_metrics())
+        self._update_episode_info(info, terminated=terminated, truncated=truncated)
 
-        self._update_episode_extras(terminated, truncated)
-
-        # Merge log data (including Episode_Termination data) into main extras for wandb
-        if "log" in self.extras:
-            self.extras.update(self.extras["log"])
-
-    def _update_episode_extras(self, terminated: bool, truncated: bool) -> None:
-        """Refresh flags and counters without evaluating or collecting manager metrics."""
+    def _update_episode_info(
+        self, info: dict[str, Any], *, terminated: bool, truncated: bool, should_merge_log: bool = True
+    ) -> None:
+        """Publish current episode metadata and merge retained logs when requested."""
         self.extras["episode_length"] = self.step_count
         self.extras["sim_step_count"] = self._sim_step_count
         self.extras["total_step_count"] = self.total_step_count
         self.extras["terminated"] = terminated
         self.extras["truncated"] = truncated
+
+        teleop_terminated = int(bool(info.get("teleop_terminate_episode", False)))
+        key = "Episode_Termination/teleoperation"
+        self.extras[key] = teleop_terminated
+        if "log" in self.extras:
+            log = self.extras["log"]
+            # Paused and idle calls only update the log when the operator ends the episode.
+            if should_merge_log or teleop_terminated:
+                log[key] = teleop_terminated
+            if should_merge_log:
+                self.extras.update(log)
+
+        info["extras"] = self.extras

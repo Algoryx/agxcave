@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from .heightfield_recipes_cfg import FlatCfg
 from .heightfield_source_cfg import HeightfieldGeneratorCfg, HeightfieldSourceCfg
-from .terrain_model import DeformableTerrain, RigidTerrain
+from .terrain_model import DeformableTerrain, ParticleMaterialMode, ParticleUpsamplingMode, RigidTerrain
 
 TerrainMaterialLib = Literal[
     "dirt_1",
@@ -50,23 +51,25 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     """
 
     # ----- rendering -----
+    visual_material: str | None = str(Path(__file__).parent / "textures/sandy_gravel_02_1k.zip")
+    """PBR material archive; defaults to the bundled gravel material. None uses a plain color."""
+    visual_texture_scale: tuple[float, float] = (4.0, 4.0)
     visual_roughness: float = 1.0
-    visual_specular_color: tuple[float, float, float] = (0.0, 0.0, 0.0)
-    shader_diffuse_color: tuple[float, float, float] = (2.0, 2.0, 2.0)
-    visual_gamma: float = 1.0
+    shader_diffuse_color: tuple[float, float, float] = (1.0, 1.0, 1.0)
     render_heights: bool = False
     render_compaction: bool = True
-    debug_render_particles: bool = False
+    particle_material_mode: ParticleMaterialMode = ParticleMaterialMode.INHERIT_TERRAIN
+    """GPU particle material source. Hydra overrides use DEFAULT or INHERIT_TERRAIN."""
+    particle_upsampling_mode: ParticleUpsamplingMode = ParticleUpsamplingMode.DISABLED
+    """Visual refinement: DISABLED, PARTICLE_BOUND or VOXEL_GRID. Does not change soil physics."""
+    particle_upsampling_factor: int = 4
+    """Target visual particles per physical particle when upsampling is enabled; 1 disables refinement. Uses agxRender's default CPU tier."""
 
     def validate(self) -> None:
+        if self.particle_upsampling_factor < 1:
+            raise ValueError("DeformableTerrainCfg.particle_upsampling_factor must be at least 1.")
         if not 0.0 <= self.visual_roughness <= 1.0:
             raise ValueError("DeformableTerrainCfg.visual_roughness must be between 0 and 1.")
-        if len(self.visual_specular_color) != 3 or any(
-            channel < 0.0 or channel > 1.0 for channel in self.visual_specular_color
-        ):
-            raise ValueError("DeformableTerrainCfg.visual_specular_color must contain three values between 0 and 1.")
-        if self.visual_gamma <= 0.0:
-            raise ValueError("DeformableTerrainCfg.visual_gamma must be greater than 0.")
         if len(self.shader_diffuse_color) != 3 or any(channel < 0.0 for channel in self.shader_diffuse_color):
             raise ValueError("DeformableTerrainCfg.shader_diffuse_color must contain three non-negative values.")
 

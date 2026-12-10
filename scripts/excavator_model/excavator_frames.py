@@ -13,7 +13,6 @@ from typing import Sequence
 import agx
 import agxOSG
 import agxSDK
-import agxRender
 import agxUtil
 from agxPythonModules.utils.callbacks import KeyboardCallback as KeyboardInput
 from agxPythonModules.utils.environment import simulation, root, init_app
@@ -222,7 +221,7 @@ class JointLimitGuiListener:
         self._start_row = start_row
         self._overlay = JointOverlay(
             start_row=self._start_row,
-            color=agxRender.Color.OrangeRed(),
+            color=agx.Color.OrangeRed(),
         )
 
         self._bind_keys()

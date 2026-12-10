@@ -2,7 +2,7 @@ from agxcave.agxtasks import get_registered_task_ids
 
 
 def main():
-    print("\nRegistered AGXCave tasks:\n")
+    print("\nRegistered AGX Cave tasks:\n")
     for key in sorted(get_registered_task_ids()):
         print(f"  - {key}")
 

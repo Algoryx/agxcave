@@ -13,8 +13,9 @@ from agxcave.agxenvs.utils import agx_math
 if TYPE_CHECKING:
     from .control import MappingContext
     from .mapping_cfg import (
-        MappingCfg,
+        BinaryActionMappingCfg,
         CylindricalActionMappingCfg,
+        MappingCfg,
         PoseActionMappingCfg,
         PositionActionMappingCfg,
         ScaleModifierMappingCfg,
@@ -49,6 +50,13 @@ class Mapping(ABC):
     def reset(self) -> None:
         raise NotImplementedError()
 
+    def update(self) -> None:
+        """Resolve input state once per control update, before outputs are read.
+
+        Controls call this method; composite mappings forward it to their children.
+        """
+        return
+
     @property
     @abstractmethod
     def info(self) -> str:
@@ -67,12 +75,39 @@ class ActionMapping(Mapping):
     @property
     @abstractmethod
     def values(self) -> Sequence[float]:
-        """Mapping outputs, to be applied to the action vector."""
+        """Mapping outputs, without consuming events or changing retained commands."""
         raise NotImplementedError()
 
 
 class ScalarActionMapping(ActionMapping):
     """Base class for mapping an input to a scalar action."""
+
+
+class BinaryActionMapping(ActionMapping):
+    """Toggle -1/+1 commands independently of scale modifiers.
+
+    Start at the configured initial value and invert on each new press.
+    Holding or releasing the input retains the command. Reset restores the
+    configured initial value.
+    """
+
+    cfg: BinaryActionMappingCfg
+
+    def _initialize_impl(self) -> None:
+        self.cfg.validate()
+
+    @override
+    def reset(self) -> None:
+        self._value = float(self.cfg.initial_value)
+
+    @property
+    @override
+    def values(self) -> Sequence[float]:
+        return (self._value,)
+
+    def _toggle(self) -> None:
+        """Invert the retained command once per input press event."""
+        self._value = -self._value
 
 
 class PositionActionMapping(ActionMapping):
@@ -98,6 +133,12 @@ class PositionActionMapping(ActionMapping):
         self._x.reset()
         self._y.reset()
         self._z.reset()
+
+    @override
+    def update(self) -> None:
+        self._x.update()
+        self._y.update()
+        self._z.update()
 
     @property
     @override
@@ -160,6 +201,12 @@ class CylindricalActionMapping(ActionMapping):
         self._theta.reset()
         self._z.reset()
 
+    @override
+    def update(self) -> None:
+        self._r.update()
+        self._theta.update()
+        self._z.update()
+
     @property
     @override
     def values(self) -> Sequence[float]:
@@ -201,6 +248,13 @@ class PoseActionMapping(PositionActionMapping):
         self._rot_x.reset()
         self._rot_y.reset()
         self._rot_z.reset()
+
+    @override
+    def update(self) -> None:
+        super().update()
+        self._rot_x.update()
+        self._rot_y.update()
+        self._rot_z.update()
 
     @property
     @override
@@ -269,7 +323,6 @@ class ScaleModifierMapping(Mapping):
     @override
     def reset(self) -> None:
         self._is_active = False
-        self._was_pressed = False
 
     @property
     @override
@@ -285,36 +338,14 @@ class ScaleModifierMapping(Mapping):
             case _:
                 raise ValueError(f"Invalid mode: {self.cfg.mode}")
 
-    def update(self) -> None:
-        """Potentially updates the current state and applies scaling.
-
-        Should be overloaded by polling-based device subclasses.
-        """
-
-        return
-
-    def _update(self, is_pressed: bool) -> None:
-        """Updates the current state and applies scaling.
-
-        Should be called by all device subclasses when the input changes state,
-        e.g., in `update` for polling-based devices or in a callback for
-        callback-based devices.
-        """
-
-        match self.cfg.mode:
-            case "hold":
-                self._is_active = is_pressed
-
-            case "toggle":
-                if is_pressed and not self._was_pressed:
-                    self._is_active = not self._is_active
-
-            case _:
-                raise ValueError(f"Invalid mode: {self.cfg.mode}")
-
-        self._was_pressed = is_pressed
-
+    def _set_active(self, active: bool) -> None:
+        """Set modifier state and apply scaling before actions are read."""
+        self._is_active = active
         self._context.scale_factors[self.scale_index] = self.cfg.scaling if self._is_active else 1.0
+
+    def _toggle(self) -> None:
+        """Invert modifier state once per input press event."""
+        self._set_active(not self._is_active)
 
     @property
     @abstractmethod

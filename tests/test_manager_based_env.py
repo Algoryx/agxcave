@@ -12,8 +12,6 @@ import torch
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 try:
-    from agxCollide import Geometry
-    from agxOSG import GeometryNode
     from agxcave.agxenvs import ManagerBasedEnv
     import agxcave.agxenvs.manager_based_env as environment_module
     from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg, TerminationsCfg
@@ -396,7 +394,6 @@ def test_manager_based_env_exposes_current_simulation_context_objects(sim_ctx, m
     # Context teardown must be reflected immediately rather than leaving stale aliases.
     with monkeypatch.context() as patch:
         patch.setattr(sim_ctx, "_app", None)
-        patch.setattr(sim_ctx, "_root", None)
         patch.setattr(sim_ctx, "_sim", None)
 
         assert env.app is None
@@ -498,13 +495,45 @@ def test_environment_always_constructs_managers_and_preserves_cost_info(cost_con
 
 def test_viewer_close_releases_orbit_target_references():
     viewer = Viewer.__new__(Viewer)
-    viewer._orbit_marker = cast(Geometry, object())
-    viewer._orbit_marker_node = GeometryNode()
+    import agx
+    from agxcave.agxenvs.ui.viewer import _OrbitSubmission
+
+    viewer._last_orbit_submission = _OrbitSubmission(agx.Vec3(), agx.Vec3(), agx.Vec3(), agx.Vec3())
+    viewer._tracked_orbit = None
 
     Viewer.close(viewer)
 
-    assert viewer._orbit_marker is None
-    assert viewer._orbit_marker_node is None
+    assert viewer._last_orbit_submission is None
+
+
+def test_step_scores_current_command_and_observes_next_command(reset_env):
+    from agxcave.agxenvs.managers import RewardManager, RewardTermCfg
+
+    command = 1.0
+    observed_commands: list[float] = []
+
+    def update_command(dt):
+        nonlocal command
+        command = -1.0
+
+    def observe_command():
+        observed_commands.append(command)
+        return {"policy": torch.tensor([command])}
+
+    reset_env.cfg.sim.render_interval = 0
+    reset_env._sim_ctx.step = lambda *, render: None
+    reset_env.action_manager = SimpleNamespace(process_action=lambda action: None, apply_action=lambda: None)
+    reset_env.reward_manager = RewardManager(
+        SimpleNamespace(score=RewardTermCfg(func=lambda env: torch.tensor(command), weight=1.0)), reset_env
+    )
+    reset_env.command_manager = SimpleNamespace(compute=update_command)
+    reset_env.observation_manager = SimpleNamespace(compute=observe_command)
+
+    obs, reward, _, _, _ = reset_env.step(torch.zeros(1))
+
+    assert reward == pytest.approx(reset_env.step_dt)
+    assert obs["policy"].item() == -1.0
+    assert observed_commands == [-1.0]
 
 
 @pytest.mark.parametrize(
@@ -515,7 +544,7 @@ def test_viewer_close_releases_orbit_target_references():
         (True, "scene.reset"),
         (True, "event.apply"),
         (True, "scene.post_reset_relaxation"),
-        (True, "scene.reset_sensors"),
+        (True, "sensor.reset_after_relaxation"),
     ],
 )
 def test_manager_based_env_reset_relaxes_after_events_before_initial_compute(stable, failure_stage):
@@ -530,12 +559,14 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute(sta
         if stage == failure_stage:
             raise failure
 
+    class Sensor:
+        def reset_after_relaxation(self, steps: int):
+            assert steps == 2
+            record_preparation("sensor.reset_after_relaxation")
+
     class Scene:
         scene_decorator = None
-        sensors = {}
-
-        def reset_sensors(self):
-            record_preparation("scene.reset_sensors")
+        sensors = {"sensor": Sensor()}
 
         def update_overlay(self, context):
             pass
@@ -575,6 +606,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute(sta
 
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
     env.cfg = SimpleNamespace(costs={})
+    env._pending_gymnasium_seed = None
     env._sim_ctx = SimpleNamespace(device=torch.device("cpu"))
     env.scene = Scene()
     env.extras = {}
@@ -593,7 +625,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute(sta
         "scene.reset",
         "event.apply",
         "scene.post_reset_relaxation",
-        "scene.reset_sensors",
+        "sensor.reset_after_relaxation",
         "action.reset",
         "reward.reset",
         "cost.reset",
@@ -822,6 +854,104 @@ def test_curriculum_computes_before_scene_reset_and_episode_cleanup(reset_env):
     assert reset_env.extras["log"]["Episode_Reward/reward"] == 12.0
 
 
+@pytest.mark.parametrize("task_outcome", [None, "fail"])
+def test_teleoperation_termination_reports_current_episode(reset_env, task_outcome):
+    from agxcave.agxenvs.managers import CurriculumManager, CurriculumTermCfg, TerminationManager, TerminationTermCfg
+    from agxcave.agxenvs.mdp.curriculums import DifficultyCurriculum
+
+    outcome = "success"
+    manual_stop = False
+
+    def end_with_outcome(env: ManagerBasedEnv, reason: str) -> torch.Tensor:
+        done = outcome == reason
+        if done:
+            env.extras["termination_reason"] = reason
+        return torch.tensor(done)
+
+    reset_env.cfg.sim.render_interval = 0
+    reset_env._sim_ctx.step = lambda *, render: None
+    reset_env.action_manager.process_action = lambda action: None
+    reset_env.action_manager.apply_action = lambda: None
+    reset_env.reward = 0.0
+    reset_env.teleoperation_manager = SimpleNamespace(
+        reset=lambda: {},
+        compute=lambda: (torch.zeros(1), {"teleop_terminate_episode": manual_stop}),
+    )
+    reset_env.termination_manager = TerminationManager(
+        SimpleNamespace(
+            success=TerminationTermCfg(func=end_with_outcome, params={"reason": "success"}),
+            fail=TerminationTermCfg(func=end_with_outcome, params={"reason": "fail"}),
+        ),
+        reset_env,
+    )
+    reset_env.curriculum_manager = CurriculumManager(
+        {"difficulty": CurriculumTermCfg(func=DifficultyCurriculum)}, reset_env
+    )
+    curriculum = cast(DifficultyCurriculum, reset_env.curriculum_manager.get_term("difficulty"))
+
+    reset_env.reset()
+    _, _, terminated, truncated, info = reset_env.step(None)
+    assert terminated and not truncated
+    assert info["extras"]["Episode_Termination/success"] == 1
+    assert info["extras"]["termination_reason"] == "success"
+
+    outcome = task_outcome
+    manual_stop = True
+    reset_env.reset()
+    assert list(curriculum.success_list) == [1]
+
+    _, _, terminated, truncated, info = reset_env.step(None)
+    assert terminated and not truncated
+    assert info["teleop_terminate_episode"] is True
+    assert info["extras"]["Episode_Termination/success"] == 0
+    assert info["extras"]["Episode_Termination/fail"] == int(task_outcome == "fail")
+    assert info["extras"].get("termination_reason") == task_outcome
+
+    reset_env.reset()
+    assert list(curriculum.success_list) == ([1, 0] if task_outcome == "fail" else [1])
+
+
+def test_paused_teleoperation_stop_reports_current_episode_after_timeout(reset_env, monkeypatch):
+    from agxcave.agxenvs.managers import TerminationManager, TerminationTermCfg
+    from agxcave.agxtasks.excavator.mdp.terminations import time_out
+
+    monkeypatch.setattr("agxcave.agxenvs.manager_based_env.time.sleep", lambda _: None)
+    reset_env.cfg.sim.render_interval = 0
+    reset_env._sim_ctx.step = lambda *, render: None
+    reset_env._sim_ctx.render = lambda: None
+    reset_env.action_manager.process_action = lambda action: None
+    reset_env.action_manager.apply_action = lambda: None
+    reset_env.reward = 0.0
+    teleop_info = {"teleop_paused": False, "teleop_terminate_episode": False}
+    reset_env.teleoperation_manager = SimpleNamespace(
+        reset=lambda: {},
+        compute=lambda: (torch.zeros(1), teleop_info),
+    )
+    reset_env.termination_manager = TerminationManager(
+        SimpleNamespace(max_steps=TerminationTermCfg(func=time_out, params={"limit": 2}, time_out=True)), reset_env
+    )
+
+    reset_env.reset()
+    reset_env.step(None)
+    _, _, terminated, truncated, info = reset_env.step(None)
+    assert not terminated and truncated
+    assert info["extras"]["termination_reason"] == "fail"
+    assert info["extras"]["Episode_Termination/max_steps"] == 1
+
+    reset_env.reset()
+    _, _, terminated, truncated, _ = reset_env.step(None)
+    assert not terminated and not truncated
+    teleop_info.update(teleop_paused=True, teleop_terminate_episode=True)
+
+    _, _, terminated, truncated, info = reset_env.step(None)
+    assert terminated and not truncated
+    assert reset_env.step_count == 1
+    assert info["extras"].get("termination_reason") is None
+    for metadata in (info["extras"], info["extras"]["log"]):
+        assert metadata["Episode_Termination/teleoperation"] == 1
+        assert metadata["Episode_Termination/max_steps"] == 0
+
+
 @pytest.mark.parametrize("with_events", [False, True])
 def test_reset_initial_consumers_see_zero_episode_counters(reset_env, with_events):
     from agxcave.agxenvs.managers import EventManager, EventTermCfg
@@ -917,11 +1047,13 @@ def test_step_uses_public_metric_snapshots(monkeypatch: pytest.MonkeyPatch, tele
         _, reward, terminated, truncated, info = env.step(torch.empty(0))
         assert terminated == teleop_termination
         assert not truncated
-        assert termination_reads == []  # Teleoperation alone does not trigger manager metrics.
+        assert termination_reads == ([{"Episode_Termination/max_steps": 0}] if teleop_termination else [])
+        assert info["extras"]["Episode_Termination/teleoperation"] == int(teleop_termination)
         assert reward == pytest.approx(6.0 * env.step_dt)
         assert info["extras"]["Step_Reward/score"] == 6.0
         assert info["extras"]["Curriculum/progress/level"] == 0.5
 
+        termination_reads.clear()
         _, _, _, truncated, info = env.step(torch.empty(0))
         assert truncated
         assert termination_reads == [{"Episode_Termination/max_steps": 1}]
@@ -967,27 +1099,33 @@ def test_idle_step_honors_teleoperation_termination(
         )
 
         calls: list[str] = []
-        update_sensors = env.scene.update_sensors
+        step_simulation = env._sim_ctx.step
+        get_termination_metrics = env.termination_manager.get_step_metrics
 
-        def sensors(dt: float):
-            calls.append("sensors")
-            update_sensors(dt)
+        def step_physics(*, render: bool):
+            calls.append("physics")
+            step_simulation(render=render)
+
+        def termination_metrics():
+            calls.append("termination_metrics")
+            return get_termination_metrics()
 
         def unexpected(*args, **kwargs):
-            pytest.fail("Idle steps must not evaluate action-step managers or collect their metrics")
+            pytest.fail("Unexpected manager call during an idle step")
 
         with monkeypatch.context() as idle_patch:
-            idle_patch.setattr(env.scene, "update_sensors", sensors)
+            idle_patch.setattr(env._sim_ctx, "step", step_physics)
             for manager in (
                 env.observation_manager,
                 env.reward_manager,
                 env.cost_manager,
                 env.command_manager,
-                env.termination_manager,
                 env.curriculum_manager,
             ):
                 idle_patch.setattr(manager, "compute", unexpected)
                 idle_patch.setattr(manager, "get_step_metrics", unexpected)
+            idle_patch.setattr(env.termination_manager, "compute", unexpected)
+            idle_patch.setattr(env.termination_manager, "get_step_metrics", termination_metrics)
             idle_patch.setattr(env.action_manager, "process_action", unexpected)
             idle_patch.setattr(env.action_manager, "apply_action", unexpected)
             idle_patch.setattr(env.event_manager, "apply", unexpected)
@@ -1000,7 +1138,7 @@ def test_idle_step_honors_teleoperation_termination(
         assert info["teleop_terminate_episode"] is teleop_termination
         assert info["action_source"] == "none"
         assert "cost" not in info  # Idle calls retain the optional cost-info behavior.
-        assert calls == ["sensors"]
+        assert calls == (["physics", "termination_metrics"] if teleop_termination else ["physics"])
         extras = info["extras"]
         assert extras == env.extras
         assert extras["terminated"] is terminated
@@ -1008,7 +1146,12 @@ def test_idle_step_honors_teleoperation_termination(
         assert extras["episode_length"] == action_steps
         assert extras["total_step_count"] == action_steps
         assert extras["sim_step_count"] == action_steps * cfg.decimation + 1
-        assert extras["log"] == before_info["log"]
+        assert extras["Episode_Termination/teleoperation"] == int(teleop_termination)
+        expected_log = before_info["log"]
+        if teleop_termination:
+            expected_log.update({"Episode_Termination/teleoperation": 1, "Episode_Termination/max_steps": 0})
+            assert extras["Episode_Termination/max_steps"] == 0
+        assert extras["log"] == expected_log
         assert extras["retained"] == before_info["retained"]
         assert (env.step_count, env.total_step_count, env._sim_step_count) == (
             action_steps,

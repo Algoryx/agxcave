@@ -44,7 +44,7 @@ A scene or manager construction failure leaves the process-global simulation con
 - Add explicit closed state. Repeated environment `close()` must be harmless, including after an earlier close raised. Attempt later cleanup stages even when an earlier stage fails, and release constructed manager references.
 - Preserve useful exceptions and their causes; do not swallow failures or call the normal fully initialized close path on an incomplete environment. Keep direct `SimulationContext` ownership checks for externally supplied contexts.
 - Preserve the existing `SimulationContext.close()` behavior: native cleanup errors propagate directly, and `_sim` and `_singleton` are cleared only if cleanup returns normally. This is existing behavior to retain, not a new change. The proposed failed-state machinery was reverted.
-- Update the close-callchain documentation in `docs/architecture.md` to describe rollback and failure behavior.
+- Update the [resource teardown reference](../docs/reference/teardown.md) to describe rollback and failure behavior.
 
 **Acceptance tests:**
 
@@ -118,7 +118,7 @@ Add real-environment regression coverage for decimation, idle ticks, reset-time 
 - Remove `ManagerBasedEnv.episode_length_buf` and its fixture assignments/assertions. Keep `step_count` as the sole episode-length counter; the Safe-RL wrapper owns a separate vector buffer and retains it.
 - Centralize policy-counter advancement and episode reset in small explicit methods. Advance `step_count` and `total_step_count` before post-step manager evaluation; clear episode progress after completed-episode callbacks and before observation-history initialization.
 - Preserve `_sim_step_count` as lifetime ordinary physics ticks and `total_step_count` as lifetime action-bearing policy steps. Reset relaxation contributes to neither; idle calls advance only the physics counter.
-- Correct `docs/reset.md` and `docs/architecture.md`, including the reset diagram: observation reset/history initialization follow other manager resets and episode-counter clearing. Document the removed attribute and migration to `step_count`.
+- Correct the [reset reference](../docs/reference/reset.md), including the reset diagram, to show that observation reset and history initialization follow other manager resets and episode-counter clearing. Document the removed attribute and migration to `step_count`.
 
 **Counter timing behavior change:**
 

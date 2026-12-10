@@ -1,22 +1,39 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
-import numpy as np
+from enum import IntEnum
+from typing import TYPE_CHECKING, override
 
 import agx
 import agxCollide
-import agxOSG
+import agxRender
 import agxSDK
+import agxSensor
 import agxTerrain
+import numpy as np
 
 from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
-from agxPythonModules.utils.environment import application, simulation, root
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import TerrainMaterialVariant
 
 if TYPE_CHECKING:
     from .terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg, TerrainBaseCfg
+
+
+class ParticleMaterialMode(IntEnum):
+    """Material sources supported for GPU-rendered soil particles."""
+
+    DEFAULT = 0
+    INHERIT_TERRAIN = 1
+
+
+class ParticleUpsamplingMode(IntEnum):
+    """Visual particle refinement, independent of soil physics and material."""
+
+    DISABLED = 0
+    PARTICLE_BOUND = 1
+    VOXEL_GRID = 2
 
 
 class TerrainBase(ABC):
@@ -30,6 +47,11 @@ class TerrainBase(ABC):
 
         source_cfg = cfg.heightfield
         self._height_source = source_cfg.class_type(source_cfg)
+
+        self._initialize_impl()
+
+    @abstractmethod
+    def _initialize_impl(self): ...
 
     @property
     def geometry(self) -> agxCollide.Geometry:
@@ -60,6 +82,10 @@ class TerrainBase(ABC):
         variant: TerrainMaterialVariant,
     ) -> agx.Material: ...
 
+    @abstractmethod
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
+        """Add the terrain to the given sensor environment."""
+
     def close(self) -> None:
         """Release resources that are not automatically garbage collected, e.g. AGX StepEventListeners."""
         pass
@@ -88,20 +114,29 @@ class RigidTerrain(TerrainBase):
     def __init__(self, cfg: RigidTerrainCfg):
         super().__init__(cfg)
 
+    @override
+    def _initialize_impl(self):
         self._height_field = self._create_height_field()
         self._geometry = agxCollide.Geometry(self._height_field)
-        self._geometry.setName(cfg.name)
+        self._geometry.setName(self.cfg.name)
 
         self.sim.add(self._geometry)
         self._set_material()
-        if application().hasRenderContext():
-            self._set_visual()
+        self._set_visual()
         self._regenerate()
 
+    @override
     def reset(self) -> None:
         if self.cfg.regenerate_each_episode:
             self._regenerate()
+            # AGX snapshots mesh vertices when the geometry is added to the sensor environment.
+            environment = agxSensor.Environment.get(self.sim)
+            if environment is not None:
+                was_registered = environment.remove(self._geometry)
+                if was_registered:
+                    environment.add(self._geometry)
 
+    @override
     def get_material(
         self,
         variant: TerrainMaterialVariant,
@@ -114,6 +149,10 @@ class RigidTerrain(TerrainBase):
             raise RuntimeError("RigidTerrain geometry has no material.")
         return material
 
+    @override
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
+        environment.add(self._geometry)
+
     def _create_height_field(self) -> agxCollide.HeightField:
         nx, ny = self.cfg.num_elements_x, self.cfg.num_elements_y
         sx = (nx - 1) * self.cfg.element_size
@@ -124,11 +163,12 @@ class RigidTerrain(TerrainBase):
         return height_field
 
     def _set_visual(self) -> None:
-        node = agxOSG.createVisual(self._geometry, root())
+        visual = agxRender.createVisual(self._geometry)
         r, g, b = self.cfg.color
-        agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
+        agxRender.setBaseColor(visual, agx.Vec4f(r, g, b, 1.0))
         if self.cfg.texture is not None:
-            agxOSG.setTexture(node, self.cfg.texture, True, agxOSG.DIFFUSE_TEXTURE, *self.cfg.texture_scale)
+            agxRender.setBaseColorTexturePath(visual, self.cfg.texture)
+            agxRender.setTextureScale(visual, *self.cfg.texture_scale)
 
     def _set_material(self) -> None:
         mm: agxSDK.MaterialManager = self.sim.getMaterialManager()
@@ -161,19 +201,21 @@ class DeformableTerrain(TerrainBase):
     def __init__(self, cfg: DeformableTerrainCfg) -> None:
         super().__init__(cfg)
 
+    @override
+    def _initialize_impl(self):
         self.terrain = agxTerrain.Terrain(
-            cfg.num_elements_x,
-            cfg.num_elements_y,
-            cfg.element_size,
-            cfg.max_depth,
+            self.cfg.num_elements_x,
+            self.cfg.num_elements_y,
+            self.cfg.element_size,
+            self.cfg.max_depth,
         )
-        self.terrain.getProperties().setSoilParticleSizeScaling(cfg.soil_particle_size_scaling)
-        self.terrain.setName(cfg.name)
+        self.terrain.getProperties().setSoilParticleSizeScaling(self.cfg.soil_particle_size_scaling)
+        self.terrain.setName(self.cfg.name)
         self.sim.add(self.terrain)
 
         self._height_field = self.terrain.getHeightField()
         self._geometry = self._height_field.getGeometry()
-        self._geometry.setName(cfg.name)
+        self._geometry.setName(self.cfg.name)
 
         self._load_material()
 
@@ -182,33 +224,49 @@ class DeformableTerrain(TerrainBase):
         # Always initialize the terrain so it is valid before the first environment reset.
         heights = self._generate_and_apply()
 
-        if not cfg.regenerate_each_episode:
+        if not self.cfg.regenerate_each_episode:
             self._initial_heights = heights
 
         agxTerrain.TerrainJournalRecorder.addTerrainJournalRecorders(
             self.sim,
             useLiveUpdates=True,
         )
+        self.renderer = self._create_renderer()
 
-    @property
-    def renderer(self) -> agxOSG.TerrainVoxelRenderer:
-        if not hasattr(self, "_renderer"):
-            r = agxOSG.TerrainVoxelRenderer(self.terrain, root())
-            # Update terrain visuals according to config
-            agxOSG.setRoughness(r.getNode(), self.cfg.visual_roughness, True)
-            red, green, blue = self.cfg.visual_specular_color
-            agxOSG.setSpecularColor(r.getNode(), agx.Vec4f(red, green, blue, 1.0), True)
-            if application().getSceneDecorator().getEnableShaderState():
-                red, green, blue = self.cfg.shader_diffuse_color
-                agxOSG.setDiffuseColor(r.getNode(), agx.Vec4f(red, green, blue, 1.0), True)
-            agxOSG.setGamma(r.getNode(), self.cfg.visual_gamma, True)
+    def _create_renderer(self) -> agxRender.TerrainRendererHandle:
+        """Create and configure the renderer once, after initializing the terrain."""
+        renderer = agxRender.createTerrainRenderer(self.terrain)
+        surface = agxRender.getTerrainSurfaceMesh(renderer)
+        if self.cfg.visual_material is not None:
+            material = agxRender.Material.fromFile(self.cfg.visual_material, "TerrainMaterial")
+            if material is None:
+                raise RuntimeError(f"agxRender could not load terrain visual material: {self.cfg.visual_material}")
+            agxRender.setMaterial(surface, material)
+            agxRender.setTextureScale(surface, *self.cfg.visual_texture_scale)
+        agxRender.setRoughness(surface, self.cfg.visual_roughness)
+        red, green, blue = self.cfg.shader_diffuse_color
+        agxRender.setBaseColor(surface, agx.Vec4f(red, green, blue, 1.0))
 
-            r.setRenderCompaction(self.cfg.render_compaction)
-            r.setRenderHeights(self.cfg.render_heights, agx.RangeReal(-1.25, 1.25))
-            r.setRenderSoilParticles(self.cfg.debug_render_particles)
-            self._renderer = r
-            self.sim.add(r)
-        return self._renderer
+        agxRender.setTerrainParticleMaterialMode(renderer, self.cfg.particle_material_mode.value)
+
+        upsampling = agxRender.ParticleUpsamplingOptions()
+        upsampling.enabled = self.cfg.particle_upsampling_mode != ParticleUpsamplingMode.DISABLED
+        upsampling.factor = self.cfg.particle_upsampling_factor
+        upsampling.method = (
+            agxRender.ParticleUpsamplingMethod.VOXEL_GRID
+            if self.cfg.particle_upsampling_mode == ParticleUpsamplingMode.VOXEL_GRID
+            else agxRender.ParticleUpsamplingMethod.PARTICLE_BOUND
+        )
+        agxRender.setTerrainParticleUpsampling(renderer, upsampling)
+
+        compaction = agxRender.TerrainCompactionVizOptions()
+        compaction.enabled = self.cfg.render_compaction
+        agxRender.setTerrainCompactionVisualization(renderer, compaction)
+        heights = agxRender.TerrainHeightVizOptions()
+        heights.enabled = self.cfg.render_heights
+        heights.heightRange = agx.RangeReal(-1.25, 1.25)
+        agxRender.setTerrainHeightVisualization(renderer, heights)
+        return renderer
 
     def _load_material(self) -> None:
         material_name = self.cfg.terrain_material
@@ -246,6 +304,7 @@ class DeformableTerrain(TerrainBase):
         position[:2] = position_xy
         self.terrain.setPosition(position)
 
+    @override
     def reset(self) -> None:
         soil = self.terrain.getSoilSimulationInterface()
         soil.getGranularBodySystem().clearAllParticles()
@@ -256,11 +315,9 @@ class DeformableTerrain(TerrainBase):
             assert self._initial_heights is not None
             self._set_heights(self._initial_heights)
 
-        if application().hasRenderContext():
-            self.renderer.last(self.sim.getTimeStamp())
-
         self.terrain.triggerForceAvalancheAll()
 
+    @override
     def get_material(
         self,
         variant: TerrainMaterialVariant,
@@ -272,3 +329,7 @@ class DeformableTerrain(TerrainBase):
             raise ValueError(f"Unknown material variant {variant!r}; choose one of {allowed}.") from exc
 
         return self.terrain.getMaterial(material_type)
+
+    @override
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
+        environment.add(self.terrain)

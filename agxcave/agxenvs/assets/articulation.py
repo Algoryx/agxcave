@@ -11,7 +11,7 @@ import agxVehicle
 import agxPowerLine
 import agxOpenPLX
 
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
@@ -21,6 +21,8 @@ from agxcave.agxenvs.utils.openplx import get_agx_name
 from .kinematic_chain import KinematicChain
 
 if TYPE_CHECKING:
+    import agxSensor
+
     from .articulation_cfg import ArticulationCfg
 
 logger = logging.getLogger(__name__)
@@ -40,9 +42,9 @@ class Articulation(AssetBase):
     ref_body: agx.RigidBody
     joint_interface: JointInterface
     _assembly: agxSDK.Assembly
-    _openplx_result: agxOpenPLX.LoadResult
-    _constraints: list
-    _bodies: list
+    _openplx_result: agxOpenPLX.LoadResult | None
+    _constraints: list[agx.Constraint]
+    _bodies: list[agx.RigidBody]
     _materials: dict[str, agx.Material]
     _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
@@ -64,6 +66,11 @@ class Articulation(AssetBase):
         openplx_load = cfg.plx_cfg.class_type(cfg.plx_cfg)
         self._openplx_result, self._assembly = openplx_load.load()
 
+        # We need to know which geometries to add to the sensor environment.
+        self._visual_geometry_uuids = [
+            geometry.getUuid() for geometry in self._openplx_result.toAgxVisualsMapper().getAddedVisualGeometries()
+        ]
+
         # Joint interface handles all the actuated joints and their signals
         self.joint_interface = JointInterface(self)
 
@@ -71,7 +78,7 @@ class Articulation(AssetBase):
             name: KinematicChain(self, chain_cfg) for name, chain_cfg in cfg.kinematic_chains.items()
         }
 
-        ref_body = self._assembly.getRigidBody(get_agx_name(self._openplx_result, cfg.reference_body_name))
+        ref_body = self._assembly.getRigidBody(get_agx_name(self.openplx_result, cfg.reference_body_name))
         if ref_body is None:
             raise RuntimeError(f"Reference body {self.model_name}.{cfg.reference_body_name!s} not found.")
         self.ref_body = ref_body
@@ -119,6 +126,8 @@ class Articulation(AssetBase):
 
     @property
     def openplx_result(self) -> agxOpenPLX.LoadResult:
+        if self._openplx_result is None:
+            raise RuntimeError("The articulation has been closed.")
         return self._openplx_result
 
     @property
@@ -135,14 +144,14 @@ class Articulation(AssetBase):
         Returns the rigid body with name relative to articulation
         throws if body cannot be found
         """
-        full_name = get_agx_name(self._openplx_result, name)
+        full_name = get_agx_name(self.openplx_result, name)
         body: agx.RigidBody | None = self._assembly.getRigidBody(full_name)
         if body is None:
             raise RuntimeError(f"Rigid body {self.model_name}.{name!s} not found in assembly.")
         return body
 
     def get_observer_frame(self, name: str) -> agx.ObserverFrame:
-        full_name = get_agx_name(self._openplx_result, name)
+        full_name = get_agx_name(self.openplx_result, name)
         observer: agx.ObserverFrame | None = self._assembly.getObserverFrame(full_name)
         if observer is None:
             raise RuntimeError(f"Observer frame {self.model_name}.{name!s} not found in assembly.")
@@ -155,6 +164,14 @@ class Articulation(AssetBase):
     @override
     def _create_visual(self):
         pass
+
+    @override
+    def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
+        for body in self._bodies:
+            for geometry in body.getGeometries():
+                # Only add collision geometries.
+                if geometry.getEnableCollisions() and geometry.getUuid() not in self._visual_geometry_uuids:
+                    environment.add(geometry)
 
     @override
     def reset(self):
@@ -175,8 +192,12 @@ class Articulation(AssetBase):
         reset. Override it for state such as powerline shafts. The default does nothing.
         """
 
+    @override
     def close(self) -> None:
         self.joint_interface.close()
+        # Python owners can outlive close (for example in exception tracebacks).
+        # Release the native scene without waiting for cyclic garbage collection.
+        self._openplx_result = None
         super().close()
 
     @override
@@ -197,6 +218,10 @@ class Articulation(AssetBase):
     def finalize_reset_relaxation(self) -> None:
         if self.cfg.lock_motors_during_relaxation:
             self._set_locked_at_zero_speed(False)
+
+    @override
+    def on_simulation_time_changed(self, time_shift: float) -> None:
+        self.joint_interface.on_simulation_time_changed(time_shift)
 
     def set_root_pose(
         self,

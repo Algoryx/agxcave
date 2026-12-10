@@ -12,7 +12,7 @@ top-level config until the base task works.
 
 ## Configure the Curriculum
 
-The `mdp.modify_reward_weight` term class is already provided by AGXCave. There are a lot of predefined terms in the `mdp` package that can be used.
+The `mdp.modify_reward_weight` term class is already provided by AGX Cave. There are a lot of predefined terms in the `mdp` package that can be used.
 
 Add this to `CurriculumCfg`:
 

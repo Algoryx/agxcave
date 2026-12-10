@@ -10,7 +10,7 @@ from .play_async import play_async_cli
 def list_tasks(_):
     from agxcave.agxtasks import get_registered_task_ids
 
-    print("\nRegistered AGXCave tasks:\n")
+    print("\nRegistered AGX Cave tasks:\n")
     for key in sorted(get_registered_task_ids()):
         print(f"  - {key}")
 

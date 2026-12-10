@@ -3,8 +3,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import agxOpenPLX
+import agxRender
+import agxRenderOpenPLX
 import agxSDK
-from agxPythonModules.utils.environment import application, root
+from agxPythonModules.agxRender.environment import simulation
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
@@ -22,10 +24,40 @@ class OpenPLXLoad:
         )
 
     def _load(self, options: agxOpenPLX.OptParams) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
-        # A null root skips application-level visual attachment and the global
-        # debug-renderer fallback for models without authored visuals.
-        visual_root = root() if self.cfg.visible else None
-        result = application().loadOpenPlxFile(str(self.cfg.model_path), visual_root, options)
+        # Cameras capture their rendering backend at construction time. Register
+        # before loading so cameras defined in the OpenPLX model use agxRender.
+        agxRender.registerCameraSensorBackend()
+
+        # The AGX helper agxPythonModules.agxRender.openplx.load_openplx() retains
+        # every LoadResult in its module-global _load_results_keepalive dictionary
+        # without removing entries when simulations closed, causing memory growth
+        # across repeated simulation lifetimes (for example during pytest).
+        # Call the native loader directly to bypass that dictionary and let assets
+        # control result lifetime: articulations retain it for signal dispatch and
+        # release it on close; rigid bodies release it after extracting the body.
+        result = agxRenderOpenPLX.loadOpenPlxFile(simulation(), str(self.cfg.model_path), options)
+        errors = list(agxOpenPLX.get_error_strings(result.errors()))
+        if errors:
+            raise RuntimeError(f"Failed to load OpenPLX file: {self.cfg.model_path}\n" + "\n".join(errors))
+        # NOTE: Temporary workaround: native mapping imports OpenPLX opacity but leaves
+        # the agxRender blend mode opaque. Request native support for authored
+        # transparency by default (including alpha maps with alpha=1), then remove
+        # this loop. A loader opt-in flag should not be required for that behavior.
+        for geometry in result.toAgxVisualsMapper().getAddedVisualGeometries():
+            for shape in geometry.getShapes():
+                render_data = shape.getRenderData()
+                if render_data is None:
+                    continue
+                material = render_data.getRenderMaterial()
+                if material is not None and material.getTransparency() > 0.0:
+                    agxRender.setBlendMode(agxRender.findVisual(geometry), agxRender.BlendMode.ALPHA)
+                    break
+        if not self.cfg.visible:
+            # agxRender has no per-load visual root. Hide the resulting collision visuals
+            # instead of creating a legacy OSG scene graph.
+            for body in result.assembly().get().getRigidBodies():
+                for geometry in body.getGeometries():
+                    agxRender.setVisualVisible(agxRender.findVisual(geometry), False)
         assembly = result.assembly().get()
 
         model_name: str = assembly.getName()

@@ -52,6 +52,12 @@ class EventManager(ManagerBase):
         """Return a copy of the reset-event names in application order."""
         return list(self._term_names)
 
+    def get_term_cfg(self, name: str) -> EventTermCfg:
+        """Return the active configuration used when applying the reset event."""
+        if name not in self._term_names:
+            raise ValueError(f"Reset event '{name}' not found.")
+        return self._term_cfgs[self._term_names.index(name)]
+
     def get_active_iterable_terms(self, *_, **__) -> list[tuple[str, list[float]]]:
         """Return no display terms because reset events have no per-step values."""
         return []
