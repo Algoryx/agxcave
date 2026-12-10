@@ -1,6 +1,6 @@
 # Karam Daaboul | daaboul@fzi.de
 
-"""LeRobot integration utilities for AGXCave environments."""
+"""LeRobot integration utilities for AGX Cave environments."""
 
 from importlib import import_module
 from typing import TYPE_CHECKING

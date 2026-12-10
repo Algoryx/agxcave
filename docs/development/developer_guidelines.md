@@ -9,9 +9,10 @@ Preserve copyright and license notices belonging to copied or adapted third-part
 ## Code Review prerequisites
 
 Before committing to code review, please make sure
+
 - Tests run with no failures
 - There are no linting and formatting issues from ruff
-- There are no pyright errors - see [pyright](###pyright) below
+- There are no pyright errors - see [pyright](#pyright) below
 - No more `# type: ignore` or other ignores are introduced, and if one is then there is a comment explaining the reason - use very rarely!
 - There is a high-level description of what this MR adds in its own Markdown file under `changes/`, following [Releaselog entries](#releaselog-entries) below
 
@@ -50,6 +51,23 @@ pytest
 ruff check
 ruff format
 ```
+
+### Pytest with Python 3.14.4
+
+If pytest fails under Python 3.14.4, try a newer Python 3.14 patch release,
+provided your AGX build has Python 3.14 bindings. Python 3.14.0–3.14.4 used an
+incremental garbage collector that was reverted in 3.14.5 following reports of
+significant memory pressure; see the
+[Python release notes](https://docs.python.org/3.14/whatsnew/3.14.html#notable-changes-in-3-14-5).
+
+For example, select Python 3.14.5 and rerun the tests:
+
+```bash
+uv sync --python 3.14.5 --extra learn
+uv run pytest
+```
+
+Keep Python's major/minor version matched to AGX.
 
 ### Pytest commandline parameters
 
@@ -92,7 +110,8 @@ uv run pyright
 ```
 
 When fixing pyright errors you should
-- not introduce Any - that goes againts the purpose of typing
+
+- not introduce Any - that goes against the purpose of typing
 - not introduce `# type: ignore` or `pyright: ignore`, but if you absolutely have to then add a comment explaining the reason
 - try hard not to introduce an assert, and if you do - add an explanation, e.g. `assert False,  "we always want to fail here"`
 
@@ -101,8 +120,50 @@ When fixing pyright errors you should
 When performing Code Reviews these are things to look for
 
 - That [the prerequisites](#code-review-prerequisites) of code review are met
-- That tests are triggering the close callchain to prevent memory leaks, see [close callchain in pytest](./architecture.md#close-callchain-in-pytest) for more info.
+- That tests are triggering the close callchain to prevent memory leaks, see [close callchain in pytest](../reference/teardown.md#close-callchain-in-pytest) for more info.
 - That `# type: ignore` or `pyright: ignore` are not introduced, and if they are there is a comment explaining the reason
+
+## Documentation maintenance
+
+Update canonical references and affected examples when changing commands or
+configuration. Keep the tables in [the documentation README](../README.md) current when adding or moving pages, and
+update documentation data-file entries in `pyproject.toml` for new directories.
+
+The pytest suite checks local documentation links, heading anchors, and whether the task catalogue is current and has screenshots.
+Failures report the affected links or tasks and how to fix them.
+For a quick link check without AGX, run `python3 scripts/check_docs.py`.
+External URLs are not checked.
+
+### Task catalogue and screenshots
+
+Edit task summaries in [descriptions.toml](../tasks/descriptions.toml), then
+regenerate the [catalogue](../tasks/catalogue.md) after changing task registrations,
+configurations, or bundled policies. Property tables are read from resolved task
+defaults without starting a simulation:
+
+```bash
+uv run python scripts/generate_task_catalogue.py --screenshots
+uv run python scripts/generate_task_catalogue.py --check
+```
+
+The generator discovers bundled tasks and SB3/LeRobot policies under `pretrained/<task ID>/<framework>/`.
+
+ Run with AGX sourced and Git LFS assets fetched.
+`--screenshots` captures missing images using each task's configured camera and
+initial reset state. Use `--refresh-screenshots`
+after scene or camera changes, or omit capture flags to reuse existing images.
+
+To refresh only one task's screenshot while regenerating the full catalogue, pass
+its task ID. Without a task ID, `--refresh-screenshots` refreshes all tasks:
+
+```bash
+uv run python scripts/generate_task_catalogue.py --refresh-screenshots agxcave/BucketFilling-Easy-v0
+```
+
+`--check` reports stale Markdown and missing screenshots without writing files.
+
+Commit the generated Markdown and `docs/tasks/screenshots/*.png` so readers can
+browse the catalogue without AGX. Detailed task guides remain hand-written.
 
 ## Upgrading AGX
 

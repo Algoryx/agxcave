@@ -60,7 +60,7 @@ class AgxCaveRobotClient:
         self.robot.connect()
         validate_environment_contract(self.contract, self.robot.features, self.robot.control_dt)
         if self.contract.robot_type and self.contract.robot_type != self.robot.config.task:
-            raise ValueError("Deployment robot_type must match the AGXCave task.")
+            raise ValueError("Deployment robot_type must match the AGX Cave task.")
         self.client = RemoteClient.connect(self.config)
         if len(task) > self.client.descriptor["limits"]["max_input_chars"]:
             raise ValueError("Task prompt exceeds the deployment's text limit.")
@@ -115,7 +115,7 @@ class AgxCaveRobotClient:
                 # Never catch up with a burst after an inference/simulation delay.
                 next_action_at = max(captured_at + self.robot.control_dt, time.monotonic())
                 if self.robot.last_terminated or self.robot.last_truncated:
-                    logger.info("Completed AGXCave episode %d.", self.robot.episode_index)
+                    logger.info("Completed AGX Cave episode %d.", self.robot.episode_index)
                     if self.robot.episode_index >= self.num_episodes:
                         return "completed"
                     self._reset_for_next_episode()

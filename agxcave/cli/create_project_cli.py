@@ -159,8 +159,8 @@ def dependency_string(
     agxcave_url: str = DEFAULT_AGXCAVE_URL,
     agxcave_ref: str = DEFAULT_AGXCAVE_REF,
 ) -> str:
-    url = _validate_toml_string(agxcave_url, "AGXCave URL")
-    ref = _validate_toml_string(agxcave_ref, "AGXCave ref")
+    url = _validate_toml_string(agxcave_url, "AGX Cave URL")
+    ref = _validate_toml_string(agxcave_ref, "AGX Cave ref")
     return f"agxcave[learn] @ {url}@{ref}"
 
 
@@ -211,8 +211,8 @@ def create_project_spec(
         env_id.strip() if env_id is not None else default_env_id(project_name, task_name)
     )
     distribution_name = _validate_toml_string(normalize_distribution_name(project_name), "project distribution name")
-    agxcave_url = _validate_toml_string(agxcave_url, "AGXCave URL")
-    agxcave_ref = _validate_toml_string(agxcave_ref, "AGXCave ref")
+    agxcave_url = _validate_toml_string(agxcave_url, "AGX Cave URL")
+    agxcave_ref = _validate_toml_string(agxcave_ref, "AGX Cave ref")
     training_algorithm = validate_training_algorithm(training_algorithm)
     dependency_string(agxcave_url, agxcave_ref)
 
@@ -250,7 +250,7 @@ def _render_pyproject(spec: ProjectSpec) -> str:
         [project]
         name = "{spec.distribution_name}"
         version = "0.1.0"
-        description = "AGXCave project generated from the starter template"
+        description = "AGX Cave project generated from the starter template"
         readme = "README.md"
         requires-python = ">=3.12"
         dependencies = [
@@ -286,8 +286,8 @@ def _render_readme(spec: ProjectSpec) -> str:
         f"""
         # {spec.project_name}
 
-        Standalone AGXCave project generated from the starter template.
-        This project installs AGXCave with the `learn` extra.
+        Standalone AGX Cave project generated from the starter template.
+        This project installs AGX Cave with the `learn` extra.
 
         The placeholder task is registered as:
 
@@ -300,7 +300,7 @@ def _render_readme(spec: ProjectSpec) -> str:
         Source AGX before installing or running the project:
 
         ```bash
-        source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
+        source /opt/Algoryx/AGX-2.42.3.1/setup_env.bash
         ```
 
         Install with uv:
@@ -335,8 +335,9 @@ def _render_readme(spec: ProjectSpec) -> str:
 
         {{training_section}}
 
-        See `docs/getting_started.md` in the AGXCave repository for AGX setup,
-        environment setup, and full CLI documentation.
+        See `docs/README.md` in the AGX Cave repository for the documentation index,
+        `docs/guides/getting_started.md` for AGX and Python setup, and
+        `docs/reference/cli.md` for CLI documentation.
         """
     ).lstrip()
     return readme.replace("{training_note}", training_note).replace("{training_section}", training_section)
@@ -375,7 +376,7 @@ def _render_root_package_init(spec: ProjectSpec) -> str:
     registration_kwargs = _render_registration_kwargs(spec)
     task_id_name, task_id_version = _agxcave_task_id_parts(spec.env_id)
     return (
-        f'"""{spec.project_name} AGXCave task package."""\n\n'
+        f'"""{spec.project_name} AGX Cave task package."""\n\n'
         "import gymnasium as gym\n\n"
         "from agxcave.agxtasks.registry import agxcave_task_id\n\n"
         "CONFIG_BASE = __name__\n\n"
@@ -475,7 +476,7 @@ def create_project(spec: ProjectSpec) -> Path:
 
 
 def _print_summary(spec: ProjectSpec) -> None:
-    print(f"Created AGXCave project: {spec.project_dir}")
+    print(f"Created AGX Cave project: {spec.project_dir}")
     print(f"Package: {spec.package_name}")
     print(f"Task: {spec.env_id}")
     print(f"Training: {TRAINING_ALGORITHMS[spec.training_algorithm]}")
@@ -541,7 +542,7 @@ def _fill_interactive_args(
     *,
     input_func=None,
 ) -> argparse.Namespace:
-    print("Create a new AGXCave project")
+    print("Create a new AGX Cave project")
     args.project_name = _prompt_value(
         "Project name",
         default=args.project_name,
@@ -563,7 +564,7 @@ def _fill_interactive_args(
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Create a standalone AGXCave project with a starter task.")
+    parser = argparse.ArgumentParser(description="Create a standalone AGX Cave project with a starter task.")
     parser.add_argument(
         "project_name",
         nargs="?",
@@ -598,12 +599,12 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--agxcave-ref",
         default=DEFAULT_AGXCAVE_REF,
-        help=f"Git ref for the AGXCave dependency. Defaults to {DEFAULT_AGXCAVE_REF}.",
+        help=f"Git ref for the AGX Cave dependency. Defaults to {DEFAULT_AGXCAVE_REF}.",
     )
     parser.add_argument(
         "--agxcave-url",
         default=DEFAULT_AGXCAVE_URL,
-        help="Git URL for the AGXCave dependency.",
+        help="Git URL for the AGX Cave dependency.",
     )
     parser.add_argument(
         "--training-algorithm",

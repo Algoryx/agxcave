@@ -1,7 +1,7 @@
 [project]
 name = "agxcave"
 version = "0.1.30"
-description = "AGX-based simulation tools for the XsCave project"
+description = "Robot learning and simulation built on AGX Dynamics"
 authors = [
     { name = "AGX Cave contributors" },
 ]
@@ -40,7 +40,7 @@ sb3 = [
 ]
 # LeRobot imitation learning: datasets, training and policy playback
 lerobot = [
-    # Extras supported by every AGXCave Python version
+    # Extras supported by every AGX Cave Python version
     "lerobot[training,remote,dataset,cosmos3,diffusion,dm05,eo1,evo1,fastwam,fineart_vla,flux3,g05,lawam,lingbot_va,lingbot_vla_v2,longwam,molmoact2,multi_task_dit,peft,pi,robometer,sarm,smolvla,topreward,viz,vla_jepa,wall_oss_05,wallx,xvla]==0.7.0",
     # Features supported through Python 3.13
     "lerobot[groot]==0.7.0; python_version < '3.14'",
@@ -118,8 +118,15 @@ include = ["agxcave*"]
 ]
 
 [tool.setuptools.data-files]
+"share/agxcave" = ["README.md", "CONTRIBUTING.md", "AGENTS.md", "CLAUDE.md", "decision-log.md", "releaselog.md", "LICENSE", "NOTICE"]
 "share/agxcave/docs" = ["docs/*.md"]
 "share/agxcave/docs/figs" = ["docs/figs/*"]
+"share/agxcave/docs/guides" = ["docs/guides/*.md"]
+"share/agxcave/docs/concepts" = ["docs/concepts/*.md"]
+"share/agxcave/docs/reference" = ["docs/reference/*.md"]
+"share/agxcave/docs/development" = ["docs/development/*.md"]
+"share/agxcave/docs/tasks" = ["docs/tasks/*.md"]
+"share/agxcave/docs/tasks/screenshots" = ["docs/tasks/screenshots/*.png"]
 "share/agxcave/docs/tutorials" = ["docs/tutorials/*.md"]
 "share/agxcave/docs/tutorials/robotic_arm" = ["docs/tutorials/robotic_arm/*"]
 "share/agxcave/pretrained/agxcave/Lift-Cube-Franka-v0/sb3" = [

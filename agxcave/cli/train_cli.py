@@ -51,8 +51,8 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     add_hydra_args(parser)
     parser.add_argument(
         "--wandb-project-name",
-        default="AGXCave",
-        help="The project name used with W&B logging. Defaults to AGXCave",
+        default="AGX Cave",
+        help="The project name used with W&B logging. Defaults to AGX Cave",
     )
     return parser
 

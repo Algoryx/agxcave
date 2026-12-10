@@ -2,7 +2,7 @@
 # All rights reserved.
 #
 # SPDX-License-Identifier: BSD-3-Clause
-# Adapted for AGXCave by Karam Daaboul | daaboul@fzi.de
+# Adapted for AGX Cave by Karam Daaboul | daaboul@fzi.de
 
 """Sub-module with utilities for the hydra configuration system."""
 

@@ -1,0 +1,23 @@
+# Human-written summaries used by scripts/generate_task_catalogue.py.
+# IDs, configuration links, learning recipes, and policies are discovered automatically.
+[tasks]
+"agxcave/Excavator-Reach-v0" = "Move an excavator bucket toward targets using joint-velocity control."
+"agxcave/Excavator-Reach-3d-v0" = "Move an excavator bucket toward targets, as in Excavator-Reach-v0."
+"agxcave/Excavator-Reach-Easy-v0" = "Move an excavator bucket toward targets, without cabin rotation."
+"agxcave/Forwarder-Grasping-v0" = "Grasp a log with a forwarder crane using joint-velocity control."
+"agxcave/Forwarder-Grasping-Boom-Tip-Control-v0" = "Grasp a log with a forwarder crane using boom-tip velocity control."
+"agxcave/Forwarder-Navigation-v0" = "Drive a forestry forwarder on deformable terrain."
+"agxcave/Forwarder-Navigation-RigidTerrain-v0" = "Drive a forestry forwarder on rigid terrain."
+"agxcave/Lift-Cube-Franka-v0" = "Lift a cube with a Franka Panda using joint-position control."
+"agxcave/Lift-Cube-GoFa-v0" = "Lift a cube with an ABB GoFa using joint-position control."
+"agxcave/Lift-Cube-GoFa-Task-Space-Pose-v0" = "Lift a cube with an ABB GoFa using end-effector pose control."
+"agxcave/Lift-Cube-GoFa-Task-Space-Position-v0" = "Lift a cube with an ABB GoFa using end-effector position control."
+"agxcave/Rock-Capturing-v0" = "Use an excavator to scoop up a rock."
+"agxcave/Rock-Capturing-Easy-v0" = "Use an excavator to scoop up a rock without bucket rotation."
+"agxcave/Rock-Capturing-Easy-v1" = "Use an excavator to scoop up a rock without bucket tilt."
+"agxcave/Rock-Capturing-Vision-v0" = "Use an excavator to scoop up a rock. Includes camera observations."
+"agxcave/BucketFilling-v0" = "Use an excavator to dig a trench."
+"agxcave/BucketFilling-Easy-v0" = "Use an excavator to dig a trench with only boom, arm, and bucket-curl controls."
+"agxcave/UnitreeH1-Locomotion-v0" = "Track commanded walking velocities with a Unitree H1 humanoid."
+"agxcave/Wara-Challenge-Joint-Space-v1" = "Manipulate parts in the WARA scene using GoFa joint-position control."
+"agxcave/Wara-Challenge-Task-Space-v1" = "Manipulate parts in the WARA scene using GoFa end-effector pose control."

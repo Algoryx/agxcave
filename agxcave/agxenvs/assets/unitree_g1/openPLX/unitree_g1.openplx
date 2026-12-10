@@ -30,7 +30,7 @@ GroundPlane is Physics3D.Bodies.RigidBody:
 UnitreeG1Tool is humanoid.UnitreeG1:
     surface_contact_model is FootFloorModel
     # The URDF's optional world-to-pelvis floating joint is commented out.
-    # Anchor its free root deterministically; AGXCave applies the spawn pose afterward.
+    # Anchor its free root deterministically; AGX Cave applies the spawn pose afterward.
     pelvis.kinematics.local_transform.position: {0.0, 0.0, 0.0}
     pelvis.kinematics.local_transform.rotation: {0.0, 0.0, 0.0, 1.0}
 

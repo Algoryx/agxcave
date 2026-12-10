@@ -1,7 +1,7 @@
 # Unitree G1 with Unitree's articulated 7-DoF hands (43 actuated DoFs total).
 # This is deliberately a separate OpenPLX model from unitree_g1.openplx: the
 # two URDFs have different body and joint topologies and must remain selectable
-# as independent AGXCave assets.
+# as independent AGX Cave assets.
 
 import @"../resources/urdf/g1_29dof_with_hand_rev_1_0.urdf" as humanoid.UnitreeG1WithHand:
     .package_path: ["meshes", @"../resources/meshes"]
@@ -19,7 +19,7 @@ FootFloorModel is Physics.Interactions.SurfaceContact.Model:
         coefficient: 0.6
 
 
-# Ground for standalone OpenPLX inspection. AGXCave debug scenes create their
+# Ground for standalone OpenPLX inspection. AGX Cave debug scenes create their
 # own ground, so this object remains inactive in the scene below.
 GroundPlane is Physics3D.Bodies.RigidBody:
     geometry is Physics3D.Geometries.Box:
@@ -35,7 +35,7 @@ GroundPlane is Physics3D.Bodies.RigidBody:
 UnitreeG1WithHandTool is humanoid.UnitreeG1WithHand:
     surface_contact_model is FootFloorModel
     # The URDF's optional world-to-pelvis floating joint is commented out.
-    # Anchor its free root deterministically; AGXCave applies the spawn pose afterward.
+    # Anchor its free root deterministically; AGX Cave applies the spawn pose afterward.
     pelvis.kinematics.local_transform.position: {0.0, 0.0, 0.0}
     pelvis.kinematics.local_transform.rotation: {0.0, 0.0, 0.0, 1.0}
 
@@ -106,7 +106,7 @@ trait G1WithHandInitialJointStates:
 
 
 # Position control is the only mode needed for the first import and collision
-# audit. Torque/velocity modes and the AGXCave signal interface will be added
+# audit. Torque/velocity modes and the AGX Cave signal interface will be added
 # after this model's generated names are verified.
 trait G1WithHandPositionControl is G1WithHandInitialJointStates:
     left_hip_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring

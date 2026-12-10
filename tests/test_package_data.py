@@ -1,6 +1,7 @@
-"""Regression tests for non-Python files distributed in AGXCave wheels."""
+"""Regression tests for non-Python files distributed in AGX Cave wheels."""
 
 import tomllib
+from glob import glob
 from pathlib import Path
 
 
@@ -27,3 +28,21 @@ def test_gofa_meshes_are_included_in_package_data() -> None:
     package_data = pyproject["tool"]["setuptools"]["package-data"]["agxcave"]
 
     assert "**/*.dae" in package_data
+
+
+def test_documentation_tree_is_packaged_at_matching_relative_paths() -> None:
+    root = Path(__file__).resolve().parents[1]
+    data_files = _load_pyproject()["tool"]["setuptools"]["data-files"]
+    packaged = {
+        (Path(destination) / Path(source).name).as_posix()
+        for destination, patterns in data_files.items()
+        for pattern in patterns
+        for source in glob(pattern, root_dir=root)
+    }
+    expected = {
+        (Path("share/agxcave") / path.relative_to(root)).as_posix()
+        for path in (root / "docs").rglob("*")
+        if path.is_file() and path.suffix in {".md", ".png", ".svg"}
+    }
+
+    assert expected <= packaged, f"Documentation missing from package: {sorted(expected - packaged)}"

@@ -1,4 +1,4 @@
-## Terrains
+# Terrain configuration
 
 This project uses [**artificial_terrains**](https://github.com/erikwallin86/artificial_terrains), a Python library and script for generating procedural terrains (heightfields).
 
@@ -6,7 +6,7 @@ A detailed description of the framework can be found in the accompanying paper:
 - **Paper**: [A modular and extensible library for parameterized terrain generation](https://arxiv.org/pdf/2506.19751)
 - **Repository**: [github.com/erikwallin86/artificial_terrains](https://github.com/erikwallin86/artificial_terrains)
 
-### Examples
+## Examples
 The package comes with a collection of example terrain configurations that can be imported and used directly:
 They also serve as a starting point for creating your own configurations.
 
@@ -21,7 +21,7 @@ terrain = at.get_terrain()
 ```
 
 
-### Usage within a terrain model
+## Usage within a terrain model
 
 `RigidTerrainCfg` and `DeformableTerrainCfg` accept a `heightfield` configuration. Use
 `HeightfieldGeneratorCfg` with a `HeightfieldRecipeCfg` to generate height data through
@@ -97,16 +97,16 @@ unmapped painted meshes use a plain material. Window glass uses transparency and
 tint; transmission and refraction are not configured by these materials.
 The custom track shoes use `Excavator_shoe.mtl` with separate link and pad materials.
 
-### Installation and use
+## Installation and use
 The package is included in the requirements file (`agxcave/pyproject.toml`).
 It can also be installed directly via:
 ```bash
-python -m pip install artificial_terrains
+uv pip install artificial_terrains
 ```
 
 Alternatively, to use the script interface you can clone the repository and run:
-```
-python generate_terrain.py ...
+```bash
+uv run generate_terrain.py ...
 ```
 or, for rendering using blender
 ```

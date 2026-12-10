@@ -1,17 +1,16 @@
-# Using the LeRobot Ecosystem with AGXCave
+# Imitation learning with LeRobot
 
-This guide shows the usual imitation-learning workflow for AGXCave tasks with
+This guide shows the usual imitation-learning workflow for AGX Cave tasks with
 [LeRobot](https://huggingface.co/docs/lerobot/main/en/):
 
-1. collect demonstrations from an AGXCave environment,
+1. collect demonstrations from an AGX Cave environment,
 2. inspect the generated LeRobot dataset,
 3. fine-tune a policy,
-4. run the trained policy back inside AGXCave.
+4. run the trained policy back inside AGX Cave.
 
-## Available Policies
+## Available policies
 
-AGXCave installs dependencies for the policies below. Listing a policy does not
-guarantee that training or playback has been verified with AGXCave.
+AGX Cave installs dependencies for the following policies:
 
 - ACT
 - SmolVLA
@@ -39,6 +38,9 @@ guarantee that training or playback has been verified with AGXCave.
 - LaWAM
 - Cosmos3 Nano and Edge
 
+> **Note:** Training and inference have been tested with ACT and Diffusion Policy.
+Other listed policies may not have been verified.
+
 ## Prerequisites
 
 Training and playing policies with the LeRobot ecosystem requires Python 3.12 or later and the `lerobot` extra (also included in `learn`):
@@ -56,16 +58,16 @@ To access pretrained models from Hugging Face, you need to log in with a Hugging
 uv run hf auth login
 ```
 
-## Setting up compatible AGXCave task
-AGXCave tasks can be recorded in LeRobot format using their observation groups. To train or run a specific policy, ensure the dataset provides the features that policy expects. Typically this includes `state`, and `images` and/or `environment_state`.
+## Setting up compatible AGX Cave task
+AGX Cave tasks can be recorded in LeRobot format using their observation groups. To train or run a specific policy, ensure the dataset provides the features that policy expects. Typically this includes `state`, and `images` and/or `environment_state`.
 
-WARA Challenge defines these groups in [its observation config](../agxcave/agxtasks/WARA/config/wara_task_cfg.py).
+WARA Challenge defines these groups in [its observation config](../../agxcave/agxtasks/WARA/config/wara_task_cfg.py).
 
 
 ## Dataset Names and Paths
 
 LeRobot identifies datasets with a `repo_id`, for example
-`agx/my_dataset`. In AGXCave local runs, that id is stored under the
+`agx/my_dataset`. In AGX Cave local runs, that id is stored under the
 dataset root:
 
 ```text
@@ -75,7 +77,7 @@ datasets/agx/my_dataset
 ## Collect Demonstrations
 
 Use `scripts/imitation_learning/collect_dataset.py` to record episodes from an
-AGXCave task into LeRobot format.
+AGX Cave task into LeRobot format.
 
 See all collection options with:
 
@@ -220,7 +222,7 @@ Detailed documentation for all available policies can be found in the LeRobot [D
 
 Use `scripts/imitation_learning/train_lerobot.py` for policy fine-tuning.
 Bundled training recipes are located in
-[`training_configs/lerobot`](../training_configs/lerobot/), relative to the repository root.
+[`training_configs/lerobot`](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/tree/main/training_configs/lerobot), relative to the repository root.
 The bundled recipes are `act`, `diffusion`, and `gr00t`;
 select one by filename stem using `--config-name` and override settings with
 Hydra's dotted syntax.
@@ -233,9 +235,6 @@ training, for example: `dataset_id=agx/my_dataset`. With the default
 You can create your own recipe by copying one of the bundled YAML files to
 `training_configs/lerobot/<your_recipe>.yaml`, adapting its settings, and launching it
 with `--config-name <your_recipe>`.
-
-> **Note:** At the time of writing, the training and inference workflows have been tested
-primarily with ACT and Diffusion Policy.
 
 > **Note:** If you encounter a `torch.OutOfMemoryError: CUDA out of memory error`,
   reducing the batch size may help.
@@ -384,7 +383,7 @@ uv run agxcave play lerobot --help
 
 ## Run Asynchronous Inference
 
-Run the policy in a server process while an AGXCave client runs the simulation.
+Run the policy in a server process while an AGX Cave client runs the simulation.
 The client continues executing predicted actions while the policy
 computes the next action chunk, reducing pauses caused by inference.
 
@@ -449,3 +448,5 @@ uv run scripts/imitation_learning/train_lerobot.py \
   policy.horizon=16,32 \
   policy.n_action_steps=8,16
 ```
+
+[All guides](../README.md#guides)
