@@ -188,14 +188,14 @@ class CameraSensor(Sensor):
         self._initial_frame_renderer = render
 
     def _capture_initial_frame(self, render: Callable[[], None]) -> None:
+        """Capture a fresh post-reset frame without advancing physics."""
+
         if not agxRender.getRuntimeFoundationStatus().renderContextReady:
             raise RuntimeError(
                 "Camera requires an active agxRender session; enable rendering before capturing the initial camera frame."
             )
 
         output = self._ensure_camera_created()
-        # Discard unread output from before reset, then request the new pose.
-        # Explicit capture works even when simulation time has not advanced.
         output.hasUnreadData(True)
         environment = agxSensor.Environment.getOrCreate(simulation())
         synchronous = agxRender.getCameraSensorSynchronous(self.camera)
