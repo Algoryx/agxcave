@@ -22,6 +22,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialCfg,
     ContactMaterialParametersCfg,
     FrictionModelCfg,
+    ParamDirection,
 )
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
@@ -141,6 +142,36 @@ def test_contact_material_construction_rejects_unavailable_material(sim_ctx, ass
         )
         with pytest.raises(KeyError, match="MissingMaterial"):
             ContactMaterial(cfg, scene)
+    finally:
+        scene.close()
+
+
+def test_contact_attenuation_and_directional_friction_compliance(sim_ctx):
+    scene = InteractiveScene(_BoxContactSceneCfg(), sim_ctx)
+    try:
+        contact = ContactMaterial(
+            ContactMaterialCfg(
+                entity1=AssetMaterialRef(asset_name="first", material_name="FirstMaterial"),
+                entity2=AssetMaterialRef(asset_name="second", material_name="SecondMaterial"),
+                parameters=ContactMaterialParametersCfg(),
+            ),
+            scene,
+        )
+        for dt in (0.01, 0.02):
+            scene.sim.setTimeStep(dt)
+            contact.update_parameters(
+                ContactMaterialParametersCfg(
+                    attenuation=7.5,
+                    friction_compliance=(
+                        (1e-6, ParamDirection.PRIMARY_DIRECTION),
+                        (6e-6, ParamDirection.SECONDARY_DIRECTION),
+                    ),
+                )
+            )
+            material = contact.contact_material
+            assert material.getAttenuation() == pytest.approx(7.5)
+            assert material.getFrictionCompliance(ParamDirection.PRIMARY_DIRECTION.value) == pytest.approx(1e-6)
+            assert material.getFrictionCompliance(ParamDirection.SECONDARY_DIRECTION.value) == pytest.approx(6e-6)
     finally:
         scene.close()
 

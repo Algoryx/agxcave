@@ -280,7 +280,7 @@ def reset_joints_to_ground_pose(
         rb.setMotionControl(agx.RigidBody.KINEMATICS)
         agxUtil.setEnableCollisions(rb, False)
         vis = agxRender.createVisual(rb)
-        agxRender.setBaseColor(vis, agx.Vec4f(0.0, 0.0, 0.0, 1.0))
+        agxRender.setBaseColor(vis, agx.Color(0.0, 0.0, 0.0))
         simulation().add(rb)
         _ground_pose_debug_body = rb
 

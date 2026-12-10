@@ -446,7 +446,8 @@ def test_lerobot_play_rejects_incompatible_checkpoint_feature_shapes():
         )
 
 
-def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
+@pytest.mark.parametrize("capture_video", [False, True])
+def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch, capture_video):
     from agxcave.cli.play import play_lerobot_impl as lerobot_playback
 
     class FakeApplication:
@@ -498,8 +499,8 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
         agx_args=[],
         headless=True,
         render_interval=5,
-        capture_video=False,
-        video_path=None,
+        capture_video=capture_video,
+        video_path="playback.webm" if capture_video else None,
     )
 
     playback_environment.connect()
@@ -517,7 +518,7 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
                 "max_steps": None,
                 "headless": True,
                 "render_interval": 5,
-                "agx_args": [],
+                "agx_args": ["--captureVideo", "1", "--videoName", "playback.webm"] if capture_video else [],
                 "apply_play_mode": True,
             },
         )
@@ -741,7 +742,7 @@ class _EnumRestorableEnvCfg:
             contact_material=SimpleNamespace(
                 parameters=SimpleNamespace(
                     friction_coefficient=(0.4, ParamDirection.PRIMARY_DIRECTION),
-                    surface_viscosity=(
+                    friction_compliance=(
                         (1e-6, ParamDirection.PRIMARY_DIRECTION),
                         (6e-6, ParamDirection.SECONDARY_DIRECTION),
                     ),
@@ -765,7 +766,7 @@ def test_play_rehydrates_all_enum_types_in_saved_environment_config(tmp_path):
                         0.4,
                         {"_value_": 2, "_name_": "BOTH_PRIMARY_AND_SECONDARY", "_sort_order_": 2},
                     ],
-                    "surface_viscosity": [[1e-6, "PRIMARY_DIRECTION"], [6e-6, "SECONDARY_DIRECTION"]],
+                    "friction_compliance": [[1e-6, "PRIMARY_DIRECTION"], [6e-6, "SECONDARY_DIRECTION"]],
                     "playback_mode": "RUNNING",
                 }
             }
@@ -779,8 +780,8 @@ def test_play_rehydrates_all_enum_types_in_saved_environment_config(tmp_path):
 
     assert env_cfg.parameters is not None
     assert env_cfg.parameters["friction_coefficient"][1] is ParamDirection.BOTH_PRIMARY_AND_SECONDARY
-    assert env_cfg.parameters["surface_viscosity"][0][1] is ParamDirection.PRIMARY_DIRECTION
-    assert env_cfg.parameters["surface_viscosity"][1][1] is ParamDirection.SECONDARY_DIRECTION
+    assert env_cfg.parameters["friction_compliance"][0][1] is ParamDirection.PRIMARY_DIRECTION
+    assert env_cfg.parameters["friction_compliance"][1][1] is ParamDirection.SECONDARY_DIRECTION
     assert env_cfg.parameters["playback_mode"] is _PlaybackMode.RUNNING
 
 
@@ -1027,6 +1028,7 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
         assert cfg.sim.headless is args_cli.headless
         assert cfg.sim.render_interval == expected_render_interval
         assert ("--captureVideo" in agx_args) is args_cli.video
+        assert "--synchronize" not in agx_args
         gym_make_calls.append(cfg)
         if not args_cli.video:
             return env
@@ -1122,3 +1124,61 @@ def test_training_saves_packaged_asset_paths_portably(tmp_path):
     with open(tmp_path / "env.yaml", encoding="utf-8") as handle:
         env_yaml = yaml.safe_load(handle)
     assert env_yaml["scene"]["model_path"] == "agxcave://agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"
+
+
+@pytest.mark.parametrize("structured_output", [False, True])
+def test_lerobot_play_postprocesses_tensor_and_structured_outputs(monkeypatch, tmp_path, structured_output):
+    import torch
+    from lerobot.processor import PolicyProcessorPipeline
+    from lerobot.processor.converters import policy_action_to_transition, transition_to_policy_action
+
+    from agxcave.cli.play import play_lerobot_impl as playback
+
+    pretrained_path = tmp_path / "pretrained_model"
+    _create_pretrained_model(pretrained_path)
+    (pretrained_path / "config.json").write_text('{"type": "act"}', encoding="utf-8")
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["lerobot", "agxcave/Task-v0", str(pretrained_path), "--device", "cpu", "--num-episodes", "1"]
+    )
+    args.agx_args = []
+    action = torch.tensor([[0.25, -0.5]])
+    output = {"action": action, "prediction": {"future_state": torch.ones(1, 2)}} if structured_output else action
+    policy = SimpleNamespace(
+        config=SimpleNamespace(input_features={}, output_features={}),
+        reset=lambda: None,
+        select_action=lambda frame: output,
+    )
+    postprocessor = PolicyProcessorPipeline(
+        steps=[], to_transition=policy_action_to_transition, to_output=transition_to_policy_action
+    )
+    sent_actions = []
+    lifecycle = []
+    robot = SimpleNamespace(
+        features={},
+        connect=lambda: lifecycle.append("connect"),
+        disconnect=lambda: lifecycle.append("disconnect"),
+        viewer_has_closed=lambda: False,
+        get_observation=lambda: {},
+        last_terminated=False,
+        last_truncated=False,
+        last_reward=1.0,
+        info={"extras": {}},
+    )
+
+    def send_action(value):
+        sent_actions.append(value)
+        robot.last_terminated = True
+
+    robot.send_action = send_action
+    monkeypatch.setattr(
+        playback, "get_policy_class", lambda policy_type: SimpleNamespace(from_pretrained=lambda *a, **kw: policy)
+    )
+    monkeypatch.setattr(playback, "make_pre_post_processors", lambda *a, **kw: (lambda frame: frame, postprocessor))
+    monkeypatch.setattr(playback, "build_inference_frame", lambda **kw: {})
+    monkeypatch.setattr(playback, "_CheckpointPlaybackEnvironment", lambda **kw: robot)
+
+    playback.run_play(args)
+
+    assert lifecycle == ["connect", "disconnect"]
+    assert len(sent_actions) == 1
+    torch.testing.assert_close(sent_actions[0], action)

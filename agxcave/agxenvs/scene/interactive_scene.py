@@ -29,6 +29,8 @@ from agxcave.agxenvs.terrains import TerrainBase, TerrainBaseCfg
 from agxcave.agxenvs.ui import Viewer
 
 if TYPE_CHECKING:
+    import agxSensor
+
     from agxcave.agxenvs.scene import InteractiveSceneCfg
 
 logger = logging.getLogger(__name__)
@@ -183,7 +185,29 @@ class InteractiveScene:
             for name, cfg in entries:
                 self._add_entity(cfg, name)
 
+        self._attach_scene_geometry_to_sensors()
         logger.debug("Scene initialization complete.")
+
+    def _attach_scene_geometry_to_sensors(self) -> None:
+        """Adds geometry to the sensor environment once when a sensor needs it."""
+        # Pass local references to the callback instead of self to pevent cyclical references that are slower for Python
+        # to garbage collect.
+        assets = self._assets.values()
+        terrain = self._terrain
+        is_geometry_registered = False
+
+        def register_geometry(environment: agxSensor.Environment) -> None:
+            nonlocal is_geometry_registered
+            if is_geometry_registered:
+                return
+            for asset in assets:
+                asset.add_to_sensor_environment(environment)
+            if terrain is not None:
+                terrain.add_to_sensor_environment(environment)
+            is_geometry_registered = True
+
+        for sensor in self._sensors.values():
+            sensor.attach_scene_geometry(register_geometry)
 
     def _create_viewer(self) -> Viewer | None:
         """Create the camera controller when configured and rendering is enabled."""

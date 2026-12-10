@@ -66,7 +66,7 @@ def parse_args() -> argparse.Namespace:
         type=str,
         default=None,
         help=(
-            "AGXCave task used to interpret the source dataset (e.g., agxcave/Wara-Challenge-Task-Space-v0). "
+            "AGXCave task used to interpret the source dataset (e.g., agxcave/Wara-Challenge-Task-Space-v1). "
             "Defaults to the source dataset's 'robot_type' metadata."
         ),
     )

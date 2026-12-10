@@ -12,8 +12,24 @@ import sys
 
 import pytest
 
+import gpu_test_support
+
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--run-rendering-tests",
+        action="store_true",
+        help="Trust a known-working GPU when a memory-capped AGX renderer probe is unavailable.",
+    )
+
+
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """Check marked tests before pytest's runner starts fixture setup."""
+    if item.get_closest_marker("requires_gpu") is not None:
+        gpu_test_support.require_gpu(item.session)
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -28,44 +44,27 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def _isolate_lerobot_logs(config: pytest.Config) -> None:
-    """Isolate lerobot logs into temporary directory.
-
-    LeRobot creates loggers during test imports, before fixtures run, so we
-    configure a separate log directory for each pytest process before collection
-    to prevent workers from writing to the same files.
-    """
+    """Route LeRobot logs to a temporary file per process before test collection."""
 
     # Initialize PyArrow before LeRobot's policy stack to avoid a Windows
     # startup crash caused by PyArrow 24's bundled mimalloc. See
     # _plan/lerobot-windows-startup.md for more details.
     import pyarrow  # noqa: F401
 
-    # This prevents import sorting from importing pyarrow after lerobot:
-    # isort: split
-
-    from lerobot.async_inference import helpers
-
     directory = TemporaryDirectory(prefix="agxcave-pytest-logs-")
     config.add_cleanup(directory.cleanup)
-    patch = pytest.MonkeyPatch()
-    config.add_cleanup(patch.undo)
-    handlers: list[logging.FileHandler] = []
+    logger = logging.getLogger("lerobot")
+    original_level = logger.level
+    handler = logging.FileHandler(Path(directory.name) / "lerobot.log")
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
 
-    def get_logger(name: str, log_to_file: bool = True) -> logging.Logger:
-        log_file = Path(directory.name) / f"{name}.log" if log_to_file else None
-        helpers.init_logging(log_file=log_file, display_pid=False)
-        # init_logging replaces root handlers; retain every file handler so it
-        # can be closed before the temporary directory is removed.
-        handlers.extend(handler for handler in logging.getLogger().handlers if isinstance(handler, logging.FileHandler))
-        return logging.getLogger(name)
+    def close_handler() -> None:
+        logger.removeHandler(handler)
+        handler.close()
+        logger.setLevel(original_level)
 
-    def close_handlers() -> None:
-        for handler in handlers:
-            logging.getLogger().removeHandler(handler)
-            handler.close()
-
-    config.add_cleanup(close_handlers)
-    patch.setattr(helpers, "get_logger", get_logger)
+    config.add_cleanup(close_handler)
 
 
 def _articulation_action_env(sim_ctx, robot_cfg) -> Generator["ManagerBasedEnv", None, None]:
@@ -101,9 +100,3 @@ def forwarder_action_env(sim_ctx) -> Generator["ManagerBasedEnv", None, None]:
     # Keep the model's default joint positions so the joints and kinematic chain stay aligned.
     robot_cfg.init_state.joint_pos = None
     yield from _articulation_action_env(sim_ctx, robot_cfg)
-
-
-@pytest.fixture()
-def joint_controller_simulation(sim_ctx):
-    """Provide one simulation context for joint damping and command timing."""
-    return sim_ctx.sim

@@ -98,14 +98,22 @@ for episode in range(args.num_episodes):
             step_count += 1
         total_reward += float(reward)
 
-    reasons = [k for k, v in info["extras"].items() if k.startswith("Episode_Termination") and v == 1]
-    outcome = info.get("extras", {}).get("termination_reason", "unknown")
+    extras = info["extras"]
+    reasons = [key for key, value in extras.items() if key.startswith("Episode_Termination/") and value == 1]
+    outcome = extras.get("termination_reason", "unknown")
+    manual_stop = info.get("teleop_terminate_episode", False)
+    has_task_reason = any(reason != "Episode_Termination/teleoperation" for reason in reasons)
+    if manual_stop and not has_task_reason:
+        outcome = "manual"
+        reasons = ["manual termination"]
+
     logger.info(
-        "Episode complete: %d steps, reward: %.2f, termination : %s due to : %s",
+        "Episode complete: %d steps, reward: %.2f, termination: %s due to: %s, teleop_terminate_episode=%s",
         step_count,
         total_reward,
         outcome,
         reasons,
+        manual_stop,
     )
 
 logger.info("Teleoperation session complete")
