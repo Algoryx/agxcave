@@ -89,6 +89,21 @@ See [Contributing](CONTRIBUTING.md) for the contribution process. Use repository
 issues for bug reports and feature requests. Changes between releases are listed
 in the [release history](releaselog.md).
 
+## Citation
+
+If you use AGX Cave in your work, please cite [our paper](https://arxiv.org/abs/2612.15111):
+
+```bibtex
+@misc{agxcave,
+    author = {Karam Daaboul and Viktor Wiberg and Erik Wallin and Daniel Lindmark and Anna Johansson and Nikolaos Iakovidis and Gerhard Neumann and Martin Servin},
+    title = {{AGX Cave}: A Physics-Based Learning Framework for Autonomous Heavy Machinery and Mobile Robots},
+    year = {2026},
+    eprint = {2612.15111},
+    archivePrefix = {arXiv},
+    url = {https://arxiv.org/abs/2612.15111},
+}
+```
+
 ## License
 
 AGX Cave is distributed under the [BSD-3-Clause license](LICENSE).
