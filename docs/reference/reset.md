@@ -1,13 +1,13 @@
 # Reset
 
-This document describes how episode reset is implemented in AGXCave, what AGX
+This document describes how episode reset is implemented in AGX Cave, what AGX
 state it changes, and how the call is propagated from the Gymnasium environment
 down to terrain, assets, sensors, and reset events.
 
 ## When Reset Is Used
 
 The main reset entry point is `ManagerBasedEnv.reset()` in
-[`agxcave/agxenvs/manager_based_env.py`](../agxcave/agxenvs/manager_based_env.py).
+[`agxcave/agxenvs/manager_based_env.py`](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/manager_based_env.py).
 It is the Gymnasium reset hook and is normally called:
 
 - before the first episode starts;
@@ -84,7 +84,7 @@ AGX objects back to cached or sampled state.
 ### Terrain
 
 `TerrainModel.reset()` in
-[`agxcave/agxenvs/terrains/terrain_model.py`](../agxcave/agxenvs/terrains/terrain_model.py)
+[`agxcave/agxenvs/terrains/terrain_model.py`](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/terrains/terrain_model.py)
 does the terrain-specific work:
 
 - Gets the soil simulation interface with `terrain.getSoilSimulationInterface()`.
@@ -105,7 +105,7 @@ step the simulation.
 
 Single rigid-body assets such as `BoxRigidBody`, `SphereRigidBody`, and mesh
 rigid bodies inherit from
-[`RigidBody`](../agxcave/agxenvs/assets/rigid_body.py). On reset they:
+[`RigidBody`](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/assets/rigid_body.py). On reset they:
 
 - restore their cached spawn transform with `RigidBody.setTransform(...)`;
 - restore configured linear velocity with `setVelocity(...)`;
@@ -121,7 +121,7 @@ load their OpenPLX model once during asset initialization and cache body and
 assembly transforms after applying their initial config.
 
 Their reset implementations use helpers from
-[`agxcave/agxenvs/assets/articulation.py`](../agxcave/agxenvs/assets/articulation.py):
+[`agxcave/agxenvs/assets/articulation.py`](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/assets/articulation.py):
 
 - `reset_bodies(...)` calls `setLocalTransform(...)`,
   `setVelocity(agx.Vec3())`, and `setAngularVelocity(agx.Vec3())` for each
@@ -180,7 +180,7 @@ environment reset it calls each configured event function as:
 term_cfg.func(env, **term_cfg.params)
 ```
 
-Common reset events in [`agxcave/agxenvs/mdp/events.py`](../agxcave/agxenvs/mdp/events.py)
+Common reset events in [`agxcave/agxenvs/mdp/events.py`](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/mdp/events.py)
 include:
 
 - `reset_asset_state_uniform`: samples root position and orientation, then calls
@@ -216,7 +216,7 @@ Assets using these subsystems must provide that handling; see the
 
 Reset relaxation means stepping AGX immediately around reset so contacts,
 constraints, motors, and terrain interactions can settle before the first policy
-observation. AGXCave uses a two-phase reset followed by one explicit relaxation
+observation. AGX Cave uses a two-phase reset followed by one explicit relaxation
 phase:
 
 1. Restore phase: `scene.reset()` restores canonical state only. Terrain
@@ -398,3 +398,42 @@ Normal episode reset does not:
 Full AGX teardown happens in `ManagerBasedEnv.close()`, where
 `SimulationContext.close()` calls `sim.cleanup(agxSDK.Simulation.CLEANUP_ALL,
 False)`.
+
+## Curriculum and manager bookkeeping
+
+
+`ManagerBasedEnv.reset()` computes curriculum using the completed episode's scene
+state, counters, and manager statistics before resetting the scene. A curriculum
+that changes generation inputs must update those inputs during `compute()`.
+BucketFilling's difficulty curriculum synchronizes its terrain recipe this way.
+
+Curricula run on every environment reset, including the first reset, rather than
+on each policy step. At startup there is no completed episode: counters and reward
+sums are zero, and episode metadata in `extras` may be absent. Terms must handle
+this initial call safely. For example, H1 reports its starting velocity range and
+only expands it after a qualifying completed episode. The reset replaces
+`extras["log"]` before curriculum computation; curricula should read completed
+reward sums from the reward manager and episode metadata from the environment.
+
+`scene.reset()` resets terrain, assets, configured frame poses, and sensors, then
+`event_manager.apply("reset")` establishes randomized physical state. Only the
+`reset` event mode is supported; these events run after scene reset so default
+asset resets do not overwrite their poses or joint states.
+
+Scene relaxation runs before managers reset in IsaacLab order: observation,
+action, reward/cost, curriculum, command, event, and termination. Event bookkeeping
+collects/clears metrics and resets stateful event terms after dependent reward/cost
+terms have captured the settled scene. Teleoperation resets next. Episode counters
+clear after these callbacks while lifetime counters are preserved, so initial
+observations and the existing reward/cost evaluation at `dt=0` see episode step
+zero. That evaluation still calls terms and can update their internal state.
+
+Curriculum computation precedes command reset, so updated ranges on the live
+command term are used when commands are resampled for the next episode. Command
+terms also sample during construction to make commands immediately available;
+the first environment reset samples again. A manual command override is preserved
+instead of resampling until the override is cleared.
+
+`EventManager.reset()` does not execute events. Direct callers that previously used
+it for randomization must call `apply("reset")` separately, after resetting the
+scene. Event application retains metrics until the following bookkeeping reset.

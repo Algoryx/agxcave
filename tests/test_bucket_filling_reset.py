@@ -106,6 +106,7 @@ def test_bucket_filling_reset_generates_terrain_with_current_episode_difficulty(
                 SimulationContext._singleton.close()
 
 
+@pytest.mark.requires_gpu
 def test_bucket_filling_reset_creates_renderer_for_headless_session(tmp_path):
     cfg = headless_cfg(BucketFillingEnvCfg, tmp_path)
     cfg.sim.render_interval = 1

@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 import torch
 
+from gpu_test_support import require_gpu
+
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for task-space action tests.")
 
 from agxcave.agxenvs import ManagerBasedEnv
@@ -124,6 +126,8 @@ def multi_chain_panda_action_env(sim_ctx) -> Generator[ManagerBasedEnv, None, No
 @pytest.fixture()
 def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
     render = request.config.getoption("--view-agx")
+    if render:
+        require_gpu(request.session)
     sim_ctx = SimulationContext(
         SimulationCfg(headless=not render, render_interval=1 if render else 0),
         agx_args=None,
@@ -143,6 +147,8 @@ def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
 @pytest.fixture()
 def gofa_velocity_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
     render = request.config.getoption("--view-agx")
+    if render:
+        require_gpu(request.session)
     sim_ctx = SimulationContext(
         SimulationCfg(headless=not render, render_interval=1 if render else 0),
         agx_args=None,

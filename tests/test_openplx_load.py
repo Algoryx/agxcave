@@ -27,7 +27,7 @@ OPENPLX_TEST_DATA = Path(__file__).parent / "data/openplx"
 
 
 @pytest.mark.parametrize("map_visuals", [False, True])
-@pytest.mark.parametrize("render_interval", [0, 1])
+@pytest.mark.parametrize("render_interval", [0, pytest.param(1, marks=pytest.mark.requires_gpu)])
 def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, render_interval):
     """The native loader maps visuals regardless of the option or viewer session."""
     model = tmp_path / "cube.openplx"

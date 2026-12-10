@@ -13,7 +13,7 @@ from agxcave.cli.argparse_helper import add_realtime_arg, realtime_from_args
 logging.basicConfig(level=logging.INFO, force=True)
 logger = logging.getLogger(__name__)
 
-parser = argparse.ArgumentParser(description="AGXCave Teleoperation Agent")
+parser = argparse.ArgumentParser(description="AGX Cave Teleoperation Agent")
 parser.add_argument("--task", required=True, help="AGX task name (e.g., agxcave/Rock-Capturing-Vision-v0)")
 parser.add_argument(
     "--device",
@@ -98,14 +98,22 @@ for episode in range(args.num_episodes):
             step_count += 1
         total_reward += float(reward)
 
-    reasons = [k for k, v in info["extras"].items() if k.startswith("Episode_Termination") and v == 1]
-    outcome = info.get("extras", {}).get("termination_reason", "unknown")
+    extras = info["extras"]
+    reasons = [key for key, value in extras.items() if key.startswith("Episode_Termination/") and value == 1]
+    outcome = extras.get("termination_reason", "unknown")
+    manual_stop = info.get("teleop_terminate_episode", False)
+    has_task_reason = any(reason != "Episode_Termination/teleoperation" for reason in reasons)
+    if manual_stop and not has_task_reason:
+        outcome = "manual"
+        reasons = ["manual termination"]
+
     logger.info(
-        "Episode complete: %d steps, reward: %.2f, termination : %s due to : %s",
+        "Episode complete: %d steps, reward: %.2f, termination: %s due to: %s, teleop_terminate_episode=%s",
         step_count,
         total_reward,
         outcome,
         reasons,
+        manual_stop,
     )
 
 logger.info("Teleoperation session complete")
