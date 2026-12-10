@@ -69,9 +69,8 @@ class H1SceneCfg(InteractiveSceneCfg):
         enable_shadows=True,
     )
 
-    # Concrete scenes declare their own robot/terrain order. Rigid locomotion
-    # preserves its original robot-first order; native foot deformers require
-    # terrain before the robot in the deformable specialization.
+    # Concrete scenes declare their robot and terrain order. Rigid locomotion
+    # preserves its robot-first order and the deformable scene adds terrain first.
     terrain_height_scanner = H1_HEIGHT_SCANNER_CFG
 
     contact_sensor = H1_CONTACT_SENSOR_CFG
@@ -104,8 +103,7 @@ class ActionCfg:
         # This scales the raw action output from the policy before it's applied to the robot.
         scale=0.25,
         offset=UNITREE_H1_JOINT_POSITIONS,
-        # Safety clamp on the processed joint target offsets after scaling.
-        # This does not define the raw policy action space.
+        # Clamp joint targets after applying the scale and default pose offset.
         clip={j: (-10.0, 10.0) for j in UNITREE_H1_JOINT_NAMES},
     )
 
@@ -164,7 +162,7 @@ class CommandsCfg:
     """The commands/targets given to the robot."""
 
     base_velocity = UniformVelocityCommandCfg(
-        # Resamples every 10 physics seconds
+        # Resample commands every 10 simulation seconds.
         resampling_time_range=(10.0, 10.0),
         curriculum=True,
     )
@@ -342,7 +340,7 @@ class RewardsCfg:
     angular_momentum_regularization = RewardTermCfg(func=rewards.angular_momentum_regularization, weight=0.05)
 
     # ---------------------------------------------------------
-    # True Physics Torques (Using joint_interface.efforts)
+    # Applied actuator effort penalty
     # ---------------------------------------------------------
     torques = RewardTermCfg(func=rewards.torques, weight=-0.00001)
 
@@ -367,9 +365,8 @@ class TerminationsCfg:
 
 @configclass
 class CurriculumCfg:
-    """Velocity progression: How the difficulty scales up over time."""
+    """Forward-command progression and the gait clock shared by the H1 policy."""
 
-    # Short key keeps TensorBoard stdout logging from truncating curriculum names.
     vel_prog = CurriculumTermCfg(func=curriculums.WalkingCurriculum, params={"initial_cycle_time": 0.64})
 
 
@@ -377,12 +374,11 @@ class CurriculumCfg:
 class H1LocomotionEnvCfg(ManagerBasedEnvCfg):
     """Shared H1 policy and simulation contract; concrete tasks provide the scene."""
 
-    # Simulation physics loop timing (500Hz sim / 50Hz control)
+    # Run physics at 500 Hz and control at 50 Hz.
     sim: SimulationCfg = SimulationCfg(dt=0.002, headless=False, render_interval=10)
 
     decimation: int = 10
 
-    # Inject all the manager classes
     scene: H1SceneCfg = MISSING
     actions: ActionCfg = ActionCfg()
     observations: ObservationsCfg = ObservationsCfg()

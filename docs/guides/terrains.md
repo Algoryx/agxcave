@@ -89,6 +89,7 @@ has run, including after curriculum difficulty scaling:
 
 ```python
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndFlatInCenterCfg
+from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 
 heightfield = HeightfieldGeneratorCfg(
     recipe=my_rough_recipe,
@@ -96,18 +97,11 @@ heightfield = HeightfieldGeneratorCfg(
 )
 ```
 
-This reuses AGXCave's `AndFlatInCenterCfg` recipe, built from artificial-terrains
-modules; it requires no change to that dependency. The example explicitly
-selects a horizontal plane and disables randomized orientation. The existing
-recipe's defaults retain the original sharp boundary and random orientation;
-`transition_width=0.0` selects that sharp boundary.
-
-The square core in the example is flat at z=0. A cubic blend spans
-`transition_width` metres on each side; heights beyond it are unchanged. Dimensions are in generator
-coordinates and discretized by grid sampling. The operation uses the existing
-artificial-terrains composition pipeline; `randomize_orientation=False` draws no
-random values. It affects initial heights, not material, compaction or whether
-soil can deform.
+The example uses a horizontal square center at z=0 and a cubic blend across
+`transition_width` metres on each side. Grid sampling discretizes the dimensions,
+and the terrain retains its physical material and compaction.
+`AndFlatInCenterCfg` defaults to a sharp boundary (`transition_width=0.0`)
+and randomized orientation. Set `randomize_orientation=False` for a fixed plane.
 `flat_patch=None` (the shared default) or `flat_patch.enabled=False` leaves the
 recipe output unchanged. Only the H1 deformable-locomotion task enables it by
 default. Saved snapshots without the field retain the registered task's default;
@@ -123,9 +117,9 @@ Deformable terrain exposes the following optional physical settings:
 | `initial_compaction_depth` | `None` | Apply compaction through the whole soil depth, or specify a positive surface-layer depth in metres. |
 | `soil_particle_size_scaling` | `1.0` | Scale AGX's target particle radius independently of terrain grid spacing. |
 
-The defaults preserve nominal compaction and unscaled particles. Deformable H1
-selects compaction `0.85` over the top `0.10 m`, particle scaling `1.0` for its
-training preset and `0.5` for the documented paper preset.
+The defaults preserve nominal compaction and unscaled particles. See the
+[deformable H1 task guide](../tasks/unitree_h1_locomotion_deformable_terrain.md#playback-settings-and-overrides)
+for an example of task-specific training and playback settings.
 
 Initial compaction is applied at construction and after each height reset;
 compaction then evolves normally during the episode. Surface-layer depth is
@@ -142,8 +136,8 @@ and finite; an explicit layer depth must be positive, finite and no greater
 than `max_depth`. The terrain validates these values before native construction.
 
 Deformable terrain resets use AGX's full native avalanche scan after restoring
-heights and initial compaction. Runtime avalanching remains enabled. The guarded
-reset optimization is being reviewed separately from the locomotion task.
+heights and initial compaction. AGX processes the queued work during simulation
+steps. See the [reset reference](../reference/reset.md#terrain).
 
 ### Height scanner live reads
 
@@ -166,8 +160,9 @@ Live mode requires `update_terrain_heights_every="step"` and `update_period=0`.
 The sampled `data` buffer still refreshes when due; explicit point/grid queries
 read current native heights, including changes within a tick. Views are
 reacquired before queries and after resets, rather than reused across native
-updates. Both modes retain the same SciPy interpolation, bounds/fill policy and
-relative-height adjustment. Queries must run synchronously on the simulation
+updates. Both modes use the same interpolation and relative-height rules. Set
+`bounds_error=False` and `fill_value=None` to extrapolate outside the grid.
+Queries must run synchronously on the simulation
 thread: physics steps, terrain resets and native mesh changes must not run
 concurrently with interpolation. Sampled results are separate arrays; editing
 the terrain later does not change an already buffered reading. Use snapshot mode

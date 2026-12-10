@@ -1,4 +1,4 @@
-"""Episode-based roughness progression for the H1 soil adaptation experiment."""
+"""Episode-based roughness progression for H1 locomotion on deformable terrain."""
 
 from collections import deque
 from math import isfinite

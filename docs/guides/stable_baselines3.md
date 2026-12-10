@@ -35,11 +35,8 @@ Inspect task behavior as well as episode reward and length. Use the [playback gu
 to evaluate a saved checkpoint. To resume, pass `--checkpoint /path/to/final_model.zip`
 to a new training command. Keep matching normalization statistics with the checkpoint.
 
-The SB3 reward/curriculum callback preserves full metric names in saved logs.
-Human-readable output widens when needed so distinct long names do not truncate
-to the same label and interrupt training. TensorBoard, CSV and JSON use the
-original metric names and episode averages.
-Console tables with long names can therefore be wider than a terminal window.
+Console tables widen to show long reward and curriculum metric names.
+TensorBoard, CSV and JSON retain the full names and episode averages.
 
 ## SB3 random seeds
 

@@ -21,11 +21,10 @@ from agxcave.agxtasks.locomotion.config.unitree_h1.deformable_locomotion_cfg imp
 from agxcave.cli.play.play_sb3_impl import _apply_play_hydra_overrides, _load_play_env_cfg
 
 
-@pytest.mark.parametrize("n,spacing", [(801, 0.02), (751, 0.08)], ids=["paper", "training"])
+@pytest.mark.parametrize("n,spacing", [(801, 0.02), (751, 0.08)], ids=["playback", "training"])
 @pytest.mark.parametrize("seed", [1001, 2001])
 def test_flat_patch_preserves_outer_roughness_and_random_stream(n: int, spacing: float, seed: int) -> None:
-    # Explicitly warm the backend: artificial-terrains 0.20's initial registry
-    # discovery consumes NumPy draws independently of the requested recipe.
+    # Warm recipe registration before comparing the two generation paths.
     HeightfieldGenerator(HeightfieldGeneratorCfg(recipe=FlatCfg())).generate(
         resolution=(2, 2), size=(1.0, 1.0), rng=np.random.default_rng(0)
     )
@@ -72,7 +71,7 @@ def test_flat_patch_rejects_invalid_dimensions_at_generation(width: float, trans
         _ = cfg.modules
 
 
-@pytest.mark.parametrize("n,spacing", [(801, 0.02), (751, 0.08)], ids=["paper", "training"])
+@pytest.mark.parametrize("n,spacing", [(801, 0.02), (751, 0.08)], ids=["playback", "training"])
 def test_saved_reference_and_hydra_controls_provide_two_supported_native_feet(n: int, spacing: float) -> None:
     checkpoint = (
         Path(__file__).resolve().parents[1]

@@ -1,6 +1,6 @@
 # Four outward-facing planes around the lowest part of the original H1 sole.
 # The edges are in the ankle frame. The lower edge follows the collision sole.
-# AGX maps the planes by name. Number them to match the Python face order.
+# The numbered faces follow the perimeter from front to left, back and right.
 trait H1FootDeformer is AGX.AGXTerrain.ExternalDeformer:
     deformer_enabled: true
 

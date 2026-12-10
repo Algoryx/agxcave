@@ -1,4 +1,4 @@
-"""Separate task identities, shared policy contract and documented paper overrides."""
+"""Separate task identities, shared policy contract and documented playback settings."""
 
 from dataclasses import fields
 from pathlib import Path
@@ -37,7 +37,7 @@ SAND_TRAINED_MODEL = SOIL_MODEL_DIR / "sand_trained.zip"
 SOLID_TRAINED_MODEL = SOIL_MODEL_DIR / "solid_trained.zip"
 
 
-def _paper_command_from_guide() -> list[str]:
+def _keyboard_command_from_guide() -> list[str]:
     guide = (ROOT / "docs/tasks/unitree_h1_locomotion_deformable_terrain.md").read_text()
     command = next(block for block in guide.split("```bash\n")[1:] if "--command-device keyboard" in block)
     tokens = shlex.split(command.split("```", 1)[0].replace("\\\n", " "))
@@ -104,11 +104,11 @@ def test_shared_policy_definitions_and_config_instances_are_isolated() -> None:
 
 
 @pytest.mark.parametrize("bundled", [False, True], ids=["saved-overrides", "bundled-reference"])
-def test_documented_paper_profile_follows_saved_training_config(tmp_path: Path, bundled: bool) -> None:
+def test_documented_playback_profile_follows_saved_training_config(tmp_path: Path, bundled: bool) -> None:
     checkpoint = SAND_TRAINED_MODEL
     if not bundled:
         saved = DeformableLocomotionEnvCfg()
-        # Reproduce the starting-range/gait problem that the explicit example addresses.
+        # Saved training conditions differ from the task-owned playback profile.
         saved.commands.base_velocity.curriculum = True
         saved.commands.base_velocity.ranges.lin_vel_x = (-0.5, 0.5)
         saved.curriculums.vel_prog.params["initial_cycle_time"] = 0.64
@@ -131,7 +131,7 @@ def test_documented_paper_profile_follows_saved_training_config(tmp_path: Path, 
         _save_resolved_configs(str(tmp_path), saved, {})
         checkpoint = tmp_path / "model.zip"
     cfg = _load_play_env_cfg(str(checkpoint), DeformableLocomotionEnvCfg(), SOIL_TASK)
-    assert "--hydra-override" not in _paper_command_from_guide()
+    assert "--hydra-override" not in _keyboard_command_from_guide()
     cfg.play_mode()
     cfg = cast(DeformableLocomotionEnvCfg, cfg)
     t = cfg.scene.terrain

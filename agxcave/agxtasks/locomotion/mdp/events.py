@@ -1,4 +1,4 @@
-"""Reset placement for the H1 deformable-terrain experiment."""
+"""Place the H1 reset pose on deformable terrain."""
 
 from collections.abc import Sequence
 from math import ceil, isfinite

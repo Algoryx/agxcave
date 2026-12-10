@@ -28,7 +28,7 @@ _LEGACY_DEFORMER_CLASS = "agxcave.agxenvs.assets.unitree_h1.unitree_h1_deformers
 
 @configclass
 class DeformableSceneCfg(shared.H1SceneCfg):
-    """Declare terrain before the robot so native tool initialization can find it."""
+    """Deformable terrain followed by the H1 with native foot deformers."""
 
     terrain: DeformableTerrainCfg = DeformableTerrainCfg(
         name="UnitreeH1.DeformableTerrain",
