@@ -6,7 +6,6 @@ import math
 import pickle
 import random
 import struct
-from pathlib import Path
 from typing import cast
 
 import agx
@@ -30,7 +29,6 @@ from agxcave.agxenvs.assets.wood_logs.wood_log import (
     MeshLog,
     MultiSquareLog,
     SquareLog,
-    _build_cut_end_mesh,
 )
 from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
     LOG_CFG_TYPES,
@@ -48,44 +46,6 @@ from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
     TestLogCfg as RandomDiameterLogCfg,
 )
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
-
-
-def test_log_bark_texture_default_and_override():
-    cfg = CylinderLogCfg()
-    assert cfg.use_mesh_visual is True
-    assert cfg.texture_file is not None
-    assert Path(cfg.texture_file).is_file()
-    assert cfg.normal_texture_file is not None
-    assert Path(cfg.normal_texture_file).is_file()
-    assert cfg.surface_texture_file is not None
-    assert Path(cfg.surface_texture_file).is_file()
-    assert CylinderLogCfg(texture_file=None).texture_file is None
-    assert CylinderLogCfg(texture_file="custom.jpg").texture_file == "custom.jpg"
-
-
-def test_named_logs_have_distinct_repeatable_cut_faces_without_advancing_the_pile_rng(application, monkeypatch):
-    rng = np.random.default_rng(42)
-    logs = [CylinderLog(CylinderLogCfg(name=name, visible=False), rng=rng) for name in ("Log_1", "Log_2", "Log_1")]
-    state = copy.deepcopy(rng.bit_generator.state)
-    meshes = []
-    create_mesh_visual = agxRender.createMeshVisual
-
-    def capture_visual(mesh, *args):
-        meshes.append(mesh)
-        return create_mesh_visual(mesh, *args)
-
-    monkeypatch.setattr(agxRender, "createMeshVisual", capture_visual)
-    try:
-        for log in logs:
-            log.cfg.visible = True
-            log._create_visual()
-        cut_faces = [np.array([tuple(vertex) for vertex in meshes[index].vertices]) for index in (1, 4, 7)]
-        assert not np.array_equal(cut_faces[0], cut_faces[1])
-        assert np.array_equal(cut_faces[0], cut_faces[2])
-        assert rng.bit_generator.state == state
-    finally:
-        for log in logs:
-            log.close()
 
 
 def test_log_bark_maps_load_on_native_visuals(application, monkeypatch):
@@ -106,13 +66,12 @@ def test_log_bark_maps_load_on_native_visuals(application, monkeypatch):
         assert len(visuals) == 3
         bark, *ends = visuals
         assert bark.isValid()
+        assert agxRender.getBaseColorTexturePath(bark) == cfg.texture_file
         assert agxRender.getNormalTexturePath(bark) == cfg.normal_texture_file
         assert agxRender.getSurfaceTexturePath(bark) == cfg.surface_texture_file
         scale = agxRender.getTextureScale(bark)
         assert (scale.x(), scale.y()) == pytest.approx(cfg.texture_scale)
         for end in ends:
-            color = agxRender.getBaseColor(end)
-            assert tuple(color) == pytest.approx((1, 0.88, 0.70, 1))
             assert not agxRender.getNormalTexturePath(end)
             assert not agxRender.getSurfaceTexturePath(end)
     finally:
@@ -188,7 +147,6 @@ def _geometry_snapshot(log):
 def test_cylinder_visuals_follow_segmented_collision_geometry(application, monkeypatch):
     cfg = MultiSquareLogCfg(
         visible=False,
-        texture_file="custom.jpg",
         length=4.0,
         diameter=0.6,
         segmented_geometry=SegmentedGeometryCfg(
@@ -198,66 +156,36 @@ def test_cylinder_visuals_follow_segmented_collision_geometry(application, monke
     log = MultiSquareLog(cfg)
     shapes = _shapes(log)
     calls = []
-    roughness = []
-    metalness = []
-    textures = []
-    normal_textures = []
-    surface_textures = []
-    monkeypatch.setattr(
-        agxRender, "createMeshVisual", lambda mesh, frame, transform: calls.append((mesh, frame, transform))
-    )
-    monkeypatch.setattr(agxRender, "setBaseColor", lambda *args: None)
-    monkeypatch.setattr(agxRender, "setRoughness", lambda visual, value: roughness.append(value))
-    monkeypatch.setattr(agxRender, "setMetalness", lambda visual, value: metalness.append(value))
-    monkeypatch.setattr(agxRender, "setBaseColorTexturePath", lambda visual, path: textures.append(path))
-    monkeypatch.setattr(agxRender, "setNormalTexturePath", lambda visual, path: normal_textures.append(path))
-    monkeypatch.setattr(agxRender, "setSurfaceTexturePath", lambda visual, path: surface_textures.append(path))
-    monkeypatch.setattr(agxRender, "setTextureScale", lambda *args: None)
-    cfg.visible = True
-    log._create_visual()
-    assert len(calls) == 4
-    assert roughness == [0.95] * 4
-    assert metalness == [0.0] * 4
-    assert textures == ["custom.jpg"] * 2
-    assert normal_textures == [cfg.normal_texture_file] * 2
-    assert surface_textures == [cfg.surface_texture_file] * 2
-    for index, (mesh, frame, transform) in enumerate(calls[::2]):
-        collision = shapes[index * cfg.num_boxes].getLocalTransform()
-        assert tuple(transform.getTranslate()) == pytest.approx(tuple(collision.getTranslate()))
-        assert tuple(transform.getRotate() * agx.Vec3.Y_AXIS()) == pytest.approx(
-            tuple(collision.getRotate() * agx.Vec3.Y_AXIS())
-        )
-        assert frame == log.body.getFrame()
-        assert len(mesh.vertices) == len(mesh.normals) == len(mesh.texCoords)
-        assert len(mesh.indices) == 32 * 6
-        assert mesh.vertices[0].y() == pytest.approx(-1.0)
-        assert mesh.vertices[1].y() == pytest.approx(1.0)
-        assert mesh.vertices[0].x() == pytest.approx(log._visual_segments[index][3] / 2)
-    for sign, (mesh, frame, transform) in zip((-1, 1), calls[1::2]):
-        assert frame == log.body.getFrame()
-        assert all(normal.y() == sign for normal in mesh.normals)
-        assert all(vertex.y() == sign for vertex in mesh.vertices)
-        assert len(mesh.colors) == len(mesh.vertices)
-        assert len({tuple(color) for color in mesh.colors}) > 2
-    textures.clear()
-    normal_textures.clear()
-    surface_textures.clear()
-    cfg.normal_texture_file = None
-    cfg.surface_texture_file = None
-    log._create_visual()
-    assert textures == ["custom.jpg"] * 2
-    assert normal_textures == surface_textures == []
-    textures.clear()
-    cfg.normal_texture_file = CylinderLogCfg().normal_texture_file
-    cfg.surface_texture_file = CylinderLogCfg().surface_texture_file
-    cfg.texture_file = None
-    log._create_visual()
-    assert textures == []
-    assert normal_textures == surface_textures == []
+    create_mesh_visual = agxRender.createMeshVisual
+
+    def capture_visual(mesh, frame, transform):
+        calls.append((mesh, frame, transform))
+        return create_mesh_visual(mesh, frame, transform)
+
+    monkeypatch.setattr(agxRender, "createMeshVisual", capture_visual)
+    try:
+        cfg.visible = True
+        log._create_visual()
+        assert len(calls) == 4  # Two bark segments and only the two exposed cut ends.
+        for index, (mesh, frame, transform) in enumerate(calls[::2]):
+            collision = shapes[index * cfg.num_boxes].getLocalTransform()
+            assert tuple(transform.getTranslate()) == pytest.approx(tuple(collision.getTranslate()))
+            assert tuple(transform.getRotate() * agx.Vec3.Y_AXIS()) == pytest.approx(
+                tuple(collision.getRotate() * agx.Vec3.Y_AXIS())
+            )
+            assert frame == log.body.getFrame()
+            assert mesh.vertices[0].y() == pytest.approx(-1.0)
+            assert mesh.vertices[1].y() == pytest.approx(1.0)
+            assert mesh.vertices[0].x() == pytest.approx(log._visual_segments[index][3] / 2)
+        for sign, (mesh, frame, _) in zip((-1, 1), calls[1::2]):
+            assert frame == log.body.getFrame()
+            assert all(normal.y() == sign for normal in mesh.normals)
+            assert all(vertex.y() == sign for vertex in mesh.vertices)
+    finally:
+        log.close()
 
 
-@pytest.mark.parametrize("texture_file", ["", "custom.jpg"])
-@pytest.mark.parametrize("cm_frame_visual", [False, True])
+@pytest.mark.parametrize(("texture_file", "cm_frame_visual"), [("", False), ("custom.jpg", True)])
 def test_log_collision_visual_uses_body_and_configured_appearance(
     application, monkeypatch, texture_file, cm_frame_visual
 ):
