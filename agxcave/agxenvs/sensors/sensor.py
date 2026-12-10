@@ -97,9 +97,10 @@ class Sensor(ABC):
     def prepare_initial_observation(self, render: Callable[[], None]) -> None:
         """Prepare sensors to sample the settled state after reset.
 
-        The default implementation does nothing. Camera sensors use this hook
-        to request a fresh image when their data is first read. The render
-        callback draws the current state without advancing physics.
+        Called only when rendering is enabled. The default implementation does
+        nothing. Camera sensors use this hook to request a fresh image when
+        their data is first read. The render callback draws the current state
+        without advancing physics.
         """
 
     def close(self) -> None:

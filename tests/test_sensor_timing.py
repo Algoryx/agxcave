@@ -400,6 +400,35 @@ def test_reset_does_not_initialize_unused_camera(reset_env):
     assert sensor._output is None
 
 
+@pytest.mark.parametrize("depth", [False, True])
+def test_reset_can_read_camera_observations_with_rendering_disabled(reset_env, sim_ctx, monkeypatch, depth):
+    import agxRender
+
+    monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=False))
+    sensor = CameraSensor(CameraSensorCfg(width=2, height=2, depth_camera=depth, show_in_viewer=False))
+    reset_env._sim_ctx = sim_ctx
+    reset_env.scene = SimpleNamespace(
+        sensors={"camera": sensor},
+        scene_decorator=None,
+        reset=sensor.reset,
+        post_reset_relaxation=lambda: SimpleNamespace(steps=0, stable=True),
+    )
+
+    def reset_observations():
+        reset_env.observation_manager.observations = {"camera": sensor.data.copy()}
+        return {}
+
+    reset_env.observation_manager = SimpleNamespace(reset=reset_observations)
+    shape, dtype = ((2, 2), np.float32) if depth else ((2, 2, 3), np.uint8)
+    for _ in range(2):
+        sensor._latest_frame.fill(99)
+        obs, _ = reset_env.reset()
+        np.testing.assert_array_equal(obs["camera"], np.zeros(shape, dtype=dtype))
+        assert obs["camera"].dtype == dtype
+        assert sim_ctx.app is None
+        assert sim_ctx.sim.getTimeStamp() == 0
+
+
 @pytest.mark.parametrize("render_interval", [0, 3])
 @pytest.mark.parametrize("with_action", [False, True])
 def test_environment_advances_sensor_clock_after_each_physics_step(render_interval, with_action):
