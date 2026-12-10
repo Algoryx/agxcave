@@ -141,10 +141,9 @@ or optional terrain participation explicitly if waiting for those candidates is
 not intended. `required=False` reports status without gating scene success;
 disabling scene relaxation skips all participants and performs no physics steps.
 
-The scene's default five-step budget is not a guarantee that arbitrary terrain
-or robot poses settle in five steps. Verify that budget and the resulting H1
-starting state on AGX 2.50 before enabling terrain participation in a task.
-See the [native readiness review](../terrain_reset_review.md).
+Check that the scene's reset budget is sufficient for the terrain and assets
+to settle in your task. See the [reset lifecycle](../reference/reset.md#scene-owned-reset-relaxation)
+for details on the shared step budget and failure policy.
 
 ### Measuring reset work
 

@@ -13,7 +13,8 @@ This revision supersedes the historical guard design retained below.
 - [x] Query isAvalanching() and hasQueuedAvalancheVertices() after each scene step.
 - [x] Replace obsolete guard tests with reset/native-status/lifecycle coverage.
 - [x] Update benchmark, docs and release fragment for the new dependency.
-- [x] Run available checks; record native cases blocked by the installed AGX API.
+- [x] Record the initial validation with AGX 2.42.3.1.
+- [x] Verify the native readiness tests and H1 reset budget on AGX 2.50.0.0.
 
 ## Decisions
 
@@ -22,11 +23,24 @@ This revision supersedes the historical guard design retained below.
   Disabled/blocked processing with pending work stays unready and uses the shared
   required/optional/step-budget policy. No special polling or fallback algorithm.
 - Terrain participation remains disabled by default; rigid terrain is always ready.
-- No compatibility shim for the old native API. New native integration coverage
-  must run on a build containing AGX MR 4873 before this MR can merge.
+- Use the native readiness APIs from AGX MR 4873, available in AGX 2.50.0.0.
 - Keep initial-soil checks where native setters warn/ignore invalid input, plus
   the AGXCave layer-depth constraint. Remove duplicate relaxation validation.
 - Do not modify the deformer branch, install/rebuild AGX, commit or push.
+
+### Why readiness uses native avalanche status
+
+A forced scan on flat terrain can report modified vertices even when heights
+and total solid mass stay constant. On AGX 2.42.3.1, a 21 × 21 flat sand probe
+reported 441 modified vertices on step 1, then zero on steps 2 and 3,
+with zero height and mass changes throughout. Waiting for those broad update
+records can delay the earliest jointly stable step and change robot settling.
+The new activity flag records actual soil transfers instead.
+
+Earlier H1 checks found that enabling terrain participation with modified-vertex
+readiness could exhaust the default five-step budget or require 157 steps under
+an enlarged budget. The native readiness checks below use the original
+five-step budget and require two consecutive stable steps.
 
 ## Verification
 
@@ -45,15 +59,32 @@ Completed on 19 November 2026:
 - Raw logs and audit are preserved in that notes directory. No commit, push,
   deformer-branch edit, native rebuild or installation was performed.
 
-### Required before merge
+### AGX 2.50 validation
 
-The installed patched AGX-2.42.3.1-67c3295a4a lacks isAvalanching() and
-hasQueuedAvalancheVertices(). Contract mocks verify Python status mapping only;
-they are not new-API runtime evidence. Keep the MR blocked until a compatible
-native build runs the five integration cases and the H1 five-step-budget /
-initial-state checks. Also exercise blocked candidates and enabled/disabled
-avalanching against that build. No scan-cost or bulk-compaction optimization
-is included in this revision.
+On 10 December 2026, the merged avalanche branch at `c24bec1f4` passed 95 focused
+terrain, scene, lidar and capture tests on AGX `2.50.0.0-bf354c7974`. These
+include native checks for pending work when avalanching is disabled, required
+and optional terrain participation, and stable and unstable surfaces. Scoped
+Ruff and the documentation link check passed.
+
+The terrain-only benchmark covered 751 × 751 vertices at 0.08 m spacing and
+particle scale 1.0, and 801 × 801 vertices at 0.02 m spacing and particle scale
+0.5. At difficulties 0 and 5, all 12 resets settled in two simulation steps. Each
+case covered the first reset, a repeated reset and a reset after hardening a
+soil column.
+
+A temporary integration of the avalanche branch and H1 at `48530b311` exercised
+three H1 settings at seed 1001: the training preset at difficulties 0 and 5 and
+the playback preset at difficulty 5. We compared the first reset and a second
+reset after up to 25 policy steps, with terrain readiness enabled and disabled.
+All 12 resets settled in two of the five allowed steps. Within each pair, the
+post-reset terrain heights, initial policy observations, reference-body position
+and linear velocity matched exactly. These results cover the tested H1 settings
+and seed. Terrain readiness is opt-in.
+
+Earlier experiments are recorded under `notes/framework/guarded_avalanche_review_20261118`,
+`notes/framework/avalanche_skip_scan_validation_20261118` and
+`notes/framework/avalanche_api_review_20261118`.
 
 ---
 
@@ -197,8 +228,8 @@ as part of implementing these review fixes.
   751/.08m/particle1 and 5.338 -> 2.676 s on 801/.02m/particle.5. First guarded
   resets remain slower; these are terrain-only single-case observations, not
   complete training throughput or robot-policy equivalence measurements.
-- See docs/terrain_reset_review.md for the property-based guard justification,
-  complete table, source assumptions, reproducible command and scope limits.
+- The original guard rationale, full results and reproduction details are in
+  `notes/framework/guarded_avalanche_review_20261118`.
 - The native audit also found that a negative/nonfinite avalanche error threshold
   invalidates the stable-slope argument; it now falls back instead of guarding.
 - The deformers worktree remains clean and untouched. This branch's review fixes
