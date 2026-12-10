@@ -1,0 +1,25 @@
+cff-version: "1.2.0"
+title: "AGX Cave"
+type: software
+message: "If you use AGX Cave in your work, please cite the paper below."
+authors:
+  - name: "AGX Cave contributors"
+repository-code: "https://github.com/Algoryx/agxcave"
+license: BSD-3-Clause
+preferred-citation:
+  type: unpublished
+  status: preprint
+  title: >-
+    AGX Cave: A Physics-Based Learning Framework for Autonomous Heavy
+    Machinery and Mobile Robots
+  authors:
+    - {given-names: Karam, family-names: Daaboul}
+    - {given-names: Viktor, family-names: Wiberg}
+    - {given-names: Erik, family-names: Wallin}
+    - {given-names: Daniel, family-names: Lindmark}
+    - {given-names: Anna, family-names: Johansson}
+    - {given-names: Nikolaos, family-names: Iakovidis}
+    - {given-names: Gerhard, family-names: Neumann}
+    - {given-names: Martin, family-names: Servin}
+  year: 2026
+  url: "https://arxiv.org/abs/2612.15111"
