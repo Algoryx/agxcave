@@ -394,7 +394,7 @@ def test_manager_based_env_exposes_current_simulation_context_objects(sim_ctx, m
     env._sim_ctx = sim_ctx
 
     assert env.sim is sim_ctx.sim
-    assert env.app is sim_ctx.app
+    assert env.app is sim_ctx.app is None
     assert env.root is sim_ctx.root
 
     # Context teardown must be reflected immediately rather than leaving stale aliases.

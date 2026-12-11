@@ -5,7 +5,7 @@ import random
 import time
 from collections.abc import Sequence
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 import agxSDK
 import gymnasium as gym
@@ -105,10 +105,9 @@ class ManagerBasedEnv(gym.Env):
         return self._sim_ctx.sim
 
     @property
-    def app(self) -> agxRender.Application:
-        """Application owned by the simulation context."""
-        # The constructor creates the context so the application is guaranteed to exist.
-        return cast("agxRender.Application", self._sim_ctx.app)
+    def app(self) -> agxRender.Application | None:
+        """Application owned by the simulation context, if rendering is enabled."""
+        return self._sim_ctx.app
 
     # TODO: Remove always None property.
     @property
