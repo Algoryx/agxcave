@@ -215,6 +215,10 @@ uv run scripts/imitation_learning/convert_action_space.py \
 
 The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its statistics. The source task defaults to the original dataset's `robot_type` metadata; override it with `--task`. `--task-new-dataset` supplies the target action scale and offset and becomes the converted dataset's `robot_type`.
 
+The converter warns about recorded previous-action observations, which still contain values from the source action space. Before training on a converted WARA recording, remove `observation.action_history` with `lerobot-edit-dataset --operation.type remove_feature`, or omit it from `policy.input_features`. Cube-lift packs its previous actions into `observation.policy`. If you need the other values in that group, record with its previous-action term disabled.
+
+[LeRobot temporal sampling](https://huggingface.co/docs/lerobot/en/lerobot-dataset-v3) can read history from the converted data at load time. For a dataset recorded at 10 FPS, `LeRobotDataset(..., delta_timestamps={"action": [-0.1]})` reads the previous converted action. The loader repeats the first action and sets `action_is_pad` at the start of an episode. Training derives temporal offsets from the selected policy configuration. Using past actions **as inputs** requires a policy or processor that reads them as inputs.
+
 `--source-action-term` selects the action term on the source task to convert (default: `arm_action`). Its position is resolved from the source task's action manager, so the dataset action layout must match that task. The same term name is used to obtain the target scale and offset from `--task-new-dataset`. Use `--converted-scale` and `--converted-offset` to override those target values.
 
 > **Note:** `joint_to_ee` and `ee_to_joint` only support absolute (positional) actions. If the source dataset uses relative actions, convert them to absolute actions first.
