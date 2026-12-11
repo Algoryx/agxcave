@@ -49,6 +49,7 @@ from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
     TestLogCfg as RandomDiameterLogCfg,
 )
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, RelaxedBodyCfg
 from agxcave.agxenvs.utils.hydra_utils import hydra_overrides_to_config
 from agxcave.cli.play.play_sb3_impl import _load_play_env_cfg, _rehydrate_path_values
 from agxcave.cli.train_impl import _cfg_to_yaml_data, _save_resolved_configs
@@ -632,6 +633,160 @@ def test_pile_round_trip_preserves_texture_settings(sim_ctx, tmp_path, monkeypat
         pile.close()
 
 
+@pytest.mark.parametrize("use_mesh_visual", [False, True])
+def test_log_round_trip_preserves_visual_mode(sim_ctx, tmp_path, monkeypatch, use_mesh_visual):
+    monkeypatch.setattr(sim_ctx, "_render_interval", 1)
+    cfg = SquareLogCfg(texture_file=None, use_mesh_visual=use_mesh_visual)
+    pile = LogPile(LogPileCfg(rigid_bodies={"square": cfg}))
+    restored = None
+    body_visuals, mesh_visuals = [], []
+    create_visual = agxRender.createVisual
+    create_mesh_visual = agxRender.createMeshVisual
+
+    def capture_body_visual(body):
+        body_visuals.append(body)
+        return create_visual(body)
+
+    def capture_mesh_visual(*args):
+        visual = create_mesh_visual(*args)
+        mesh_visuals.append(visual)
+        return visual
+
+    try:
+        path = tmp_path / "visual-mode.bin"
+        pile.save(path)
+        monkeypatch.setattr(agxRender, "createVisual", capture_body_visual)
+        monkeypatch.setattr(agxRender, "createMeshVisual", capture_mesh_visual)
+        restored = LogPile.from_file(path)
+        loaded = restored.logs[0]
+        assert isinstance(loaded, SquareLog)
+        assert loaded.cfg.use_mesh_visual is use_mesh_visual
+        if use_mesh_visual:
+            assert not body_visuals
+            assert len(mesh_visuals) == 3
+        else:
+            assert body_visuals == [loaded.body]
+            assert not mesh_visuals
+            visual = agxRender.findVisual(loaded.body.getGeometries()[0])
+            assert tuple(agxRender.getBaseColor(visual)) == pytest.approx((*cfg.color, 1))
+    finally:
+        if restored is not None:
+            restored.close()
+        pile.close()
+
+
+@pytest.mark.parametrize("restore_method", ["properties", "pile_copy", "pile_file"])
+@pytest.mark.parametrize("density", [None, 650])
+def test_log_round_trip_preserves_full_config(sim_ctx, tmp_path, restore_method, density):
+    cfg = MultiSkewLogCfg(
+        name="saved-log",
+        diameter=0.6,
+        length=2.0,
+        num_boxes=1,
+        skew=1.25,
+        material_name="SavedLogMaterial",
+        density=density,
+        enable_collisions=False,
+        motion_control="kinematics",
+        visible=False,
+        cm_frame_visual=True,
+        color=(0.2, 0.3, 0.4),
+        texture_file=tmp_path / "bark.jpg",
+        normal_texture_file=None,
+        surface_texture_file=tmp_path / "surface.jpg",
+        cut_end_texture_file_1=None,
+        cut_end_texture_file_2=tmp_path / "end.png",
+        texture_scale=(2.0, 3.0),
+        texture_repeat=False,
+        use_mesh_visual=False,
+        relaxation=RelaxationCfg(
+            enabled=True,
+            required=False,
+            bodies=(RelaxedBodyCfg(body="saved-log", max_linear_velocity=0.2, max_angular_velocity=0.3),),
+        ),
+        init_state=RigidBodyCfg.InitialStateCfg(
+            pos=(1.0, 2.0, 3.0),
+            lin_vel=(0.1, 0.2, 0.3),
+            ang_vel=(0.4, 0.5, 0.6),
+        ),
+        pose=((0.0, 0.0, 0.0, 1.0), (10.0, 20.0, 30.0)),
+        segmented_geometry=SegmentedGeometryCfg(
+            num_segments=2,
+            bend_angle_sigma=0.1,
+            taper_ratio=0.9,
+            segment_bends=((0.1, 0.2), (0.3, 0.4)),
+        ),
+    )
+    source = cfg.class_type(cfg)
+    restored = None
+    try:
+        transform = agx.AffineMatrix4x4(agx.Quat(0.4, agx.Vec3.Z_AXIS()), agx.Vec3(4, 5, 6))
+        source.set_pose(transform)
+        # Current velocities are not the saved initialization contract.
+        source.body.setVelocity(agx.Vec3(7, 8, 9))
+        properties = json.loads(json.dumps(source.get_properties()))
+        before = copy.deepcopy(properties)
+
+        generated_cfg = WoodLogCfg.from_properties(properties, restore_pose=False)
+        expected_generated = cfg.replace(pose=None)
+        assert generated_cfg.to_dict() == expected_generated.to_dict()
+
+        if restore_method == "properties":
+            loaded = Log.from_properties(properties)
+            restored = loaded
+        else:
+            if restore_method == "pile_copy":
+                restored = LogPile.from_list([source])
+            else:
+                payload = {
+                    "header": {
+                        "pile_type_int": 2,
+                        "terrain_type_int": 0,
+                        "num_logs": 1,
+                        "grip_position": [0, 0, 0],
+                        "grip_direction": [0, 0, 0],
+                    },
+                    "logs": [properties],
+                }
+                path = tmp_path / "full-config.bin"
+                path.write_bytes(b"AGXCPILE" + struct.pack("<I", 2) + json.dumps(payload).encode())
+                restored = LogPile.from_file(path)
+                restored.save(tmp_path / "resaved.bin")
+                _, records = load_pile_info(tmp_path / "resaved.bin")
+                assert records[0][1].to_dict() == restored.logs[0].cfg.to_dict()
+            loaded = restored.logs[0]
+
+        expected = cfg.copy()
+        expected.init_state.pos = cast(tuple[float, float, float], tuple(transform.getTranslate()))
+        expected.init_state.rot = cast(tuple[float, float, float, float], tuple(transform.getRotate()))
+        expected.pose = (expected.init_state.rot, expected.init_state.pos)
+        assert loaded.cfg.to_dict() == expected.to_dict()
+        assert loaded.body.getName() == "saved-log"
+        assert loaded.body.getMotionControl() == agx.RigidBody.KINEMATICS
+        assert all(not geometry.getEnableCollisions() for geometry in loaded.body.getGeometries())
+        if density is not None:
+            assert loaded.get_material(cfg.material_name).getBulkMaterial().getDensity() == pytest.approx(density)
+        assert agx.equivalent(loaded.body.getTransform(), transform, 1e-12)
+        np.testing.assert_allclose(_geometry_snapshot(loaded), _geometry_snapshot(source), atol=1e-12)
+        assert properties == before
+        loaded.cfg.relaxation.bodies[0].max_linear_velocity = 0.9
+        assert properties == before
+        assert source.cfg.relaxation.bodies[0].max_linear_velocity == 0.2
+    finally:
+        if restored is not None:
+            restored.close()
+        source.close()
+
+
+def test_saved_config_cannot_override_registered_log_type():
+    properties = {
+        "log_type_int": LOG_TYPES[CylinderLog],
+        "config": {"class_type": "os:system"},
+    }
+    with pytest.raises(ValueError, match="class_type does not match"):
+        WoodLogCfg.from_properties(properties)
+
+
 def test_older_versioned_pile_uses_default_textures(application, tmp_path):
     record = {
         "log_type_int": LOG_TYPES[CylinderLog],
@@ -669,6 +824,12 @@ def test_older_versioned_pile_uses_default_textures(application, tmp_path):
         assert cfg.cut_end_texture_file_1 == defaults.cut_end_texture_file_1
         assert cfg.cut_end_texture_file_2 == defaults.cut_end_texture_file_2
         assert cfg.texture_scale == defaults.texture_scale
+        assert cfg.use_mesh_visual is defaults.use_mesh_visual
+        assert cfg.density == defaults.density
+        assert cfg.enable_collisions is defaults.enable_collisions
+        assert cfg.motion_control == defaults.motion_control
+        assert cfg.relaxation.to_dict() == defaults.relaxation.to_dict()
+        assert cfg.init_state.lin_vel == defaults.init_state.lin_vel
     finally:
         restored.close()
 
@@ -741,7 +902,10 @@ def test_from_properties_restores_mesh_source_and_geometry(sim_ctx, tmp_path, mo
     assert visual_bodies == [original.body, restored.body]
     assert type(restored) is MeshLog
     assert type(restored.cfg) is MeshLogCfg
-    assert restored.get_properties() == properties
+    expected = copy.deepcopy(properties)
+    assert restored.cfg.pose is not None
+    expected["config"]["pose"] = [list(part) for part in restored.cfg.pose]
+    assert restored.get_properties() == expected
     original_mesh = cast(agxCollide.Trimesh, _shapes(original)[0].asTrimesh())
     restored_mesh = cast(agxCollide.Trimesh, _shapes(restored)[0].asTrimesh())
     vertices = np.array([tuple(original_mesh.getVertex(index)) for index in range(original_mesh.getNumVertices())])
@@ -1345,6 +1509,8 @@ def test_profiles_round_trip_geometry_mode_and_sampled_bends(
     assert isinstance(decoded, WoodLogCfg)
     assert LOG_CFG_TYPES[type(source)] is type(decoded)
     assert (decoded.segmented_geometry.num_segments > 1) == use_segmented_geometry
+    if isinstance(decoded, RandomDiameterLogCfg):
+        assert decoded.sigma == 0.0
     direct = Log.from_properties(properties)
     pile = LogPile.from_list([source])
     path = tmp_path / "profile.bin"

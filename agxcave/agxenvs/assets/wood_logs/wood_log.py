@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Tuple
 
 import agx
@@ -63,9 +64,13 @@ class Log(RigidBody):
         self.body.setAngularVelocity(agx.Vec3(0, 0, 0))
 
     def get_properties(self) -> dict[str, Any]:
-        """Return geometry, appearance and world pose for log or config reconstruction."""
+        """Return full configuration, sampled geometry and the current world pose.
+
+        The configuration records initial velocities, not current body velocities.
+        """
         # Construct properties dict
         properties = {
+            "config": _json_safe_config_value(self.cfg.to_dict()),
             "log_type_int": LOG_TYPES[type(self)],
             "diameter": self.diameter,
             "length": self.length,
@@ -85,6 +90,7 @@ class Log(RigidBody):
                 str(self.cfg.cut_end_texture_file_2) if self.cfg.cut_end_texture_file_2 is not None else None
             ),
             "texture_scale": list(self.cfg.texture_scale),
+            "use_mesh_visual": self.cfg.use_mesh_visual,
             "material_name": self.cfg.material_name,
             "segmented_geometry": self.cfg.segmented_geometry.to_dict(),
         }
@@ -532,6 +538,19 @@ def process_log_info(log_info):
     log_transform = list_to_agx_affine_matrix4x4(transform.tolist())
 
     return log_class, cfg, log_transform
+
+
+def _json_safe_config_value(value):
+    """Convert config paths and NumPy values without dropping config fields."""
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, (np.ndarray, np.generic)):
+        return _json_safe_config_value(value.tolist())
+    if isinstance(value, dict):
+        return {key: _json_safe_config_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe_config_value(item) for item in value]
+    return value
 
 
 def process_log_properties(properties):

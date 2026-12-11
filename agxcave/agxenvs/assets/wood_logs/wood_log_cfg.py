@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from pathlib import Path
 from typing import Any, Self, cast
 
@@ -7,9 +8,11 @@ import agx
 import numpy as np
 
 from agxcave.agxenvs.assets.rigid_body_cfg import RigidBodyCfg
+from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, RelaxedBodyCfg
 from agxcave.agxenvs.utils.agx_math import AgxPose
 from agxcave.agxenvs.utils.agx_utils import list_to_agx_affine_matrix4x4
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+from agxcave.agxenvs.utils.dict import get_field_path_type
 
 from .wood_log import (
     LOG_TYPES_INV,
@@ -90,15 +93,17 @@ class WoodLogCfg(RigidBodyCfg):
     ) -> WoodLogCfg:
         """Build a config to recreate a log from ``Log.get_properties()``.
 
-        Returns the matching concrete config with the saved geometry and appearance.
+        Restores all saved configuration settings on the matching concrete config.
+        Sampled geometry takes precedence over the original generation settings.
         By default, restores the world pose in ``init_state`` and sets ``pose``
         for fixed placement in a pile.
 
         Pass the target pile's world ``(rotation, position)`` as ``pile_frame``
         to express ``pose`` in that pile's coordinates. Without it, ``pose``
         uses world coordinates, suitable for a pile at zero position and yaw.
-        Set ``restore_pose=False`` to keep the default initial state and let
-        the pile generate placement.
+        Set ``restore_pose=False`` to retain the saved initial state and clear
+        ``pose`` so the pile can generate placement. Older records without a
+        configuration snapshot use defaults for settings they do not contain.
         """
         cfg_type = LOG_CFG_TYPES[LOG_TYPES_INV[properties["log_type_int"]]]
         if not issubclass(cfg_type, cls):
@@ -123,12 +128,28 @@ class WoodLogCfg(RigidBodyCfg):
 
     @classmethod
     def _from_properties(cls, properties: dict[str, Any]) -> Self:
+        cfg = cls()
+        if "config" in properties:
+            data = deepcopy(properties["config"])
+            if data.pop("class_type") != cfg.to_dict()["class_type"]:
+                raise ValueError("Saved configuration class_type does not match the recorded log type.")
+            init_state = type(cfg.init_state)()
+            init_state.from_dict(data.pop("init_state"))
+            data["init_state"] = init_state
+            relaxation = data.pop("relaxation")
+            relaxation["bodies"] = tuple(RelaxedBodyCfg(**body) for body in relaxation["bodies"])
+            data["relaxation"] = RelaxationCfg(**relaxation)
+            data.pop("segmented_geometry")
+            data.pop("pose")
+            for key, value in data.items():
+                path_type = get_field_path_type(cfg, key)
+                if path_type is not None and value is not None:
+                    data[key] = path_type(value)
+            cfg = cls(**data)
         red, green, blue = properties["color"]
-        cfg = cls(
-            diameter=properties["diameter"],
-            length=properties["length"],
-            color=(float(red), float(green), float(blue)),
-        )
+        cfg.diameter = properties["diameter"]
+        cfg.length = properties["length"]
+        cfg.color = (float(red), float(green), float(blue))
         cfg.texture_file = (
             Path(texture) if (texture := properties.get("texture_file", cfg.texture_file)) is not None else None
         )
@@ -154,6 +175,7 @@ class WoodLogCfg(RigidBodyCfg):
         )
         scale_x, scale_y = properties.get("texture_scale", cfg.texture_scale)
         cfg.texture_scale = (scale_x, scale_y)
+        cfg.use_mesh_visual = properties.get("use_mesh_visual", cfg.use_mesh_visual)
         cfg.material_name = properties.get("material_name", cfg.material_name)
         raw = properties["segmented_geometry"]
         cfg.segmented_geometry = SegmentedGeometryCfg(
