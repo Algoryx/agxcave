@@ -63,7 +63,7 @@ class Log(RigidBody):
         self.body.setAngularVelocity(agx.Vec3(0, 0, 0))
 
     def get_properties(self) -> dict[str, Any]:
-        """Return geometry, color and world pose for log or config reconstruction."""
+        """Return geometry, appearance and world pose for log or config reconstruction."""
         # Construct properties dict
         properties = {
             "log_type_int": LOG_TYPES[type(self)],
@@ -71,6 +71,20 @@ class Log(RigidBody):
             "length": self.length,
             "transform": agx_affine_matrix4x4_to_list(self.body.getTransform()),
             "color": np.asarray(self.cfg.color).tolist(),
+            "texture_file": str(self.cfg.texture_file) if self.cfg.texture_file is not None else None,
+            "normal_texture_file": (
+                str(self.cfg.normal_texture_file) if self.cfg.normal_texture_file is not None else None
+            ),
+            "surface_texture_file": (
+                str(self.cfg.surface_texture_file) if self.cfg.surface_texture_file is not None else None
+            ),
+            "cut_end_texture_file_1": (
+                str(self.cfg.cut_end_texture_file_1) if self.cfg.cut_end_texture_file_1 is not None else None
+            ),
+            "cut_end_texture_file_2": (
+                str(self.cfg.cut_end_texture_file_2) if self.cfg.cut_end_texture_file_2 is not None else None
+            ),
+            "texture_scale": list(self.cfg.texture_scale),
             "material_name": self.cfg.material_name,
             "segmented_geometry": self.cfg.segmented_geometry.to_dict(),
         }
@@ -79,7 +93,7 @@ class Log(RigidBody):
 
     @classmethod
     def from_properties(cls, properties: dict[str, Any]) -> Log:
-        """Create the recorded log subclass with its geometry, color and pose.
+        """Create the recorded log subclass with its geometry, appearance and pose.
 
         Calling this on a concrete subclass requires a matching recorded type.
         The input dictionary is not modified.

@@ -533,6 +533,116 @@ def test_save_load_preserves_mixed_pile_after_shuffle(application, tmp_path, mon
         np.testing.assert_allclose(_geometry_snapshot(loaded), _geometry_snapshot(original), atol=1e-12)
 
 
+@pytest.mark.parametrize(
+    "disabled_maps",
+    [
+        (),
+        ("texture_file",),
+        ("normal_texture_file", "cut_end_texture_file_2"),
+        (
+            "texture_file",
+            "normal_texture_file",
+            "surface_texture_file",
+            "cut_end_texture_file_1",
+            "cut_end_texture_file_2",
+        ),
+    ],
+)
+def test_pile_round_trip_preserves_texture_settings(application, tmp_path, monkeypatch, disabled_maps):
+    cfg = CylinderLogCfg(color=(0.0, 0.0, 1.0), texture_scale=(2.0, 3.0))
+    # Use a nondefault path so restoring defaults cannot pass as a round trip.
+    custom_bark = tmp_path / "custom-bark.jpg"
+    custom_bark.write_bytes(cast(Path, cfg.texture_file).read_bytes())
+    cfg.texture_file = custom_bark
+    cfg.from_dict(dict.fromkeys(disabled_maps))
+    pile = LogPile(LogPileCfg(rigid_bodies={"blue": cfg}))
+    path = tmp_path / "appearance.bin"
+    restored = None
+    visuals = []
+    create_mesh_visual = agxRender.createMeshVisual
+
+    def capture_visual(*args):
+        visual = create_mesh_visual(*args)
+        visuals.append(visual)
+        return visual
+
+    try:
+        pile.save(path)
+        record = json.loads(path.read_bytes()[12:])["logs"][0]
+        assert record["texture_file"] == (str(cfg.texture_file) if cfg.texture_file is not None else None)
+        assert record["normal_texture_file"] == (
+            str(cfg.normal_texture_file) if cfg.normal_texture_file is not None else None
+        )
+        assert record["surface_texture_file"] == (
+            str(cfg.surface_texture_file) if cfg.surface_texture_file is not None else None
+        )
+        assert record["cut_end_texture_file_1"] == (
+            str(cfg.cut_end_texture_file_1) if cfg.cut_end_texture_file_1 is not None else None
+        )
+        assert record["cut_end_texture_file_2"] == (
+            str(cfg.cut_end_texture_file_2) if cfg.cut_end_texture_file_2 is not None else None
+        )
+        monkeypatch.setattr(agxRender, "createMeshVisual", capture_visual)
+        restored = LogPile.from_file(path)
+        loaded_cfg = restored.logs[0].cfg
+        assert loaded_cfg.texture_file == cfg.texture_file
+        assert loaded_cfg.normal_texture_file == cfg.normal_texture_file
+        assert loaded_cfg.surface_texture_file == cfg.surface_texture_file
+        assert loaded_cfg.cut_end_texture_file_1 == cfg.cut_end_texture_file_1
+        assert loaded_cfg.cut_end_texture_file_2 == cfg.cut_end_texture_file_2
+        assert loaded_cfg.texture_scale == cfg.texture_scale
+        assert loaded_cfg.color == cfg.color
+        assert agxRender.getBaseColorTexturePath(visuals[0]) == (str(cfg.texture_file) if cfg.texture_file else "")
+        assert tuple(agxRender.getBaseColor(visuals[0])) == pytest.approx(
+            (1, 1, 1, 1) if cfg.texture_file else (*cfg.color, 1)
+        )
+    finally:
+        if restored is not None:
+            restored.close()
+        pile.close()
+
+
+def test_older_versioned_pile_uses_default_textures(application, tmp_path):
+    record = {
+        "log_type_int": LOG_TYPES[CylinderLog],
+        "diameter": 0.4,
+        "length": 2.0,
+        "color": [0.0, 0.0, 1.0],
+        "transform": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+        "segmented_geometry": {
+            "num_segments": 1,
+            "bend_angle_sigma": 0.0,
+            "taper_ratio": 1.0,
+            "segment_bends": None,
+        },
+    }
+    payload = {
+        "header": {
+            "pile_type_int": 0,
+            "terrain_type_int": 0,
+            "num_logs": 1,
+            "grip_position": [0, 0, 0],
+            "grip_direction": [0, 0, 0],
+        },
+        "logs": [record],
+    }
+    path = tmp_path / "older-versioned.bin"
+    path.write_bytes(b"AGXCPILE" + struct.pack("<I", 2) + json.dumps(payload).encode())
+    restored = LogPile.from_file(path)
+    try:
+        cfg = restored.logs[0].cfg
+        defaults = CylinderLogCfg()
+        assert cfg.color == (0.0, 0.0, 1.0)
+        assert cfg.texture_file == defaults.texture_file
+        assert cfg.normal_texture_file == defaults.normal_texture_file
+        assert cfg.surface_texture_file == defaults.surface_texture_file
+        assert cfg.cut_end_texture_file_1 == defaults.cut_end_texture_file_1
+        assert cfg.cut_end_texture_file_2 == defaults.cut_end_texture_file_2
+        assert cfg.texture_scale == defaults.texture_scale
+    finally:
+        restored.close()
+
+
 def test_load_legacy_fixed_record_file(application, tmp_path):
     legacy_log_type = SquareLog
     # Freeze the original on-disk layout independently of production dtypes.
@@ -551,6 +661,12 @@ def test_load_legacy_fixed_record_file(application, tmp_path):
     assert loaded.diameter == 0.25
     assert tuple(loaded.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
     assert loaded.cfg.segmented_geometry.num_segments == 1
+    defaults = SquareLogCfg()
+    assert loaded.cfg.texture_file == defaults.texture_file
+    assert loaded.cfg.normal_texture_file == defaults.normal_texture_file
+    assert loaded.cfg.surface_texture_file == defaults.surface_texture_file
+    assert loaded.cfg.cut_end_texture_file_1 == defaults.cut_end_texture_file_1
+    assert loaded.cfg.cut_end_texture_file_2 == defaults.cut_end_texture_file_2
     # Legacy input can be migrated simply by saving the loaded pile.
     migrated = tmp_path / "migrated.bin"
     LogPile.from_list([loaded]).save(migrated)

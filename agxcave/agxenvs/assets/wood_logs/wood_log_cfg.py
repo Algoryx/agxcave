@@ -90,7 +90,7 @@ class WoodLogCfg(RigidBodyCfg):
     ) -> WoodLogCfg:
         """Build a config to recreate a log from ``Log.get_properties()``.
 
-        Returns the matching concrete config with the saved geometry and color.
+        Returns the matching concrete config with the saved geometry and appearance.
         By default, restores the world pose in ``init_state`` and sets ``pose``
         for fixed placement in a pile.
 
@@ -129,6 +129,31 @@ class WoodLogCfg(RigidBodyCfg):
             length=properties["length"],
             color=(float(red), float(green), float(blue)),
         )
+        cfg.texture_file = (
+            Path(texture) if (texture := properties.get("texture_file", cfg.texture_file)) is not None else None
+        )
+        cfg.normal_texture_file = (
+            Path(texture)
+            if (texture := properties.get("normal_texture_file", cfg.normal_texture_file)) is not None
+            else None
+        )
+        cfg.surface_texture_file = (
+            Path(texture)
+            if (texture := properties.get("surface_texture_file", cfg.surface_texture_file)) is not None
+            else None
+        )
+        cfg.cut_end_texture_file_1 = (
+            Path(texture)
+            if (texture := properties.get("cut_end_texture_file_1", cfg.cut_end_texture_file_1)) is not None
+            else None
+        )
+        cfg.cut_end_texture_file_2 = (
+            Path(texture)
+            if (texture := properties.get("cut_end_texture_file_2", cfg.cut_end_texture_file_2)) is not None
+            else None
+        )
+        scale_x, scale_y = properties.get("texture_scale", cfg.texture_scale)
+        cfg.texture_scale = (scale_x, scale_y)
         cfg.material_name = properties.get("material_name", cfg.material_name)
         raw = properties["segmented_geometry"]
         cfg.segmented_geometry = SegmentedGeometryCfg(

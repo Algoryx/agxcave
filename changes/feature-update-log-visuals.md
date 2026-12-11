@@ -1,1 +1,1 @@
-  - Add configurable visual materials for `Log` instances.
+  - Add configurable visual materials for `Log` instances. Use `texture_file=None` and `use_mesh_visual=False` for the previous appearance.
