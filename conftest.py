@@ -210,7 +210,7 @@ def reset_env():
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
     env._pending_gymnasium_seed = None
     env.cfg = SimpleNamespace(sim=SimpleNamespace(dt=0.01), decimation=2, costs=None)
-    env._sim_ctx = SimpleNamespace(device=torch.device("cpu"), dt=env.cfg.sim.dt)
+    env._sim_ctx = SimpleNamespace(device=torch.device("cpu"), dt=env.cfg.sim.dt, render_interval=0)
     env.scene = Scene()
     env.extras = {}
     env.command_manager = Manager()

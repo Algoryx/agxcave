@@ -607,7 +607,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute(sta
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
     env.cfg = SimpleNamespace(costs={})
     env._pending_gymnasium_seed = None
-    env._sim_ctx = SimpleNamespace(device=torch.device("cpu"))
+    env._sim_ctx = SimpleNamespace(device=torch.device("cpu"), render_interval=0)
     env.scene = Scene()
     env.extras = {}
     env.command_manager = Manager("command")

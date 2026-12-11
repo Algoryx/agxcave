@@ -377,6 +377,8 @@ class ManagerBasedEnv(gym.Env):
         # Reset setup may have queried sensors before relaxation completed.
         for sensor in self.scene.sensors.values():
             sensor.reset_after_relaxation(relaxation_result.steps)
+            if self._sim_ctx.render_interval > 0:
+                sensor.prepare_initial_observation(self.render)
         return relaxation_result
 
     def _reset_episode_counters(self) -> None:
