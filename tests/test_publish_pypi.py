@@ -92,10 +92,12 @@ def test_staging_omits_saferl_but_preserves_checkout_and_working_tree_edits(repo
     assert backend.external_requirements(config) == ["agx (>=2.42.3.1)"]
 
 
-def test_staging_rejects_lfs_pointers(repo, tmp_path):
-    (repo / "agxcave" / "__init__.py").write_text(
-        "version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 100\n", encoding="utf-8"
+@pytest.mark.parametrize("newline", [b"\n", b"\r\n"], ids=["lf", "crlf"])
+def test_staging_rejects_lfs_pointers(repo, tmp_path, newline):
+    pointer = newline.join(
+        (b"version https://git-lfs.github.com/spec/v1", b"oid sha256:" + b"a" * 64, b"size 100", b"")
     )
+    (repo / "agxcave" / "__init__.py").write_bytes(pointer)
     with pytest.raises(release.ReleaseError, match="git lfs pull"):
         _stage(repo, tmp_path)
 
@@ -151,12 +153,14 @@ def test_external_requirements_reject_extras_and_urls(value):
         backend.external_requirements(config)
 
 
-def test_external_metadata_preserves_readme_and_is_idempotent():
-    data = b"Metadata-Version: 2.4\nName: agxcave\n\n# README\nRequires-External is explained here.\n"
+@pytest.mark.parametrize("newline", [b"\n", b"\r\n"], ids=["lf", "crlf"])
+def test_external_metadata_preserves_readme_and_is_idempotent(newline):
+    readme = newline.join((b"# README", b"Requires-External is explained here.", b""))
+    data = newline.join((b"Metadata-Version: 2.4", b"Name: agxcave", b"", readme))
     result = backend.add_external_metadata(data, ["agx (>=2.42.3.1)"])
     parsed = BytesParser().parsebytes(result)
     assert parsed.get_all("Requires-External") == ["agx (>=2.42.3.1)"]
-    assert parsed.get_payload() == "# README\nRequires-External is explained here.\n"
+    assert result.partition(newline * 2)[2] == readme
     assert backend.add_external_metadata(result, ["agx (>=2.42.3.1)"]) == result
     with pytest.raises(ValueError, match="Conflicting"):
         backend.add_external_metadata(result, ["agx (>=3)"])

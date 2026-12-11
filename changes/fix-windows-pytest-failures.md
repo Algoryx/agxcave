@@ -1,0 +1,1 @@
+  - Handle Windows line endings in Git LFS pointer checks and PyPI release metadata.
