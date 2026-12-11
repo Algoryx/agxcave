@@ -93,7 +93,6 @@ def test_imported_visibility_controls_visuals_and_cm_axes(sim_ctx, tmp_path, mon
 
 
 def test_externally_managed_simulation_preserves_visual_creation(sim_ctx, monkeypatch):
-    # Keep a real AGX simulation in script context, with ownership outside AGXCave.
     monkeypatch.setattr(SimulationContext, "_singleton", None)
     cfg = BoxRigidBodyCfg()
     asset = cfg.class_type(cfg)

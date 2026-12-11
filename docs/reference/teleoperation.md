@@ -349,9 +349,9 @@ While paused, the viewer and camera controls remain responsive. Physics, episode
 and observation history do not advance. LeRobot collection omits paused frames. Resetting the episode resumes simulation.
 
 ## Fallback Input Map
-pygame provides a standardized controller interface for supported gamepads. If pygame does not recognize a device as a controller, AGXCave instead uses pygame's lower-level joystick interface, where button and axes can depend on the device, driver, and operating system.
+pygame provides a standardized controller interface for supported gamepads. If pygame does not recognize a device as a controller, AGX Cave instead uses pygame's lower-level joystick interface, where button and axes can depend on the device, driver, and operating system.
 
-Use `FallbackInputMapCfg` to map AGXCave's logical joystick inputs to the indices reported by pygame. Pass it to `JoystickControlCfg.fallback_input_map`.
+Use `FallbackInputMapCfg` to map AGX Cave's logical joystick inputs to the indices reported by pygame. Pass it to `JoystickControlCfg.fallback_input_map`.
 
 ```python
 from agxcave.agxenvs.ui.teleoperation import FallbackInputMapCfg, JoystickControlCfg
@@ -369,7 +369,7 @@ joystick_control = JoystickControlCfg(
 )
 ```
 
-Button indices must be unique among buttons. Thumbstick and trigger indices must also be unique because they are both joystick axes. The D-pad is not configurable; AGXCave uses the first hat reported by pygame.
+Button indices must be unique among buttons. Thumbstick and trigger indices must also be unique because they are both joystick axes. The D-pad is not configurable; AGX Cave uses the first hat reported by pygame.
 
 ## Running Teleoperation
 Teleoperation can be run using a teleoperation agent. We will use the example teleoperation config above for the below example.

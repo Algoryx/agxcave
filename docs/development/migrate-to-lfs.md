@@ -1,5 +1,11 @@
 # Git LFS migration for selected branches
 
+Status: operational runbook for a coordinated repository-history migration and
+recovery of affected checkouts. It is not part of ordinary installation. The
+migration completion status is not established here; use the steps only in the
+context of that coordinated operation. For routine setup, see
+[missing or unreadable assets](../guides/troubleshooting.md#missing-or-unreadable-assets).
+
 - main, selected branches and all tags will move agx files to git lfs
 - oldmain is kept as reference for unmigrated branches
 - GitLab mirrors all tags to GitHub, and GitHub rejects files over 100 MB. Never create a tag on a commit from the old

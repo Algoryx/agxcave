@@ -23,12 +23,12 @@ def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
     server.add_argument("--device", choices=["cpu", "cuda"], help="Override the server model device.")
     server.set_defaults(func=run_server)
 
-    client = roles.add_parser("client", help="Play a named deployment in AGXCave.")
+    client = roles.add_parser("client", help="Play a named deployment in AGX Cave.")
     add_client_options(client)
     client.set_defaults(func=run_client)
 
     export = roles.add_parser("export-contract", help="Export a deployment configuration from a task and checkpoint.")
-    export.add_argument("task", help="AGXCave task identifier.")
+    export.add_argument("task", help="AGX Cave task identifier.")
     export.add_argument("path", type=Path, help="Local pretrained_model directory containing config.json.")
     export.add_argument(
         "--output",

@@ -1,4 +1,4 @@
-"""Exercise the LeRobot engine through AGXCave playback and controlled remote peers."""
+"""Exercise the LeRobot engine through AGX Cave playback and controlled remote peers."""
 
 import logging
 import time

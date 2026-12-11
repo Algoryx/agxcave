@@ -1,28 +1,28 @@
-# AGXCave Tutorial for the WARA Robotics Challenge 2026
+# AGX Cave Tutorial for the WARA Robotics Challenge 2026
 
-This tutorial explains how to set up AGXCave for the WARA Robotics Challenge 2026. You can use AGXCave to collect simulated robot data and train agents to control the ABB GoFa robot.
+This tutorial explains how to set up AGX Cave for the WARA Robotics Challenge 2026. You can use AGX Cave to collect simulated robot data and train agents to control the ABB GoFa robot.
 
 ## 1. Install AGX Dynamics
 
-AGXCave requires AGX Dynamics.
+AGX Cave requires AGX Dynamics.
 
 1. Download and install AGX Dynamics by following the guide on the [download page](https://www.algoryx.se/download/).
-2. Before installing, check the [AGXCave compatibility matrix](../../../README.md) to determine which AGX Dynamics version is recommended for the version of AGXCave you are using.
+2. Before installing, check the [AGX Cave compatibility matrix](../../../README.md) to determine which AGX Dynamics version is recommended for the version of AGX Cave you are using.
 
-## 2. Set Up AGXCave
+## 2. Set Up AGX Cave
 
-Follow the [AGXCave Installation Guide](../../../docs/getting_started.md) to install AGXCave and create the required Python virtual environment.
+Follow the [AGX Cave Installation Guide](../../../docs/guides/getting_started.md) to install AGX Cave and create the required Python virtual environment.
 
 > **Linux and CUDA:** LeRobot 0.7.0 uses CUDA 13 PyTorch wheels from PyPI by default, requiring NVIDIA driver 580.65 or newer. For older drivers, follow the CUDA 12 alternative in the [LeRobot Installation Guide](https://huggingface.co/docs/lerobot/installation#pytorch-cuda-variant-linux-only). With `uv sync`, configure the alternative PyTorch index and sources in your project and regenerate its lockfile; preinstalling different wheels alone does not update the locked dependencies.
 
 
-Once AGX Dynamics and AGXCave are installed, you are ready to:
+Once AGX Dynamics and AGX Cave are installed, you are ready to:
 
 - Run the WARA Robotics Challenge simulation.
 - Control the ABB GoFa robot in simulation.
 - Collect demonstrations and simulated data.
 - Train an agent using the collected data.
-- Evaluate the trained agent in AGXCave.
+- Evaluate the trained agent in AGX Cave.
 
 ## 3. Run a Simulation
 A template for a WARA scene with one ABB GoFa robot in a Volvo workshop can be found in [`config/wara_task_cfg.py`](config/wara_task_cfg.py).
@@ -90,7 +90,7 @@ For example, you can:
 
 ## 5. Train a Policy with LeRobot
 
-To collect simulated data and train a policy, follow the [AgxCave LeRobot guide](../../../docs/lerobot_ecosystem.md).
+To collect simulated data and train a policy, follow the [AgxCave LeRobot guide](../../../docs/guides/lerobot.md).
 
 ## 6. Train a Reinforcement Learning policy
 
@@ -99,6 +99,6 @@ the robot to pick up an industrial part from the left table box and move it to t
 
 A validated SB3 training configuration is not included for these tasks yet.
 
-For more information on training Reinforcement-learning policies within AgxCave, see [getting_started.md](../../../docs/getting_started.md).
+For more information on training Reinforcement-learning policies within AgxCave, see [getting_started.md](../../../docs/guides/getting_started.md).
 
 Use the WARA Challenge environments with image observations enabled to collect LeRobot training data.

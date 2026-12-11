@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["packaging>=24.2", "setuptools>=77", "tomlkit>=0.13", "twine>=6"]
 # ///
-"""Build AGXCave's PyPI distributions; upload only when --publish is given.
+"""Build AGX Cave's PyPI distributions; upload only when --publish is given.
 
 Run with `uv run --script scripts/publish_pypi.py` to avoid installing AGX or
 the learning dependencies. Only tracked working-tree files enter the build.

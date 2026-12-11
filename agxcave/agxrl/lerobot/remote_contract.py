@@ -1,4 +1,4 @@
-"""Explicit AGXCave remote deployment schemas, usable without AGX."""
+"""Explicit AGX Cave remote deployment schemas, usable without AGX."""
 
 import json
 import math
@@ -12,14 +12,14 @@ from lerobot.remote_inference import ServerConfig
 
 
 def load_server_config(path: Path) -> ServerConfig:
-    """Read native LeRobot server configuration without consuming AGXCave CLI arguments."""
+    """Read native LeRobot server configuration without consuming AGX Cave CLI arguments."""
     return draccus.parse(ServerConfig, config_path=str(path), args=[])
 
 
 def validate_playback_contract(config: ServerConfig) -> None:
-    """Reject deployments that the AGXCave playback client cannot consume."""
+    """Reject deployments that the AGX Cave playback client cannot consume."""
     if config.execution.supported_modes != ["chunk"] or config.language.enabled:
-        raise ValueError("AGXCave remote playback supports ordinary chunks without language interaction.")
+        raise ValueError("AGX Cave remote playback supports ordinary chunks without language interaction.")
     if config.action_feature is None or config.action_feature.name != "action" or not config.action_feature.names:
         raise ValueError("Deployment requires an 'action' feature with ordered component names.")
 
@@ -33,7 +33,7 @@ def save_server_config(config: ServerConfig, path: Path, *, overwrite: bool = Fa
 
 
 def feature_spec(name: str, feature: dict, semantics: str) -> FeatureSpec:
-    """Convert AGXCave's CHW dataset schema to canonical remote HWC RGB or vector data."""
+    """Convert AGX Cave's CHW dataset schema to canonical remote HWC RGB or vector data."""
     shape = tuple(feature["shape"])
     if feature["dtype"] in {"image", "video"}:
         if len(shape) != 3:

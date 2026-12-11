@@ -1,4 +1,4 @@
-"""Serialize bundled asset paths independently of the AGXCave installation."""
+"""Serialize bundled asset paths independently of the AGX Cave installation."""
 
 from pathlib import Path, PurePosixPath
 
@@ -6,12 +6,12 @@ AGXCAVE_PACKAGE_PATH_PREFIX = "agxcave://"
 
 
 def agxcave_package_root() -> Path:
-    """Return the package directory containing AGXCave's bundled assets."""
+    """Return the package directory containing AGX Cave's bundled assets."""
     return Path(__file__).resolve().parent
 
 
 def serialize_config_path(path: Path) -> str:
-    """Encode bundled AGXCave assets independently of their install location."""
+    """Encode bundled AGX Cave assets independently of their install location."""
     if not path.is_absolute():
         return str(path)
 
@@ -30,6 +30,6 @@ def deserialize_config_path(value: str) -> Path:
 
     relative_path = PurePosixPath(value.removeprefix(AGXCAVE_PACKAGE_PATH_PREFIX))
     if relative_path.is_absolute() or ".." in relative_path.parts:
-        raise ValueError(f"Invalid bundled AGXCave asset path: {value}")
+        raise ValueError(f"Invalid bundled AGX Cave asset path: {value}")
 
     return agxcave_package_root().joinpath(*relative_path.parts)

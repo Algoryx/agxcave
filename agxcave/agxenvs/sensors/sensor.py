@@ -63,14 +63,17 @@ class Sensor(ABC):
         """Refresh once when due. Buffered sensors call this from their data property."""
         if self._is_outdated:
             self._update_buffers_impl()
-            period = self.cfg.update_period
-            if period > 0.0:
-                remainder = self._elapsed_since_update % period
-                # Match update()'s tolerance when refreshing just before a boundary.
-                self._elapsed_since_update = 0.0 if period - remainder <= _SAMPLING_TIME_TOLERANCE else remainder
-            else:
-                self._elapsed_since_update = 0.0
-            self._is_outdated = False
+            self._mark_buffers_updated()
+
+    def _mark_buffers_updated(self) -> None:
+        """Record a successful refresh while preserving the sampling schedule."""
+        period = self.cfg.update_period
+        if period > 0.0:
+            remainder = self._elapsed_since_update % period
+            self._elapsed_since_update = 0.0 if period - remainder <= _SAMPLING_TIME_TOLERANCE else remainder
+        else:
+            self._elapsed_since_update = 0.0
+        self._is_outdated = False
 
     @abstractmethod
     def _update_buffers_impl(self) -> None:
@@ -90,6 +93,15 @@ class Sensor(ABC):
     def reset_after_relaxation(self, steps: int) -> None:
         """Invalidate any setup readings before sampling the initial observations."""
         self.reset()
+
+    def prepare_initial_observation(self, render: Callable[[], None]) -> None:
+        """Prepare sensors to sample the settled state after reset.
+
+        Called only when rendering is enabled. The default implementation does
+        nothing. Camera sensors use this hook to request a fresh image when
+        their data is first read. The render callback draws the current state
+        without advancing physics.
+        """
 
     def close(self) -> None:
         """Release resources that are not automatically garbage collected, e.g. AGX StepEventListeners."""
