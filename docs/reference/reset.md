@@ -322,6 +322,10 @@ configured bodies are below their configured velocity thresholds. More
 specialized assets can add custom criteria, but the scene remains the owner of
 stepping and aggregation.
 
+Rigid body collections check every body by default. To
+select bodies or customize thresholds, use collection keys in
+`RelaxationCfg.bodies`.
+
 To tune `max_steps`, temporarily enable per-step diagnostics:
 
 ```python
