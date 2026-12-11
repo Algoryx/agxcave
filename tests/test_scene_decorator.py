@@ -257,6 +257,39 @@ def test_rectangular_lights_apply_config_and_are_released_with_scene(sim_ctx, mo
     assert scene.scene_decorator._lights == {}
 
 
+def test_scene_decorator_rolls_back_lights_when_environment_map_fails(sim_ctx, monkeypatch):
+    from agxcave.agxenvs.scene import RectangularLightCfg
+    from agxcave.agxenvs.sim import SimulationContext
+
+    renderer = scene_decorator_module.agxRender
+    native_create = renderer.createRectangularLight
+    created = []
+
+    def create_light(*args):
+        light = native_create(*args)
+        assert light.isValid()
+        created.append(light)
+        return light
+
+    monkeypatch.setattr(renderer, "createRectangularLight", create_light)
+    monkeypatch.setattr(renderer, "setEnvironmentMap", lambda _: False)
+    cfg = InteractiveSceneCfg(
+        scene_decorator=SceneDecoratorCfg(
+            environment_map="unavailable.hdr",
+            rectangular_lights={"first": RectangularLightCfg(), "second": RectangularLightCfg()},
+        ),
+    )
+    borrowed_context = SimulationContext.create_from_agx_env(sim_ctx.sim, render_interval=0)
+    with CleanupStack() as cleanup:
+        with pytest.raises(RuntimeError, match=r"^agxRender could not load environment map: unavailable\.hdr$"):
+            scene = InteractiveScene(cfg, borrowed_context)
+            cleanup.callback(scene.close)
+
+        assert len(created) == 2
+        assert [renderer.getLightIntensity(light) for light in created] == [-1.0, -1.0]
+        sim_ctx.step()
+
+
 def test_rectangular_lights_survive_yaml_roundtrip_and_overrides():
     from omegaconf import OmegaConf
     from agxcave.agxenvs.scene import RectangularLightCfg

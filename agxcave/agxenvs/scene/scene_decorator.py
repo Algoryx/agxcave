@@ -7,6 +7,8 @@ import numpy as np
 import agx
 import agxRender
 
+from agxcave.agxenvs.utils.cleanup import CleanupStack
+
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 
@@ -35,41 +37,45 @@ class SceneDecorator:
         agxRender.setLightDirection(sun, agx.Vec3f(*self.cfg.sun_direction).normal())
         agxRender.setLightColor(sun, agx.Vec4f(*self.cfg.sun_color))
         agxRender.setLightIntensity(sun, self.cfg.sun_intensity)
-        for name, light in self.cfg.rectangular_lights.items():
-            self._lights[name] = agxRender.createRectangularLight(
-                agx.Vec3f(*light.position),
-                agx.Vec3f(*light.normal).normal(),
-                agx.Vec3f(*light.right).normal(),
-                light.width,
-                light.height,
-                agx.Vec4f(*light.color),
-                light.intensity,
-            )
+        with CleanupStack() as rollback:
+            for name, light in self.cfg.rectangular_lights.items():
+                handle = agxRender.createRectangularLight(
+                    agx.Vec3f(*light.position),
+                    agx.Vec3f(*light.normal).normal(),
+                    agx.Vec3f(*light.right).normal(),
+                    light.width,
+                    light.height,
+                    agx.Vec4f(*light.color),
+                    light.intensity,
+                )
+                rollback.callback(agxRender.destroyLight, handle)
+                self._lights[name] = handle
 
-        if self.cfg.sky_box is not None:
-            # An explicit background color overrides the renderer sky/environment map.
-            agxRender.resetBackground()
-            skybox_cls = self.cfg.sky_box.class_type
-            skybox_cls(self.cfg.sky_box)
-        else:
-            # Ambient environment lighting is optional behind the solid background.
-            if self.cfg.environment_map is None:
-                agxRender.removeEnvironmentMap()
+            if self.cfg.sky_box is not None:
+                # An explicit background color overrides the renderer sky/environment map.
+                agxRender.resetBackground()
+                skybox_cls = self.cfg.sky_box.class_type
+                skybox_cls(self.cfg.sky_box)
             else:
-                if not agxRender.setEnvironmentMap(self.cfg.environment_map):
-                    raise RuntimeError(f"agxRender could not load environment map: {self.cfg.environment_map}")
-            agxRender.setBackgroundColor(agx.Vec4f(*self.cfg.background_colour))
+                # Ambient environment lighting is optional behind the solid background.
+                if self.cfg.environment_map is None:
+                    agxRender.removeEnvironmentMap()
+                else:
+                    if not agxRender.setEnvironmentMap(self.cfg.environment_map):
+                        raise RuntimeError(f"agxRender could not load environment map: {self.cfg.environment_map}")
+                agxRender.setBackgroundColor(agx.Vec4f(*self.cfg.background_colour))
 
-        if self.cfg.sky_box is not None or self.cfg.environment_map is not None:
-            agxRender.setEnvironmentMapIntensity(self.cfg.environment_map_intensity)
+            if self.cfg.sky_box is not None or self.cfg.environment_map is not None:
+                agxRender.setEnvironmentMapIntensity(self.cfg.environment_map_intensity)
 
-        # simple colors
-        self.c_header = agx.Color.OrangeRed()
-        self.c_act = agx.Color.OrangeRed()
-        self.c_obs = agx.Color.OrangeRed()
-        self.c_rew = agx.Color.OrangeRed()
-        self.c_info = agx.Color.OrangeRed()
-        self._hud = agxRender.createHudText("", agx.Vec2f(0.02, 0.02), self.cfg.font_size, self.c_header)
+            # simple colors
+            self.c_header = agx.Color.OrangeRed()
+            self.c_act = agx.Color.OrangeRed()
+            self.c_obs = agx.Color.OrangeRed()
+            self.c_rew = agx.Color.OrangeRed()
+            self.c_info = agx.Color.OrangeRed()
+            self._hud = agxRender.createHudText("", agx.Vec2f(0.02, 0.02), self.cfg.font_size, self.c_header)
+            rollback.pop_all()
 
     def close(self) -> None:
         """Release owned lights without changing other scene lighting."""
