@@ -37,6 +37,22 @@ def test_primitive_visibility_controls_visuals_and_cm_axes(sim_ctx, monkeypatch,
         asset.close()
 
 
+def test_empty_texture_override_creates_plain_body_visual(sim_ctx, monkeypatch):
+    monkeypatch.setattr(sim_ctx, "_render_interval", 1)
+    cfg = BoxRigidBodyCfg(color=(0.2, 0.3, 0.4))
+    cfg.from_dict({"texture_file": ""})
+    # Fail before entering native texture loading if empty paths regress to Path(".").
+    assert cfg.texture_file is None
+    asset = cfg.class_type(cfg)
+    try:
+        visual = agxRender.findVisual(asset.body.getGeometries()[0])
+        assert visual.isValid()
+        assert agxRender.getBaseColorTexturePath(visual) == ""
+        assert tuple(agxRender.getBaseColor(visual)) == pytest.approx((*cfg.color, 1))
+    finally:
+        asset.close()
+
+
 @pytest.mark.parametrize("visible", [False, True])
 @pytest.mark.parametrize("render_interval", [0, 3])
 def test_imported_visibility_controls_visuals_and_cm_axes(sim_ctx, tmp_path, monkeypatch, visible, render_interval):
