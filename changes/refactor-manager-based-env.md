@@ -13,4 +13,5 @@
     - Make environment and scene construction and teardown exception-safe.
     - Make AGX test and fixture cleanup exception-safe.
     - Prevent AGX from invoking closed step listeners after standalone scene teardown or rollback.
+    - Release the scene overlay's HUD text during scene teardown and rollback.
   - Restore logging state after Hydra tests to prevent intermittent test failures.

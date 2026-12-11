@@ -37,7 +37,8 @@ class SceneDecorator:
         agxRender.setLightDirection(sun, agx.Vec3f(*self.cfg.sun_direction).normal())
         agxRender.setLightColor(sun, agx.Vec4f(*self.cfg.sun_color))
         agxRender.setLightIntensity(sun, self.cfg.sun_intensity)
-        with CleanupStack() as rollback:
+        with CleanupStack() as cleanup:
+            cleanup.callback(self._lights.clear)
             for name, light in self.cfg.rectangular_lights.items():
                 handle = agxRender.createRectangularLight(
                     agx.Vec3f(*light.position),
@@ -48,7 +49,7 @@ class SceneDecorator:
                     agx.Vec4f(*light.color),
                     light.intensity,
                 )
-                rollback.callback(agxRender.destroyLight, handle)
+                cleanup.callback(agxRender.destroyLight, handle)
                 self._lights[name] = handle
 
             if self.cfg.sky_box is not None:
@@ -75,13 +76,13 @@ class SceneDecorator:
             self.c_rew = agx.Color.OrangeRed()
             self.c_info = agx.Color.OrangeRed()
             self._hud = agxRender.createHudText("", agx.Vec2f(0.02, 0.02), self.cfg.font_size, self.c_header)
-            rollback.pop_all()
+            cleanup.callback(agxRender.destroyHudText, self._hud)
+            # Transfer cleanup callbacks to a new stack so that they don't automatically run at the end of this block.
+            # This clean stack is later used to close all reasources.
+            self._cleanup = cleanup.pop_all()
 
     def close(self) -> None:
-        """Release owned lights without changing other scene lighting."""
-        for light in self._lights.values():
-            agxRender.destroyLight(light)
-        self._lights.clear()
+        self._cleanup.close()
 
     def _configure_render_settings(self) -> None:
         """Apply all configured renderer effects explicitly for this scene."""

@@ -290,6 +290,67 @@ def test_scene_decorator_rolls_back_lights_when_environment_map_fails(sim_ctx, m
         sim_ctx.step()
 
 
+@pytest.mark.parametrize("rollback", [False, True], ids=["close", "rollback"])
+def test_standalone_scene_releases_only_its_hud_text(sim_ctx, monkeypatch, rollback):
+    import agx
+
+    from agxcave.agxenvs.sim import SimulationContext
+
+    renderer = scene_decorator_module.agxRender
+    borrowed_context = SimulationContext.create_from_agx_env(sim_ctx.sim, render_interval=0)
+    scene_huds = []
+
+    def create_viewer(scene: InteractiveScene) -> None:
+        hud = scene.scene_decorator._hud
+        scene_huds.append(hud)
+        assert renderer.setHudText(hud, "Scene overlay")
+        if rollback:
+            raise RuntimeError("viewer initialization failed")
+
+    monkeypatch.setattr(InteractiveScene, "_create_viewer", create_viewer)
+    with CleanupStack() as cleanup:
+        caller_hud = renderer.createHudText("Caller overlay", agx.Vec2f(0.1, 0.1))
+        cleanup.callback(renderer.destroyHudText, caller_hud)
+        cfg = InteractiveSceneCfg()
+        with CleanupStack() as scene_cleanup:
+            if rollback:
+                with pytest.raises(RuntimeError, match="^viewer initialization failed$"):
+                    scene = InteractiveScene(cfg, borrowed_context)
+                    scene_cleanup.callback(scene.close)
+            else:
+                scene = InteractiveScene(cfg, borrowed_context)
+                scene_cleanup.callback(scene.close)
+
+        assert len(scene_huds) == 1
+        assert not renderer.setHudText(scene_huds[0], "Closed scene overlay")
+        assert renderer.setHudText(caller_hud, "Updated caller overlay")
+
+
+def test_decorator_releases_lights_if_hud_cleanup_raises(sim_ctx, monkeypatch):
+    from agxcave.agxenvs.scene import RectangularLightCfg
+
+    renderer = scene_decorator_module.agxRender
+    destroy_hud = renderer.destroyHudText
+
+    def destroy_hud_then_raise(hud):
+        assert destroy_hud(hud)
+        raise RuntimeError("HUD cleanup failed")
+
+    monkeypatch.setattr(renderer, "destroyHudText", destroy_hud_then_raise)
+    cfg = SceneDecoratorCfg(rectangular_lights={"ceiling": RectangularLightCfg(intensity=10.0)})
+    with CleanupStack() as cleanup:
+        decorator = SceneDecorator(cfg)
+        cleanup.callback(decorator.close)
+        light = decorator._lights["ceiling"]
+        assert renderer.getLightIntensity(light) == pytest.approx(10.0)
+
+        with pytest.raises(RuntimeError, match="^HUD cleanup failed$"):
+            decorator.close()
+
+        assert renderer.getLightIntensity(light) == -1.0
+        assert decorator._lights == {}
+
+
 def test_rectangular_lights_survive_yaml_roundtrip_and_overrides():
     from omegaconf import OmegaConf
     from agxcave.agxenvs.scene import RectangularLightCfg
