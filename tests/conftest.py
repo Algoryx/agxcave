@@ -87,16 +87,18 @@ def preserve_logging() -> Generator[None, None, None]:
         ]
         added_handlers = {handler for logger in current_loggers for handler in logger.handlers} - original_handlers
         try:
-            for handler in added_handlers:
-                handler.close()
-        finally:
-            for logger, (level, disabled, propagate, handlers, filters) in states.items():
+            default_state = (logging.NOTSET, False, True, [], [])
+            for logger in current_loggers:
+                level, disabled, propagate, handlers, filters = states.get(logger, default_state)
                 logger.setLevel(level)
                 logger.disabled = disabled
                 logger.propagate = propagate
                 logger.handlers[:] = handlers
                 logger.filters[:] = filters
             logging.disable(original_disable)
+        finally:
+            for handler in added_handlers:
+                handler.close()
 
 
 def _articulation_action_env(sim_ctx, robot_cfg) -> Generator["ManagerBasedEnv", None, None]:

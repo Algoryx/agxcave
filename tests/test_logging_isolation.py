@@ -37,17 +37,31 @@ def test_preserve_logging_restores_state_after_hydra(pytester: pytest.Pytester, 
         original_root_level = root.level
         original_disable = root.manager.disable
         added_handlers = []
+        created_logger_name = "logging_isolation_created_by_hydra"
+        named_logfiles = []
 
 
         @pytest.mark.usefixtures("preserve_logging")
         def test_hydra_logging_changes(tmp_path):
-            # This is Hydra's job_logging: disabled preset, used by the LeRobot recipes.
+            named_logfile = tmp_path / "hydra-named.log"
+            named_logfiles.append(named_logfile)
+            # Keep the disabled preset's effect on existing loggers while Hydra creates a named logger.
             configure_log(OmegaConf.create({{
                 "version": 1,
                 "root": {{"level": "ERROR"}},
                 "disable_existing_loggers": True,
+                "handlers": {{
+                    "named_file": {{"class": "logging.FileHandler", "filename": str(named_logfile)}},
+                }},
+                "loggers": {{
+                    created_logger_name: {{"level": "INFO", "handlers": ["named_file"], "propagate": False}},
+                }},
             }}))
             assert logger.disabled
+            created_logger = logging.getLogger(created_logger_name)
+            added_handlers.extend(created_logger.handlers)
+            created_logger.addFilter(logging.Filter())
+            created_logger.info("Logging during Hydra setup")
             handler = logging.FileHandler(tmp_path / "hydra.log")
             added_handlers.append(handler)
             root.addHandler(handler)
@@ -71,10 +85,21 @@ def test_preserve_logging_restores_state_after_hydra(pytester: pytest.Pytester, 
             assert all(handler.stream is None for handler in added_handlers)
             assert all(handler not in root.handlers for handler in added_handlers)
             assert caplog.handler in root.handlers
+            created_logger = logging.getLogger(created_logger_name)
+            assert created_logger.level == logging.NOTSET
+            assert not created_logger.disabled
+            assert created_logger.propagate
+            assert not created_logger.handlers
+            assert not created_logger.filters
             logger.propagate = True
-            with caplog.at_level(logging.INFO, logger=logger.name):
+            with caplog.at_level(logging.INFO, logger=logger.name), caplog.at_level(logging.INFO):
                 logger.info("Logging still works after Hydra")
-            assert caplog.messages == ["Logging still works after Hydra"]
+                created_logger.info("Logging from the new logger after Hydra")
+            assert caplog.messages == [
+                "Logging still works after Hydra",
+                "Logging from the new logger after Hydra",
+            ]
+            assert named_logfiles[0].read_text().splitlines() == ["Logging during Hydra setup"]
         """
     )
     result = pytester.runpytest_subprocess("-n", "0", "--confcutdir", str(pytester.path))

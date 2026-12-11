@@ -12,5 +12,4 @@
   - Improve exception-safety.
     - Make environment and scene construction and teardown exception-safe.
     - Make AGX test and fixture cleanup exception-safe.
-  - Fix teleoperation agent to report teleoperation termination.
   - Restore logging state after Hydra tests to prevent intermittent test failures.
