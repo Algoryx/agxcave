@@ -295,7 +295,7 @@ def test_environment_advances_sensor_clock_after_each_physics_step(
         term_reads.append((name, len(physics_steps), env.step_count))
         return [(name, [float(len(physics_steps)), float(env.step_count)])]
 
-    def step_simulation(*, render):
+    def step_simulation(*, render, viewer):
         calls.append("step")
         physics_steps.append(render)
         assert sensor.data == 1 + (len(physics_steps) - 1) // 5

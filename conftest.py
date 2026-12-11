@@ -196,6 +196,7 @@ def reset_env():
     class Scene:
         scene_decorator = None
         sensors = {}
+        viewer = None
 
         def reset(self):
             pass

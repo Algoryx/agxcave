@@ -24,9 +24,9 @@ class ExitException(Exception):
 
 class SimulationContext:
     """
-    Thin wrapper that owns an AGX `Simulation` and (optionally) an agxRender viewer.
+    Thin wrapper that owns an AGX `Simulation` and an optional agxRender application.
 
-    Singleton by design: AGX/viewer/script context is effectively
+    Singleton by design: AGX/rendering/script context is effectively
     process-global, so multiple concurrent SimulationContexts in one Python
     process are not supported.
     """
@@ -40,7 +40,7 @@ class SimulationContext:
         **kwargs,
     ) -> None:
         """
-        Create and own an AGX Dynamics simulation, and optionally an agxRender viewer.
+        Create and own an AGX Dynamics simulation and an optional agxRender application.
         """
         # Make sure object is singleton
         if SimulationContext._singleton is not None:
@@ -52,14 +52,12 @@ class SimulationContext:
         self._cfg = cfg
         self._external_agx_env = False
         self._render_interval = cfg.render_interval
-        self.viewer: Viewer | None = None
-
         agx.setNumThreads(cfg.num_threads)
 
         # Create the simulation
         self._sim = agxSDK.Simulation()
 
-        self._app = self._start_viewer(list(agx_args or [])) if cfg.render_interval > 0 else None
+        self._app = self._start_renderer(list(agx_args or [])) if cfg.render_interval > 0 else None
 
         # Set timestep
         # (placed after creation of timer, but I'm not sure if this is needed)
@@ -106,11 +104,10 @@ class SimulationContext:
         ctx._dt = sim.getTimeStep()
         ctx._external_agx_env = True
         ctx._render_interval = render_interval
-        ctx.viewer = None
         return ctx
 
     # ------------------------------------------------------------------
-    def _start_viewer(
+    def _start_renderer(
         self,
         agx_args: List[str],
     ) -> agxRender.Application:
@@ -145,7 +142,6 @@ class SimulationContext:
     def root(self) -> None:
         return None
 
-    # TODO: App should never be None. Fix here and in create_from_agx_env.
     @property
     def app(self) -> agxRender.Application | None:
         return self._app
@@ -154,20 +150,21 @@ class SimulationContext:
         """Rewind simulation time and its video capture schedule together."""
         self.sim.setTimeStamp(0.0)
 
-    def step(self, render: bool = False):
+    def step(self, render: bool = False, *, viewer: Viewer | None = None) -> None:
+        """Advance physics once and optionally render with the caller's viewer."""
         assert self._sim is not None, "step() was called after close()"
         self._sim.stepForward()
         if render:
-            self.render()
+            self.render(viewer=viewer)
 
-    def render(self) -> None:
+    def render(self, viewer: Viewer | None = None) -> None:
         """Process graphics and viewer events without advancing simulation time."""
         app = self._app
         if app is None or self._render_interval <= 0:
             return
 
-        if self.viewer is not None:
-            self.viewer.prepare_render()
+        if viewer is not None:
+            viewer.prepare_render()
         auto_stepping = app.getAutoStepping()
         if auto_stepping:
             app.setAutoStepping(False)

@@ -97,7 +97,6 @@ class InteractiveScene:
             self._build_scene()
 
             self._viewer = self._create_viewer()
-            self._sim_ctx.viewer = self._viewer
             # Remove cleanup callbacks from the stack so that they don't automatically run at the end of this block.
             rollback.pop_all()
 
@@ -326,9 +325,6 @@ class InteractiveScene:
             for sensor in reversed(self._sensors.values()):
                 cleanup.callback(sensor.close)
             if self._viewer is not None:
-                # TODO: If the viewer is added to the context, the context should be responsible for closing it.
-                if self._sim_ctx.viewer is self._viewer:
-                    self._sim_ctx.viewer = None
                 cleanup.callback(self._viewer.close)
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
@@ -355,7 +351,7 @@ class InteractiveScene:
                     return relaxation.result
 
                 while not relaxation.done:
-                    self._sim_ctx.step(render=self.cfg.reset_relaxation.render_relaxation)
+                    self._sim_ctx.step(render=self.cfg.reset_relaxation.render_relaxation, viewer=self._viewer)
                     result = relaxation.collect_relaxation_result()
                     if result is not None:
                         return result

@@ -1,5 +1,6 @@
-  - Refactor `ManagerBasedEnv`.
+  - Breaking change: Refactor `ManagerBasedEnv`.
     - Expose simulation context through read-only properties instead.
+    - Pass the scene-owned viewer explicitly when rendering through the simulation context.
     - Always construct managers, using empty managers when configuration is absent.
     - Initialize buffers and counters before managers so environment state is available to them.
     - Breaking change: Remove redundant and unused `ManagerBasedEnv.episode_length_buf`.

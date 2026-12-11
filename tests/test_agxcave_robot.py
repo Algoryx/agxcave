@@ -1,6 +1,7 @@
 import os
 from types import SimpleNamespace
 from typing import cast
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -86,6 +87,7 @@ def test_agxcave_robot_observation_features_exclude_action_names(monkeypatch):
 @pytest.mark.parametrize("auto_stepping", [False, True])
 def test_render_wait_processes_viewer_events_without_advancing_physics(sim_ctx, auto_stepping):
     from agxcave.agxenvs import ManagerBasedEnv
+    from agxcave.agxenvs.scene import InteractiveScene
     from agxcave.agxenvs.sim import SimulationContext
 
     class FrameApplication:
@@ -109,6 +111,8 @@ def test_render_wait_processes_viewer_events_without_advancing_physics(sim_ctx, 
     context = SimulationContext.create_from_agx_env(sim_ctx.sim, cast(agxRender.Application, app))
     env = ManagerBasedEnv.__new__(ManagerBasedEnv)
     env._sim_ctx = context
+    viewer = Mock()
+    env.scene = cast(InteractiveScene, SimpleNamespace(viewer=viewer))
     robot = agxcave_robot.AgxCaveRobot(agxcave_robot.AgxCaveRobotConfig(task="test", policy_features={}))
     robot._env = gym.Wrapper(env)
     before = sim_ctx.sim.getTimeStamp()
@@ -116,6 +120,7 @@ def test_render_wait_processes_viewer_events_without_advancing_physics(sim_ctx, 
         robot.render_wait()
 
         assert app.render_calls == 1
+        viewer.prepare_render.assert_called_once_with()
         assert sim_ctx.sim.getTimeStamp() == before
         assert app.getAutoStepping() == auto_stepping
     finally:

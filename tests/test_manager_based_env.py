@@ -521,7 +521,7 @@ def test_step_scores_current_command_and_observes_next_command(reset_env):
         return {"policy": torch.tensor([command])}
 
     reset_env.cfg.sim.render_interval = 0
-    reset_env._sim_ctx.step = lambda *, render: None
+    reset_env._sim_ctx.step = lambda *, render, viewer: None
     reset_env.action_manager = SimpleNamespace(process_action=lambda action: None, apply_action=lambda: None)
     reset_env.reward_manager = RewardManager(
         SimpleNamespace(score=RewardTermCfg(func=lambda env: torch.tensor(command), weight=1.0)), reset_env
@@ -869,7 +869,7 @@ def test_teleoperation_termination_reports_current_episode(reset_env, task_outco
         return torch.tensor(done)
 
     reset_env.cfg.sim.render_interval = 0
-    reset_env._sim_ctx.step = lambda *, render: None
+    reset_env._sim_ctx.step = lambda *, render, viewer: None
     reset_env.action_manager.process_action = lambda action: None
     reset_env.action_manager.apply_action = lambda: None
     reset_env.reward = 0.0
@@ -917,8 +917,8 @@ def test_paused_teleoperation_stop_reports_current_episode_after_timeout(reset_e
 
     monkeypatch.setattr("agxcave.agxenvs.manager_based_env.time.sleep", lambda _: None)
     reset_env.cfg.sim.render_interval = 0
-    reset_env._sim_ctx.step = lambda *, render: None
-    reset_env._sim_ctx.render = lambda: None
+    reset_env._sim_ctx.step = lambda *, render, viewer: None
+    reset_env._sim_ctx.render = lambda *, viewer: None
     reset_env.action_manager.process_action = lambda action: None
     reset_env.action_manager.apply_action = lambda: None
     reset_env.reward = 0.0
@@ -1102,9 +1102,9 @@ def test_idle_step_honors_teleoperation_termination(
         step_simulation = env._sim_ctx.step
         get_termination_metrics = env.termination_manager.get_step_metrics
 
-        def step_physics(*, render: bool):
+        def step_physics(*, render: bool, viewer):
             calls.append("physics")
-            step_simulation(render=render)
+            step_simulation(render=render, viewer=viewer)
 
         def termination_metrics():
             calls.append("termination_metrics")

@@ -42,10 +42,10 @@ class _RecordingSimCtx:
         self.sim = sim
         self.app = None
         self.root = None
-        self.render_calls: list[bool] = []
+        self.render_calls: list[tuple[bool, Viewer | None]] = []
 
-    def step(self, render: bool):
-        self.render_calls.append(render)
+    def step(self, render: bool, *, viewer: Viewer | None = None):
+        self.render_calls.append((render, viewer))
         self.sim.stepForward()
 
     def reset_sim_and_capture_time(self) -> None:
@@ -369,7 +369,6 @@ def test_interactive_scene_close_continues_close_callchain(failure):
 
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene._viewer = Closable("viewer")
-    scene._sim_ctx = SimpleNamespace(viewer=scene._viewer)
     scene._assets = {"asset_1": Closable("asset_1"), "asset_2": Closable("asset_2")}
     scene._sensors = {"sensor": Closable("sensor")}
     scene._terrain = Closable("terrain")
@@ -383,7 +382,6 @@ def test_interactive_scene_close_continues_close_callchain(failure):
         with pytest.raises(RuntimeError, match=f"{failure} cleanup failed"):
             scene.close()
 
-    assert scene._sim_ctx.viewer is None
     assert calls == [
         "viewer.close",
         "sensor.close",
@@ -485,6 +483,7 @@ def test_interactive_scene_post_reset_relaxation_steps_until_stable():
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5, stable_steps=2))
     sim = Sim()
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._assets = {"asset": Asset()}
 
     result = scene.post_reset_relaxation()
@@ -504,7 +503,7 @@ def test_interactive_scene_post_reset_relaxation_steps_until_stable():
 
 
 @pytest.mark.parametrize("render", [False, True])
-def test_interactive_scene_post_reset_relaxation_forwards_render_flag(render: bool):
+def test_interactive_scene_post_reset_relaxation_forwards_render_flag_and_viewer(render: bool):
     class Asset:
         cfg = SimpleNamespace(relaxation=RelaxationCfg())
 
@@ -523,11 +522,12 @@ def test_interactive_scene_post_reset_relaxation_forwards_render_flag(render: bo
     )
     sim = _ResetTestSim()
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = object()
     scene._assets = {"asset": Asset()}
 
     scene.post_reset_relaxation()
 
-    assert scene._sim_ctx.render_calls == [render]
+    assert scene._sim_ctx.render_calls == [(render, scene._viewer)]
 
 
 def test_that_scene_post_reset_relaxation_resets_simulation_timestamp():
@@ -561,6 +561,7 @@ def test_that_scene_post_reset_relaxation_resets_simulation_timestamp():
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5, stable_steps=2))
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._assets = {"asset": Asset()}
 
     result = scene.post_reset_relaxation()
@@ -577,6 +578,7 @@ def test_interactive_scene_post_reset_relaxation_resets_timestamp_when_disabled(
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(enabled=False))
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._assets = {}
 
     result = scene.post_reset_relaxation()
@@ -610,6 +612,7 @@ def test_interactive_scene_post_reset_relaxation_skips_disabled_asset_with_lifec
     sim = Sim()
     sim.setTimeStamp(42.0)
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._assets = {"asset": Asset()}
 
     result = scene.post_reset_relaxation()
@@ -644,6 +647,7 @@ def test_interactive_scene_post_reset_relaxation_raises_when_status_not_implemen
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5))
     sim = _ResetTestSim()
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._assets = {"asset": asset}
 
     with pytest.raises(
@@ -678,6 +682,7 @@ def test_interactive_scene_post_reset_relaxation_logs_at_configured_interval(cap
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=3, stable_steps=1, log_every_n_steps=3))
     sim = _ResetTestSim()
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._assets = {"asset": Asset()}
 
     with caplog.at_level(logging.INFO, logger="agxcave.agxenvs.relaxation"):
@@ -719,6 +724,7 @@ def test_interactive_scene_post_reset_relaxation_finalizes_when_stepping_fails()
     sim = Sim()
     sim.setTimeStamp(42.0)
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._assets = {"asset": Asset()}
 
     with pytest.raises(RuntimeError, match="step failed"):
@@ -751,6 +757,7 @@ def test_interactive_scene_post_reset_relaxation_fails_unstable_required_asset()
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=2))
     sim = _ResetTestSim()
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._assets = {"asset": Asset()}
 
     with pytest.raises(RuntimeError, match="asset.*still moving.*body.linear_velocity=1"):

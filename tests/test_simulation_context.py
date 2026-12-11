@@ -27,7 +27,7 @@ except Exception:
     )
 
 
-def _start_viewer(monkeypatch):
+def _start_renderer(monkeypatch):
     calls = []
 
     class App:
@@ -56,13 +56,13 @@ def _start_viewer(monkeypatch):
     context._render_interval = 1
     context._cfg = SimulationCfg(headless=True)
 
-    result = context._start_viewer([])
+    result = context._start_renderer([])
 
     return context, app, calls, result
 
 
-def test_start_viewer_initializes_renderer_session(monkeypatch):
-    context, app, calls, result = _start_viewer(monkeypatch)
+def test_start_renderer_initializes_session(monkeypatch):
+    context, app, calls, result = _start_renderer(monkeypatch)
 
     assert result is app
     assert calls == [("parse", []), ("auto", False), ("begin",)]
@@ -322,17 +322,38 @@ def test_render_does_not_advance_physics():
     context._app.getAutoStepping.return_value = False
     context._app.stepFrame.return_value = True
     context._sim = Mock()
-    context.viewer = Mock()
     context._render_interval = 1
+    viewer = Mock()
 
-    context.render()
+    context.render(viewer=viewer)
 
-    context.viewer.prepare_render.assert_called_once_with()
+    viewer.prepare_render.assert_called_once_with()
     context._app.stepFrame.assert_called_once_with()
     context._sim.stepForward.assert_not_called()
-    context._render_interval = 0
+
     context.render()
-    assert context._app.stepFrame.call_count == 1
+    assert context._app.stepFrame.call_count == 2
+    viewer.prepare_render.assert_called_once_with()
+
+    context._render_interval = 0
+    context.render(viewer=viewer)
+    assert context._app.stepFrame.call_count == 2
+    viewer.prepare_render.assert_called_once_with()
+
+
+@pytest.mark.parametrize("render", [False, True])
+def test_step_prepares_viewer_only_when_rendering(sim_ctx, render):
+    from unittest.mock import Mock
+
+    app = FrameApplication(sim_ctx.sim)
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, cast(agxRender.Application, app))
+    viewer = Mock()
+    before = sim_ctx.sim.getTimeStamp()
+
+    context.step(render=render, viewer=viewer)
+
+    assert sim_ctx.sim.getTimeStamp() == pytest.approx(before + sim_ctx.dt)
+    assert viewer.prepare_render.call_count == int(render)
 
 
 class FrameApplication:

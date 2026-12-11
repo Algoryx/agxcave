@@ -107,7 +107,7 @@ class ManagerBasedEnv(gym.Env):
     def app(self) -> agxRender.Application:
         """Application owned by the simulation context."""
         # The constructor creates the context so the application is guaranteed to exist.
-        return cast(agxRender.Application, self._sim_ctx.app)
+        return cast("agxRender.Application", self._sim_ctx.app)
 
     # TODO: Remove always None property.
     @property
@@ -212,14 +212,14 @@ class ManagerBasedEnv(gym.Env):
             truncated = False
             if paused:
                 self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
-                self._sim_ctx.render()
+                self.render()
                 # Limit CPU polling while paused, since physics no longer paces the loop.
                 # TODO: We shouldn't sleep for a fixed time. We need to account for the time it took to render.
                 time.sleep(1 / 60)
                 info["action_source"] = "none"
             else:
-                should_render = self._advance_physics()
-                if should_render:
+                did_render = self._advance_physics()
+                if did_render:
                     self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
             if terminated:
                 self._log_task_termination_flags()
@@ -232,8 +232,8 @@ class ManagerBasedEnv(gym.Env):
         # Apply actions, advance physics, and update the overlay on render steps.
         for _ in range(self.cfg.decimation):
             self.action_manager.apply_action()
-            should_render = self._advance_physics()
-            if should_render:
+            did_render = self._advance_physics()
+            if did_render:
                 self._update_step_overlay(info.get("keybind_info"))
 
         self._advance_episode_counters()
@@ -263,7 +263,7 @@ class ManagerBasedEnv(gym.Env):
 
     def render(self) -> None:
         """Draw the current state without advancing physics."""
-        self._sim_ctx.render()
+        self._sim_ctx.render(viewer=self.viewer)
 
     def close(self) -> None:
         if self._is_closed:
@@ -410,7 +410,7 @@ class ManagerBasedEnv(gym.Env):
         Returns whether rendering was requested for this step."""
         self._sim_step_count += 1
         should_render = self.cfg.sim.render_interval > 0 and (self._sim_step_count % self.cfg.sim.render_interval) == 0
-        self._sim_ctx.step(render=should_render)
+        self._sim_ctx.step(render=should_render, viewer=self.viewer)
         for sensor in self.scene.sensors.values():
             sensor.update(self._sim_ctx.dt)
         return should_render
