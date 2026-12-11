@@ -1,3 +1,4 @@
   - Handle Windows line endings in Git LFS pointer checks and PyPI release metadata.
   - Fix the LeRobot policy server startup crash on Windows by initializing PyArrow before loading the policy stack.
   - Allow Komatsu visual tests to run without symbolic-link permissions.
+  - Make the aligned async inference test independent of system clock resolution.

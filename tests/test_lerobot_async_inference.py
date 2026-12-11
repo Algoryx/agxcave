@@ -172,15 +172,20 @@ def test_aligned_replacement_uses_unexecuted_suffix():
     peer = ControlledClient()
     config = RemoteInferenceConfig(deployment="test", semantics="task-v1", chunk_merge="aligned")
     engine = RemoteInferenceEngine(cast(RemoteClient, peer), config)
+    # Drive observation capture and request timing from the same clock.
+    now = 1.0
+    engine.runtime.clock = lambda: now
+    features = {"observation.state": np.zeros(2, dtype=np.float32)}
     engine.resume()
-    engine.submit_observation({"observation.state": np.zeros(2, dtype=np.float32)})
+    engine.submit_observation(features, capture_time=now)
     observation = engine._observation
     assert observation is not None  # submit_observation must publish a snapshot.
     request = engine.runtime.begin(observation)
     assert request is not None  # The initial request must be eligible.
     assert engine.runtime.accept(request, peer.infer(request, cancelled=lambda: False), task_version=0)
     torch.testing.assert_close(engine.get_action(None), torch.tensor([1.0]))
-    engine.submit_observation({"observation.state": np.zeros(2, dtype=np.float32)})
+    now += peer.capabilities.action_interval
+    engine.submit_observation(features, capture_time=now)
     observation = engine._observation
     assert observation is not None  # The second capture must replace the first.
     request = engine.runtime.begin(observation)
