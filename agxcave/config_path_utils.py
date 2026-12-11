@@ -10,8 +10,9 @@ def agxcave_package_root() -> Path:
     return Path(__file__).resolve().parent
 
 
-def serialize_config_path(path: Path) -> str:
+def serialize_config_path(path: str | Path) -> str:
     """Encode bundled AGX Cave assets independently of their install location."""
+    path = Path(path)
     if not path.is_absolute():
         return str(path)
 

@@ -69,14 +69,7 @@ class Log(RigidBody):
 
         The configuration records initial velocities, not current body velocities.
         """
-        # Construct properties dict
-        properties = {
-            "config": _json_safe_config_value(self.cfg.to_dict()),
-            "log_type_int": LOG_TYPES[type(self)],
-            "diameter": self.diameter,
-            "length": self.length,
-            "transform": agx_affine_matrix4x4_to_list(self.body.getTransform()),
-            "color": np.asarray(self.cfg.color).tolist(),
+        texture_paths = {
             "texture_file": serialize_config_path(self.cfg.texture_file) if self.cfg.texture_file is not None else None,
             "normal_texture_file": (
                 serialize_config_path(self.cfg.normal_texture_file)
@@ -98,6 +91,15 @@ class Log(RigidBody):
                 if self.cfg.cut_end_texture_file_2 is not None
                 else None
             ),
+        }
+        properties = {
+            "config": _json_safe_config_value(self.cfg.to_dict() | texture_paths),
+            "log_type_int": LOG_TYPES[type(self)],
+            "diameter": self.diameter,
+            "length": self.length,
+            "transform": agx_affine_matrix4x4_to_list(self.body.getTransform()),
+            "color": np.asarray(self.cfg.color).tolist(),
+            **texture_paths,
             "texture_scale": list(self.cfg.texture_scale),
             "use_mesh_visual": self.cfg.use_mesh_visual,
             "material_name": self.cfg.material_name,

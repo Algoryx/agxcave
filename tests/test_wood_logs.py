@@ -92,7 +92,8 @@ def test_log_texture_paths_survive_saved_config_relocation(monkeypatch, tmp_path
 
 
 @pytest.mark.parametrize("record_style", ["complete", "properties_only", "config_only"])
-def test_pile_texture_paths_survive_relocation(sim_ctx, tmp_path, monkeypatch, record_style):
+@pytest.mark.parametrize("path_type", [str, Path])
+def test_pile_texture_paths_survive_relocation(sim_ctx, tmp_path, monkeypatch, record_style, path_type):
     cfg = CylinderLogCfg(visible=False)
     original_root = config_path_utils.agxcave_package_root()
     old_root = tmp_path / "old-agxcave"
@@ -106,7 +107,10 @@ def test_pile_texture_paths_survive_relocation(sim_ctx, tmp_path, monkeypatch, r
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(source.read_bytes())
         relative_paths[field] = relative
-    cfg.from_dict({field: old_root / relative for field, relative in relative_paths.items()})
+    # Pass paths directly to the constructor; from_dict() already normalizes strings.
+    cfg = CylinderLogCfg(**{field: path_type(old_root / relative) for field, relative in relative_paths.items()})
+    assert isinstance(cfg.texture_file, path_type)
+    assert sim_ctx.render_interval == 0
     monkeypatch.setattr(config_path_utils, "agxcave_package_root", lambda: old_root)
     pile = LogPile(LogPileCfg(rigid_bodies={"log": cfg}))
     restored = None
