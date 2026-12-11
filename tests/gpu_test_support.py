@@ -1,12 +1,16 @@
 """GPU requirements and memory-bounded renderer detection for tests."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
+import errno
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 
 import pytest
 from xdist import is_xdist_worker
@@ -14,6 +18,7 @@ from xdist import is_xdist_worker
 
 _MEMORY_MAX = 4 * 1024**3
 _MISSING_CAP_EXIT = 78
+_RENDER_PASS = "AGX renderer probe passed on "
 
 
 @dataclass(frozen=True)
@@ -49,36 +54,97 @@ def _get_gpu_probe_result(session: pytest.Session) -> GpuProbeResult:
     if _GPU_PROBE_RESULT not in config.stash:
         basetemp = config.getoption("basetemp")
         # xdist assigns local workers separate directories under the shared base directory.
-        if sys.platform.startswith("linux") and is_xdist_worker(session) and basetemp is not None:
-            result = _probe_linux_gpu_with_shared_cache(Path(basetemp).parent)
+        if (
+            (sys.platform.startswith("linux") or sys.platform == "win32")
+            and is_xdist_worker(session)
+            and basetemp is not None
+        ):
+            result = _probe_gpu_with_shared_cache(Path(basetemp).parent)
         else:
             result = _probe_gpu()
         config.stash[_GPU_PROBE_RESULT] = result
     return config.stash[_GPU_PROBE_RESULT]
 
 
-def _probe_linux_gpu_with_shared_cache(directory: Path) -> GpuProbeResult:
-    """Share one probe result among local Linux xdist workers."""
-    import fcntl
+@contextmanager
+def _lock_probe_cache(path: Path) -> Iterator[None]:
+    with path.open("a+b") as lock:
+        if sys.platform == "win32":
+            import msvcrt
 
-    result_path = directory / "agx-gpu-probe.json"
-    with result_path.with_suffix(".lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        if result_path.exists():
-            return GpuProbeResult(**json.loads(result_path.read_text(encoding="utf-8")))
+            lock.seek(0)
+            deadline = time.monotonic() + 120
+            while True:
+                try:
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError as exc:
+                    if exc.errno not in (errno.EACCES, errno.EDEADLK) or time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.1)
+            try:
+                yield
+            finally:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
         else:
-            result = _probe_linux_gpu()
-            # Publish the cache atomically so an interrupted write leaves no partial result.
-            pending_path = result_path.with_suffix(".tmp")
-            pending_path.write_text(json.dumps(asdict(result)), encoding="utf-8")
-            pending_path.replace(result_path)
+            import fcntl
+
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+
+
+def _probe_gpu_with_shared_cache(directory: Path) -> GpuProbeResult:
+    """Share one probe result among local xdist workers."""
+    result_path = directory / "agx-gpu-probe.json"
+    result = None
+    try:
+        with _lock_probe_cache(result_path.with_suffix(".lock")):
+            if result_path.exists():
+                result = GpuProbeResult(**json.loads(result_path.read_text(encoding="utf-8")))
+            else:
+                result = _probe_gpu()
+                # Publish the cache atomically so an interrupted write leaves no partial result.
+                pending_path = result_path.with_suffix(".tmp")
+                pending_path.write_text(json.dumps(asdict(result)), encoding="utf-8")
+                pending_path.replace(result_path)
             return result
+    except (OSError, ValueError) as exc:
+        if result is not None:
+            return result
+        return GpuProbeResult(f"cannot share the GPU probe result: {exc}", containment_unavailable=True)
 
 
 def _probe_gpu() -> GpuProbeResult:
     if sys.platform.startswith("linux"):
         return _probe_linux_gpu()
+    if sys.platform == "win32":
+        return _probe_windows_gpu()
     return GpuProbeResult("no supported memory-capped probe launcher", containment_unavailable=True)
+
+
+def _probe_windows_gpu() -> GpuProbeResult:
+    if sys.platform != "win32":
+        raise RuntimeError("Windows Job Objects require Windows")
+    from windows_probe_job import MISSING_CAP_EXIT, run_in_probe_job
+
+    bootstrap = Path(__file__).with_name("windows_probe_job.py").resolve()
+    command = [sys.executable, "-S", "-X", "utf8", "-X", "faulthandler", str(bootstrap)]
+    try:
+        result = run_in_probe_job(command, memory_max=_MEMORY_MAX, timeout=105)
+    except subprocess.TimeoutExpired:
+        return GpuProbeResult("AGX renderer probe timed out")
+    except OSError as exc:
+        return GpuProbeResult(f"cannot start a memory-capped Windows job: {exc}", containment_unavailable=True)
+
+    detail = result.stdout.strip()[-1000:]
+    if result.returncode:
+        return GpuProbeResult(
+            f"AGX renderer probe exited with status {result.returncode}: {detail}",
+            containment_unavailable=result.returncode == MISSING_CAP_EXIT,
+        )
+    if not any(line.startswith(_RENDER_PASS) for line in result.stdout.splitlines()):
+        return GpuProbeResult(f"AGX renderer probe exited without confirming hardware rendering: {detail}")
+    return GpuProbeResult()
 
 
 def _probe_linux_gpu() -> GpuProbeResult:
@@ -136,7 +202,10 @@ def _render_probe_linux() -> int:
     if not _memory_cap_is_active():
         print("probe cgroup does not enforce the required memory and swap limits", flush=True)
         return _MISSING_CAP_EXIT
+    return _render_probe()
 
+
+def _render_probe() -> int:
     import agx
     import agxRender
     import agxSDK
@@ -159,10 +228,10 @@ def _render_probe_linux() -> int:
         for _ in range(3):
             if not app.stepFrame():
                 raise RuntimeError("offscreen renderer stopped during the probe")
-        print(f"AGX renderer probe passed on {adapter}", flush=True)
     finally:
         app.endSession()
         del app, sim, agx_init
+    print(f"{_RENDER_PASS}{adapter}", flush=True)
     return 0
 
 
