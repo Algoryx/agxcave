@@ -443,6 +443,34 @@ def test_invisible_log_skips_all_visuals(application, monkeypatch, use_mesh_visu
     log._create_visual()
 
 
+@pytest.mark.parametrize("num_segments", [1, 8])
+def test_disabled_rendering_skips_log_pile_visual_construction(sim_ctx, monkeypatch, num_segments):
+    from agxcave.agxenvs.assets.wood_logs import wood_log
+
+    def unexpected_visual(*args, **kwargs):
+        pytest.fail("Rendering-disabled piles must not build meshes, visuals, or axes")
+
+    monkeypatch.setattr(wood_log, "_build_visual_mesh", unexpected_visual)
+    monkeypatch.setattr(agxRender, "createVisual", unexpected_visual)
+    monkeypatch.setattr(agxRender, "createMeshVisual", unexpected_visual)
+    monkeypatch.setattr(agxRender, "createAxes", unexpected_visual)
+    assert sim_ctx.render_interval == 0
+    cfg = CylinderLogCfg(
+        use_mesh_visual=True,
+        cm_frame_visual=True,
+        segmented_geometry=SegmentedGeometryCfg(num_segments=num_segments),
+    )
+    pile = LogPile(LogPileCfg(wood_log_cfg=cfg, num_logs=1))
+    try:
+        (log,) = pile.logs
+        assert len(_shapes(log)) == num_segments
+        assert not agxRender.findVisual(log.body.getGeometries()[0]).isValid()
+        sim_ctx.step()
+        assert sim_ctx.sim.getTimeStamp() == pytest.approx(sim_ctx.dt)
+    finally:
+        pile.close()
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -548,7 +576,9 @@ def test_save_load_preserves_mixed_pile_after_shuffle(application, tmp_path, mon
         ),
     ],
 )
-def test_pile_round_trip_preserves_texture_settings(application, tmp_path, monkeypatch, disabled_maps):
+def test_pile_round_trip_preserves_texture_settings(sim_ctx, tmp_path, monkeypatch, disabled_maps):
+    # Visual handles can be tested without initializing a GPU viewer session.
+    monkeypatch.setattr(sim_ctx, "_render_interval", 1)
     cfg = CylinderLogCfg(color=(0.0, 0.0, 1.0), texture_scale=(2.0, 3.0))
     # Use a nondefault path so restoring defaults cannot pass as a round trip.
     custom_bark = tmp_path / "custom-bark.jpg"
@@ -692,7 +722,8 @@ def test_rejects_unsupported_or_truncated_pile_file(tmp_path, contents, message)
         load_pile_info(path)
 
 
-def test_from_properties_restores_mesh_source_and_geometry(application, tmp_path, monkeypatch):
+def test_from_properties_restores_mesh_source_and_geometry(sim_ctx, tmp_path, monkeypatch):
+    monkeypatch.setattr(sim_ctx, "_render_interval", 1)
     visual_bodies = []
     create_visual = agxRender.createVisual
 
