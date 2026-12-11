@@ -11,7 +11,10 @@ from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, ResetRelaxationCfg
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.assets import BoxRigidBody, BoxRigidBodyCfg
+from agxcave.agxenvs.assets import ArticulationCfg, BoxRigidBody, BoxRigidBodyCfg
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
+from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
+from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
@@ -21,6 +24,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
 )
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
+from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.terrains import RigidTerrain, RigidTerrainCfg
 
@@ -496,6 +500,49 @@ def test_failed_scene_construction_closes_completed_entities(sim_ctx, monkeypatc
         assert str(error.value.__context__) == f"{stage} initialization failed"
     # A scene never closes the caller's context, including during rollback.
     sim_ctx.step()
+
+
+@pytest.mark.parametrize(
+    "robot_cfg",
+    [pytest.param(FRANKA_PANDA_CFG, id="franka"), pytest.param(KOMATSU_FORWARDER_CFG, id="forwarder")],
+)
+@pytest.mark.parametrize("rollback", [False, True], ids=["close", "rollback"])
+def test_standalone_scene_unregisters_articulation_listeners(
+    sim_ctx: SimulationContext, monkeypatch: pytest.MonkeyPatch, robot_cfg: ArticulationCfg, rollback: bool
+):
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        robot: ArticulationCfg = robot_cfg.copy()
+
+    sim = sim_ctx.sim
+    borrowed_context = SimulationContext.create_from_agx_env(sim, render_interval=0)
+    listener_ids: list[agx.Uuid] = []
+
+    def create_viewer(scene: InteractiveScene) -> None:
+        robot = scene.articulations["robot"]
+        listener_ids.extend((robot.joint_interface.getUuid(), robot.joint_interface.signals.getUuid()))
+        if isinstance(robot, Forwarder895):
+            listener_ids.append(robot.engine_control.getUuid())
+        assert all(sim.getEventListener(listener_id) is not None for listener_id in listener_ids)
+        if rollback:
+            raise RuntimeError("viewer initialization failed")
+
+    monkeypatch.setattr(InteractiveScene, "_create_viewer", create_viewer)
+    with CleanupStack() as cleanup:
+        if rollback:
+            with pytest.raises(RuntimeError, match="^viewer initialization failed$"):
+                scene = InteractiveScene(SceneCfg(), borrowed_context)
+                cleanup.callback(scene.close)
+        else:
+            scene = InteractiveScene(SceneCfg(), borrowed_context)
+            cleanup.callback(scene.close)
+
+    assert listener_ids
+    remaining = [listener_id for listener_id in listener_ids if sim.getEventListener(listener_id) is not None]
+    assert remaining == []
+    start_time = sim.getTimeStamp()
+    sim_ctx.step()
+    assert sim.getTimeStamp() == pytest.approx(start_time + sim_ctx.dt)
 
 
 def test_interactive_scene_post_reset_relaxation_steps_until_stable():

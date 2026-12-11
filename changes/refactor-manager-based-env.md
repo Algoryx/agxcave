@@ -12,4 +12,5 @@
   - Improve exception-safety.
     - Make environment and scene construction and teardown exception-safe.
     - Make AGX test and fixture cleanup exception-safe.
+    - Prevent AGX from invoking closed step listeners after standalone scene teardown or rollback.
   - Restore logging state after Hydra tests to prevent intermittent test failures.

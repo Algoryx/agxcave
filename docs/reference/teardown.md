@@ -34,6 +34,11 @@ and renderer are still available. A context created with
 `SimulationContext.create_from_agx_env()` borrows the underlying simulation and
 application. Their owner handles native teardown.
 
+Step listeners unregister themselves in `DeallocateableStepEventListener.close()`
+before clearing their Python state. This prevents AGX from invoking closed
+listeners if the caller keeps stepping the simulation after scene close or
+construction rollback.
+
 Articulations keep their OpenPLX `LoadResult` alive while in use so signal
 dispatch remains available. Their `close()` methods release that result after
 closing signal listeners, even if Python still references the articulation.
