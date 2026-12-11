@@ -30,9 +30,9 @@ from agxcave.agxrl.sb3.wrappers import (
     KeyboardCommandControlWrapper,
     KeyBoardListenerWrapper,
 )
+from agxcave.config_path_utils import deserialize_config_path
 
 from ..argparse_helper import build_agx_args, realtime_from_args
-from ..config_path_utils import deserialize_config_path
 from ..hydra_cli_utils import build_hydra_argv
 
 

@@ -18,6 +18,7 @@ import pytest
 import yaml
 from omegaconf import OmegaConf
 
+from agxcave import config_path_utils
 from agxcave.agxenvs.assets import RigidBody, RigidBodyCfg
 from agxcave.agxenvs.assets.wood_logs import HexagonalLog, OctagonalLog
 from agxcave.agxenvs.assets.wood_logs.log_pile import LogPile, SingleLogPile, load_pile_info
@@ -55,9 +56,16 @@ from agxcave.cli.play.play_sb3_impl import _load_play_env_cfg, _rehydrate_path_v
 from agxcave.cli.train_impl import _cfg_to_yaml_data, _save_resolved_configs
 
 
-def test_log_texture_paths_survive_saved_config_relocation(monkeypatch, tmp_path):
-    from agxcave.cli import config_path_utils
+LOG_TEXTURE_FIELDS = (
+    "texture_file",
+    "normal_texture_file",
+    "surface_texture_file",
+    "cut_end_texture_file_1",
+    "cut_end_texture_file_2",
+)
 
+
+def test_log_texture_paths_survive_saved_config_relocation(monkeypatch, tmp_path):
     @configclass
     class LogTextureEnvCfg(ConfigBase):
         log: CylinderLogCfg = CylinderLogCfg()
@@ -81,6 +89,93 @@ def test_log_texture_paths_survive_saved_config_relocation(monkeypatch, tmp_path
     assert restored.log.surface_texture_file == textures / "pine_bark_arm_2k.jpg"
     assert restored.log.cut_end_texture_file_1 == textures / "pine_endgrain_01.png"
     assert restored.log.cut_end_texture_file_2 == textures / "pine_endgrain_02.png"
+
+
+@pytest.mark.parametrize("record_style", ["complete", "properties_only", "config_only"])
+def test_pile_texture_paths_survive_relocation(sim_ctx, tmp_path, monkeypatch, record_style):
+    cfg = CylinderLogCfg(visible=False)
+    original_root = config_path_utils.agxcave_package_root()
+    old_root = tmp_path / "old-agxcave"
+    new_root = tmp_path / "new-agxcave"
+    relative_paths = {}
+    config = cfg.to_dict()
+    for field in LOG_TEXTURE_FIELDS:
+        source = cast(Path, config[field])
+        relative = source.relative_to(original_root)
+        destination = old_root / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(source.read_bytes())
+        relative_paths[field] = relative
+    cfg.from_dict({field: old_root / relative for field, relative in relative_paths.items()})
+    monkeypatch.setattr(config_path_utils, "agxcave_package_root", lambda: old_root)
+    pile = LogPile(LogPileCfg(rigid_bodies={"log": cfg}))
+    restored = None
+    try:
+        path = tmp_path / "portable.bin"
+        pile.save(path)
+        contents = path.read_bytes()
+        payload = json.loads(contents[12:])
+        record = payload["logs"][0]
+        for field, relative in relative_paths.items():
+            expected = "agxcave://" + relative.as_posix()
+            assert record[field] == expected
+            assert record["config"][field] == expected
+
+        old_root.rename(new_root)
+        assert not old_root.exists()
+        monkeypatch.setattr(config_path_utils, "agxcave_package_root", lambda: new_root)
+        if record_style == "properties_only":
+            record.pop("config")
+        elif record_style == "config_only":
+            for field in LOG_TEXTURE_FIELDS:
+                record.pop(field)
+        path.write_bytes(contents[:12] + json.dumps(payload).encode())
+        restored = LogPile.from_file(path)
+        loaded_config = restored.logs[0].cfg.to_dict()
+        for field, relative in relative_paths.items():
+            assert loaded_config[field] == new_root / relative
+            assert loaded_config[field].is_file()
+
+        resaved_path = tmp_path / "resaved.bin"
+        restored.save(resaved_path)
+        resaved = json.loads(resaved_path.read_bytes()[12:])["logs"][0]
+        for field, relative in relative_paths.items():
+            expected = "agxcave://" + relative.as_posix()
+            assert resaved[field] == expected
+            assert resaved["config"][field] == expected
+    finally:
+        if restored is not None:
+            restored.close()
+        pile.close()
+
+
+@pytest.mark.parametrize("use_config_snapshot", [False, True])
+def test_log_reconstruction_preserves_literal_texture_paths(sim_ctx, tmp_path, monkeypatch, use_config_snapshot):
+    source = CylinderLog(CylinderLogCfg(visible=False))
+    try:
+        properties = json.loads(json.dumps(source.get_properties()))
+        literal_paths = {
+            "texture_file": str(tmp_path / "previous-installation" / "bark.jpg"),
+            "normal_texture_file": "textures/custom-normal.jpg",
+            "surface_texture_file": None,
+            "cut_end_texture_file_1": None,
+            "cut_end_texture_file_2": str(source.cfg.cut_end_texture_file_2),
+        }
+        if use_config_snapshot:
+            properties["config"].update(literal_paths)
+            for field in LOG_TEXTURE_FIELDS:
+                properties.pop(field)
+        else:
+            properties.pop("config")
+            properties.update(literal_paths)
+        before = copy.deepcopy(properties)
+        monkeypatch.setattr(config_path_utils, "agxcave_package_root", lambda: tmp_path / "other-agxcave")
+        restored = WoodLogCfg.from_properties(properties).to_dict()
+        for field, value in literal_paths.items():
+            assert restored[field] == (Path(value) if value is not None else None)
+        assert properties == before
+    finally:
+        source.close()
 
 
 @pytest.mark.parametrize("disable_bark", [False, True])
@@ -600,19 +695,17 @@ def test_pile_round_trip_preserves_texture_settings(sim_ctx, tmp_path, monkeypat
     try:
         pile.save(path)
         record = json.loads(path.read_bytes()[12:])["logs"][0]
-        assert record["texture_file"] == (str(cfg.texture_file) if cfg.texture_file is not None else None)
-        assert record["normal_texture_file"] == (
-            str(cfg.normal_texture_file) if cfg.normal_texture_file is not None else None
-        )
-        assert record["surface_texture_file"] == (
-            str(cfg.surface_texture_file) if cfg.surface_texture_file is not None else None
-        )
-        assert record["cut_end_texture_file_1"] == (
-            str(cfg.cut_end_texture_file_1) if cfg.cut_end_texture_file_1 is not None else None
-        )
-        assert record["cut_end_texture_file_2"] == (
-            str(cfg.cut_end_texture_file_2) if cfg.cut_end_texture_file_2 is not None else None
-        )
+        configured_paths = cfg.to_dict()
+        for field in LOG_TEXTURE_FIELDS:
+            texture = configured_paths[field]
+            if texture is None:
+                expected = None
+            elif field == "texture_file":
+                expected = str(custom_bark)
+            else:
+                expected = "agxcave://agxenvs/assets/wood_logs/textures/" + texture.name
+            assert record[field] == expected
+            assert record["config"][field] == expected
         monkeypatch.setattr(agxRender, "createMeshVisual", capture_visual)
         restored = LogPile.from_file(path)
         loaded_cfg = restored.logs[0].cfg

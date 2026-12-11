@@ -17,6 +17,7 @@ from agxcave.agxenvs.utils.agx_utils import (
     list_to_agx_affine_matrix4x4,
 )
 from agxcave.agxenvs.utils.distributions import color_distribution
+from agxcave.config_path_utils import serialize_config_path
 
 if TYPE_CHECKING:
     from .wood_log_cfg import (
@@ -76,18 +77,26 @@ class Log(RigidBody):
             "length": self.length,
             "transform": agx_affine_matrix4x4_to_list(self.body.getTransform()),
             "color": np.asarray(self.cfg.color).tolist(),
-            "texture_file": str(self.cfg.texture_file) if self.cfg.texture_file is not None else None,
+            "texture_file": serialize_config_path(self.cfg.texture_file) if self.cfg.texture_file is not None else None,
             "normal_texture_file": (
-                str(self.cfg.normal_texture_file) if self.cfg.normal_texture_file is not None else None
+                serialize_config_path(self.cfg.normal_texture_file)
+                if self.cfg.normal_texture_file is not None
+                else None
             ),
             "surface_texture_file": (
-                str(self.cfg.surface_texture_file) if self.cfg.surface_texture_file is not None else None
+                serialize_config_path(self.cfg.surface_texture_file)
+                if self.cfg.surface_texture_file is not None
+                else None
             ),
             "cut_end_texture_file_1": (
-                str(self.cfg.cut_end_texture_file_1) if self.cfg.cut_end_texture_file_1 is not None else None
+                serialize_config_path(self.cfg.cut_end_texture_file_1)
+                if self.cfg.cut_end_texture_file_1 is not None
+                else None
             ),
             "cut_end_texture_file_2": (
-                str(self.cfg.cut_end_texture_file_2) if self.cfg.cut_end_texture_file_2 is not None else None
+                serialize_config_path(self.cfg.cut_end_texture_file_2)
+                if self.cfg.cut_end_texture_file_2 is not None
+                else None
             ),
             "texture_scale": list(self.cfg.texture_scale),
             "use_mesh_visual": self.cfg.use_mesh_visual,
@@ -543,7 +552,7 @@ def process_log_info(log_info):
 def _json_safe_config_value(value):
     """Convert config paths and NumPy values without dropping config fields."""
     if isinstance(value, Path):
-        return str(value)
+        return serialize_config_path(value)
     if isinstance(value, (np.ndarray, np.generic)):
         return _json_safe_config_value(value.tolist())
     if isinstance(value, dict):

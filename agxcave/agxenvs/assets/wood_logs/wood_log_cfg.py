@@ -13,6 +13,7 @@ from agxcave.agxenvs.utils.agx_math import AgxPose
 from agxcave.agxenvs.utils.agx_utils import list_to_agx_affine_matrix4x4
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs.utils.dict import get_field_path_type
+from agxcave.config_path_utils import deserialize_config_path
 
 from .wood_log import (
     LOG_TYPES_INV,
@@ -144,32 +145,34 @@ class WoodLogCfg(RigidBodyCfg):
             for key, value in data.items():
                 path_type = get_field_path_type(cfg, key)
                 if path_type is not None and value is not None:
-                    data[key] = path_type(value)
+                    data[key] = path_type(deserialize_config_path(str(value)))
             cfg = cls(**data)
         red, green, blue = properties["color"]
         cfg.diameter = properties["diameter"]
         cfg.length = properties["length"]
         cfg.color = (float(red), float(green), float(blue))
         cfg.texture_file = (
-            Path(texture) if (texture := properties.get("texture_file", cfg.texture_file)) is not None else None
+            deserialize_config_path(str(texture))
+            if (texture := properties.get("texture_file", cfg.texture_file)) is not None
+            else None
         )
         cfg.normal_texture_file = (
-            Path(texture)
+            deserialize_config_path(str(texture))
             if (texture := properties.get("normal_texture_file", cfg.normal_texture_file)) is not None
             else None
         )
         cfg.surface_texture_file = (
-            Path(texture)
+            deserialize_config_path(str(texture))
             if (texture := properties.get("surface_texture_file", cfg.surface_texture_file)) is not None
             else None
         )
         cfg.cut_end_texture_file_1 = (
-            Path(texture)
+            deserialize_config_path(str(texture))
             if (texture := properties.get("cut_end_texture_file_1", cfg.cut_end_texture_file_1)) is not None
             else None
         )
         cfg.cut_end_texture_file_2 = (
-            Path(texture)
+            deserialize_config_path(str(texture))
             if (texture := properties.get("cut_end_texture_file_2", cfg.cut_end_texture_file_2)) is not None
             else None
         )
