@@ -89,6 +89,7 @@ class ManagerBasedEnv(gym.Env):
             self._configure_gym_spaces()
             logger.info("ManagerBasedEnv initialized.")
             # Transfer cleanup callbacks to a new stack so that they don't automatically run at the end of this block.
+            # This clean stack is later used to close all reasources.
             self._cleanup = cleanup.pop_all()
             """Call `close` on this to release all reasources and references."""
         self._is_closed = False

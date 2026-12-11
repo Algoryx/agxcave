@@ -1,62 +1,76 @@
 # Resource teardown
 
+AGX step event listeners can retain references to Python and native objects
+across model reloads. Explicit cleanup releases those references, which is
+especially important to prevent memory issues when tests repeatedly create and
+close environments.
 
-Some python constructs like StepEventListeners from AGX prevent pythons garbage collection from releasing memory. This is not a problem in typical use when loading models once, but for large models (like the ones used in AGX Cave) that are repeatedly being reloaded (like when using pytest) it can cause memory issues.
-
-AGX Cave therefore uses a close callchain on teardown with entrypoints at ManagerBasedEnv, the callchain typically looks like this:
+`ManagerBasedEnv` owns its scene and simulation context. After successful
+construction, teardown follows this order.
 
 ```
 ManagerBasedEnv.close()
   command_manager.set_debug_vis(False)
   scene.close()
-    viewer.close()
-    sensor.close()
-    frame.set_debug_vis(False)
-    asset.close()
-      Forwarder895.close()
-        EngineControl.close()
-        Articulation.close()
-      Articulation.close()
-        joint_interface.close()
-          signals.close()
-    terrain.close()
+    viewer.close() if a viewer was created
+    for each sensor in reverse build order
+      sensor.close()
+    for each asset, terrain, or frame in reverse build order
+      asset.close(), terrain.close(), or frame.set_debug_vis(False), as applicable
+    scene_decorator.close()
   SimulationContext.close()
-    call agxSDK.Simulation.cleanup(...)
+    app.endSession() if an application was created
+    agxRender.clearScene()
+    sim.cleanup(agxSDK.Simulation.CLEANUP_ALL, False)
+  release the environment's references to the scene and managers
 ```
 
-Articulations keep their OpenPLX `LoadResult` alive while in use so signal dispatch
-remains available. Their `close()` methods release that result after closing
-signal listeners, even if Python still references the articulation. Imported
-rigid bodies do not use signal dispatch and release the result immediately after
-extracting the body. This avoids retaining large native scenes unnecessarily or
-waiting for garbage collection. Simulation teardown also clears agxRender's
-global visuals before cleaning up the AGX simulation.
+Assets, terrain, and frames share one build phase and can be interleaved in the
+scene config. For example, declaring an asset, a frame, then terrain runs their
+cleanup in the order terrain, frame axes, asset.
 
-Environment construction registers cleanup as resources are acquired. If later
-construction fails, completed scene resources are closed and simulation teardown
-is attempted. `InteractiveScene` closes successfully constructed entities if its
-own construction fails.
+When you construct an `InteractiveScene` directly, close it while its simulation
+and renderer are still available. A context created with
+`SimulationContext.create_from_agx_env()` borrows the underlying simulation and
+application. Their owner handles native teardown.
 
-Environment and scene cleanup attempt every registered stage even when an earlier
-stage raises. Failures propagate with earlier failures retained in the exception
-chain. Only the first call to `ManagerBasedEnv.close()` attempts cleanup, even if
-that attempt raises. `SimulationContext.close()` propagates native cleanup errors
-and clears the simulation reference and singleton reservation only after native
-cleanup succeeds.
+Articulations keep their OpenPLX `LoadResult` alive while in use so signal
+dispatch remains available. Their `close()` methods release that result after
+closing signal listeners, even if Python still references the articulation.
+Imported rigid bodies do not use signal dispatch and release the result
+immediately after extracting the body. This avoids retaining large native scenes
+unnecessarily or waiting for garbage collection. Simulation teardown also clears
+agxRender's global visuals before cleaning up the AGX simulation.
+
+`ManagerBasedEnv` and `InteractiveScene` register cleanup as soon as each owned
+object finishes construction. Both run the registered resource callbacks in
+reverse acquisition order during construction rollback and normal teardown. If
+scene construction fails, the scene unwinds its own stack before the environment
+closes the simulation context.
+
+Each stack attempts every registered callback once, even if an earlier callback
+raises. Earlier failures are retained in the exception chain.
+`SimulationContext.close()` runs its native teardown steps sequentially and
+propagates any failure immediately. It clears the simulation reference and
+singleton reservation after native cleanup succeeds.
 
 ## Close Callchain in pytest
 
-Tests may allocate entities directly instead of constructing an environment.
-Register cleanup immediately after each successful construction using
-`CleanupStack`. Callbacks run in reverse order, so the articulation closes
-before the simulation context. If articulation construction or cleanup raises,
-simulation cleanup is still attempted.
+Register cleanup for the highest-level resource the test creates, such as
+`env.close()` for an environment. A fixture owns the cleanup of any resources it
+provides. A test that creates both a standalone articulation and its simulation
+context registers both callbacks with `CleanupStack`, so the articulation closes
+first. If articulation construction or cleanup raises, context cleanup is still
+attempted.
 
 ```python
+from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
+from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 with CleanupStack() as cleanup:
-    sim_ctx = SimulationContext(...)
+    sim_ctx = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
     cleanup.callback(sim_ctx.close)
     robot = Articulation(FRANKA_PANDA_CFG.copy())
     cleanup.callback(robot.close)
@@ -66,10 +80,10 @@ with CleanupStack() as cleanup:
 
 ## Measuring test memory
 
-Run `uv run pytest --mem-report` to compare memory deltas after changes.
-The memory watcher forces garbage collection before and after each test. Also
-verify suspected leaks without `--mem-report`: forcing collection can mask
-resources that `close()` should release immediately.
+Run `uv run pytest -n 0 --mem-report` with `psutil` installed to compare per-test
+RSS deltas in a single process. The memory watcher forces garbage collection
+before and after each test. Also verify suspected leaks without `--mem-report`,
+since forced collection can mask resources that `close()` should release immediately.
 See the [dated memory investigation](../development/memory-report-2026-09-02.md)
 for historical measurements; those numbers are not current acceptance thresholds.
 

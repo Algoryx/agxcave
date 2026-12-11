@@ -40,7 +40,7 @@ A scene or manager construction failure leaves the process-global simulation con
 
 - Register cleanup immediately after acquiring the simulation context and scene, using `CleanupStack`, an `ExitStack` subclass that retains earlier failures across nested cleanup calls. Reuse that ownership for successful environment teardown and failed-construction rollback.
 - Preserve cleanup order: disable command debug visualization, close scene-owned objects, then close the simulation context. Register command cleanup only once the command manager exists.
-- Handle failure inside `InteractiveScene` construction too: initialize cleanup state before building entities and close successfully constructed entities if later scene setup fails. The scene owns that rollback; the environment must not discover or interpret partially constructed assets.
+- Register each completed `InteractiveScene` resource as it is acquired. The scene uses the same callbacks in reverse acquisition order for construction rollback and normal teardown.
 - Add explicit closed state. Repeated environment `close()` must be harmless, including after an earlier close raised. Attempt later cleanup stages even when an earlier stage fails, and release constructed manager references.
 - Preserve useful exceptions and their causes; do not swallow failures or call the normal fully initialized close path on an incomplete environment. Keep direct `SimulationContext` ownership checks for externally supplied contexts.
 - Preserve the existing `SimulationContext.close()` behavior: native cleanup errors propagate directly, and `_sim` and `_singleton` are cleared only if cleanup returns normally. This is existing behavior to retain, not a new change. The proposed failed-state machinery was reverted.

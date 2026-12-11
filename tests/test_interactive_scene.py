@@ -336,67 +336,108 @@ def test_interactive_scene_rejects_second_terrain(sim_ctx):
         def __init__(self, cfg):
             raise AssertionError("A second terrain must be rejected before construction")
 
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        ground: RigidTerrainCfg = RigidTerrainCfg(num_elements_x=3, num_elements_y=3)
+
     with CleanupStack() as cleanup:
-        scene = InteractiveScene(InteractiveSceneCfg(), sim_ctx)
+        scene = InteractiveScene(SceneCfg(), sim_ctx)
         cleanup.callback(scene.close)
-        scene._add_entity(RigidTerrainCfg(num_elements_x=3, num_elements_y=3), "ground")
         first_terrain = scene.terrain
         assert isinstance(first_terrain, RigidTerrain)
 
         with pytest.raises(ValueError, match="Cannot add terrain 'second': the scene already has a terrain"):
-            scene._add_entity(RigidTerrainCfg(class_type=MustNotConstructTerrain), "second")
+            scene._add_entity(RigidTerrainCfg(class_type=MustNotConstructTerrain), "second", cleanup=cleanup)
 
         assert scene.terrain is first_terrain
 
 
-@pytest.mark.parametrize("failure", [None, "viewer", "sensor", "frame", "asset_1", "asset_2", "terrain"])
-def test_interactive_scene_close_continues_close_callchain(failure):
+@pytest.mark.parametrize("failure", [None, "viewer", "sensor", "frame", "asset_1", "asset_2", "terrain", "decorator"])
+def test_interactive_scene_close_continues_close_callchain(sim_ctx, monkeypatch, failure):
     calls: list[str] = []
 
-    class Closable:
-        def __init__(self, name: str):
-            self.name = name
+    def record_cleanup(name: str) -> None:
+        calls.append(name)
+        if name == failure:
+            raise RuntimeError(f"{name} cleanup failed")
+
+    class RecordingViewer(Viewer):
+        def __init__(self, cfg):
+            self.cfg = cfg
 
         def close(self):
-            calls.append(f"{self.name}.close")
-            if self.name == failure:
-                raise RuntimeError(f"{self.name} cleanup failed")
+            record_cleanup("viewer")
 
+    class RecordingSensor(Sensor):
+        def _initialize_impl(self):
+            pass
+
+        def _update_buffers_impl(self):
+            pass
+
+        @property
+        def data(self):
+            return None
+
+        def close(self):
+            record_cleanup("sensor")
+
+    class RecordingFrame(Frame):
         def set_debug_vis(self, enabled):
-            calls.append(f"{self.name}.debug_vis:{enabled}")
-            if self.name == failure:
-                raise RuntimeError(f"{self.name} cleanup failed")
+            super().set_debug_vis(enabled)
+            if not enabled:
+                record_cleanup("frame")
 
-    scene: Any = InteractiveScene.__new__(InteractiveScene)
-    scene._viewer = Closable("viewer")
-    scene._assets = {"asset_1": Closable("asset_1"), "asset_2": Closable("asset_2")}
-    scene._sensors = {"sensor": Closable("sensor")}
-    scene._terrain = Closable("terrain")
-    scene._contact_materials = {"contact": object()}
-    scene._frames = {"frame": Closable("frame")}
-    scene.scene_decorator = Closable("decorator")
+    class RecordingBody(BoxRigidBody):
+        def close(self):
+            super().close()
+            record_cleanup(self.body.getName())
 
-    if failure is None:
-        scene.close()
-    else:
-        with pytest.raises(RuntimeError, match=f"{failure} cleanup failed"):
+    class RecordingTerrain(RigidTerrain):
+        def close(self):
+            super().close()
+            record_cleanup("terrain")
+
+    class RecordingDecorator(SceneDecorator):
+        def close(self):
+            super().close()
+            record_cleanup("decorator")
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        viewer: ViewerCfg = ViewerCfg(class_type=RecordingViewer)
+        scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg(class_type=RecordingDecorator)
+        first: BoxRigidBodyCfg = BoxRigidBodyCfg(class_type=RecordingBody, name="asset_1")
+        marker: FrameCfg = FrameCfg(class_type=RecordingFrame, debug_vis=True)
+        terrain: RigidTerrainCfg = RigidTerrainCfg(class_type=RecordingTerrain, num_elements_x=3, num_elements_y=3)
+        second: BoxRigidBodyCfg = BoxRigidBodyCfg(class_type=RecordingBody, name="asset_2")
+        sensor: SensorCfg = SensorCfg(class_type=RecordingSensor)
+
+    monkeypatch.setattr(sim_ctx, "_render_interval", 1)
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
+        assert calls == []
+
+        if failure is None:
             scene.close()
+        else:
+            with pytest.raises(RuntimeError, match=f"{failure} cleanup failed"):
+                scene.close()
 
-    assert calls == [
-        "viewer.close",
-        "sensor.close",
-        "frame.debug_vis:False",
-        "asset_1.close",
-        "asset_2.close",
-        "terrain.close",
-        "decorator.close",
-    ]
+        scene.close()
+        assert calls == ["viewer", "sensor", "asset_2", "terrain", "frame", "asset_1", "decorator"]
 
 
 @pytest.mark.parametrize("stage", ["asset", "sensor", "viewer"])
 @pytest.mark.parametrize("cleanup_fails", [False, True])
 def test_failed_scene_construction_closes_completed_entities(sim_ctx, monkeypatch, stage, cleanup_fails):
     calls: list[str] = []
+
+    class RecordingDecorator(SceneDecorator):
+        def close(self):
+            super().close()
+            calls.append("decorator.close")
 
     class RecordingBody(BoxRigidBody):
         def close(self):
@@ -430,6 +471,7 @@ def test_failed_scene_construction_closes_completed_entities(sim_ctx, monkeypatc
 
     @configclass
     class SceneCfg(InteractiveSceneCfg):
+        scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg(class_type=RecordingDecorator)
         box: BoxRigidBodyCfg = BoxRigidBodyCfg(class_type=RecordingBody)
         broken_box: BoxRigidBodyCfg | None = BoxRigidBodyCfg(class_type=FailedBody) if stage == "asset" else None
         sensor: SensorCfg = SensorCfg(class_type=RecordingSensor)
@@ -438,6 +480,7 @@ def test_failed_scene_construction_closes_completed_entities(sim_ctx, monkeypatc
     def fail_viewer(scene):
         raise RuntimeError("viewer initialization failed")
 
+    monkeypatch.setattr(InteractiveScene, "close", lambda scene: pytest.fail("Constructor must unwind its own stack"))
     if stage == "viewer":
         monkeypatch.setattr(InteractiveScene, "_create_viewer", fail_viewer)
 
@@ -447,7 +490,7 @@ def test_failed_scene_construction_closes_completed_entities(sim_ctx, monkeypatc
         InteractiveScene(SceneCfg(), sim_ctx)
 
     expected = ["asset.close"] if stage == "asset" else ["sensor.close", "asset.close"]
-    assert calls == expected
+    assert calls == [*expected, "decorator.close"]
     if cleanup_fails:
         assert isinstance(error.value.__context__, RuntimeError)
         assert str(error.value.__context__) == f"{stage} initialization failed"

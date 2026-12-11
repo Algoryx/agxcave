@@ -24,6 +24,7 @@ try:
     )
     from agxcave.agxenvs.managers.manager_base import ManagerTermBase
     from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+    from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
     from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
     from agxcave.agxenvs.sim.simulation_context import ExitException
     from agxcave.agxenvs.ui import Viewer
@@ -250,7 +251,7 @@ def test_manager_based_env_close_continues_close_callchain(monkeypatch):
     assert not set(_OWNED_ATTRIBUTES).intersection(vars(env))
 
 
-@pytest.mark.parametrize("stage", ["scene", "command", "observation", "spaces"])
+@pytest.mark.parametrize("stage", ["decorator", "scene", "command", "observation", "spaces"])
 def test_failed_environment_construction_releases_context_and_completed_managers(monkeypatch, stage):
     calls: list[str] = []
     scene_close = InteractiveScene.close
@@ -273,7 +274,9 @@ def test_failed_environment_construction_releases_context_and_completed_managers
             patch.setattr(InteractiveScene, "close", close_scene)
             patch.setattr(SimulationContext, "close", close_context)
             patch.setattr(CommandManager, "set_debug_vis", lambda self, enabled: calls.append("command.debug_vis"))
-            if stage == "scene":
+            if stage == "decorator":
+                patch.setattr(SceneDecorator, "__init__", fail)
+            elif stage == "scene":
                 patch.setattr(InteractiveScene, "_create_viewer", fail)
             elif stage == "command":
                 patch.setattr(CommandManager, "__init__", fail)
@@ -285,7 +288,9 @@ def test_failed_environment_construction_releases_context_and_completed_managers
             with pytest.raises(RuntimeError, match="initialization failed"):
                 env.__init__(_empty_env_cfg())
 
-        expected = ["scene.close", "context.close"]
+        expected = ["context.close"]
+        if stage not in ("decorator", "scene"):
+            expected.insert(0, "scene.close")
         if stage in ("observation", "spaces"):
             expected.insert(0, "command.debug_vis")
         assert calls == expected
@@ -294,8 +299,9 @@ def test_failed_environment_construction_releases_context_and_completed_managers
         # Closing again does nothing.
         env.close()
         # Context is safe to reuse.
-        replacement = ManagerBasedEnv(_empty_env_cfg())
-        replacement.close()
+        with CleanupStack() as cleanup:
+            replacement = ManagerBasedEnv(_empty_env_cfg())
+            cleanup.callback(replacement.close)
     finally:
         # Also clean up when a regression leaves a context behind.
         if SimulationContext._singleton is not None:

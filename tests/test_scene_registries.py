@@ -127,7 +127,7 @@ class _CustomCollection(RigidBodyCollection):
 
 
 @pytest.fixture
-def registry_scene(sim_ctx):
+def registry_scene_cfg():
     mesh_file = Path(__file__).resolve().parents[1] / "agxcave/agxenvs/assets/convex_stones/convex_rock2.obj"
 
     @configclass
@@ -147,8 +147,13 @@ def registry_scene(sim_ctx):
             parameters=ContactMaterialParametersCfg(restitution=0.25),
         )
 
+    return SceneCfg()
+
+
+@pytest.fixture
+def registry_scene(sim_ctx, registry_scene_cfg):
     with CleanupStack() as cleanup:
-        scene = InteractiveScene(SceneCfg(), sim_ctx)
+        scene = InteractiveScene(registry_scene_cfg, sim_ctx)
         cleanup.callback(scene.close)
         yield scene
 
@@ -227,32 +232,50 @@ def test_scene_entity_references_resolve_all_asset_categories_and_sensors(regist
         SceneEntityCfg(name="missing").resolve(scene)
 
 
-def test_scene_lifecycle_visits_each_asset_once_including_collection_members(registry_scene, monkeypatch):
-    scene = registry_scene
-    calls = []
-    participants = dict(scene.assets)
-    participants["member"] = scene.rigid_body_collections["collection"].assets["member"]
-    participants["sensor"] = scene.sensors["sensor"]
-    participants["target"] = scene.frames["target"]
-    for name, participant in participants.items():
-        for method in ("reset", "set_debug_vis") if name == "target" else ("reset", "close"):
-            original = getattr(participant, method)
+def test_scene_lifecycle_visits_each_asset_once_including_collection_members(sim_ctx, registry_scene_cfg, monkeypatch):
+    cfg = registry_scene_cfg
+    calls: list[tuple[str, str]] = []
+    participant_names: dict[int, str] = {}
 
-            def record(*args, name=name, method=method, original=original):
+    def record_call(method, original):
+        def record(participant, *args):
+            name = participant_names.get(id(participant))
+            if name is not None:
                 calls.append((method, name))
-                # The fixture performs real cleanup once after patches are restored.
-                if method == "reset":
-                    return original(*args)
+            return original(participant, *args)
 
-            monkeypatch.setattr(participant, method, record)
+        return record
 
-    scene.reset()
-    scene.close()
+    # Install observers before the scene captures the bound cleanup methods.
+    for participant_type in (
+        cfg.robot.class_type,
+        cfg.box.class_type,
+        cfg.collection.class_type,
+        cfg.mesh.class_type,
+        cfg.custom.class_type,
+        cfg.sensor.class_type,
+    ):
+        monkeypatch.setattr(participant_type, "reset", record_call("reset", participant_type.reset))
+        monkeypatch.setattr(participant_type, "close", record_call("close", participant_type.close))
+    frame_type = cfg.target.class_type
+    monkeypatch.setattr(frame_type, "reset", record_call("reset", frame_type.reset))
+    monkeypatch.setattr(frame_type, "set_debug_vis", record_call("set_debug_vis", frame_type.set_debug_vis))
 
-    expected = [(method, name) for method in ("reset", "close") for name in (*scene.assets, "sensor")]
-    expected.extend([("reset", "target"), ("set_debug_vis", "target")])
-    # Members are reset by their collection, never registered again in the scene.
-    expected.append(("reset", "member"))
-    assert Counter(calls) == Counter(expected)
-    top_level_resets = [name for method, name in calls if method == "reset" and name in scene.assets]
-    assert top_level_resets == list(scene.assets)
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(cfg, sim_ctx)
+        cleanup.callback(scene.close)
+        participant_names.update((id(asset), name) for name, asset in scene.assets.items())
+        participant_names[id(scene.rigid_body_collections["collection"].assets["member"])] = "member"
+        participant_names[id(scene.sensors["sensor"])] = "sensor"
+        participant_names[id(scene.frames["target"])] = "target"
+
+        scene.reset()
+        scene.close()
+
+        expected = [(method, name) for method in ("reset", "close") for name in (*scene.assets, "sensor")]
+        expected.extend([("reset", "target"), ("set_debug_vis", "target")])
+        # Members reset through their collection.
+        expected.append(("reset", "member"))
+        assert Counter(calls) == Counter(expected)
+        top_level_resets = [name for method, name in calls if method == "reset" and name in scene.assets]
+        assert top_level_resets == list(scene.assets)
