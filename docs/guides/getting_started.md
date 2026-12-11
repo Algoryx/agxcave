@@ -27,7 +27,7 @@ agxViewer --version
 Clone the repository and enter it:
 
 ```bash
-git clone git@git.algoryx.se:algoryx/external/xscave/agxcave.git
+git clone https://github.com/Algoryx/agxcave.git
 cd agxcave
 ```
 
