@@ -114,7 +114,8 @@ def update_class_from_dict(obj: object, data: Mapping[str, Any], _ns: str = "") 
         # Support optional and missing paths, as either path objects or strings.
         path_type = type(obj_mem) if isinstance(obj_mem, Path) else get_field_path_type(obj, key)
         if path_type is not None and isinstance(value, (str, Path)):
-            value = path_type(value)
+            # Optional string/path fields can use an empty string to disable the path.
+            value = None if value == "" and _field_allows_optional_scalar_value(obj, key, value) else path_type(value)
             if isinstance(obj, dict):
                 obj[key] = value
             else:
@@ -205,7 +206,7 @@ def get_field_path_type(obj: object, key: str) -> type[Path] | None:
 
 
 def _field_allows_optional_scalar_value(obj: object, key: str, value: object) -> bool:
-    """Allow scalar values declared by optional annotations when the current value is None."""
+    """Return whether a nullable field annotation accepts the scalar value's type."""
     if type(value) not in (bool, int, float, str):
         return False
     for cls in obj.__class__.__mro__:
