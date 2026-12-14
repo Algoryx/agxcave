@@ -14,7 +14,7 @@ Before committing to code review, please make sure
 - There are no linting and formatting issues from ruff
 - There are no pyright errors - see [pyright](#pyright) below
 - No more `# type: ignore` or other ignores are introduced, and if one is then there is a comment explaining the reason - use very rarely!
-- There is a high-level description of what this MR adds in its own Markdown file under `changes/`, following [Releaselog entries](#releaselog-entries) below
+- There is a high-level description of what the pull request or merge request adds in its own Markdown file under `changes/`, following [Releaselog entries](#releaselog-entries) below
 
 We also encourage asking Codex, Claude or other LLM to perform code review before human code review takes place.
 
@@ -28,7 +28,7 @@ The `Articulation` requirement applies only to robot assets. All other assets fo
 
 ## Releaselog entries
 
-Do not edit `releaselog.md` directly for merge requests. Each MR must add its own Markdown file under `changes/`, with a unique filename based on the branch name. Replace `/` with `-`: for example, branch `fix/interactive-scene` uses `changes/fix-interactive-scene.md`. Add a distinguishing suffix if needed to keep the filename unique.
+Do not edit `releaselog.md` directly for pull requests or merge requests. Each pull request or merge request must add its own Markdown file under `changes/`, with a unique filename based on the branch name. Replace `/` with `-`: for example, branch `fix/interactive-scene` uses `changes/fix-interactive-scene.md`. Add a distinguishing suffix if needed to keep the filename unique.
 
 The file must contain the entry exactly as it should appear in `releaselog.md`, including the two leading spaces before top-level list bullets and the indentation of any nested bullets or continuation lines. Do not add a heading or wrap the entry in a code fence. For example, the file contents could be:
 
@@ -134,9 +134,12 @@ Failures report the affected links or tasks and how to fix them.
 For a quick link check without AGX, run `python3 scripts/check_docs.py`.
 External URLs are not checked.
 
+Use relative links for pages and images installed together under `share/agxcave`.
+Use public GitHub links when readers need to view files outside that installed tree.
+
 ### Task catalogue and screenshots
 
-Edit task summaries in [descriptions.toml](../tasks/descriptions.toml), then
+From your local checkout, edit task summaries in [`docs/tasks/descriptions.toml`](../tasks/descriptions.toml), then
 regenerate the [catalogue](../tasks/catalogue.md) after changing task registrations,
 configurations, or bundled policies. Property tables are read from resolved task
 defaults without starting a simulation:
