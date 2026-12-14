@@ -14,7 +14,7 @@ Before committing to code review, please make sure
 - There are no linting and formatting issues from ruff
 - There are no pyright errors - see [pyright](#pyright) below
 - No more `# type: ignore` or other ignores are introduced, and if one is then there is a comment explaining the reason - use very rarely!
-- There is a high-level description of what this MR adds in its own Markdown file under `changes/`, following [Releaselog entries](#releaselog-entries) below
+- If the MR affects users, it has one brief [releaselog entry](#releaselog-entries) under `changes/`
 
 We also encourage asking Codex, Claude or other LLM to perform code review before human code review takes place.
 
@@ -28,12 +28,16 @@ The `Articulation` requirement applies only to robot assets. All other assets fo
 
 ## Releaselog entries
 
-Do not edit `releaselog.md` directly for merge requests. Each MR must add its own Markdown file under `changes/`, with a unique filename based on the branch name. Replace `/` with `-`: for example, branch `fix/interactive-scene` uses `changes/fix-interactive-scene.md`. Add a distinguishing suffix if needed to keep the filename unique.
+If an MR includes changes users will notice or need to know about, add exactly one Markdown file under `changes/`. Use the MR description for changes confined to the project's tests, CI, or internal refactoring.
+
+Use the branch name with `/` replaced by `-`. For example, `fix/invalid-first-camera-frame` uses `changes/fix-invalid-first-camera-frame.md`. Add a suffix if needed to keep the filename unique. The release script collects these files into `releaselog.md`.
+
+Aim for one or two short bullets that describe what changes for users. Use more when the MR has several distinct changes users need to know about. Use nested bullets for related details users need, such as migration steps. For a bug fix, describe the corrected behavior.
 
 The file must contain the entry exactly as it should appear in `releaselog.md`, including the two leading spaces before top-level list bullets and the indentation of any nested bullets or continuation lines. Do not add a heading or wrap the entry in a code fence. For example, the file contents could be:
 
 ```markdown
-  - Fix interactive scene updates.
+  - Return a valid camera frame on the first read after reset.
 ```
 
 ## Running tests, linting and formatting
