@@ -7,7 +7,7 @@ down to terrain, assets, sensors, and reset events.
 ## When Reset Is Used
 
 The main reset entry point is `ManagerBasedEnv.reset()` in
-[`agxcave/agxenvs/manager_based_env.py`](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/manager_based_env.py).
+[`agxcave/agxenvs/manager_based_env.py`](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxenvs/manager_based_env.py).
 It is the Gymnasium reset hook and is normally called:
 
 - before the first episode starts;
@@ -84,7 +84,7 @@ AGX objects back to cached or sampled state.
 ### Terrain
 
 `TerrainModel.reset()` in
-[`agxcave/agxenvs/terrains/terrain_model.py`](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/terrains/terrain_model.py)
+[`agxcave/agxenvs/terrains/terrain_model.py`](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxenvs/terrains/terrain_model.py)
 does the terrain-specific work:
 
 - Gets the soil simulation interface with `terrain.getSoilSimulationInterface()`.
@@ -105,7 +105,7 @@ step the simulation.
 
 Single rigid-body assets such as `BoxRigidBody`, `SphereRigidBody`, and mesh
 rigid bodies inherit from
-[`RigidBody`](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/assets/rigid_body.py). On reset they:
+[`RigidBody`](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxenvs/assets/rigid_body.py). On reset they:
 
 - restore their cached spawn transform with `RigidBody.setTransform(...)`;
 - restore configured linear velocity with `setVelocity(...)`;
@@ -121,7 +121,7 @@ load their OpenPLX model once during asset initialization and cache body and
 assembly transforms after applying their initial config.
 
 Their reset implementations use helpers from
-[`agxcave/agxenvs/assets/articulation.py`](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/assets/articulation.py):
+[`agxcave/agxenvs/assets/articulation.py`](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxenvs/assets/articulation.py):
 
 - `reset_bodies(...)` calls `setLocalTransform(...)`,
   `setVelocity(agx.Vec3())`, and `setAngularVelocity(agx.Vec3())` for each
@@ -180,7 +180,7 @@ environment reset it calls each configured event function as:
 term_cfg.func(env, **term_cfg.params)
 ```
 
-Common reset events in [`agxcave/agxenvs/mdp/events.py`](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/mdp/events.py)
+Common reset events in [`agxcave/agxenvs/mdp/events.py`](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxenvs/mdp/events.py)
 include:
 
 - `reset_asset_state_uniform`: samples root position and orientation, then calls
