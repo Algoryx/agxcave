@@ -134,9 +134,12 @@ Failures report the affected links or tasks and how to fix them.
 For a quick link check without AGX, run `python3 scripts/check_docs.py`.
 External URLs are not checked.
 
+Use relative links for pages and images installed together under `share/agxcave`.
+Use public GitHub links when readers need to view files outside that installed tree.
+
 ### Task catalogue and screenshots
 
-Edit task summaries in [descriptions.toml](../tasks/descriptions.toml), then
+From your local checkout, edit task summaries in [`docs/tasks/descriptions.toml`](../tasks/descriptions.toml), then
 regenerate the [catalogue](../tasks/catalogue.md) after changing task registrations,
 configurations, or bundled policies. Property tables are read from resolved task
 defaults without starting a simulation:

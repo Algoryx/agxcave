@@ -16,7 +16,7 @@ This page describes the task-specific workflow. For installation, AGX setup, and
 | Learning | SB3 PPO |
 | Pretrained policy | `pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3/final_model.zip` |
 
-The [task configuration](../../agxcave/agxtasks/locomotion/config/unitree_h1/locomotion_cfg.py)
+The [task configuration](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/locomotion/config/unitree_h1/locomotion_cfg.py)
 defines the complete observation, reward and termination terms.
 
 ## Task

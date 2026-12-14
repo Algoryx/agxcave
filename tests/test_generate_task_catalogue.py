@@ -72,7 +72,7 @@ def test_collects_variants_in_order_and_excludes_external_providers(catalogue_ro
     assert [task.id for task in tasks] == ["agxcave/Demo-v0", "agxcave/Demo-v1"]
     assert tasks[0].description == "Move a robot toward a target."
     assert "DemoEnvCfg" in tasks[1].description  # Newly registered tasks appear before a summary is written.
-    assert "../../agxcave/agxtasks/demo.py" in tasks[0].config
+    assert tasks[0].config == "[DemoEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/demo.py)"
     assert tasks[0].policies == ()
 
 

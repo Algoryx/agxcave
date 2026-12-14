@@ -61,7 +61,7 @@ uv run hf auth login
 ## Setting up compatible AGX Cave task
 AGX Cave tasks can be recorded in LeRobot format using their observation groups. To train or run a specific policy, ensure the dataset provides the features that policy expects. Typically this includes `state`, and `images` and/or `environment_state`.
 
-WARA Challenge defines these groups in [its observation config](../../agxcave/agxtasks/WARA/config/wara_task_cfg.py).
+The WARA Challenge task's [observation configuration](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/WARA/config/wara_task_cfg.py) defines these groups.
 
 
 ## Dataset Names and Paths
