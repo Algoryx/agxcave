@@ -1,0 +1,4 @@
+ExcavatorCamera is AGXCaveCameras.Variants.BasicCamera:
+    with AGXCaveCameras.Assets.WithVerticalFOV
+
+    fov_vertical: Math.Functions.deg_to_rad(60.0)

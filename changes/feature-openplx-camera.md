@@ -1,1 +1,2 @@
-  - Breaking change: Remove `Sensor` from the names of `CameraSensor` and `CameraSensorCfg`.
+  - Breaking change: Replace `CameraSensorCfg` with an OpenPLX-based `CameraCfg`.
+    - Update and rename camera observations to reflect that OpenPLX cameras support multiple outputs with customizable types.

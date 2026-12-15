@@ -9,6 +9,7 @@ import agxRender
 import agxSDK
 import pytest
 
+from agxcave.agxenvs.assets import ASSETS_DIR
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 
 
@@ -79,6 +80,7 @@ def test_visual_overrides_preserve_masses_and_collision_shapes(material_asset, t
     source = cfg.plx_cfg.model_path.parent
     shutil.copytree(source, baseline / "openPLX")
     (baseline / "excavator.agx").symlink_to(source.parent / "excavator.agx")
+    (tmp_path / "cameras").symlink_to(ASSETS_DIR / "cameras", target_is_directory=True)
     model = baseline / "openPLX" / "excavatorPC138US.openplx"
     text = model.read_text()
     start = text.index("    # Imported CAD visual materials")

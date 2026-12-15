@@ -18,6 +18,8 @@ from typing import Any, Iterable, cast
 
 import agx
 from agxPythonModules.openplx.control import PyControlInterface
+from openplx.Control import OrderedInterface
+from openplx.Physics.Signals import SignalInterface
 
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG, make_franka_cfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
@@ -62,9 +64,12 @@ def _load_cfg(cfg):
     plx_cfg = cfg.plx_cfg
     openplx_load = plx_cfg.class_type(plx_cfg)
     load_result, _ = openplx_load.load()
-    interface = load_result.scene().getObject(plx_cfg.signal_interface_name)
+    scene = load_result.scene()
+    interface = scene.getObject(plx_cfg.signal_interface_name) if scene is not None else None
     if interface is None:
         raise RuntimeError(f"Could not find interface {plx_cfg.signal_interface_name!r}.")
+    if not isinstance(interface, (SignalInterface, OrderedInterface)):
+        raise TypeError(f"Object {plx_cfg.signal_interface_name!r} is not a control interface.")
     return load_result, interface
 
 

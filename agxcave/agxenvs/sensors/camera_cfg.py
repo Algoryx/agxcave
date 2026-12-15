@@ -1,26 +1,40 @@
-from agxcave.agxenvs.utils.configclass import configclass
+from typing import Sequence, override
 
-from .camera import Camera
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXWithSignalInterfaceCfg
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
+
+from .camera import Camera, OpenPLXCamera
 from .sensor_anchor_cfg import SensorAnchorCfg
 from .sensor_cfg import SensorCfg
 
 
 @configclass
 class CameraCfg(SensorCfg):
-    """Configuration of a camera sensor."""
+    """Base config for a camera."""
 
-    class_type: type = Camera
-
-    # Camera parameters
-    width: int = 640
-    height: int = 480
-    fovy: float = 64.0
-    near: float = 0.1
-    far: float = 1000.0
-    depth_camera: bool = False
+    class_type: type[Camera] = Camera
 
     anchor: SensorAnchorCfg = SensorAnchorCfg()
-    """Camera pose. The camera looks along the anchor's +X axis with +Z up."""
+    """Specifies how to anchor the camera to the scene."""
 
-    show_in_viewer: bool = True
-    """Show a preview of the camera output in the main viewer window."""
+
+@configclass
+class OpenPLXCameraCfg(CameraCfg):
+    """Configuration for importing a camera from an OpenPLX model.
+
+    For rendered reset observations, expose a camera-wide ``CameraCaptureInput``
+    named ``capture`` with a one-byte boolean value as in ``Assets/Base.openplx``.
+    """
+
+    class_type: type[OpenPLXCamera] = OpenPLXCamera
+
+    plx_cfg: OpenPLXWithSignalInterfaceCfg = MISSING
+
+    output_names: Sequence[str] = MISSING
+    """List of names of camera output signals."""
+
+    @override
+    def validate(self) -> None:
+        super().validate()
+        if not self.output_names or len(set(self.output_names)) != len(self.output_names):
+            raise ValueError("output_names must contain one or more distinct signal names")

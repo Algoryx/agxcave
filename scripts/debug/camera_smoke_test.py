@@ -9,13 +9,15 @@ import agxCollide
 import agxRender
 import agxSDK
 
-from agxcave.agxenvs.sensors import Camera, CameraCfg, SensorAnchorCfg
+from agxcave.agxenvs.assets import ASSETS_DIR
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXWithSignalInterfaceCfg
+from agxcave.agxenvs.sensors import OpenPLXCamera, OpenPLXCameraCfg, SensorAnchorCfg
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 from agxcave.agxenvs.sim.simulation_context import ExitException, SimulationContext
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
-def build_scene(simulation: agxSDK.Simulation) -> Camera:
+def build_scene(simulation: agxSDK.Simulation) -> OpenPLXCamera:
     floor = agxCollide.Geometry(agxCollide.Box(6.0, 6.0, 0.1))
     floor.setPosition(agx.Vec3(0.0, 0.0, -0.1))
     simulation.add(floor)
@@ -32,8 +34,8 @@ def build_scene(simulation: agxSDK.Simulation) -> Camera:
     mount.setVelocity(agx.Vec3(0.0, 0.15, 0.0))
     simulation.add(mount)
 
-    return Camera(
-        CameraCfg(
+    return OpenPLXCamera(
+        OpenPLXCameraCfg(
             anchor=SensorAnchorCfg(
                 source_type="body",
                 source_name=mount.getName(),
@@ -41,6 +43,13 @@ def build_scene(simulation: agxSDK.Simulation) -> Camera:
                 sensor_rotation=(math.atan2(1.0, 4.0), (0, 1, 0)),
                 debug_vis=True,
             ),
+            plx_cfg=OpenPLXWithSignalInterfaceCfg(
+                namespace="AGXCaveCameras.Variants",
+                model_path=ASSETS_DIR / "cameras/Variants/BasicCamera.openplx",
+                model_name="BasicCamera",
+                signal_interface_name="signal_interface",
+            ),
+            output_names=("color_output",),
         )
     )
 
@@ -62,7 +71,6 @@ def main() -> None:
             while True:
                 sim_ctx.step(render=True)
                 camera.update(sim_ctx.dt)
-                _ = camera.data
 
 
 if __name__ == "__main__":

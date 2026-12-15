@@ -6,7 +6,8 @@ def get_agx_name(result: agxOpenPLX.LoadResult, path: str) -> str:
 
     :param path: Dot-separated path relative model, e.g., `Body.B1_ObserverBase`
     """
-    obj = result.scene().getObject(path)
+    scene = result.scene()
+    obj = scene.getObject(path) if scene is not None else None
     if obj is None:
         raise KeyError(f"No OpenPLX object found for {path!r}")
     return obj.getName()

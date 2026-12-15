@@ -1,3 +1,5 @@
+from pathlib import Path as _Path
+
 from .articulation import Articulation
 from .articulation_cfg import ArticulationCfg
 from .asset_cfg import AssetBaseCfg
@@ -29,3 +31,5 @@ from .rigid_body_cfg import (
 )
 from .rigid_body_collection import RigidBodyCollection
 from .rigid_body_collection_cfg import RigidBodyCollectionCfg
+
+ASSETS_DIR = _Path(__file__).parent

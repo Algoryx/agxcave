@@ -1,28 +1,36 @@
-"""Camera output fake matching the native interface consumed by Camera."""
+"""Test camera configuration and fake OpenPLX control reads."""
 
-from types import SimpleNamespace
+from pathlib import Path
 
 import numpy as np
 
+from agxcave.agxenvs.assets import ASSETS_DIR
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXWithSignalInterfaceCfg
+from agxcave.agxenvs.sensors import OpenPLXCameraCfg
+
+# TODO: Before merging, should this entire file be removed?
+TEST_CAMERA_CFG = OpenPLXCameraCfg(
+    plx_cfg=OpenPLXWithSignalInterfaceCfg(
+        namespace=None,
+        model_name="TestCamera",
+        model_path=Path(__file__).parent / "data/openplx/test_camera.openplx",
+        signal_interface_name="signal_interface",
+        additional_bundle_paths=(ASSETS_DIR / "cameras",),
+    ),
+    output_names=("color_output",),
+)
+
 
 class CameraOutput:
-    def __init__(self, image: np.ndarray | None):
+    def __init__(self, name: str, image: np.ndarray | None):
+        self.name = name
         self.image = image
 
-    def hasUnreadData(self, _consume: bool) -> bool:
-        return self.image is not None
+    def read_as_memoryview(self, output_name: str) -> memoryview:
+        assert output_name == self.name
+        return memoryview(self.image if self.image is not None else b"")
 
-    def capture(self) -> None:
-        """Request a frame; tests supply its pixels from their render callback."""
-
-    def setManualCapture(self) -> None:
-        """Use explicit capture requests during reset."""
-
-    def setConstantCapture(self, framerate: float) -> None:
-        """Resume the configured stream after reset."""
-
-    def view1F32(self):
-        return SimpleNamespace(buffer=lambda: self.image)
-
-    def view3U8(self):
-        return SimpleNamespace(buffer=lambda: self.image)
+    def consume(self, output_name: str) -> memoryview:
+        buffer = self.read_as_memoryview(output_name)
+        self.image = None
+        return buffer

@@ -1,0 +1,4 @@
+config is BundleConfig:
+    name: "WaraCameras"
+    dependencies: ["AGXCaveCameras", "Math", "Physics3D", "Sensors"]
+    bundle_paths: [@"../../cameras"]

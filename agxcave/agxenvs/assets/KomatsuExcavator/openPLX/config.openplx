@@ -1,3 +1,4 @@
 config is BundleConfig:
     name: "excavator"
-    dependencies: ["DriveTrain", "Physics3D", "Visuals", "Simulation", "Terrain", "Vehicles", "Robotics"]
+    dependencies: ["AGXCaveCameras", "DriveTrain", "Physics3D", "Visuals", "Simulation", "Terrain", "Vehicles", "Robotics"]
+    bundle_paths: [@"../../cameras"]

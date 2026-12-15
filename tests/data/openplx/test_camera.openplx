@@ -1,0 +1,60 @@
+TestCamera is AGXCaveCameras.Assets.Base:
+    body:
+        inertia:
+            mass: 0.001
+            tensor: Physics3D.Bodies.Inertia.symmetric_tensor({1e-6, 1e-6, 1e-6}, 0.0, 0.0, 0.0)
+        anchor_connector.position: {0.01, 0, 0}
+        logic_connector.position: body.anchor_connector.position
+
+    logic:
+        lens becomes Sensors.Optics.Lenses.CameraLens with Sensors.Optics.Lenses.Traits.Autofocus:
+            focal_length: 1.88e-3
+            f_stop: 2.8
+            minimum_focus_distance: 0.1
+        sensor becomes Sensors.Optics.CameraCMOSSensor with Sensors.Optics.Traits.GlobalElectronicShutter:
+            width: 4e-3
+            height: 3e-3
+            horizontal_resolution: 4
+            vertical_resolution: 3
+            ISO: 100
+            shutter_speed: 5.6e-3
+        color_output is Sensors.Signals.CameraColorOutput:
+            source: logic
+            horizontal_resolution: 4
+            vertical_resolution: 3
+            matrix: Sensors.Signals.CameraColorOutputMatrices.RGB_OUTPUT
+            channel_type: Sensors.Signals.CameraOutputChannelType.U8
+            framerate becomes Real: 60.0
+        depth_output is Sensors.Signals.CameraDepthOutput:
+            source: logic
+            horizontal_resolution: 4
+            vertical_resolution: 3
+            channel_type: Sensors.Signals.CameraOutputChannelType.F32
+            framerate becomes Real: 60.0
+        stereo_depth_output is Sensors.Signals.CameraStereoDepthOutput:
+            source: logic
+            horizontal_resolution: 4
+            vertical_resolution: 3
+            channel_type: Sensors.Signals.CameraOutputChannelType.F32
+            framerate becomes Real: 60.0
+            baseline: 0.02
+
+    signal_interface:
+        color_output is Sensors.Signals.CameraColorOutput: logic.color_output
+        depth_output is Sensors.Signals.CameraDepthOutput: logic.depth_output
+        stereo_depth_output is Sensors.Signals.CameraStereoDepthOutput: logic.stereo_depth_output
+
+ResetCamera is TestCamera:
+    logic:
+        sensor:
+            horizontal_resolution: 32
+            vertical_resolution: 24
+        color_output:
+            horizontal_resolution: logic.sensor.horizontal_resolution
+            vertical_resolution: logic.sensor.vertical_resolution
+        depth_output:
+            horizontal_resolution: logic.sensor.horizontal_resolution
+            vertical_resolution: logic.sensor.vertical_resolution
+        stereo_depth_output:
+            horizontal_resolution: logic.sensor.horizontal_resolution
+            vertical_resolution: logic.sensor.vertical_resolution

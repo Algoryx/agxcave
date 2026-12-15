@@ -1,166 +1,329 @@
 from __future__ import annotations
 
-import math
-from typing import TYPE_CHECKING, override
+from abc import abstractmethod
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, TypeAlias, cast, override
 
 import agx
 import agxRender
 import agxSensor
 import numpy as np
 from agxPythonModules.agxRender.environment import simulation
+from agxPythonModules.openplx.control import PyControlInterface
+from openplx import Marshalling
+from openplx.Physics.Signals import Output, SignalInterface
+from openplx.Sensors.Signals import (
+    CameraCaptureInput,
+    CameraColorOutput,
+    CameraColorOutputMatrix,
+    CameraDepthOutput,
+    CameraStereoDepthOutput,
+)
 
 from .sensor import Sensor
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from .camera_cfg import CameraCfg
+    from agxOpenPLX import LoadResult
+
+    from .camera_cfg import CameraCfg, OpenPLXCameraCfg
+
+type Image = np.ndarray[tuple[int, int, int], np.dtype]
+type ChannelType = type[
+    np.int8 | np.uint8 | np.int16 | np.uint16 | np.int32 | np.uint32 | np.float32 | np.int64 | np.uint64 | np.float64
+]
+# Use TypeAlias instead of type so that it can be used in isinstance().
+CameraOutput: TypeAlias = CameraColorOutput | CameraDepthOutput | CameraStereoDepthOutput
 
 
 class Camera(Sensor):
-    """Capture images from a camera placed relative to a sensor anchor.
-
-    - RGB images have shape ``(H, W, 3)`` and dtype ``uint8``
-    - Depth images have shape ``(H, W)`` and dtype ``float32``.
-    """
+    """Camera base class."""
 
     cfg: CameraCfg
-    camera: agxSensor.Camera
 
-    def __init__(self, cfg: CameraCfg):
+    def __init__(self, cfg: CameraCfg) -> None:
         super().__init__(cfg)
-        self._output: agxSensor.ICameraOutput | None = None
-        self._preview = None
+
         self._initial_frame_renderer: Callable[[], None] | None = None
-        self._register_scene_geometry: Callable[[agxSensor.Environment], None] | None = None
-
-        self._zero_rgb = np.zeros((cfg.height, cfg.width, 3), np.uint8)
-        self._zero_depth = np.zeros((cfg.height, cfg.width), np.float32)
-        self._latest_frame = (self._zero_depth if cfg.depth_camera else self._zero_rgb).copy()
-
-    def _initialize_impl(self):
-        # Creating a camera is deferred until first access so scenes without camera
-        # observations do not initialize the renderer camera backend.
-        pass
+        self._latest_data: dict[str, Image | None] = {}
 
     @override
-    def attach_scene_geometry(self, register_geometry: Callable[[agxSensor.Environment], None]) -> None:
-        self._register_scene_geometry = register_geometry
-
-    def _ensure_camera_created(self) -> agxSensor.ICameraOutput:
-        """Return the camera output, creating the native camera on first use."""
-        if self._output is not None:
-            return self._output
-
-        sim = simulation()
-        anchor = self.cfg.anchor.class_type(self.cfg.anchor)
-        frame = anchor.observer_frame.getFrame()
-        agxRender.registerCameraSensorBackend()
-
-        resolution = agx.Vec2i(self.cfg.width, self.cfg.height)
-        sensor_width = 6.4e-3
-        sensor_height = sensor_width * self.cfg.height / self.cfg.width
-        focal_length = sensor_height / (2.0 * math.tan(math.radians(self.cfg.fovy) / 2.0))
-        model = agxSensor.CameraModel(
-            agxSensor.CameraLensSingleElement(focal_length, 2.8, self.cfg.near),
-            agxSensor.CameraCMOSSensor(agx.Vec2(sensor_width, sensor_height), resolution),
-        )
-        self.camera = agxSensor.Camera(frame, model)
-
-        environment = agxSensor.Environment.getOrCreate(sim)
-        if self._register_scene_geometry is not None:
-            self._register_scene_geometry(environment)
-            self._register_scene_geometry = None
-        environment.add(self.camera)
-
-        if self.cfg.depth_camera:
-            output = agxSensor.CameraDepthOutput()
-            output.setChannelType(agxSensor.CameraDepthOutput.F32)
-        else:
-            output = agxSensor.CameraColorOutput()
-            output.setChannelType(agxSensor.CameraColorOutput.U8)
-            output.setChannelCount(3)
-            output.setColorMappingMatrix(agxSensor.CameraColorOutput.makeRGBColorMappingMatrix())
-        output.setResolution(resolution)
-        output.setConstantCapture(
-            1.0 / self.cfg.update_period if self.cfg.update_period > 0.0 else 1.0 / sim.getTimeStep()
-        )
-        self.camera.getOutputHandler().add(1, output)
-        self._output = output
-
-        if self.cfg.show_in_viewer:
-            position = agx.Vec2f(0.0, 0.7)
-            size = agx.Vec2f(0.3, 0.3)
-            self._preview = (
-                agxRender.addDepthCameraPreview(output, position, size, True, self.cfg.far)
-                if self.cfg.depth_camera
-                else agxRender.addColorCameraPreview(output, position, size)
-            )
-
-        return output
+    def _initialize_impl(self) -> None:
+        self.environment = agxSensor.Environment.getOrCreate(simulation())
+        self._anchor = self.cfg.anchor.class_type(self.cfg.anchor)
 
     @property
-    def data(self) -> np.ndarray:
-        """Return the cached frame, sampling once on first access after reset.
+    @override
+    def data(self) -> dict[str, Image | None]:
+        """Return the latest sampled image for each named output.
 
-        update_period controls buffer sampling, not rendering. A fresh image
-        is only available when the simulation has rendered the camera.
+        An image has the shape (H, W, C) where H, W is the height and width, and
+        C is the number of channels, e.g., 3 for RGB and 1 for depth.
+
+        An output is None if no fresh frame was available when sampled.
+        The configured update period controls sampling, while OpenPLX controls
+        capture rates.
         """
         if self._initial_frame_renderer is not None:
-            render = self._initial_frame_renderer
-            self._capture_initial_frame(render)
+            self._capture_initial_frame(self._initial_frame_renderer)
             self._initial_frame_renderer = None
             self._mark_buffers_updated()
         self._update_outdated_buffers()
-        return self._latest_frame
+        return self._latest_data
 
-    def _update_buffers_impl(self) -> None:
-        # AGX may reuse its image memory between renders. Own the cached sample.
-        self._latest_frame = self._read_frame().copy()
+    @property
+    @abstractmethod
+    def output_names(self) -> Sequence[str]:
+        """Names of all camera outputs."""
 
+        raise NotImplementedError()
+
+    @override
+    def attach_scene_geometry(self, register_geometry: Callable[[agxSensor.Environment], None]) -> None:
+        register_geometry(self.environment)
+
+    @override
     def reset(self) -> None:
         super().reset()
         self._initial_frame_renderer = None
-        self._latest_frame = (self._zero_depth if self.cfg.depth_camera else self._zero_rgb).copy()
+        self._latest_data = {}
 
+    @override
     def prepare_initial_observation(self, render: Callable[[], None]) -> None:
-        """Request a fresh reset image on first use, leaving unused cameras lazy."""
+        """Defer rendering the settled scene until the first observation."""
         self._initial_frame_renderer = render
 
     def _capture_initial_frame(self, render: Callable[[], None]) -> None:
-        """Capture a fresh post-reset frame without advancing physics."""
+        render_manager = simulation().getRenderManager()
+        if render_manager is None or not agxRender.getRuntimeFoundationStatus().renderContextReady:
+            raise RuntimeError("Initial camera capture requires an active agxRender session.")
 
-        if not agxRender.getRuntimeFoundationStatus().renderContextReady:
-            raise RuntimeError(
-                "Camera requires an active agxRender session; enable rendering before capturing the initial camera frame."
-            )
+        # Discard unread frames from before the scene settled.
+        for name in self.output_names:
+            self._read(name)
 
-        output = self._ensure_camera_created()
-        output.hasUnreadData(True)
-        environment = agxSensor.Environment.getOrCreate(simulation())
-        output.setManualCapture()
-        try:
-            for _ in range(8):
-                output.capture()
-                environment.updateGraphics(simulation().getRenderManager())
-                render()
-                if output.hasUnreadData(False):
-                    self._latest_frame = self._read_frame().copy()
-                    return
-        finally:
-            output.setConstantCapture(
-                1.0 / self.cfg.update_period if self.cfg.update_period > 0 else 1.0 / simulation().getTimeStep()
-            )
-        raise RuntimeError(
-            "Camera did not produce an initial frame; enable rendering before requesting camera observations."
+        frames: dict[str, Image | None] = dict.fromkeys(self.output_names)
+        for _ in range(8):
+            self._request_capture()
+            self.environment.updateGraphics(render_manager)
+            render()
+            for name in self.output_names:
+                frame = self._read(name)
+                if frame is not None:
+                    frames[name] = frame
+            if all(frame is not None for frame in frames.values()):
+                self._latest_data = frames
+                return
+
+        missing = [name for name, frame in frames.items() if frame is None]
+        raise RuntimeError(f"Camera did not produce an initial frame for outputs {missing}")
+
+    @abstractmethod
+    def _request_capture(self) -> None:
+        """Request a frame from all outputs without changing their capture rates."""
+
+    @override
+    def _update_buffers_impl(self) -> None:
+        self._latest_data = {output_name: self._read(output_name) for output_name in self.output_names}
+
+    @abstractmethod
+    def get_resolution(self, output_name: str) -> agx.Vec2i:
+        """Get resolution of specified output."""
+
+        raise NotImplementedError()
+
+    @abstractmethod
+    def get_channel_type(self, output_name: str) -> ChannelType:
+        """Get channel type of specified output."""
+
+    @abstractmethod
+    def get_channel_count(self, output_name: str) -> int:
+        """Get channel count of specified output."""
+
+        raise NotImplementedError()
+
+    @abstractmethod
+    def _read(self, output_name: str) -> Image | None:
+        """Returns copy of unread pixel array or None if already read."""
+
+        raise NotImplementedError()
+
+
+class OpenPLXCamera(Camera):
+    """Camera from an OpenPLX model."""
+
+    cfg: OpenPLXCameraCfg
+
+    _load_result: LoadResult | None
+    _control_interface: PyControlInterface | None
+    _outputs: dict[str, CameraOutput]
+
+    def __init__(self, cfg: OpenPLXCameraCfg) -> None:
+        super().__init__(cfg)
+
+    @override
+    def _initialize_impl(self) -> None:
+        super()._initialize_impl()
+
+        # Cameras capture their rendering backend at construction time. Register
+        # before loading so cameras defined in the OpenPLX model use agxRender.
+        agxRender.registerCameraSensorBackend()
+
+        # Load model.
+        openplx_loader = self.cfg.plx_cfg.class_type(self.cfg.plx_cfg)
+        # Keep the OpenPLX model alive while the control interface reads frames.
+        self._load_result, assembly = openplx_loader.load()
+
+        # Get camera connector observer frame to attach to sensor anchor.
+        assembly_name = assembly.getName()
+        observer_frame_name = f"{assembly_name}.body.anchor_connector"
+        connector_observer_frame = assembly.getObserverFrame(observer_frame_name)
+        if connector_observer_frame is None:
+            raise RuntimeError(f"Cannot find observer frame {observer_frame_name!r} in model")
+        self._connector_observer_frame = connector_observer_frame
+
+        # Align the connector first because the lock joint preserves the bodies' current relative pose.
+        assembly_to_world = assembly.getTransform()
+        world_to_connector = self._connector_observer_frame.getTransform().inverse()
+        anchor_to_world = self._anchor.observer_frame.getTransform()
+        assembly_to_connector = assembly_to_world * world_to_connector
+        aligned_assembly_to_world = assembly_to_connector * anchor_to_world
+        assembly.setTransform(aligned_assembly_to_world)
+
+        # The anchor's local transform may be relative to an intermediate
+        # observer frame, so let the lock joint preserve the aligned body poses.
+        lock_joint = agx.LockJoint(self._connector_observer_frame.getRigidBody(), self._anchor.rigid_body)
+        simulation().add(lock_joint)
+
+        # Get signal interface and create control interface.
+        scene = self._load_result.scene()
+        signal_interface_name = self.cfg.plx_cfg.signal_interface_name
+        signal_interface = scene.getObject(signal_interface_name) if scene is not None else None
+        if signal_interface is None:
+            raise RuntimeError(f"Cannot find camera signal interface {signal_interface_name!r}")
+        if not isinstance(signal_interface, SignalInterface):
+            raise TypeError(f"Object {signal_interface_name!r} is not a signal interface")
+        self._control_interface = PyControlInterface(
+            load_result=self._load_result,
+            interface=signal_interface,
+            collapse_single_field_controls=True,
         )
 
-    def _read_frame(self) -> np.ndarray:
-        """Return a copy of the latest frame received from agxRender."""
-        output = self._ensure_camera_created()
-        if not output.hasUnreadData(True):
-            return self._latest_frame
+        self._has_capture_input = isinstance(signal_interface.getInputs().get("capture"), CameraCaptureInput)
+        if self._has_capture_input:
+            # Work around AGX 2.50.0.0 leaving the CameraCaptureInput buffer size at zero,
+            # which causes write("capture", True) to fail.
+            marshalling = cast(Marshalling, self._control_interface.heap_if.prepare_write("capture"))
+            marshalling.infer_buffer_size()
 
-        if self.cfg.depth_camera:
-            return np.frombuffer(output.view1F32().buffer(), dtype=np.float32).reshape(self.cfg.height, self.cfg.width)
-        return np.frombuffer(output.view3U8().buffer(), dtype=np.uint8).reshape(self.cfg.height, self.cfg.width, 3)
+        # Get outputs.
+        self._outputs = {}
+        outputs = cast(dict[str, Output], signal_interface.getOutputs())
+        for output_name in self.cfg.output_names:
+            output = outputs.get(output_name)
+            if output is None:
+                raise RuntimeError(f"Could not find camera output {output_name!r}")
+            if not isinstance(output, CameraOutput):
+                raise TypeError(f"Unsupported camera output {output_name!r} of type {type(output).__name__}")
+            output = cast(CameraOutput, output)
+            self._outputs[output_name] = output
+
+    @override
+    def close(self) -> None:
+        self._control_interface = None
+        self._outputs.clear()
+        self._load_result = None
+        super().close()
+
+    @property
+    @override
+    def output_names(self) -> Sequence[str]:
+        return self.cfg.output_names
+
+    @override
+    def get_resolution(self, output_name: str) -> agx.Vec2i:
+        output = self._get_output(output_name)
+        return agx.Vec2i(output.horizontal_resolution(), output.vertical_resolution())
+
+    @override
+    def get_channel_type(self, output_name: str) -> ChannelType:
+        output = self._get_output(output_name)
+        return _get_channel_type_as_numpy_type(output.channel_type())
+
+    @override
+    def get_channel_count(self, output_name: str) -> int:
+        # Pyright can't resolve the camera outputs' inheritance chain through Output in the
+        # OpenPLX stubs. Widen to object so it doesn't mark the depth case unreachable.
+        output = cast(object, self._get_output(output_name))
+        match output:
+            case CameraColorOutput():
+                color_mapping_matrix = cast(CameraColorOutputMatrix, output.matrix())
+                return color_mapping_matrix.outputs()
+            case CameraDepthOutput() | CameraStereoDepthOutput():
+                return 1
+            case _:
+                raise NotImplementedError(f"Unsupported camera output type: {type(output).__name__}")
+
+    @override
+    def _request_capture(self) -> None:
+        if self._control_interface is None:
+            raise RuntimeError("The camera is closed.")
+        if not self._has_capture_input:
+            raise RuntimeError("Initial observations require a CameraCaptureInput named 'capture'")
+        if not self._control_interface.write("capture", True):
+            raise RuntimeError("Failed to write the OpenPLX camera capture input")
+
+    @override
+    def _read(self, output_name: str) -> Image | None:
+        if self._control_interface is None:
+            raise RuntimeError("The camera is closed.")
+
+        buffer = self._control_interface.read_as_memoryview(output_name)
+        if buffer is None:
+            raise ValueError(f"Cannot read camera output {output_name!r}")
+
+        # Nothing to read yet.
+        if buffer.nbytes == 0:
+            return None
+
+        resolution = self.get_resolution(output_name)
+        num_channels = self.get_channel_count(output_name)
+        shape = (resolution.y(), resolution.x(), num_channels)
+        numpy_type = self.get_channel_type(output_name)
+        pixels = np.frombuffer(buffer, dtype=numpy_type).reshape(shape)
+        # Must copy because the buffer is reused for each read.
+        return pixels.copy()
+
+    def _get_output(self, output_name: str) -> CameraOutput:
+        output = self._outputs.get(output_name)
+        if output is None:
+            raise ValueError(f"Camera has no {output_name} output")
+        return output
+
+
+def _get_channel_type_as_numpy_type(channel_type: int) -> ChannelType:
+    """Mapping based on agxSensor::CameraColorOutput::ChannelType C++ enum."""
+    match channel_type:
+        case 1:
+            return np.int8
+        case 2:
+            return np.uint8
+        case 4:
+            return np.int16
+        case 5:
+            return np.uint16
+        case 7:
+            return np.int32
+        case 8:
+            return np.uint32
+        case 9:
+            return np.float32
+        case 10:
+            return np.int64
+        case 11:
+            return np.uint64
+        case 12:
+            return np.float64
+        case _:
+            raise ValueError(f"Unsupported camera channel type: {channel_type!r}.")

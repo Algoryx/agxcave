@@ -9,7 +9,7 @@ import agxSDK
 from agxPythonModules.agxRender.environment import simulation
 
 if TYPE_CHECKING:
-    from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
+    from .openplx_load_cfg import OpenPLXArticulationCfg, OpenPLXLoadCfg, OpenPLXWithSignalInterfaceCfg
 
 
 class OpenPLXLoad:
@@ -78,5 +78,13 @@ class OpenPLXLoad:
         return self._load(self._build_options())
 
 
-class OpenPLXArticulation(OpenPLXLoad):
+class OpenPLXWithSignalInterface(OpenPLXLoad):
+    def __init__(self, cfg: OpenPLXWithSignalInterfaceCfg) -> None:
+        super().__init__(cfg)
+
+
+class OpenPLXArticulation(OpenPLXWithSignalInterface):
     """OpenPLX loader for articulated assets."""
+
+    def __init__(self, cfg: OpenPLXArticulationCfg) -> None:
+        super().__init__(cfg)
