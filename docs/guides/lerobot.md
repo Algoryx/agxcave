@@ -122,8 +122,7 @@ uv run scripts/imitation_learning/collect_dataset.py \
   --policy-run-dir agxcave_outputs/sb3/<task>/<experiment>/<timestamp> \
   --headless \
   --num-episodes 30 \
-  --num-envs 4 \
-  --on-exist overwrite
+  --num-envs 4
 ```
 
 
@@ -191,8 +190,7 @@ uv run scripts/imitation_learning/convert_action_space.py \
   --dataset-id agx/<original_dataset> \
   --new-dataset-id agx/<converted_dataset> \
   --task-new-dataset agxcave/<name-of-task-with-joint-space-actions> \
-  --operation ee_to_joint \
-  --on-exist overwrite
+  --operation ee_to_joint
 ```
 
 The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its statistics. The source task defaults to the original dataset's `robot_type` metadata; override it with `--task`. `--task-new-dataset` supplies the target action scale and offset and becomes the converted dataset's `robot_type`.
@@ -207,8 +205,7 @@ To convert between absolute and relative actions, use `abs_to_rel` or `rel_to_ab
 uv run scripts/imitation_learning/convert_action_space.py \
   --dataset-id agx/<absolute_action_dataset> \
   --new-dataset-id agx/<new_dataset> \
-  --operation abs_to_rel \
-  --on-exist overwrite
+  --operation abs_to_rel
 ```
 
 For absolute/relative conversions, the task stored as `robot_type` in the source dataset metadata determines whether actions are interpreted in joint or end-effector space.
