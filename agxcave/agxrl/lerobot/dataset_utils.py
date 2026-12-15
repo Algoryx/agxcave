@@ -1,7 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
-
 """Dataset utilities for converting AGX Cave environment data to LeRobot format."""
 
 from __future__ import annotations
@@ -41,7 +37,7 @@ def get_features_from_env(
 
     Args:
         env: AGX Cave environment with observation_space and action_space
-        image_type: LeRobot storage type for image observations.
+        image_type: LeRobot storage type for RGB observations. Metric depth always uses lossless images.
         include_action_acceptance_annotation: Add the optional controller-acceptance annotation.
 
     Returns:
@@ -77,8 +73,6 @@ def get_features_from_env(
                 "shape": obs_mgr.group_obs_dim[group],
                 "names": names,
             }
-        # Group with terms that should not be concatenated, like different cameras:
-        # TODO handle rgbd, depth, and other terms that should not be concaternated?
         else:
             unsupported = [term for term, shape in zip(terms, term_shapes) if len(shape) != 4]
             if unsupported:
@@ -87,15 +81,22 @@ def get_features_from_env(
                     f"group {group!r}: {', '.join(unsupported)}. Use concatenated vector groups and separate "
                     "image groups."
                 )
-            # go through the names of the terms
+            from agxcave.agxenvs.mdp.observations import camera_depth
+
             for term, shp in zip(terms, term_shapes):
-                # handle the case of rgb image
-                if len(shp) == 4:
-                    features[f"observation.{group}.{term}"] = {
-                        "dtype": image_type,
-                        "shape": shp[1:],
-                        "names": ["channel", "height", "width"],
-                    }
+                feature: dict[str, Any] = {
+                    "dtype": image_type,
+                    "shape": shp[1:],
+                    "names": ["channel", "height", "width"],
+                }
+                term_cfg = obs_mgr.get_term_cfg(group, term)
+                if term_cfg.func is camera_depth:
+                    if (max_depth := term_cfg.params.get("max_depth")) is None:
+                        feature["dtype"] = "image"
+                        feature["info"] = {"is_depth_map": True, "depth_unit": "m"}
+                    else:
+                        feature["info"] = {"depth_normalization_max_m": max_depth}
+                features[f"observation.{group}.{term}"] = feature
 
     # Action features
     # TODO support other action spaces than Box
@@ -200,6 +201,15 @@ def create_or_open_dataset(
     - append on existing -> resume()
     - append on missing -> create()
     """
+    normalized_depth_features = [
+        key for key, feature in features.items() if "depth_normalization_max_m" in (feature.get("info") or {})
+    ]
+    if normalized_depth_features:
+        raise ValueError(
+            "LeRobot collection requires camera depth in meters. Remove 'max_depth' from the camera_depth "
+            f"observation terms for {', '.join(normalized_depth_features)}."
+        )
+
     logger.info("Preparing LeRobot dataset: repo_id=%s, root=%s (mode=%s)", repo_id, output_root, on_exist)
 
     exists = output_root.exists()

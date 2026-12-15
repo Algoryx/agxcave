@@ -204,6 +204,10 @@ class ObservationManager(ManagerBase):
             for term_name, term in terms.items()
         ]
 
+    def get_term_cfg(self, group_name: str, term_name: str) -> ObservationTermCfg:
+        """Return the resolved configuration for an active observation term."""
+        return self._terms[group_name][term_name].cfg
+
     def _compute_group(self, group_name: str) -> GroupObservation:
         for term in self._terms[group_name].values():
             term.update(self._env)

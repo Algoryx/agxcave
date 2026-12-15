@@ -12,6 +12,7 @@ from typing import Any, get_args
 import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
+from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.agxrl.lerobot.collectors import ControlMode, LeRobotCollector
 from agxcave.agxrl.lerobot.dataset_utils import (
     WriteMode,
@@ -22,7 +23,6 @@ from agxcave.agxrl.lerobot.dataset_utils import (
 )
 from agxcave.agxrl.lerobot.environment import create_env
 from agxcave.agxrl.lerobot.policy_control_utils import build_policy_action_fn
-from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.cli.argparse_helper import add_realtime_arg
 
 logger = logging.getLogger(__name__)
@@ -77,7 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--use-videos",
         action="store_true",
-        help="Store visual observations as MP4 videos instead of embedding image data in parquet files.",
+        help="Store RGB observations as MP4 videos.",
     )
     p.add_argument(
         "--on-exist",

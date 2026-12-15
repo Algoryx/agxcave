@@ -1,13 +1,19 @@
+from types import SimpleNamespace
 from typing import Any, cast
 
+import gymnasium as gym
 import numpy as np
 import pytest
 from lerobot.datasets import LeRobotDataset
+from lerobot.utils.constants import OBS_STR
+from lerobot.utils.feature_utils import build_dataset_frame
 
 from agxcave.agxrl.lerobot.dataset_utils import (
     ACTION_ACCEPTANCE_ANNOTATION,
     create_or_open_dataset,
+    get_features_from_env,
     merge_into_output_dataset,
+    prepare_obs_for_lerobot,
 )
 
 FEATURES = {
@@ -65,6 +71,83 @@ def test_create_finalize_and_reopen_dummy_lerobot_dataset(tmp_path):
 
     reopened = LeRobotDataset(repo_id="agx/dummy", root=tmp_path / "dummy")
     reopened.finalize()
+
+
+@pytest.mark.parametrize("image_type", ["image", "video"])
+def test_metric_camera_depth_round_trips_losslessly(tmp_path, image_type):
+    pytest.importorskip("agx")
+    from agxcave.agxenvs import ManagerBasedEnv
+    from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationManager, ObservationTermCfg
+    from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+    from agxcave.agxenvs.mdp import camera_depth, camera_rgb
+    from agxcave.agxenvs.utils.configclass import configclass
+
+    @configclass
+    class CameraObservations(ObservationGroupCfg):
+        concatenate_terms: bool = False
+        rgb: ObservationTermCfg = ObservationTermCfg(func=camera_rgb, params={"camera_cfg": SceneEntityCfg(name="rgb")})
+        range_image: ObservationTermCfg = ObservationTermCfg(
+            func=camera_depth,
+            params={"camera_cfg": SceneEntityCfg(name="mono"), "invalid_value": 0.0},
+        )
+        stereo_depth: ObservationTermCfg = ObservationTermCfg(
+            func=camera_depth,
+            params={"camera_cfg": SceneEntityCfg(name="stereo"), "invalid_value": 0.0},
+        )
+
+    rgb = np.zeros((64, 64, 3), dtype=np.uint8)
+    mono = np.tile(np.array([0.0, 0.45678, 1.23456, 12.34567], dtype=np.float32), (64, 16))
+    stereo = np.tile(np.array([65.56789, 2.34567, 0.0, 1.56789], dtype=np.float32), (64, 16))
+    sensors = {
+        "rgb": SimpleNamespace(data=rgb),
+        "mono": SimpleNamespace(data=mono),
+        "stereo": SimpleNamespace(data=stereo),
+    }
+    env = SimpleNamespace(
+        device="cpu",
+        scene=SimpleNamespace(assets={}, sensors=sensors),
+        action_space=gym.spaces.Box(-1.0, 1.0, shape=(1,), dtype=np.float32),
+        action_manager=SimpleNamespace(active_terms=["action"], action_term_dim=[1], total_action_dim=1),
+    )
+    env.unwrapped = env
+    manager = ObservationManager({"images": CameraObservations()}, cast(ManagerBasedEnv, env))
+    env.observation_manager = manager
+
+    features = get_features_from_env(env, image_type)
+    repo_id = "agx/metric_cameras"
+    root = tmp_path / "metric_cameras"
+    dataset = create_or_open_dataset(
+        repo_id=repo_id,
+        fps=10,
+        features=features,
+        output_root=root,
+        use_videos=image_type == "video",
+    )
+    try:
+        observations = prepare_obs_for_lerobot(manager.observations, features)
+        frame = build_dataset_frame(features, observations, prefix=OBS_STR)
+        dataset.add_frame({**frame, "action": np.zeros(1, dtype=np.float32), "task": "dummy task"})
+        dataset.save_episode()
+    finally:
+        dataset.finalize()
+
+    reopened = LeRobotDataset(repo_id=repo_id, root=root, depth_output_unit="m", video_backend="pyav")
+    try:
+        restored = cast(dict[str, Any], reopened[0])
+        rgb_key = "observation.images.rgb"
+        assert reopened.features[rgb_key]["dtype"] == image_type
+        np.testing.assert_array_equal(restored[rgb_key].numpy(), rgb.transpose(2, 0, 1))
+        for term, expected in (("range_image", mono), ("stereo_depth", stereo)):
+            key = f"observation.images.{term}"
+            feature = reopened.features[key]
+            assert feature["dtype"] == "image"
+            assert feature["info"]["is_depth_map"] is True
+            assert feature["info"]["depth_unit"] == "m"
+            actual = restored[key].numpy()
+            assert actual.dtype == np.float32
+            np.testing.assert_array_equal(actual, expected[None, ...])
+    finally:
+        reopened.finalize()
 
 
 def test_task_space_acceptance_annotation_round_trips_as_int64(tmp_path):

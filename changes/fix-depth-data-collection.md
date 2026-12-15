@@ -1,0 +1,1 @@
+  - The LeRobot dataset collector can now save camera depth images.
