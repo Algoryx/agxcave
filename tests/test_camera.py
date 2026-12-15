@@ -88,8 +88,9 @@ def test_camera_reports_configured_outputs_before_rendering(sim_ctx):
     assert camera.data == dict.fromkeys(output_names)
     for output_name, channel_count in zip(output_names, (3, 1, 1), strict=True):
         resolution = camera.get_resolution(output_name)
-        assert (resolution.x(), resolution.y()) == (4, 3)
+        assert (resolution.x(), resolution.y()) == (64, 32)
         assert camera.get_channel_count(output_name) == channel_count
+        assert camera.get_channel_type(output_name) is (np.uint8 if channel_count == 3 else np.float32)
 
 
 def test_camera_close_releases_openplx_load_result(sim_ctx):
@@ -138,3 +139,117 @@ def test_camera_reads_named_color_frame():
         assert red > max(green, blue)
     finally:
         context.close()
+
+
+@pytest.mark.requires_gpu
+@pytest.mark.parametrize("depth_name", ["depth_output", "stereo_depth_output"])
+def test_camera_renders_color_and_depth_grid(depth_name):
+    context = SimulationContext(SimulationCfg(dt=1 / 60, headless=True, render_interval=1), agx_args=None)
+    try:
+        camera = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=("color_output", depth_name)))
+        # Looking along +X, the upper left quadrant is +Y, +Z.
+        distances = np.array([[0.5, 0.6], [0.7, 0.8]])
+        colors = np.array([[[1, 0, 0], [0, 1, 0]], [[0, 0, 1], [1, 1, 1]]])
+        boxes = []
+        for row, col in np.ndindex(2, 2):
+            box = agxCollide.Geometry(agxCollide.Box(1, 1, 1))
+            box.setPosition(agx.Vec3(1 + distances[row, col], 1 - 2 * col, 1 - 2 * row))
+            context.sim.add(box)
+            color = agx.Vec4f(*colors[row, col].tolist(), 1.0)
+            agxRender.setBaseColor(agxRender.createVisual(box), color)
+            boxes.append(box)
+
+        # Sample a 4x2 grid. Depth measures range along each pixel's ray.
+        # The 4 mm wide sensor has square pixels and a 1.88 mm lens.
+        y, x = np.mgrid[8:32:16, 8:64:16]
+        focal_pixels = 1.88 * 64 / 4
+        ray_length = np.sqrt(1 + ((x + 0.5 - 32) ** 2 + (y + 0.5 - 16) ** 2) / focal_pixels**2)
+        expected_depth = distances.repeat(2, axis=1) * ray_length
+        retained = None
+        for _ in range(30):
+            context.step(render=True)
+            camera.update(context.dt)
+            sample = camera.data
+            rgb, depth = sample["color_output"], sample[depth_name]
+            if rgb is None or depth is None:
+                continue
+            if retained is None:
+                assert rgb.shape == (32, 64, 3)
+                assert depth.shape == (32, 64, 1)
+                assert rgb.dtype == np.uint8
+                assert depth.dtype == np.float32
+                np.testing.assert_array_equal(rgb[y, x] > 100, colors.repeat(2, axis=1))
+                np.testing.assert_allclose(depth[y, x, 0], expected_depth, atol=1e-4)
+                retained = rgb, depth, rgb.copy(), depth.copy()
+                # Move the red box in front of the entire grid.
+                boxes[0].setPosition(agx.Vec3(1.4, 0, 0))
+                continue
+
+            old_rgb, old_depth, rgb_copy, depth_copy = retained
+            np.testing.assert_array_equal(old_rgb, rgb_copy)
+            np.testing.assert_array_equal(old_depth, depth_copy)
+            if np.all(rgb[y, x, 0] > 100) and np.allclose(depth[y, x, 0], 0.4 * ray_length, atol=1e-4):
+                break
+        else:
+            pytest.fail(f"Did not receive both grid and moved-target frames for {depth_name}")
+        camera.close()
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("names", [(), ("color_output", "color_output")], ids=["empty", "duplicate"])
+def test_camera_requires_distinct_output_names(names):
+    with pytest.raises(ValueError, match="one or more distinct"):
+        TEST_CAMERA_CFG.replace(output_names=names).validate()
+
+
+def test_camera_rejects_unknown_output(sim_ctx):
+    with pytest.raises(RuntimeError, match="Could not find camera output 'missing'"):
+        OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=("missing",)))
+
+
+def test_camera_rejects_unknown_signal_interface(sim_ctx):
+    plx_cfg = TEST_CAMERA_CFG.plx_cfg.replace(signal_interface_name="missing")
+    with pytest.raises(RuntimeError, match="Cannot find camera signal interface 'missing'"):
+        OpenPLXCamera(TEST_CAMERA_CFG.replace(plx_cfg=plx_cfg))
+
+
+def test_vertical_fov_trait_sets_lens_focal_length(sim_ctx):
+    cfg = TEST_CAMERA_CFG.plx_cfg.replace(
+        namespace="AGXCaveCameras.Examples",
+        model_name="ExampleBasicCamera60Fov",
+        model_path=ASSETS_DIR / "cameras/Examples/BasicCamera60Fov.openplx",
+        additional_bundle_paths=(),
+    )
+    result, _ = cfg.class_type(cfg).load()
+    scene = result.scene()
+    assert scene is not None
+    logic = scene.getObject("logic")
+    assert logic is not None
+    vertical_fov = 2 * math.atan(logic.sensor().height() / (2 * logic.lens().focal_length()))
+    assert math.degrees(vertical_fov) == pytest.approx(60)
+
+
+@pytest.mark.parametrize(
+    "mount, resolution",
+    [("fixed_camera_above", (309, 258)), ("wrist_mounted_camera", (512, 288)), ("bucket_camera", (320, 240))],
+)
+def test_task_camera_outputs(sim_ctx, mount, resolution):
+    from agxcave.agxtasks.WARA.config.wara_task_cfg import WaraChallengeSceneCfg
+    from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_vision_cfg import RockCapturingVisionSceneCfg
+
+    wara = WaraChallengeSceneCfg()
+    configs = {
+        "fixed_camera_above": wara.fixed_camera_above,
+        "wrist_mounted_camera": wara.wrist_mounted_camera,
+        "bucket_camera": RockCapturingVisionSceneCfg().bucket_camera,
+    }
+    # Isolate the task's camera model from its robot-mounted observer frame.
+    camera = OpenPLXCamera(configs[mount].replace(anchor=SensorAnchorCfg()))
+    try:
+        assert camera.output_names == ("color_output",)
+        assert camera.get_resolution("color_output") == agx.Vec2i(*resolution)
+        assert camera.get_channel_count("color_output") == 3
+        assert camera.get_channel_type("color_output") is np.uint8
+    finally:
+        camera.close()

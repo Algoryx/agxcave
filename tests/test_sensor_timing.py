@@ -175,7 +175,7 @@ def test_sensor_rejects_invalid_period(period):
 @pytest.mark.parametrize("output_name", ["color_output", "depth_output", "stereo_depth_output"])
 def test_camera_holds_owned_sample_until_due_and_discards_it_on_reset(sim_ctx, monkeypatch, output_name):
     sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=(output_name,), update_period=0.1))
-    shape, dtype = ((3, 4, 3), np.uint8) if output_name == "color_output" else ((3, 4, 1), np.float32)
+    shape, dtype = ((32, 64, 3), np.uint8) if output_name == "color_output" else ((32, 64, 1), np.float32)
     image = np.ones(shape, dtype=dtype)
     output = CameraOutput(output_name, image)
     monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.read_as_memoryview)
@@ -223,7 +223,7 @@ def test_camera_observations_preserve_configured_shape_and_validate_mode(sim_ctx
 
     output_name = "depth_output" if depth else "color_output"
     sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=(output_name,)))
-    shape = (3, 4, 1) if depth else (3, 4, 3)
+    shape = (32, 64, 1) if depth else (32, 64, 3)
     dtype = np.float32 if depth else np.uint8
     output = CameraOutput(output_name, np.full(shape, 128, dtype=dtype) if has_image else None)
     monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.read_as_memoryview)
@@ -635,3 +635,46 @@ def test_environment_advances_sensor_clock_after_each_physics_step(
     else:
         assert calls == ["step"] * tick_count
         assert obs is env._last_obs
+
+
+@pytest.mark.parametrize("depth_first", [False, True], ids=["color-first", "depth-first"])
+def test_camera_observations_share_sampled_outputs(sim_ctx, monkeypatch, depth_first):
+    from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+    from agxcave.agxenvs.mdp.observations import camera_depth, camera_rgb
+
+    names = ("color_output", "depth_output")
+    sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=names, update_period=0.1))
+    env = cast(
+        ManagerBasedEnv, SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
+    )
+    entity = SceneEntityCfg(name="camera")
+    pixels = np.tile(np.array([0, 127, 255], dtype=np.uint8), (32, 64, 1))
+    frames = {"color_output": pixels, "depth_output": np.full((32, 64, 1), 1.5, dtype=np.float32)}
+    reads = []
+
+    def read(output_name):
+        reads.append(output_name)
+        return memoryview(frames[output_name])
+
+    monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", read)
+    observations = {"color_output": camera_rgb, "depth_output": camera_depth}
+    order = names[::-1] if depth_first else names
+    expected_rgb = torch.from_numpy(pixels).permute(2, 0, 1).unsqueeze(0).float() / 255
+    try:
+        for dt in (0.0, 0.08):
+            sensor.update(dt)
+            images = {name: observations[name](env, entity, name) for name in order}
+            torch.testing.assert_close(images["color_output"], expected_rgb)
+            torch.testing.assert_close(images["depth_output"], torch.full((1, 1, 32, 64), 1.5))
+            assert sorted(reads) == sorted(names)
+            pixels.fill(255)
+            frames["depth_output"] = np.empty(0, dtype=np.float32)
+
+        # Only RGB is fresh at the next sampling boundary.
+        sensor.update(0.02)
+        torch.testing.assert_close(camera_rgb(env, entity, "color_output"), torch.ones_like(expected_rgb))
+        assert sensor.data["depth_output"] is None
+        torch.testing.assert_close(camera_depth(env, entity, "depth_output"), torch.zeros((1, 1, 32, 64)))
+        assert sorted(reads) == sorted(names * 2)
+    finally:
+        sensor.close()

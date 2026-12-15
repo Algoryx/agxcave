@@ -131,7 +131,7 @@ def builtin_camera(request, sim_ctx, monkeypatch):
 
     depth = request.param == "depth"
     output_name = "depth_output" if depth else "color_output"
-    shape = (3, 4, 1) if depth else (3, 4, 3)
+    shape = (32, 64, 1) if depth else (32, 64, 3)
     image = np.arange(np.prod(shape), dtype=np.float32 if depth else np.uint8).reshape(shape)
     with CleanupStack() as cleanup:
         sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=(output_name,)))
@@ -317,7 +317,9 @@ def test_builtin_cameras_through_manager_with_history(builtin_camera, flatten):
     camera.image = camera.image + 5
     sensor.update(0.01)
     image_obs = cast(dict[str, torch.Tensor], manager.compute()["images"])["value"]
-    expected[:, -1] += 5 if sample.shape[1] == 1 else 5 / 255
+    # Normalize after the uint8 addition so wrapped RGB values are preserved.
+    next_frame = torch.from_numpy(camera.image).permute(2, 0, 1)
+    expected[:, -1] = next_frame.float() / 255 if next_frame.dtype == torch.uint8 else next_frame
     expected = expected.flatten(1) if flatten else expected
     torch.testing.assert_close(image_obs, expected)
     assert manager.group_obs_term_dim["images"] == [tuple(expected.shape)]

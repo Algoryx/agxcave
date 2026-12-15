@@ -13,28 +13,28 @@ TestCamera is AGXCaveCameras.Assets.Base:
             minimum_focus_distance: 0.1
         sensor becomes Sensors.Optics.CameraCMOSSensor with Sensors.Optics.Traits.GlobalElectronicShutter:
             width: 4e-3
-            height: 3e-3
-            horizontal_resolution: 4
-            vertical_resolution: 3
+            height: 2e-3
+            horizontal_resolution: 64
+            vertical_resolution: 32
             ISO: 100
             shutter_speed: 5.6e-3
         color_output is Sensors.Signals.CameraColorOutput:
             source: logic
-            horizontal_resolution: 4
-            vertical_resolution: 3
+            horizontal_resolution: logic.sensor.horizontal_resolution
+            vertical_resolution: logic.sensor.vertical_resolution
             matrix: Sensors.Signals.CameraColorOutputMatrices.RGB_OUTPUT
             channel_type: Sensors.Signals.CameraOutputChannelType.U8
             framerate becomes Real: 60.0
         depth_output is Sensors.Signals.CameraDepthOutput:
             source: logic
-            horizontal_resolution: 4
-            vertical_resolution: 3
+            horizontal_resolution: logic.sensor.horizontal_resolution
+            vertical_resolution: logic.sensor.vertical_resolution
             channel_type: Sensors.Signals.CameraOutputChannelType.F32
             framerate becomes Real: 60.0
         stereo_depth_output is Sensors.Signals.CameraStereoDepthOutput:
             source: logic
-            horizontal_resolution: 4
-            vertical_resolution: 3
+            horizontal_resolution: logic.sensor.horizontal_resolution
+            vertical_resolution: logic.sensor.vertical_resolution
             channel_type: Sensors.Signals.CameraOutputChannelType.F32
             framerate becomes Real: 60.0
             baseline: 0.02
