@@ -89,6 +89,9 @@ Collection behavior to keep in mind:
 
 - Human control requires one environment and a visible window. Parallel collection
   (`--num-envs`) supports random or policy control.
+- For recorded `camera_depth` terms, leave `max_depth` unset to keep depths in
+  meters and set a finite `invalid_value`, such as `0.0`, for missing pixels.
+  LeRobot includes that replacement value in the dataset statistics.
 - Episodes end at the maximum-step timeout unless `--keep-task-terminations` is set.
 - Frames with actions rejected by inverse kinematics are filtered by default.
   `--keep-infeasible-actions` retains them and adds `annotation.action_was_accepted`

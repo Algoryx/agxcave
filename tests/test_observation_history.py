@@ -451,24 +451,6 @@ def test_lerobot_builtin_camera_metadata_and_hwc_conversion(builtin_camera):
     assert converted.flags.c_contiguous
 
 
-@pytest.mark.parametrize("builtin_camera", ["depth"], indirect=True)
-def test_lerobot_collection_rejects_normalized_depth_before_creating_dataset(builtin_camera, tmp_path):
-    from agxcave.agxrl.lerobot.dataset_utils import create_or_open_dataset, get_features_from_env
-
-    env, _, _, term, _ = builtin_camera
-    term.params["max_depth"] = 8.0
-    group = HistoryGroup(concatenate_terms=False, value=term)
-    manager = ObservationManager({"images": group}, cast(ManagerBasedEnv, env))
-    features = get_features_from_env(FeatureEnv(manager))
-    output_root = tmp_path / "normalized_depth"
-
-    with pytest.raises(ValueError, match=r"Remove 'max_depth'.*observation\.images\.value"):
-        create_or_open_dataset(
-            repo_id="agx/normalized_depth", fps=10, features=features, output_root=output_root, use_videos=False
-        )
-    assert not output_root.exists()
-
-
 def test_lerobot_flat_history_features_match_values():
     from agxcave.agxrl.lerobot.dataset_utils import get_features_from_env, prepare_obs_for_lerobot
 

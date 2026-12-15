@@ -1,5 +1,5 @@
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import gymnasium as gym
 import numpy as np
@@ -15,6 +15,9 @@ from agxcave.agxrl.lerobot.dataset_utils import (
     merge_into_output_dataset,
     prepare_obs_for_lerobot,
 )
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs.managers import ObservationGroupCfg
 
 FEATURES = {
     "observation.state": {
@@ -73,11 +76,25 @@ def test_create_finalize_and_reopen_dummy_lerobot_dataset(tmp_path):
     reopened.finalize()
 
 
+def _camera_env(observations: "ObservationGroupCfg", sensors: dict[str, SimpleNamespace]) -> SimpleNamespace:
+    from agxcave.agxenvs import ManagerBasedEnv
+    from agxcave.agxenvs.managers import ObservationManager
+
+    env = SimpleNamespace(
+        device="cpu",
+        scene=SimpleNamespace(assets={}, sensors=sensors),
+        action_space=gym.spaces.Box(-1.0, 1.0, shape=(1,), dtype=np.float32),
+        action_manager=SimpleNamespace(active_terms=["action"], action_term_dim=[1], total_action_dim=1),
+    )
+    env.unwrapped = env
+    env.observation_manager = ObservationManager({"images": observations}, cast(ManagerBasedEnv, env))
+    return env
+
+
 @pytest.mark.parametrize("image_type", ["image", "video"])
 def test_metric_camera_depth_round_trips_losslessly(tmp_path, image_type):
     pytest.importorskip("agx")
-    from agxcave.agxenvs import ManagerBasedEnv
-    from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationManager, ObservationTermCfg
+    from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
     from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
     from agxcave.agxenvs.mdp import camera_depth, camera_rgb
     from agxcave.agxenvs.utils.configclass import configclass
@@ -96,22 +113,14 @@ def test_metric_camera_depth_round_trips_losslessly(tmp_path, image_type):
         )
 
     rgb = np.zeros((64, 64, 3), dtype=np.uint8)
-    mono = np.tile(np.array([0.0, 0.45678, 1.23456, 12.34567], dtype=np.float32), (64, 16))
-    stereo = np.tile(np.array([65.56789, 2.34567, 0.0, 1.56789], dtype=np.float32), (64, 16))
+    mono = np.tile(np.array([np.nan, 0.45678, 1.23456, 12.34567], dtype=np.float32), (64, 16))
+    stereo = np.tile(np.array([65.56789, np.inf, -np.inf, 1.56789], dtype=np.float32), (64, 16))
     sensors = {
         "rgb": SimpleNamespace(data=rgb),
         "mono": SimpleNamespace(data=mono),
         "stereo": SimpleNamespace(data=stereo),
     }
-    env = SimpleNamespace(
-        device="cpu",
-        scene=SimpleNamespace(assets={}, sensors=sensors),
-        action_space=gym.spaces.Box(-1.0, 1.0, shape=(1,), dtype=np.float32),
-        action_manager=SimpleNamespace(active_terms=["action"], action_term_dim=[1], total_action_dim=1),
-    )
-    env.unwrapped = env
-    manager = ObservationManager({"images": CameraObservations()}, cast(ManagerBasedEnv, env))
-    env.observation_manager = manager
+    env = _camera_env(CameraObservations(), sensors)
 
     features = get_features_from_env(env, image_type)
     repo_id = "agx/metric_cameras"
@@ -124,7 +133,7 @@ def test_metric_camera_depth_round_trips_losslessly(tmp_path, image_type):
         use_videos=image_type == "video",
     )
     try:
-        observations = prepare_obs_for_lerobot(manager.observations, features)
+        observations = prepare_obs_for_lerobot(env.observation_manager.observations, features)
         frame = build_dataset_frame(features, observations, prefix=OBS_STR)
         dataset.add_frame({**frame, "action": np.zeros(1, dtype=np.float32), "task": "dummy task"})
         dataset.save_episode()
@@ -137,7 +146,9 @@ def test_metric_camera_depth_round_trips_losslessly(tmp_path, image_type):
         rgb_key = "observation.images.rgb"
         assert reopened.features[rgb_key]["dtype"] == image_type
         np.testing.assert_array_equal(restored[rgb_key].numpy(), rgb.transpose(2, 0, 1))
-        for term, expected in (("range_image", mono), ("stereo_depth", stereo)):
+        stats = reopened.meta.stats
+        assert stats is not None
+        for term, depth in (("range_image", mono), ("stereo_depth", stereo)):
             key = f"observation.images.{term}"
             feature = reopened.features[key]
             assert feature["dtype"] == "image"
@@ -145,9 +156,54 @@ def test_metric_camera_depth_round_trips_losslessly(tmp_path, image_type):
             assert feature["info"]["depth_unit"] == "m"
             actual = restored[key].numpy()
             assert actual.dtype == np.float32
+            expected = np.where(np.isfinite(depth), depth, np.float32(0.0))
             np.testing.assert_array_equal(actual, expected[None, ...])
+            assert np.isfinite(stats[key]["mean"]).all()
+            assert np.isfinite(stats[key]["std"]).all()
     finally:
         reopened.finalize()
+
+
+def _depth_features(**params) -> dict[str, dict[str, Any]]:
+    pytest.importorskip("agx")
+    from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
+    from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+    from agxcave.agxenvs.mdp import camera_depth
+    from agxcave.agxenvs.utils.configclass import configclass
+
+    @configclass
+    class DepthObservations(ObservationGroupCfg):
+        concatenate_terms: bool = False
+        depth: ObservationTermCfg = ObservationTermCfg(
+            func=camera_depth,
+            params={"camera_cfg": SceneEntityCfg(name="depth"), **params},
+        )
+
+    sensors = {"depth": SimpleNamespace(data=np.ones((2, 4), dtype=np.float32))}
+    return get_features_from_env(_camera_env(DepthObservations(), sensors))
+
+
+def test_lerobot_collection_rejects_normalized_depth_before_creating_dataset(tmp_path):
+    features = _depth_features(max_depth=8.0)
+    output_root = tmp_path / "normalized_depth"
+
+    with pytest.raises(ValueError, match=r"Remove 'max_depth'.*observation\.images\.depth"):
+        create_or_open_dataset(
+            repo_id="agx/normalized_depth", fps=10, features=features, output_root=output_root, use_videos=False
+        )
+    assert not output_root.exists()
+
+
+@pytest.mark.parametrize("params", [{}, {"invalid_value": None}], ids=["omitted", "none"])
+def test_lerobot_collection_requires_depth_invalid_value(params, tmp_path):
+    features = _depth_features(**params)
+    output_root = tmp_path / "metric_depth"
+
+    with pytest.raises(ValueError, match=r"finite 'invalid_value'.*observation\.images\.depth"):
+        create_or_open_dataset(
+            repo_id="agx/metric_depth", fps=10, features=features, output_root=output_root, use_videos=False
+        )
+    assert not output_root.exists()
 
 
 def test_task_space_acceptance_annotation_round_trips_as_int64(tmp_path):

@@ -276,7 +276,7 @@ def collect_worker_datasets(
     else:
         pool.close()
     finally:
-        if interrupted and not all(collected):
+        if not all(collected):
             pool.terminate()
         elif interrupted:
             pool.close()
@@ -308,7 +308,6 @@ def merge_collected_worker_datasets(
 def make_env_and_dataset(
     args: argparse.Namespace, output_root: Path, repo_id: str, on_exist: WriteMode = "error", headless: bool = False
 ) -> tuple[gym.Env, LeRobotDataset, dict[str, Any]]:
-    # Env and features
     env = create_env(
         args.task,
         args.control,
@@ -320,27 +319,30 @@ def make_env_and_dataset(
         keep_only_max_steps=not args.keep_task_terminations,
         max_steps=args.max_steps,
     )
-    image_type = "video" if args.use_videos else "image"
-    features = get_features_from_env(
-        env,
-        image_type,
-        include_action_acceptance_annotation=args.keep_infeasible_actions,
-    )
-    logger.info("Features: %s", list(features.keys()))
+    try:
+        image_type = "video" if args.use_videos else "image"
+        features = get_features_from_env(
+            env,
+            image_type,
+            include_action_acceptance_annotation=args.keep_infeasible_actions,
+        )
+        logger.info("Features: %s", list(features.keys()))
 
-    # Dataset
-    dataset = create_or_open_dataset(
-        repo_id=repo_id,
-        fps=args.fps,
-        features=features,
-        output_root=output_root,
-        robot_type=args.task,
-        image_writer_processes=args.image_writer_processes,
-        image_writer_threads=args.image_writer_threads,
-        batch_encoding_size=args.batch_encoding_size,
-        use_videos=args.use_videos,
-        on_exist=on_exist,
-    )
+        dataset = create_or_open_dataset(
+            repo_id=repo_id,
+            fps=args.fps,
+            features=features,
+            output_root=output_root,
+            robot_type=args.task,
+            image_writer_processes=args.image_writer_processes,
+            image_writer_threads=args.image_writer_threads,
+            batch_encoding_size=args.batch_encoding_size,
+            use_videos=args.use_videos,
+            on_exist=on_exist,
+        )
+    except BaseException:
+        env.close()
+        raise
 
     real_time = args.realtime if args.realtime is not None else (0.0 if headless else 1.0)
     return (

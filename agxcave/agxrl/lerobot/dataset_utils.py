@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
+import math
 import shutil
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import gymnasium as gym
 import numpy as np
@@ -17,6 +18,7 @@ from lerobot.utils.constants import ACTION, DEFAULT_FEATURES, OBS_STR
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.managers.action_manager import ActionManager
+    from agxcave.agxenvs.managers.manager_term_cfg import ObservationTermCfg
     from agxcave.agxenvs.managers.observation_manager import ObservationManager
 
 
@@ -91,11 +93,7 @@ def get_features_from_env(
                 }
                 term_cfg = obs_mgr.get_term_cfg(group, term)
                 if term_cfg.func is camera_depth:
-                    if (max_depth := term_cfg.params.get("max_depth")) is None:
-                        feature["dtype"] = "image"
-                        feature["info"] = {"is_depth_map": True, "depth_unit": "m"}
-                    else:
-                        feature["info"] = {"depth_normalization_max_m": max_depth}
+                    feature = _camera_depth_feature(feature, term_cfg)
                 features[f"observation.{group}.{term}"] = feature
 
     # Action features
@@ -125,6 +123,18 @@ def get_features_from_env(
         }
 
     return features
+
+
+def _camera_depth_feature(feature: dict[str, Any], term_cfg: ObservationTermCfg) -> dict[str, Any]:
+    max_depth = term_cfg.params.get("max_depth")
+    if max_depth is not None:
+        return {**feature, "info": {"depth_normalization_max_m": max_depth}}
+
+    info = {"is_depth_map": True, "depth_unit": "m"}
+    invalid_value = cast(float | None, term_cfg.params.get("invalid_value"))
+    if invalid_value is None or not math.isfinite(invalid_value):
+        info["depth_requires_finite_invalid_value"] = True
+    return {**feature, "dtype": "image", "info": info}
 
 
 def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
@@ -208,6 +218,18 @@ def create_or_open_dataset(
         raise ValueError(
             "LeRobot collection requires camera depth in meters. Remove 'max_depth' from the camera_depth "
             f"observation terms for {', '.join(normalized_depth_features)}."
+        )
+
+    depth_features_without_finite_replacement = [
+        key
+        for key, feature in features.items()
+        if (feature.get("info") or {}).get("depth_requires_finite_invalid_value")
+    ]
+    if depth_features_without_finite_replacement:
+        raise ValueError(
+            "LeRobot collection requires a finite 'invalid_value' for missing camera depth pixels. "
+            "Set 'invalid_value' (for example, 0.0) on the camera_depth observation terms for "
+            f"{', '.join(depth_features_without_finite_replacement)}."
         )
 
     logger.info("Preparing LeRobot dataset: repo_id=%s, root=%s (mode=%s)", repo_id, output_root, on_exist)
