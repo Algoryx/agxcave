@@ -3,7 +3,6 @@
 from math import ceil, isfinite
 from typing import cast
 
-import agx
 import numpy as np
 
 from agxcave.agxenvs import ManagerBasedEnv
@@ -53,7 +52,7 @@ def reset_h1_on_terrain(
                     vertical_shift = max(vertical_shift, ground_z + clearance - low.z())
     if not isfinite(vertical_shift):
         raise ValueError("H1 terrain placement found no colliding foot geometry.")
-    position = cast(agx.Vec3, robot.assembly.getPosition())
+    position = robot.assembly.getPosition()
     robot.set_root_pose(
         pos=(position.x(), position.y(), position.z() + vertical_shift),
         rot=robot.cfg.init_state.rot,
