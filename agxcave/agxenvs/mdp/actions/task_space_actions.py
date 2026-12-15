@@ -154,13 +154,14 @@ class TaskSpaceAction[TargetT](ActionTerm):
             return command_pos_agx + current_pos_b
         return command_pos_agx
 
-    def _resolve_rotation_target_b(self, current_rot_b: agx.Quat) -> agx.Quat:
-        command_rot = self._processed_actions.tolist()[3:]
-        command_rot_agx = agx.Vec3(*command_rot)
-        delta_quat_b = agx_math.quat_from_angle_axis(command_rot_agx)
+    def _resolve_rotation_target_b(self, current_rot_b: agx.Quat, *, heading: float = 0.0) -> agx.Quat:
+        command_rot = agx.Vec3(*self._processed_actions.tolist()[3:])
         if self._use_relative_targets:
-            return delta_quat_b * current_rot_b
-        return delta_quat_b
+            return self._resolve_relative_tool_rotation(current_rot_b, command_rot, heading=heading)
+        return agx_math.quat_from_angle_axis(command_rot)
+
+    def _resolve_relative_tool_rotation(self, current_rot_b: agx.Quat, delta: agx.Vec3, *, heading: float) -> agx.Quat:
+        return agx_math.quat_from_angle_axis(delta) * current_rot_b
 
     def _record_ik_result(self, candidate: Sequence[float] | None) -> None:
         if candidate is None:
@@ -235,13 +236,12 @@ class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
         super().process_actions(actions)
         q = self._get_current_q()
         rotation, position = self._chain.compute_FK_b(q=q)
-        if self._use_relative_targets:
-            delta = agx.Vec3(*self._processed_actions.tolist()[3:])
-            heading = q[0] if self.cfg.tilt_frame == "heading" else 0.0
-            target_rotation = resolve_relative_tool_rotation(rotation, delta, self.cfg.tilt_frame, heading)
-        else:
-            target_rotation = self._resolve_rotation_target_b(rotation)
+        heading = q[0] if self.cfg.tilt_frame == "heading" else 0.0
+        target_rotation = self._resolve_rotation_target_b(rotation, heading=heading)
         self._target = (target_rotation, self._resolve_position_target_b(position))
+
+    def _resolve_relative_tool_rotation(self, current_rot_b: agx.Quat, delta: agx.Vec3, *, heading: float) -> agx.Quat:
+        return resolve_relative_tool_rotation(current_rot_b, delta, self.cfg.tilt_frame, heading)
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
