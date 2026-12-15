@@ -87,7 +87,7 @@ Use this both when generating code and reviewing code
 
 ## Releaselog entries
 
-For each MR that affects users, add one brief entry under `changes/`. Follow the
+For each pull request or merge request that affects users, write one brief entry under `changes/`. Follow the
 [releaselog entry guidelines](docs/development/developer_guidelines.md#releaselog-entries) for content, naming, and format.
 
 ## Releases
