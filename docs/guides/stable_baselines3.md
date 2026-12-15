@@ -51,12 +51,15 @@ seed `agent.seed + k` at its first reset, including when resuming from a
 checkpoint. That worker seed also seeds the action space at startup. Later
 episode resets continue the existing random streams.
 
-An explicit terrain `seed` selects its own repeatable stream. When unset, the
-terrain derives a private seed from the NumPy stream during scene construction.
-Set `env.seed` or the terrain seed to reproduce terrain generation. Workers with
-the same terrain seed can produce matching terrain sequences and different
-commands on reset. Components such as log piles may need their own seed as well.
-Record the code revision, dependency versions and initial state for comparisons.
+An explicit terrain `seed` fixes the terrain generator's private random stream.
+When unset, the terrain derives that seed from the environment's NumPy stream
+during scene construction. Recipe steps can also draw directly from the
+environment's NumPy stream, for example to randomize the tilt of a flat center.
+Matching those terrains also requires the same environment NumPy state at
+generation time. For SB3 runs, keep `env.seed`, `agent.seed` and worker rank
+consistent, along with the order of random draws. Components such as log piles
+may need their own seed as well. Record the code revision, dependency versions
+and initial state for comparisons.
 
 ## Training artifacts
 
