@@ -30,9 +30,9 @@ from agxcave.agxrl.sb3.wrappers import (
     KeyboardCommandControlWrapper,
     KeyBoardListenerWrapper,
 )
+from agxcave.config_path_utils import deserialize_config_path
 
 from ..argparse_helper import build_agx_args, realtime_from_args
-from ..config_path_utils import deserialize_config_path
 from ..hydra_cli_utils import build_hydra_argv
 
 
@@ -59,7 +59,7 @@ def _env_yaml_path(model_path: str) -> str:
 
 def _rehydrate_path_values(value, reference):
     """Restore serialized ``Path`` values using the registered config as a type guide."""
-    if isinstance(reference, Path) and isinstance(value, str):
+    if isinstance(reference, Path) and isinstance(value, str) and value:
         return type(reference)(deserialize_config_path(value))
     if isinstance(value, dict):
         reference_values = vars(reference) if hasattr(reference, "__dict__") else reference
@@ -69,7 +69,7 @@ def _rehydrate_path_values(value, reference):
         for key, item in value.items():
             # Check type annotation to support restoring optional and missing paths using strings.
             path_type = get_field_path_type(reference, key)
-            if path_type is not None and isinstance(item, str):
+            if path_type is not None and isinstance(item, str) and item:
                 result[key] = path_type(deserialize_config_path(item))
             else:
                 result[key] = _rehydrate_path_values(item, reference_values.get(key))

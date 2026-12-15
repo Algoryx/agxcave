@@ -42,7 +42,7 @@ Use an excavator to dig a trench with only boom, arm, and bucket-curl controls.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/BucketFilling-Easy-v0` |
-| Environment configuration | [BucketFillingEasyEnvCfg](../../agxcave/agxtasks/excavator/bucket_filling/config/bucket_filling_easy_cfg.py) |
+| Environment configuration | [BucketFillingEasyEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/excavator/bucket_filling/config/bucket_filling_easy_cfg.py) |
 | Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
 | Actions | `joint_actions`: ExcavatorJointVelocityAction |
 | Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action`, `scanner` |
@@ -67,7 +67,7 @@ Use an excavator to dig a trench.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/BucketFilling-v0` |
-| Environment configuration | [BucketFillingEnvCfg](../../agxcave/agxtasks/excavator/bucket_filling/config/bucket_filling_cfg.py) |
+| Environment configuration | [BucketFillingEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/excavator/bucket_filling/config/bucket_filling_cfg.py) |
 | Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
 | Actions | `joint_actions`: ExcavatorJointVelocityAction |
 | Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action`, `scanner` |
@@ -92,7 +92,7 @@ Move an excavator bucket toward targets, as in Excavator-Reach-v0.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Excavator-Reach-3d-v0` |
-| Environment configuration | [ExcavatorReachEnvCfg](../../agxcave/agxtasks/excavator/reaching/config/reaching_cfg.py) |
+| Environment configuration | [ExcavatorReachEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/excavator/reaching/config/reaching_cfg.py) |
 | Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
 | Actions | `joint_actions`: ExcavatorJointVelocityAction |
 | Observations | **policy:** `joint_positions`, `joint_velocities`, `ee_position_c`, `ee_velocity_c`, `ee_to_target`, `last_action` |
@@ -117,7 +117,7 @@ Move an excavator bucket toward targets, without cabin rotation.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Excavator-Reach-Easy-v0` |
-| Environment configuration | [ExcavatorReachEasyEnvCfg](../../agxcave/agxtasks/excavator/reaching/config/reaching_cfg.py) |
+| Environment configuration | [ExcavatorReachEasyEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/excavator/reaching/config/reaching_cfg.py) |
 | Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
 | Actions | `joint_actions`: ExcavatorJointVelocityAction |
 | Observations | **policy:** `joint_positions`, `joint_velocities`, `ee_position_c`, `ee_velocity_c`, `ee_to_target`, `last_action` |
@@ -142,7 +142,7 @@ Move an excavator bucket toward targets using joint-velocity control.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Excavator-Reach-v0` |
-| Environment configuration | [ExcavatorReachEnvCfg](../../agxcave/agxtasks/excavator/reaching/config/reaching_cfg.py) |
+| Environment configuration | [ExcavatorReachEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/excavator/reaching/config/reaching_cfg.py) |
 | Scene assets | `robot`: KomatsuExcavator; `terrain`: DeformableTerrain |
 | Actions | `joint_actions`: ExcavatorJointVelocityAction |
 | Observations | **policy:** `joint_positions`, `joint_velocities`, `ee_position_c`, `ee_velocity_c`, `ee_to_target`, `last_action` |
@@ -167,7 +167,7 @@ Grasp a log with a forwarder crane using boom-tip velocity control.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Forwarder-Grasping-Boom-Tip-Control-v0` |
-| Environment configuration | [LogGraspingBoomTipControlEnvCfg](../../agxcave/agxtasks/forwarder/log_grasping/config/log_grasping_cfg.py) |
+| Environment configuration | [LogGraspingBoomTipControlEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/forwarder/log_grasping/config/log_grasping_cfg.py) |
 | Scene assets | `robot`: Forwarder895; `log_pile`: LogPile; `terrain`: DeformableTerrain |
 | Actions | `task_space_actions`: BoomTipVelocityAction; `gripper_actions`: JointVelocityAction |
 | Observations | **policy:** `joint_angles` |
@@ -192,7 +192,7 @@ Grasp a log with a forwarder crane using joint-velocity control.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Forwarder-Grasping-v0` |
-| Environment configuration | [LogGraspingEnvCfg](../../agxcave/agxtasks/forwarder/log_grasping/config/log_grasping_cfg.py) |
+| Environment configuration | [LogGraspingEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/forwarder/log_grasping/config/log_grasping_cfg.py) |
 | Scene assets | `robot`: Forwarder895; `log_pile`: LogPile; `terrain`: DeformableTerrain |
 | Actions | `joint_actions`: JointVelocityAction |
 | Observations | **policy:** `joint_angles` |
@@ -217,7 +217,7 @@ Drive a forestry forwarder on rigid terrain.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Forwarder-Navigation-RigidTerrain-v0` |
-| Environment configuration | [RigidTerrainNavigationEnvCfg](../../agxcave/agxtasks/forwarder/navigation/config/navigation_cfg.py) |
+| Environment configuration | [RigidTerrainNavigationEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/forwarder/navigation/config/navigation_cfg.py) |
 | Scene assets | `robot`: Forwarder895; `terrain`: RigidTerrain |
 | Actions | `vehicle_actions`: VehicleAction |
 | Observations | **policy:** `joint_dummy` |
@@ -242,7 +242,7 @@ Drive a forestry forwarder on deformable terrain.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Forwarder-Navigation-v0` |
-| Environment configuration | [NavigationEnvCfg](../../agxcave/agxtasks/forwarder/navigation/config/navigation_cfg.py) |
+| Environment configuration | [NavigationEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/forwarder/navigation/config/navigation_cfg.py) |
 | Scene assets | `robot`: Forwarder895; `terrain`: DeformableTerrain |
 | Actions | `vehicle_actions`: VehicleAction |
 | Observations | **policy:** `joint_dummy` |
@@ -267,7 +267,7 @@ Lift a cube with a Franka Panda using joint-position control.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Lift-Cube-Franka-v0` |
-| Environment configuration | [FrankaCubeLiftEnvCfg](../../agxcave/agxtasks/manipulation/lift/config/franka/joint_position_env_cfg.py) |
+| Environment configuration | [FrankaCubeLiftEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/manipulation/lift/config/franka/joint_position_env_cfg.py) |
 | Scene assets | `robot`: Articulation; `table`: BoxRigidBody; `cube`: BoxRigidBody |
 | Actions | `arm_action`: JointPositionAction; `gripper_action`: BinaryJointPositionAction |
 | Observations | **policy:** `joint_pos`, `joint_vel`, `object_position`, `target_object_position`, `actions` |
@@ -296,7 +296,7 @@ Lift a cube with an ABB GoFa using end-effector pose control.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Lift-Cube-GoFa-Task-Space-Pose-v0` |
-| Environment configuration | [GoFaTaskSpacePoseCubeLiftEnvCfg](../../agxcave/agxtasks/manipulation/lift/config/gofa/cube_lift_env_cfg.py) |
+| Environment configuration | [GoFaTaskSpacePoseCubeLiftEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/manipulation/lift/config/gofa/cube_lift_env_cfg.py) |
 | Scene assets | `robot`: Articulation; `table`: BoxRigidBody; `cube`: BoxRigidBody |
 | Actions | `arm_action`: TaskSpacePoseAction; `gripper_action`: BinaryJointPositionAction |
 | Observations | **policy:** `joint_pos`, `joint_vel`, `object_position`, `target_object_position`, `actions` |
@@ -321,7 +321,7 @@ Lift a cube with an ABB GoFa using end-effector position control.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Lift-Cube-GoFa-Task-Space-Position-v0` |
-| Environment configuration | [GoFaTaskSpacePositionCubeLiftEnvCfg](../../agxcave/agxtasks/manipulation/lift/config/gofa/cube_lift_env_cfg.py) |
+| Environment configuration | [GoFaTaskSpacePositionCubeLiftEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/manipulation/lift/config/gofa/cube_lift_env_cfg.py) |
 | Scene assets | `robot`: Articulation; `table`: BoxRigidBody; `cube`: BoxRigidBody |
 | Actions | `arm_action`: TaskSpacePositionAction; `gripper_action`: BinaryJointPositionAction |
 | Observations | **policy:** `joint_pos`, `joint_vel`, `object_position`, `target_object_position`, `actions` |
@@ -346,7 +346,7 @@ Lift a cube with an ABB GoFa using joint-position control.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Lift-Cube-GoFa-v0` |
-| Environment configuration | [GoFaJointSpaceCubeLiftEnvCfg](../../agxcave/agxtasks/manipulation/lift/config/gofa/cube_lift_env_cfg.py) |
+| Environment configuration | [GoFaJointSpaceCubeLiftEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/manipulation/lift/config/gofa/cube_lift_env_cfg.py) |
 | Scene assets | `robot`: Articulation; `table`: BoxRigidBody; `cube`: BoxRigidBody |
 | Actions | `arm_action`: JointPositionAction; `gripper_action`: BinaryJointPositionAction |
 | Observations | **policy:** `joint_pos`, `joint_vel`, `object_position`, `target_object_position`, `actions` |
@@ -371,7 +371,7 @@ Use an excavator to scoop up a rock without bucket rotation.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Rock-Capturing-Easy-v0` |
-| Environment configuration | [RockCapturingEasyEnvCfg](../../agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_easy_cfg.py) |
+| Environment configuration | [RockCapturingEasyEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_easy_cfg.py) |
 | Scene assets | `robot`: KomatsuExcavator; `stone`: MeshRigidBody; `terrain`: DeformableTerrain |
 | Actions | `joint_actions`: ExcavatorJointVelocityAction |
 | Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `rock_pos_rel_cabin`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action` |
@@ -396,7 +396,7 @@ Use an excavator to scoop up a rock without bucket tilt.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Rock-Capturing-Easy-v1` |
-| Environment configuration | [RockCapturingEasy2EnvCfg](../../agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_easy_cfg.py) |
+| Environment configuration | [RockCapturingEasy2EnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_easy_cfg.py) |
 | Scene assets | `robot`: KomatsuExcavator; `stone`: MeshRigidBody; `terrain`: DeformableTerrain |
 | Actions | `joint_actions`: ExcavatorJointVelocityAction |
 | Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `rock_pos_rel_cabin`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action` |
@@ -421,7 +421,7 @@ Use an excavator to scoop up a rock. Includes camera observations.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Rock-Capturing-Vision-v0` |
-| Environment configuration | [RockCapturingVisionEnvCfg](../../agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_vision_cfg.py) |
+| Environment configuration | [RockCapturingVisionEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_vision_cfg.py) |
 | Scene assets | `robot`: KomatsuExcavator; `stone`: MeshRigidBody; `terrain`: DeformableTerrain |
 | Actions | `joint_actions`: ExcavatorJointVelocityAction |
 | Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `rock_pos_rel_cabin`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action`; **camera:** `rgb` |
@@ -446,7 +446,7 @@ Use an excavator to scoop up a rock.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Rock-Capturing-v0` |
-| Environment configuration | [RockCapturingEnvCfg](../../agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_cfg.py) |
+| Environment configuration | [RockCapturingEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/excavator/rock_capturing/config/rock_capturing_cfg.py) |
 | Scene assets | `robot`: KomatsuExcavator; `stone`: MeshRigidBody; `terrain`: DeformableTerrain |
 | Actions | `joint_actions`: ExcavatorJointVelocityAction |
 | Observations | **policy:** `joint_positions`, `joint_velocities`, `normalized_joint_forces`, `rock_pos_rel_cabin`, `bucket_position_rel_cabin`, `bucket_velocity_rel_cabin`, `cabin_pitch`, `last_action` |
@@ -506,7 +506,7 @@ Track commanded walking velocities with a Unitree H1 humanoid.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/UnitreeH1-Locomotion-v0` |
-| Environment configuration | [LocomotionEnvCfg](../../agxcave/agxtasks/locomotion/config/unitree_h1/locomotion_cfg.py) |
+| Environment configuration | [LocomotionEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/locomotion/config/unitree_h1/locomotion_cfg.py) |
 | Scene assets | `robot`: Articulation; `terrain`: RigidTerrain |
 | Actions | `joint_pos`: JointPositionAction |
 | Observations | **policy:** `base_lin_vel`, `base_ang_vel`, `commands`, `projected_gravity`, `dof_pos_rel`, `dof_vel`, `last_actions`, `sin_cos_phase`, `stance_mask`, `foot_contact` |
@@ -535,7 +535,7 @@ Manipulate parts in the WARA scene using GoFa joint-position control.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Wara-Challenge-Joint-Space-v1` |
-| Environment configuration | [WaraJointSpaceActionEnv](../../agxcave/agxtasks/WARA/config/wara_task_cfg.py) |
+| Environment configuration | [WaraJointSpaceActionEnv](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/WARA/config/wara_task_cfg.py) |
 | Scene assets | `robot`: Articulation; `floor`: OpenPlxRigidBody; `robot_pedestal`: OpenPlxRigidBody; `table`: OpenPlxRigidBody; `pallet_middle`: OpenPlxRigidBody; `pallet_bottom`: OpenPlxRigidBody; `box_table_right`: OpenPlxRigidBody; `box_table_left`: OpenPlxRigidBody; `rack`: OpenPlxRigidBody; `screens`: RigidBodyCollection; `box_rack_middle_center`: OpenPlxRigidBody; `pile_part_d_rack_middle`: Pile; `part_g`: OpenPlxRigidBody |
 | Actions | `arm_action`: JointPositionAction; `gripper_action`: BinaryJointPositionAction |
 | Observations | **images:** `wrist_camera`, `fixed_camera_above`; **state:** `joint_pos`, `joint_vel`, `ee_pose`; **environment_state:** `object_position`, `object_rotation`, `object_position_in_ee_frame`, `object_rotation_in_ee_frame`; **commands:** `target_object_position`; **action_history:** `last_action` |
@@ -560,7 +560,7 @@ Manipulate parts in the WARA scene using GoFa end-effector pose control.
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/Wara-Challenge-Task-Space-v1` |
-| Environment configuration | [WaraTaskSpaceActionEnv](../../agxcave/agxtasks/WARA/config/wara_task_cfg.py) |
+| Environment configuration | [WaraTaskSpaceActionEnv](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/WARA/config/wara_task_cfg.py) |
 | Scene assets | `robot`: Articulation; `floor`: OpenPlxRigidBody; `robot_pedestal`: OpenPlxRigidBody; `table`: OpenPlxRigidBody; `pallet_middle`: OpenPlxRigidBody; `pallet_bottom`: OpenPlxRigidBody; `box_table_right`: OpenPlxRigidBody; `box_table_left`: OpenPlxRigidBody; `rack`: OpenPlxRigidBody; `screens`: RigidBodyCollection; `box_rack_middle_center`: OpenPlxRigidBody; `pile_part_d_rack_middle`: Pile; `part_g`: OpenPlxRigidBody |
 | Actions | `arm_action`: TaskSpacePoseAction; `gripper_action`: BinaryJointPositionAction |
 | Observations | **images:** `wrist_camera`, `fixed_camera_above`; **state:** `joint_pos`, `joint_vel`, `ee_pose`; **environment_state:** `object_position`, `object_rotation`, `object_position_in_ee_frame`, `object_rotation_in_ee_frame`; **commands:** `target_object_position`; **action_history:** `last_action` |

@@ -32,8 +32,8 @@ from agxcave.agxrl.sb3 import (
 )
 from agxcave.agxrl.sb3.callbacks import RewardBreakdownCallback, VideoEvalCallback
 from agxcave.agxrl.sb3.wrappers import resolve_obs_groups
+from agxcave.config_path_utils import serialize_config_path
 
-from .config_path_utils import serialize_config_path
 from .hydra_cli_utils import build_hydra_argv
 
 # Force wandb to use thread-isolated service layers to survive spawn processes

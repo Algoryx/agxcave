@@ -94,8 +94,6 @@ the resumed run writes models and TensorBoard events into its newly selected
 directory. Existing explicit model paths, including paths under `logs/sb3/`
 and bundled `pretrained/` policies, still work. Existing artifacts are not moved.
 
-For LeRobot's corresponding `agxcave_outputs/lerobot/` layout and overrides,
-see [the LeRobot guide](lerobot.md#output-paths).
 
 ## Configure policy inputs and networks
 
