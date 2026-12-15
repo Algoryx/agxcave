@@ -8,8 +8,10 @@ import agx
 import numpy as np
 import torch
 from numpy.typing import ArrayLike
+from scipy.optimize import least_squares
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+from agxcave.agxenvs.managers.manager_term_cfg import ActionBounds
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     JointPositionActionCfg,
     TaskSpacePoseActionCfg,
@@ -22,6 +24,11 @@ from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction, reso
 from agxcave.agxenvs.utils import agx_math
 
 InitGuessTypes = Literal["action", "joint_pos", "rel_init_joint_pos"] | None
+_ROTATION_TOLERANCE = 1e-6  # radians, allowing for float32 dataset orientations
+
+
+class UnrepresentableRotationError(ValueError):
+    """The target orientation could not be matched within the destination action bounds."""
 
 
 def _apply_new_action_term_transform(
@@ -85,11 +92,11 @@ def _relative_tool_rotation_components(
     target: agx.Quat,
     tilt_frame: TiltFrame,
     heading: float,
-) -> agx.Vec3:
-    """Invert the live action's rotation convention."""
+) -> tuple[agx.Vec3, float]:
+    """Invert the live action's rotation convention and report how well the turn is determined."""
     if tilt_frame == "ee":
         angle, axis = agx_math.angle_axis_from(target * current.inverse())
-        return axis * angle
+        return axis * angle, 1.0
 
     z_axis = agx.Vec3(0.0, 0.0, 1.0)
     base_from_current = current.inverse()
@@ -97,8 +104,9 @@ def _relative_tool_rotation_components(
     # z0*cos(turn/2) + z_pi*sin(turn/2). Choose a turn that makes it zero, so the tilt axis is in XY.
     z0 = (base_from_current * target).z()
     z_pi = (base_from_current * agx.Quat(-math.pi, z_axis) * target).z()
+    turn_constraint = math.hypot(z0, z_pi)
     turn = 0.0
-    if math.hypot(z0, z_pi) > 1e-12:
+    if turn_constraint > 1e-12:
         turn = (2.0 * math.atan2(z0, -z_pi) + math.pi) % (2.0 * math.pi) - math.pi
 
     tilt = base_from_current * agx.Quat(-turn, z_axis) * target
@@ -106,7 +114,73 @@ def _relative_tool_rotation_components(
     tilt_vector = axis * ((angle + math.pi) % (2.0 * math.pi) - math.pi)
     if tilt_frame == "heading":
         tilt_vector = agx.Quat(-heading, z_axis) * tilt_vector
-    return agx.Vec3(tilt_vector.x(), tilt_vector.y(), turn)
+    return agx.Vec3(tilt_vector.x(), tilt_vector.y(), turn), turn_constraint
+
+
+def _bounded_relative_rotation_action(
+    current: agx.Quat,
+    target: agx.Quat,
+    tilt_frame: TiltFrame,
+    heading: float,
+    scale: np.ndarray,
+    offset: np.ndarray,
+    bounds: ActionBounds,
+) -> list[float]:
+    if isinstance(bounds, dict):
+        raise ValueError("Pose actions require a single action_bounds pair.")
+    low, high = map(float, np.asarray(bounds, dtype=np.float32))
+    if not low <= high:
+        raise ValueError("Pose action_bounds must satisfy low <= high.")
+
+    target_quaternion = np.asarray([target.x(), target.y(), target.z(), target.w()])
+
+    def orientation_error(action: np.ndarray) -> np.ndarray:
+        delta = agx.Vec3(*(action * scale + offset).tolist())
+        rotation = resolve_relative_tool_rotation(current, delta, tilt_frame, heading)
+        quaternion = np.asarray([rotation.x(), rotation.y(), rotation.z(), rotation.w()])
+        if np.dot(quaternion, target_quaternion) < 0:
+            quaternion = -quaternion
+        # Twice the quaternion chord distance approximates the angle error near the target.
+        return 2 * (quaternion - target_quaternion)
+
+    def matches_target(action: np.ndarray) -> bool:
+        return bool(
+            np.all((low <= action) & (action <= high))
+            and np.linalg.norm(orientation_error(action)) <= _ROTATION_TOLERANCE
+        )
+
+    angles, turn_constraint = _relative_tool_rotation_components(current, target, tilt_frame, heading)
+    analytic_action = (np.asarray([angles.x(), angles.y(), angles.z()]) - offset) / scale
+    # Keep the closed-form solution when the turn is well determined. Near a horizontal tool axis,
+    # a small turn constraint can amplify float32 noise and select large, opposing rotations.
+    analytic_float32 = analytic_action.astype(np.float32)
+    if turn_constraint >= 1e-3 and matches_target(analytic_float32):
+        return analytic_float32.tolist()
+
+    neutral = np.clip(-offset / scale, low, high).astype(np.float64)
+    if low < high:
+
+        def residual(action: np.ndarray) -> np.ndarray:
+            # Prefer small deltas where multiple bounded commands reproduce the same orientation.
+            return np.concatenate((orientation_error(action), 1e-5 * (action * scale + offset)))
+
+        solution = least_squares(residual, neutral, bounds=(low, high), gtol=1e-14)
+        action = solution.x.astype(np.float32)
+        if matches_target(action):
+            return action.tolist()
+
+        # A weakly constrained axis may need a larger motion for an accurate match.
+        initial = np.clip(analytic_action, low, high)
+        solution = least_squares(orientation_error, initial, bounds=(low, high), gtol=1e-14)
+        action = solution.x.astype(np.float32)
+        if matches_target(action):
+            return action.tolist()
+    elif matches_target(neutral.astype(np.float32)):
+        return neutral.tolist()
+
+    raise UnrepresentableRotationError(
+        f"Could not match the target orientation within destination rotation action bounds {bounds}."
+    )
 
 
 class FromTaskSpaceConverter(TaskSpaceAction[agx_math.AgxPose]):
@@ -236,6 +310,7 @@ class FromTaskSpaceConverter(TaskSpaceAction[agx_math.AgxPose]):
         init_guess_type: InitGuessTypes = "joint_pos",
         *,
         target_tilt_frame: TiltFrame | None = None,
+        target_action_bounds: ActionBounds | None = None,
         **kwargs,
     ) -> list[float]:
         ee_pose, extra_action = self._resolve_extra_action(action)
@@ -243,20 +318,26 @@ class FromTaskSpaceConverter(TaskSpaceAction[agx_math.AgxPose]):
         processed_action = self.processed_actions.tolist()
         current_pos, current_quat, q = self._get_pose_and_joint_state(state, init_guess_type)
         rel_pos = np.asarray(processed_action[:3]) - np.asarray(current_pos)
-        converted_physical_action = list(rel_pos)
+        scale = self._converted_action_scale
+        offset = self._converted_action_offset
         if isinstance(self.cfg, TaskSpacePoseActionCfg):
             tilt_frame = target_tilt_frame if target_tilt_frame is not None else self.cfg.tilt_frame
             heading = q[0] if tilt_frame == "heading" else 0.0
             action_quat = agx_math.quat_from_angle_axis(agx.Vec3(*processed_action[3:6]))
-            converted_physical_action.extend(
-                _relative_tool_rotation_components(current_quat, action_quat, tilt_frame, heading)
+            pose_scale = np.broadcast_to(np.asarray(scale, dtype=np.float32), (self.action_dim,))
+            pose_offset = np.broadcast_to(np.asarray(offset, dtype=np.float32), (self.action_dim,))
+            rel_position_action = _invert_new_action_term_transform(
+                rel_pos.tolist(), pose_scale[:3].tolist(), pose_offset[:3].tolist()
             )
-        converted_action = _invert_new_action_term_transform(
-            converted_physical_action,
-            self._converted_action_scale,
-            self._converted_action_offset,
-        )
+            if np.any(pose_scale[3:] == 0):
+                raise ValueError("Cannot invert an action-term transform with a zero scale.")
+            bounds = self.cfg.action_bounds if target_action_bounds is None else target_action_bounds
+            rel_rotation_action = _bounded_relative_rotation_action(
+                current_quat, action_quat, tilt_frame, heading, pose_scale[3:], pose_offset[3:], bounds
+            )
+            return [*rel_position_action, *rel_rotation_action, *extra_action]
 
+        converted_action = _invert_new_action_term_transform(rel_pos.tolist(), scale, offset)
         return [*converted_action, *extra_action]
 
     def relative_to_absolute_action(
