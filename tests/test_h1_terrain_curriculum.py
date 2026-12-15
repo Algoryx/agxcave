@@ -18,7 +18,10 @@ from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndSetDifficulty, F
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldData, HeightfieldGenerator
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
-from agxcave.agxtasks.locomotion.config.unitree_h1.deformable_locomotion_cfg import DeformableLocomotionEnvCfg
+from agxcave.agxtasks.locomotion.config.unitree_h1.deformable_locomotion_cfg import (
+    DeformableCurriculumCfg,
+    DeformableLocomotionEnvCfg,
+)
 from agxcave.agxtasks.locomotion.mdp.terrain_curriculum import TerrainDifficultyCurriculum
 
 
@@ -28,6 +31,12 @@ def _perfect_tracking(env: ManagerBasedEnv) -> torch.Tensor:
 
 def _perfect_yaw_tracking(env: ManagerBasedEnv) -> torch.Tensor:
     return torch.tensor(2.0)
+
+
+def _terrain_curriculum_cfg(**overrides: object) -> CurriculumTermCfg:
+    cfg = DeformableCurriculumCfg().terrain_prog
+    cfg.params.update(overrides)
+    return cfg
 
 
 @pytest.fixture
@@ -51,9 +60,7 @@ def curriculum_env() -> ManagerBasedEnv:
         ),
         env,
     )
-    env.curriculum_manager = CurriculumManager(
-        {"terrain_prog": CurriculumTermCfg(func=TerrainDifficultyCurriculum)}, env
-    )
+    env.curriculum_manager = CurriculumManager({"terrain_prog": _terrain_curriculum_cfg()}, env)
     return env
 
 
@@ -102,7 +109,7 @@ def test_initial_reset_does_not_count_and_normal_resets_preserve_window(curricul
     assert _term(curriculum_env).difficulty == 0.5
 
 
-@pytest.mark.parametrize("fractions", [(0.79, 1.0, 1.0), (1.0, 0.69, 1.0), (1.0, 1.0, 0.69), (float("nan"), 1.0, 1.0)])
+@pytest.mark.parametrize("fractions", [(0.79, 1.0, 1.0), (1.0, 0.69, 1.0), (1.0, 1.0, 0.39), (float("nan"), 1.0, 1.0)])
 def test_survival_without_each_tracking_threshold_cannot_promote(
     curriculum_env: ManagerBasedEnv, fractions: tuple[float, float, float]
 ) -> None:
@@ -147,7 +154,7 @@ def test_repeated_reset_without_steps_does_not_rescore_an_episode(curriculum_env
 
 def test_demotion_and_saturation_respect_level_bounds(curriculum_env: ManagerBasedEnv) -> None:
     curriculum_env.curriculum_manager = CurriculumManager(
-        {"terrain_prog": CurriculumTermCfg(func=TerrainDifficultyCurriculum, params={"initial_difficulty": 4.8})},
+        {"terrain_prog": _terrain_curriculum_cfg(initial_difficulty=4.8)},
         curriculum_env,
     )
     for _ in range(10):
@@ -183,20 +190,18 @@ def test_invalid_threshold_configuration_is_rejected(
     curriculum_env: ManagerBasedEnv, params: dict[str, object]
 ) -> None:
     with pytest.raises(ValueError, match="Terrain curriculum"):
-        CurriculumManager(
-            {"terrain_prog": CurriculumTermCfg(func=TerrainDifficultyCurriculum, params=params)}, curriculum_env
-        )
+        CurriculumManager({"terrain_prog": _terrain_curriculum_cfg(**params)}, curriculum_env)
 
 
 def test_cached_or_unscalable_terrain_cannot_silently_ignore_curriculum(curriculum_env: ManagerBasedEnv) -> None:
     terrain = cast(DeformableTerrain, curriculum_env.scene.terrain)
     terrain.cfg.regenerate_each_episode = False
     with pytest.raises(ValueError, match="regenerate_each_episode=True"):
-        TerrainDifficultyCurriculum(CurriculumTermCfg(), curriculum_env)
+        TerrainDifficultyCurriculum(_terrain_curriculum_cfg(), curriculum_env)
     terrain.cfg.regenerate_each_episode = True
     terrain.cfg.heightfield = HeightfieldGeneratorCfg(recipe=FlatCfg())
     with pytest.raises(ValueError, match="configurable difficulty"):
-        TerrainDifficultyCurriculum(CurriculumTermCfg(), curriculum_env)
+        TerrainDifficultyCurriculum(_terrain_curriculum_cfg(), curriculum_env)
 
 
 def test_promotion_regenerates_native_heights_before_reward_reset_without_rebuilding_tools(
@@ -285,11 +290,7 @@ def test_disabled_progression_holds_initial_difficulty_beyond_scoring_windows(
     curriculum_env: ManagerBasedEnv, successful: bool
 ) -> None:
     curriculum_env.curriculum_manager = CurriculumManager(
-        {
-            "terrain_prog": CurriculumTermCfg(
-                func=TerrainDifficultyCurriculum, params={"enabled": False, "initial_difficulty": 2.5}
-            )
-        },
+        {"terrain_prog": _terrain_curriculum_cfg(enabled=False, initial_difficulty=2.5)},
         curriculum_env,
     )
     for _ in range(30):
@@ -306,4 +307,4 @@ def test_disabled_progression_holds_initial_difficulty_beyond_scoring_windows(
 
 def test_curriculum_enabled_flag_rejects_nonboolean(curriculum_env: ManagerBasedEnv) -> None:
     with pytest.raises(ValueError, match="enabled must be a boolean"):
-        TerrainDifficultyCurriculum(CurriculumTermCfg(params={"enabled": "false"}), curriculum_env)
+        TerrainDifficultyCurriculum(_terrain_curriculum_cfg(enabled="false"), curriculum_env)
