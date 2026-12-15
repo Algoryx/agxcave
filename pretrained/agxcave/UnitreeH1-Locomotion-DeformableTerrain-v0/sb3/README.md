@@ -43,20 +43,12 @@ AGX Cave material, rendering and sensor configuration. In the foot contact
 material, `surface_viscosity: 1.0e-5` became `friction_compliance: 1.0e-5`, and
 `damping: 0.075` became `attenuation: 37.5` for the 0.002 s physics timestep.
 
-For older experimental runs, work on a copy of the saved `env.yaml`. Use the
-bundled configuration as a reference for obsolete fields such as
-`scene.foot_ground_cm.mode`, `scene.terrain.reset_avalanche_mode` and
-`scene.target_position`. The H1 loader migrates the former Python foot-deformer
-asset and its attachment names. Other legacy fields, including material
-parameters, need to match the current schema.
-
 ## Reproducing the original experiments
 
-The original evaluation used an unflattened spawn area. The registered task
-now supplies a flat center even when a saved config lacks the field. Set
-`env.scene.terrain.heightfield.flat_patch.enabled=false` for an unflattened
-heightfield. The sand-trained run used guarded avalanche resets. Current playback
-queues the full native scan on reset.
+The original evaluation used an unflattened spawn area. Set
+`env.scene.terrain.heightfield.recipe.children.2.enabled=false` for an
+unflattened heightfield. The sand-trained run used guarded avalanche resets.
+Current playback queues the full native scan on reset.
 
 The task profile sets the evaluation terrain and gait, while the initial gait
 phase is sampled at reset. For exact replay, record the AGX and dependency

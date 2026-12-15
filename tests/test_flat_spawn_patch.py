@@ -1,6 +1,5 @@
 """Physical spawn support and deterministic, local heightfield flattening."""
 
-from copy import deepcopy
 from pathlib import Path
 from typing import cast
 
@@ -14,7 +13,7 @@ from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_FOOT_BODY_NAMES
 from agxcave.agxenvs.sensors import HeightScanner
-from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg, AndFlatInCenterCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndFlatInCenterCfg, CombinedHeightfieldRecipeCfg, FlatCfg
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldGenerator
 from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 from agxcave.agxtasks.locomotion.config.unitree_h1.deformable_locomotion_cfg import DeformableLocomotionEnvCfg
@@ -28,13 +27,16 @@ def test_flat_patch_preserves_outer_roughness_and_random_stream(n: int, spacing:
     HeightfieldGenerator(HeightfieldGeneratorCfg(recipe=FlatCfg())).generate(
         resolution=(2, 2), size=(1.0, 1.0), rng=np.random.default_rng(0)
     )
-    cfg = deepcopy(cast(HeightfieldGeneratorCfg, DeformableLocomotionEnvCfg().scene.terrain.heightfield))
+    cfg = DeformableLocomotionEnvCfg().scene.terrain.heightfield
+    assert isinstance(cfg, HeightfieldGeneratorCfg)
+    assert isinstance(cfg.recipe, CombinedHeightfieldRecipeCfg)
     cfg.recipe.set_parameter("difficulty", 5.0)
-    cfg.flat_patch = None
+    patch = cfg.recipe.children.pop()
+    assert isinstance(patch, AndFlatInCenterCfg)
     size = (n - 1) * spacing
     kwargs = {"resolution": (n, n), "size": (size, size)}
     plain = HeightfieldGenerator(cfg).generate(**kwargs, rng=np.random.default_rng(seed))
-    cfg.flat_patch = AndFlatInCenterCfg(width=0.8, transition_width=0.25, randomize_orientation=False)
+    cfg.recipe.children.append(patch)
     before = np.random.get_state()
     flat = HeightfieldGenerator(cfg).generate(**kwargs, rng=np.random.default_rng(seed))
     after = np.random.get_state()
@@ -56,7 +58,7 @@ def test_flat_patch_preserves_outer_roughness_and_random_stream(n: int, spacing:
     np.testing.assert_array_equal(flat.extent, plain.extent)
     np.testing.assert_array_equal(flat.position_xy, plain.position_xy)
 
-    cfg.flat_patch.enabled = False
+    patch.enabled = False
     disabled = HeightfieldGenerator(cfg).generate(**kwargs, rng=np.random.default_rng(seed))
     np.testing.assert_array_equal(disabled.heights, plain.heights)
 
@@ -78,16 +80,14 @@ def test_saved_reference_and_hydra_controls_provide_two_supported_native_feet(n:
         / "pretrained/agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0/sb3/sand_trained.zip"
     )
     task = "agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0"
-    # The original snapshot intentionally has no flat_patch field. Restoring it
-    # must keep this newly registered task default without changing recipe lists.
     cfg = _load_play_env_cfg(str(checkpoint), DeformableLocomotionEnvCfg(), task)
     cfg, _ = _apply_play_hydra_overrides(
         cfg,
         {},
         [
-            "env.scene.terrain.heightfield.flat_patch.enabled=true",
-            "env.scene.terrain.heightfield.flat_patch.width=0.8",
-            "env.scene.terrain.heightfield.flat_patch.transition_width=0.25",
+            "env.scene.terrain.heightfield.recipe.children.2.enabled=true",
+            "env.scene.terrain.heightfield.recipe.children.2.width=0.8",
+            "env.scene.terrain.heightfield.recipe.children.2.transition_width=0.25",
             "env.curriculums.terrain_prog.params.enabled=false",
             "env.curriculums.terrain_prog.params.initial_difficulty=5.0",
             "env.curriculums.terrain_prog.params.max_difficulty=5.0",

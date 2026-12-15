@@ -131,15 +131,16 @@ within the test area. The task terminates on low pelvis height and timeout.
 The default [flat spawn patch](../guides/terrains.md#optional-flat-center) is a
 0.8 m square with a 0.25 m blend on each side. It gives the feet a level starting
 surface while keeping the surrounding roughness. The patch remains deformable.
-To change its width or disable it, append the relevant override to training or
-playback:
+The flat center is the third recipe step (`children.2`), after difficulty
+scaling. To change its width or disable it, append the relevant override to
+training or playback:
 
 ```bash
---hydra-override env.scene.terrain.heightfield.flat_patch.width=0.6
+--hydra-override env.scene.terrain.heightfield.recipe.children.2.width=0.6
 ```
 
 ```bash
---hydra-override env.scene.terrain.heightfield.flat_patch.enabled=false
+--hydra-override env.scene.terrain.heightfield.recipe.children.2.enabled=false
 ```
 
 The curriculum term sets the difficulty of a generated heightfield, including

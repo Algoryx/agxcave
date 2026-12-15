@@ -12,13 +12,13 @@ import numpy as np
 import pytest
 import torch
 from stable_baselines3 import PPO
-import yaml
 
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_CFG, UNITREE_H1_DEFORMABLE_CFG
 from agxcave.agxenvs.managers.curriculum_manager import CurriculumManager
 from agxcave.agxenvs.terrains import HeightfieldGeneratorCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndFlatInCenterCfg, CombinedHeightfieldRecipeCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg
 from agxcave.agxenvs.utils.hydra_utils import register_task_to_hydra
 from agxcave.agxtasks.locomotion.config.unitree_h1.base_locomotion_cfg import H1LocomotionEnvCfg, H1SceneCfg
@@ -124,7 +124,10 @@ def test_documented_playback_profile_follows_saved_training_config(tmp_path: Pat
         terrain.regenerate_each_episode = False
         terrain.render_compaction = False
         assert isinstance(terrain.heightfield, HeightfieldGeneratorCfg)
-        terrain.heightfield.flat_patch = None
+        assert isinstance(terrain.heightfield.recipe, CombinedHeightfieldRecipeCfg)
+        patch = terrain.heightfield.recipe.children[-1]
+        assert isinstance(patch, AndFlatInCenterCfg)
+        patch.enabled = False
         assert saved.scene.viewer is not None
         saved.scene.viewer.camera_mode = "free"
         saved.terminations.max_steps.params["limit"] = 50
@@ -144,8 +147,9 @@ def test_documented_playback_profile_follows_saved_training_config(tmp_path: Pat
     )
     assert t.regenerate_each_episode and t.render_compaction
     assert isinstance(t.heightfield, HeightfieldGeneratorCfg)
-    patch = t.heightfield.flat_patch
-    assert patch is not None and patch.enabled
+    assert isinstance(t.heightfield.recipe, CombinedHeightfieldRecipeCfg)
+    patch = t.heightfield.recipe.children[-1]
+    assert isinstance(patch, AndFlatInCenterCfg) and patch.enabled
     assert (patch.width, patch.transition_width, patch.pitch_deg, patch.randomize_orientation) == (0.8, 0.25, 0, False)
     assert cfg.terminations.max_steps.params["limit"] == 2000
     assert not cfg.commands.base_velocity.curriculum
@@ -175,7 +179,8 @@ def test_explicit_overrides_can_customize_deformable_playback_profile() -> None:
             "env.curriculums.terrain_prog.params.initial_difficulty=2.5",
             "env.curriculums.terrain_prog.params.max_difficulty=2.5",
             "++env.curriculums.vel_prog.params.initial_cycle_time=0.6",
-            "env.scene.terrain.heightfield.flat_patch.enabled=false",
+            "env.scene.terrain.heightfield.recipe.children.2.enabled=false",
+            "env.scene.terrain.heightfield.recipe.children.2.width=0.6",
         ],
     )
     assert cfg.scene.terrain.num_elements_x == 251
@@ -184,8 +189,11 @@ def test_explicit_overrides_can_customize_deformable_playback_profile() -> None:
     assert cfg.curriculums.terrain_prog.params["max_difficulty"] == 2.5
     assert cfg.curriculums.vel_prog.params["initial_cycle_time"] == 0.6
     assert isinstance(cfg.scene.terrain.heightfield, HeightfieldGeneratorCfg)
-    assert cfg.scene.terrain.heightfield.flat_patch is not None
-    assert not cfg.scene.terrain.heightfield.flat_patch.enabled
+    assert isinstance(cfg.scene.terrain.heightfield.recipe, CombinedHeightfieldRecipeCfg)
+    patch = cfg.scene.terrain.heightfield.recipe.children[2]
+    assert isinstance(patch, AndFlatInCenterCfg)
+    assert not patch.enabled and patch.width == 0.6
+    assert patch.transition_width == 0.25
     assert cfg.scene.viewer is None
 
 
@@ -220,43 +228,22 @@ def test_bundled_policy_predicts_for_both_native_task_contracts(deformable: bool
         env.close()
 
 
-def test_legacy_h1_playback_preserves_settings_with_openplx_feet(tmp_path: Path) -> None:
-    legacy = UNITREE_H1_CFG.plx_cfg
+def test_bundled_h1_playback_loads_openplx_feet_and_attachments() -> None:
     expected = UNITREE_H1_DEFORMABLE_CFG.plx_cfg
-    checkpoint = tmp_path / "model.zip"
-    (tmp_path / "env.yaml").write_text(
-        yaml.safe_dump(
-            {
-                "foot_deformer_backend": "python",
-                "scene": {
-                    "robot": {
-                        "class_type": "agxcave.agxenvs.assets.unitree_h1.unitree_h1_deformers:UnitreeH1FootDeformers",
-                        "debug_render_deformers": True,
-                        "foot_x_range": [-0.095, 0.194],
-                        "plx_cfg": {
-                            "model_name": legacy.model_name,
-                            "model_path": str(legacy.model_path),
-                            "visible": False,
-                        },
-                    },
-                    "terrain_height_scanner": {"origin_name": legacy.get_full_name("pelvis")},
-                    "contact_sensor": {"model_name": legacy.get_full_model_name()},
-                    "viewer": {"origin_name": legacy.get_full_name("torso_link"), "camera_mode": "free"},
-                },
-            }
-        )
-    )
-    cfg = _load_play_env_cfg(str(checkpoint), DeformableLocomotionEnvCfg(), SOIL_TASK)
+    cfg = _load_play_env_cfg(str(SAND_TRAINED_MODEL), DeformableLocomotionEnvCfg(), SOIL_TASK)
     scene = cfg.scene
     assert scene.robot.class_type is Articulation
     assert scene.robot.plx_cfg.model_name == expected.model_name
     assert scene.robot.plx_cfg.model_path == expected.model_path
-    assert scene.robot.plx_cfg.visible is False
     assert scene.terrain_height_scanner.origin_name == expected.get_full_name("pelvis")
     assert scene.contact_sensor.model_name == expected.get_full_model_name()
     assert scene.viewer is not None
-    assert scene.viewer.origin_name == expected.get_full_name("torso_link")
-    assert scene.viewer.camera_mode == "free"
+    assert scene.viewer.origin_name == expected.get_full_name("pelvis")
+    assert isinstance(scene.terrain.heightfield, HeightfieldGeneratorCfg)
+    assert isinstance(scene.terrain.heightfield.recipe, CombinedHeightfieldRecipeCfg)
+    patch = scene.terrain.heightfield.recipe.children[2]
+    assert isinstance(patch, AndFlatInCenterCfg)
+    assert patch.enabled and patch.width == 0.8
 
 
 def test_openplx_foot_deformers_displace_soil_after_each_reset() -> None:

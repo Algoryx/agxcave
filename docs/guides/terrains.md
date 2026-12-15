@@ -84,16 +84,15 @@ See [SB3 random seeds](stable_baselines3.md#sb3-random-seeds) for worker behavio
 
 ### Optional flat center
 
-Procedurally generated heightfields can flatten their center after the recipe
-has run, including after curriculum difficulty scaling:
+Append `AndFlatInCenterCfg` to a procedural recipe to flatten its center after
+the preceding steps, including any curriculum difficulty scaling:
 
 ```python
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndFlatInCenterCfg
 from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 
 heightfield = HeightfieldGeneratorCfg(
-    recipe=my_rough_recipe,
-    flat_patch=AndFlatInCenterCfg(width=0.8, transition_width=0.25, randomize_orientation=False),
+    recipe=my_rough_recipe + AndFlatInCenterCfg(width=0.8, transition_width=0.25, randomize_orientation=False),
 )
 ```
 
@@ -102,10 +101,9 @@ The example uses a horizontal square center at z=0 and a cubic blend across
 and the terrain retains its physical material and compaction.
 `AndFlatInCenterCfg` defaults to a sharp boundary (`transition_width=0.0`)
 and randomized orientation. Set `randomize_orientation=False` for a fixed plane.
-`flat_patch=None` (the shared default) or `flat_patch.enabled=False` leaves the
-recipe output unchanged. Only the H1 deformable-locomotion task enables it by
-default. Saved snapshots without the field retain the registered task's default;
-explicitly disable the patch when reproducing an older unflattened protocol.
+Omit the step or set `enabled=False` to leave the recipe output unchanged.
+See the [H1 task's spawn settings](../tasks/unitree_h1_locomotion_deformable_terrain.md#spawn-and-terrain-settings)
+for an example of overriding the step from the command line.
 
 ### Initial soil state and particle sizing
 

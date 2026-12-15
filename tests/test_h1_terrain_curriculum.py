@@ -212,7 +212,7 @@ def test_promotion_regenerates_native_heights_before_reward_reset_without_rebuil
         rng: np.random.Generator,
     ) -> HeightfieldData:
         # Deterministic heights isolate reset ordering from random Octaves shape.
-        level = float(source.cfg.recipe.modules[-1][1])
+        level = float(next(value for name, value in source.cfg.recipe.modules if name == "Scale"))
         generated_levels.append(level)
         sx, sy = size
         return HeightfieldData(

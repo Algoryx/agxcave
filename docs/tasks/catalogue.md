@@ -471,7 +471,7 @@ Track commanded walking velocities with a Unitree H1 humanoid on rough, deformab
 | Property | Value |
 | --- | --- |
 | Task ID | `agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0` |
-| Environment configuration | [DeformableLocomotionEnvCfg](../../agxcave/agxtasks/locomotion/config/unitree_h1/deformable_locomotion_cfg.py) |
+| Environment configuration | [DeformableLocomotionEnvCfg](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/locomotion/config/unitree_h1/deformable_locomotion_cfg.py) |
 | Scene assets | `robot`: Articulation; `terrain`: DeformableTerrain |
 | Actions | `joint_pos`: JointPositionAction |
 | Observations | **policy:** `base_lin_vel`, `base_ang_vel`, `commands`, `projected_gravity`, `dof_pos_rel`, `dof_vel`, `last_actions`, `sin_cos_phase`, `stance_mask`, `foot_contact` |

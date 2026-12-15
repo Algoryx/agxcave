@@ -1,16 +1,13 @@
 """Adapt pretrained H1 locomotion to regenerated deformable terrain."""
 
-from copy import deepcopy
-from typing import Any, override
-
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_DEFORMABLE_CFG
 from agxcave.agxenvs.managers import CurriculumTermCfg, EventTermCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.terrains import HeightfieldGeneratorCfg
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import (
+    AndFlatInCenterCfg,
     AndSetDifficulty,
     CombinedHeightfieldRecipeCfg,
-    AndFlatInCenterCfg,
 )
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -23,7 +20,7 @@ from . import base_locomotion_cfg as shared
 
 _DEFORMABLE_MODEL_NAME = UNITREE_H1_DEFORMABLE_CFG.plx_cfg.get_full_model_name()
 _DEFORMABLE_ROOT = UNITREE_H1_DEFORMABLE_CFG.plx_cfg.get_full_name(UNITREE_H1_DEFORMABLE_CFG.reference_body_name)
-_LEGACY_DEFORMER_CLASS = "agxcave.agxenvs.assets.unitree_h1.unitree_h1_deformers:UnitreeH1FootDeformers"
+_FLAT_CENTER = AndFlatInCenterCfg(width=0.8, transition_width=0.25, randomize_orientation=False)
 
 
 @configclass
@@ -42,7 +39,6 @@ class DeformableSceneCfg(shared.H1SceneCfg):
         max_depth=1.0,
         seed=None,
         heightfield=HeightfieldGeneratorCfg(
-            flat_patch=AndFlatInCenterCfg(width=0.8, transition_width=0.25, randomize_orientation=False),
             recipe=CombinedHeightfieldRecipeCfg(
                 children=[
                     [
@@ -60,6 +56,7 @@ class DeformableSceneCfg(shared.H1SceneCfg):
                         ("WeightedSum", {}),
                     ],
                     AndSetDifficulty(difficulty=0.0),
+                    _FLAT_CENTER,
                 ]
             ),
         ),
@@ -133,38 +130,6 @@ class DeformableLocomotionEnvCfg(shared.H1LocomotionEnvCfg):
     curriculums: DeformableCurriculumCfg = DeformableCurriculumCfg()
     events: DeformableEventsCfg = DeformableEventsCfg()
 
-    @override
-    def from_dict(self, data: dict[str, Any]) -> None:
-        """Upgrade saved H1 configs that used the temporary Python foot deformers."""
-        scene = data.get("scene") or {}
-        robot = scene.get("robot") or {}
-        if robot.get("class_type") == _LEGACY_DEFORMER_CLASS:
-            data = deepcopy(data)
-            data.pop("foot_deformer_backend", None)
-            scene = data["scene"]
-            robot = scene["robot"]
-            for key in (
-                "class_type",
-                "foot_x_range",
-                "foot_half_width",
-                "cutting_edge_z",
-                "top_edge_z",
-                "debug_render_deformers",
-            ):
-                robot.pop(key, None)
-            plx = robot.get("plx_cfg", {})
-            plx.pop("model_name", None)
-            plx.pop("model_path", None)
-            for name in ("viewer", "terrain_height_scanner"):
-                attached = scene.get(name)
-                target = attached.get("origin_name") if attached else None
-                if isinstance(target, str) and target.startswith(f"{shared.UNITREE_H1_MODEL_NAME}."):
-                    attached["origin_name"] = _DEFORMABLE_MODEL_NAME + target.removeprefix(shared.UNITREE_H1_MODEL_NAME)
-            contact_sensor = scene.get("contact_sensor")
-            if contact_sensor and contact_sensor.get("model_name") == shared.UNITREE_H1_MODEL_NAME:
-                contact_sensor["model_name"] = _DEFORMABLE_MODEL_NAME
-        super().from_dict(data)
-
     def play_mode(self) -> None:
         """Use fine terrain and fixed roughness for checkpoint playback."""
         super().play_mode()
@@ -180,9 +145,13 @@ class DeformableLocomotionEnvCfg(shared.H1LocomotionEnvCfg):
         terrain.regenerate_each_episode = True
         terrain.render_compaction = True
         if isinstance(terrain.heightfield, HeightfieldGeneratorCfg):
-            terrain.heightfield.flat_patch = AndFlatInCenterCfg(
-                width=0.8, transition_width=0.25, randomize_orientation=False
-            )
+            recipe = terrain.heightfield.recipe
+            if not isinstance(recipe, CombinedHeightfieldRecipeCfg):
+                terrain.heightfield.recipe = recipe + _FLAT_CENTER.copy()
+            elif recipe.children and isinstance(recipe.children[-1], AndFlatInCenterCfg):
+                recipe.children[-1] = _FLAT_CENTER.copy()
+            else:
+                recipe.children.append(_FLAT_CENTER.copy())
 
         if self.scene.viewer is not None:
             self.scene.viewer.camera_mode = "orbit"
