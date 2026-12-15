@@ -27,6 +27,7 @@ REPOSITORY = Path(__file__).resolve().parents[1]
 CATALOGUE = Path("docs/tasks/catalogue.md")
 DESCRIPTIONS = Path("docs/tasks/descriptions.toml")
 SCREENSHOTS = Path("docs/tasks/screenshots")
+GITHUB_SOURCE = "https://github.com/Algoryx/agxcave/blob/main"
 
 
 @dataclass(frozen=True)
@@ -212,7 +213,7 @@ def collect_tasks(specs: Iterable[EnvSpec], root: Path) -> list[Task]:
             Task(
                 spec.id,
                 " ".join(description.split()),
-                f"[{class_name}](../../{source.as_posix()})",
+                f"[{class_name}]({GITHUB_SOURCE}/{source.as_posix()})",
                 discover_policies(root, spec.id),
                 screenshot_path(spec.id).relative_to(CATALOGUE.parent).as_posix()
                 if (root / screenshot_path(spec.id)).is_file()

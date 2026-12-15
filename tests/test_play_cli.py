@@ -785,6 +785,23 @@ def test_play_rehydrates_all_enum_types_in_saved_environment_config(tmp_path):
     assert env_cfg.parameters["playback_mode"] is _PlaybackMode.RUNNING
 
 
+@pytest.mark.parametrize("initial_texture", [None, Path("default.jpg")])
+def test_play_restores_empty_texture_as_disabled(tmp_path, initial_texture):
+    from agxcave.agxenvs.assets import BoxRigidBodyCfg
+    from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+
+    @configclass
+    class TextureEnvCfg(ConfigBase):
+        box: BoxRigidBodyCfg = BoxRigidBodyCfg(texture_file=initial_texture)
+
+    (tmp_path / "env.yaml").write_text(yaml.safe_dump({"box": {"texture_file": ""}}))
+    cfg = TextureEnvCfg()
+
+    _load_play_env_cfg(str(tmp_path / "model.zip"), cfg, "agxcave/Task-v0")
+
+    assert cfg.box.texture_file is None
+
+
 def test_play_restores_path_values_in_saved_environment_config(tmp_path):
     model_path = tmp_path / "final_model.zip"
     saved_model_path = tmp_path / "PandaWithTool.openplx"

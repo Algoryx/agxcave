@@ -77,7 +77,8 @@ class RelaxationCfg(ConfigBase):
     Bodies used for default velocity-based relaxation status.
 
     If empty, the asset chooses an asset-local default: rigid bodies evaluate
-    themselves, while articulations evaluate their configured ``reference_body_name``.
+    themselves, articulations evaluate their configured ``reference_body_name``,
+    and rigid body collections evaluate every body using its collection key.
     """
     required: bool = True
     """

@@ -98,7 +98,7 @@ class RigidBody(AssetBase, ABC):
         if self.cfg.texture_file:
             agxRender.setBaseColor(visual, agx.Vec4f(1.0, 1.0, 1.0, 1.0))
             scale_u, scale_v = self.cfg.texture_scale
-            agxRender.setBaseColorTexturePath(visual, self.cfg.texture_file)
+            agxRender.setBaseColorTexturePath(visual, str(self.cfg.texture_file))
             agxRender.setTextureScale(visual, scale_u, scale_v)
         else:
             agxRender.setBaseColor(visual, agx.Vec4f(r, g, b, 1.0))

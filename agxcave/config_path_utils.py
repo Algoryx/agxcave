@@ -1,18 +1,18 @@
-"""Serialize paths in saved CLI configuration snapshots."""
+"""Serialize bundled asset paths independently of the AGX Cave installation."""
 
 from pathlib import Path, PurePosixPath
-
 
 AGXCAVE_PACKAGE_PATH_PREFIX = "agxcave://"
 
 
 def agxcave_package_root() -> Path:
     """Return the package directory containing AGX Cave's bundled assets."""
-    return Path(__file__).resolve().parent.parent
+    return Path(__file__).resolve().parent
 
 
-def serialize_config_path(path: Path) -> str:
+def serialize_config_path(path: str | Path) -> str:
     """Encode bundled AGX Cave assets independently of their install location."""
+    path = Path(path)
     if not path.is_absolute():
         return str(path)
 

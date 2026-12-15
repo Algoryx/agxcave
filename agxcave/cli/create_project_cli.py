@@ -10,7 +10,7 @@ from pathlib import Path
 from textwrap import dedent
 
 
-DEFAULT_AGXCAVE_URL = "git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git"
+DEFAULT_AGXCAVE_URL = "git+https://github.com/Algoryx/agxcave.git"
 DEFAULT_AGXCAVE_REF = "main"
 DEFAULT_TASK_NAME = "Custom-Task"
 AGXCAVE_NAMESPACE = "agxcave"

@@ -38,6 +38,14 @@ from agxcave.agxenvs.mdp.events import randomize_asset_geometry
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, RelaxedBodyCfg
 
 
+@pytest.mark.parametrize("cfg_type", [BoxRigidBodyCfg, MultiSquareLogCfg])
+@pytest.mark.parametrize("texture", [None, "", "bark.jpg", Path("bark.jpg")])
+def test_rigid_body_texture_overrides_normalize_paths(cfg_type, texture):
+    cfg = cfg_type()
+    cfg.from_dict({"texture_file": texture})
+    assert cfg.texture_file == (Path(texture) if texture else None)
+
+
 def test_box_rigid_body_creation(application):
     cfg = BoxRigidBodyCfg(
         name="box",
