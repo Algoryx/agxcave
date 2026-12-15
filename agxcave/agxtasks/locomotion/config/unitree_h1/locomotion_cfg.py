@@ -2,10 +2,12 @@
 
 from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_CFG
+from agxcave.agxenvs.scene.materials.contact_material_cfg import FrictionModelCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
 from agxcave.agxenvs.utils.configclass import configclass
 
 from .base_locomotion_cfg import (
+    H1_FOOT_GROUND_CM_CFG,
     H1_HEIGHT_SCANNER_CFG,
     H1LocomotionEnvCfg,
     H1SceneCfg,
@@ -27,9 +29,6 @@ from .base_locomotion_cfg import (
 class SceneCfg(H1SceneCfg):
     """Ordinary H1, rigid terrain and a reset-only height scanner."""
 
-    # Preserve the native creation order used by the original rigid task.
-    robot: ArticulationCfg = UNITREE_H1_CFG
-
     terrain: RigidTerrainCfg = RigidTerrainCfg(
         name="UnitreeH1.RigidTerrain",
         material_name="UnitreeH1.FloorMaterial",
@@ -42,7 +41,10 @@ class SceneCfg(H1SceneCfg):
         texture_scale=(30.0, 30.0),
     )
 
+    robot: ArticulationCfg = UNITREE_H1_CFG
     terrain_height_scanner = H1_HEIGHT_SCANNER_CFG.replace(height_field_geometry_name="UnitreeH1.RigidTerrain")
+    # Specify the same ScaleBox friction model that OpenPLX supplied in the robot-first scene.
+    foot_ground_cm = H1_FOOT_GROUND_CM_CFG.replace(friction_model=FrictionModelCfg())
 
 
 @configclass
@@ -50,3 +52,8 @@ class LocomotionEnvCfg(H1LocomotionEnvCfg):
     """Rigid-ground locomotion with the original training defaults."""
 
     scene: SceneCfg = SceneCfg()
+
+    def play_mode(self) -> None:
+        super().play_mode()
+        if self.scene.foot_ground_cm.friction_model is None:
+            self.scene.foot_ground_cm.friction_model = FrictionModelCfg()

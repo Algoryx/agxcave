@@ -5,6 +5,7 @@ from pathlib import Path
 import shlex
 from typing import cast
 
+import agx
 import agxSDK
 import agxTerrain
 import gymnasium as gym
@@ -17,6 +18,7 @@ from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_CFG, UNITREE_H1_DEFORMABLE_CFG
 from agxcave.agxenvs.managers.curriculum_manager import CurriculumManager
+from agxcave.agxenvs.scene.materials.contact_material_cfg import FrictionModelCfg
 from agxcave.agxenvs.terrains import HeightfieldGeneratorCfg
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndFlatInCenterCfg, CombinedHeightfieldRecipeCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg
@@ -55,10 +57,7 @@ def test_tasks_register_distinct_scenes_with_shared_manual_controls() -> None:
     for cfg in (rigid, soil):
         assert isinstance(cfg.scene, H1SceneCfg)
         order = [field.name for field in fields(cfg.scene)]
-        if isinstance(cfg, DeformableLocomotionEnvCfg):
-            assert order.index("terrain") < order.index("robot")
-        else:
-            assert order.index("robot") < order.index("terrain")
+        assert order.index("terrain") < order.index("robot")
     assert isinstance(rigid.scene.terrain, RigidTerrainCfg)
     assert isinstance(soil.scene.terrain, DeformableTerrainCfg)
     assert rigid.scene.robot.class_type is Articulation
@@ -83,6 +82,10 @@ def test_shared_h1_base_requires_a_concrete_scene_selection() -> None:
     with pytest.raises(TypeError) as error:
         cfg.validate()
     assert "scene" in str(error.value)
+    with pytest.raises(TypeError) as error:
+        H1SceneCfg().validate()
+    assert "terrain" in str(error.value)
+    assert "robot" in str(error.value)
 
 
 def test_shared_policy_definitions_and_config_instances_are_isolated() -> None:
@@ -197,6 +200,16 @@ def test_explicit_overrides_can_customize_deformable_playback_profile() -> None:
     assert cfg.scene.viewer is None
 
 
+def test_rigid_playback_uses_scale_box_when_saved_friction_model_is_unset(tmp_path: Path) -> None:
+    saved = LocomotionEnvCfg()
+    saved.scene.foot_ground_cm.friction_model = None
+    _save_resolved_configs(str(tmp_path), saved, {})
+
+    cfg = _load_play_env_cfg(str(tmp_path / "model.zip"), LocomotionEnvCfg(), RIGID_TASK)
+    cfg.play_mode()
+    assert cfg.scene.foot_ground_cm.friction_model == FrictionModelCfg()
+
+
 @pytest.mark.parametrize("deformable", [False, True], ids=["rigid", "deformable"])
 def test_bundled_policy_predicts_for_both_native_task_contracts(deformable: bool) -> None:
     cfg = DeformableLocomotionEnvCfg() if deformable else LocomotionEnvCfg()
@@ -208,6 +221,12 @@ def test_bundled_policy_predicts_for_both_native_task_contracts(deformable: bool
     cfg.scene.viewer = None
     env = ManagerBasedEnv(cfg)
     try:
+        if not deformable:
+            material = env.scene.contact_materials["foot_ground_cm"].contact_material
+            friction_model = material.getFrictionModel()
+            assert friction_model is not None
+            assert friction_model.asScaleBoxFrictionModel() is not None
+            assert friction_model.getSolveType() == agx.FrictionModel.DIRECT
         for checkpoint in (MODEL, SAND_TRAINED_MODEL, SOLID_TRAINED_MODEL):
             model = PPO.load(str(checkpoint), device="cpu")
             assert model.observation_space.shape == (75,)

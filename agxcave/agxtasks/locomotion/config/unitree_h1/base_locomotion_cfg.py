@@ -2,6 +2,7 @@
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs import mdp as core_mdp
+from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import (
     UNITREE_H1_BODY_NAMES,
     UNITREE_H1_CFG,
@@ -28,6 +29,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.sensors import ContactSensorCfg, HeightScannerCfg
 from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.terrains import TerrainBaseCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxtasks.locomotion.mdp import curriculums, rewards
 from agxcave.agxtasks.locomotion.mdp import observations as obs
@@ -56,10 +58,30 @@ H1_HEIGHT_SCANNER_CFG = HeightScannerCfg(
 
 H1_CONTACT_SENSOR_CFG = ContactSensorCfg(model_name=UNITREE_H1_MODEL_NAME, body_names=UNITREE_H1_BODY_NAMES)
 
+H1_FOOT_GROUND_CM_CFG = ContactMaterialCfg(
+    entity1=AssetMaterialRef(asset_name="robot", material_name="UnitreeH1.FootMaterial"),
+    entity2=TerrainMaterialRef(variant="terrain"),
+    parameters=ContactMaterialParametersCfg(
+        # Steps to settle; equals 0.075 s contact damping at dt=0.002.
+        attenuation=37.5,
+        youngs_modulus=2.0e8,
+        restitution=0.0,
+        tangential_restitution=0.0,
+        friction_coefficient=0.6,
+        friction_compliance=1.0e-5,
+        use_contact_area_approach=False,
+        impact_compliance=0.0,
+    ),
+)
+
 
 @configclass
 class H1SceneCfg(InteractiveSceneCfg):
-    """Common H1 scene settings; each task supplies terrain and robot."""
+    """Common H1 scene settings; each task supplies its terrain and robot."""
+
+    # Field order preserves the terrain-first creation used for deformable locomotion.
+    terrain: TerrainBaseCfg = MISSING
+    robot: ArticulationCfg = MISSING
 
     viewer = H1_VIEWER_CFG
     # Neutral surroundings and contact shadows make foot placement easier to see.
@@ -69,27 +91,11 @@ class H1SceneCfg(InteractiveSceneCfg):
         enable_shadows=True,
     )
 
-    # Concrete scenes declare their robot and terrain order. Rigid locomotion
-    # preserves its robot-first order and the deformable scene adds terrain first.
     terrain_height_scanner = H1_HEIGHT_SCANNER_CFG
 
     contact_sensor = H1_CONTACT_SENSOR_CFG
 
-    foot_ground_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="robot", material_name="UnitreeH1.FootMaterial"),
-        entity2=TerrainMaterialRef(variant="terrain"),
-        parameters=ContactMaterialParametersCfg(
-            # Steps to settle; equals 0.075 s contact damping at dt=0.002.
-            attenuation=37.5,
-            youngs_modulus=2.0e8,
-            restitution=0.0,
-            tangential_restitution=0.0,
-            friction_coefficient=0.6,
-            friction_compliance=1.0e-5,
-            use_contact_area_approach=False,
-            impact_compliance=0.0,
-        ),
-    )
+    foot_ground_cm = H1_FOOT_GROUND_CM_CFG
 
 
 @configclass

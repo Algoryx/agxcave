@@ -155,4 +155,5 @@ placement, rewards and fall detection.
 `H1LocomotionEnvCfg` in `base_locomotion_cfg.py`. Edit shared observations,
 actions, rewards and timing in the base. The deformable specialization owns
 terrain, spawning, command ranges and the roughness curriculum. It creates
-terrain before adding the robot and its native foot deformers.
+terrain before adding the robot to preserve the original soil interaction.
+See [H1 scene construction order](unitree_h1_locomotion.md#task-layout).

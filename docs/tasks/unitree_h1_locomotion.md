@@ -159,11 +159,13 @@ agxcave/agxenvs/assets/unitree_h1/
 and timing definitions from `base_locomotion_cfg.py`. The deformable task is a
 sibling specialization of that same base. Edit shared rewards/observations or
 common timing in the base; specialize a concrete task when a change should only
-affect that task. Rigid locomotion preserves its original robot-before-terrain
-construction order. The deformable scene adds terrain before the robot and
-its native foot deformers. Existing configuration imports through
-`locomotion_cfg.py` remain available. Use the MDP
-modules when changing the corresponding implementation.
+affect that task. Existing configuration imports through `locomotion_cfg.py`
+remain available. Use the MDP modules when changing the corresponding implementation.
+
+The shared scene declares terrain before the robot to preserve the original
+deformable scene order. The rigid task explicitly configures ScaleBox friction
+for the foot–ground pair. This selects the friction model that the original
+robot-first scene picked up from OpenPLX.
 
 ## Terrain experiments
 
