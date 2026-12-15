@@ -35,7 +35,7 @@ def get_features_from_env(
 ) -> dict[str, dict[str, Any]]:
     """Extract feature definitions from the AGX Cave environment for LeRobot.
 
-    Uses the ObservationManager to infer shapes and types to avoid runtime heuristics.
+    Uses the observation and action managers to derive feature shapes and names.
 
     Args:
         env: AGX Cave environment with observation_space and action_space
@@ -50,10 +50,23 @@ def get_features_from_env(
     action_mgr: ActionManager = env.unwrapped.action_manager
     action_space = env.action_space
 
-    features: dict[str, dict[str, Any]] = {}
+    features = _observation_features(obs_mgr, image_type)
+    features[ACTION] = _action_feature(action_mgr, action_space)
 
-    # Observation features
-    # go through keys of group names aand values are list of names of the terms
+    if include_action_acceptance_annotation:
+        features[ACTION_ACCEPTANCE_ANNOTATION] = {
+            "dtype": "int64",
+            "shape": (1,),
+            "names": None,
+        }
+
+    return features
+
+
+def _observation_features(
+    obs_mgr: ObservationManager, image_type: Literal["image", "video"]
+) -> dict[str, dict[str, Any]]:
+    features: dict[str, dict[str, Any]] = {}
     for group, terms in obs_mgr.active_terms.items():
         term_shapes = obs_mgr.group_obs_term_dim[group]
         concat = obs_mgr.group_obs_concatenate[group]
@@ -65,7 +78,6 @@ def get_features_from_env(
                 "Stacked history and historical image/dictionary encoding are not supported."
             )
 
-        # handle the case where one group has sever terms but all terms should be concatenated
         if concat:
             names = []
             for i, shape in enumerate(term_shapes):
@@ -75,52 +87,27 @@ def get_features_from_env(
                 "shape": obs_mgr.group_obs_dim[group],
                 "names": names,
             }
-        else:
-            unsupported = [term for term, shape in zip(terms, term_shapes) if len(shape) != 4]
-            if unsupported:
-                raise ValueError(
-                    f"LeRobot collection does not support non-image terms in non-concatenated observation "
-                    f"group {group!r}: {', '.join(unsupported)}. Use concatenated vector groups and separate "
-                    "image groups."
-                )
-            from agxcave.agxenvs.mdp.observations import camera_depth
+            continue
 
-            for term, shp in zip(terms, term_shapes):
-                feature: dict[str, Any] = {
-                    "dtype": image_type,
-                    "shape": shp[1:],
-                    "names": ["channel", "height", "width"],
-                }
-                term_cfg = obs_mgr.get_term_cfg(group, term)
-                if term_cfg.func is camera_depth:
-                    feature = _camera_depth_feature(feature, term_cfg)
-                features[f"observation.{group}.{term}"] = feature
+        unsupported = [term for term, shape in zip(terms, term_shapes) if len(shape) != 4]
+        if unsupported:
+            raise ValueError(
+                f"LeRobot collection does not support non-image terms in non-concatenated observation "
+                f"group {group!r}: {', '.join(unsupported)}. Use concatenated vector groups and separate "
+                "image groups."
+            )
+        from agxcave.agxenvs.mdp.observations import camera_depth
 
-    # Action features
-    # TODO support other action spaces than Box
-    if isinstance(action_space, gym.spaces.Box):
-        term_names = action_mgr.active_terms
-        term_dims = action_mgr.action_term_dim
-        expanded_names = []
-        for term_name, dim in zip(term_names, term_dims):
-            if dim == 1:
-                expanded_names.append(term_name)
-            else:
-                expanded_names.extend(f"{term_name}_{idx}" for idx in range(dim))
-        features["action"] = {
-            "dtype": "float32",
-            "shape": (action_mgr.total_action_dim,),
-            "names": expanded_names,
-        }
-    else:
-        raise NotImplementedError(f"Only Box space supported, got type: {type(action_space).__name__}.")
-
-    if include_action_acceptance_annotation:
-        features[ACTION_ACCEPTANCE_ANNOTATION] = {
-            "dtype": "int64",
-            "shape": (1,),
-            "names": None,
-        }
+        for term, shape in zip(terms, term_shapes):
+            feature: dict[str, Any] = {
+                "dtype": image_type,
+                "shape": shape[1:],
+                "names": ["channel", "height", "width"],
+            }
+            term_cfg = obs_mgr.get_term_cfg(group, term)
+            if term_cfg.func is camera_depth:
+                feature = _camera_depth_feature(feature, term_cfg)
+            features[f"observation.{group}.{term}"] = feature
 
     return features
 
@@ -137,22 +124,32 @@ def _camera_depth_feature(feature: dict[str, Any], term_cfg: ObservationTermCfg)
     return {**feature, "dtype": "image", "info": info}
 
 
+def _action_feature(action_mgr: ActionManager, action_space: gym.Space) -> dict[str, Any]:
+    if not isinstance(action_space, gym.spaces.Box):
+        raise NotImplementedError(f"Only Box space supported, got type: {type(action_space).__name__}.")
+
+    expanded_names = []
+    for term_name, dim in zip(action_mgr.active_terms, action_mgr.action_term_dim):
+        if dim == 1:
+            expanded_names.append(term_name)
+        else:
+            expanded_names.extend(f"{term_name}_{idx}" for idx in range(dim))
+    return {"dtype": "float32", "shape": (action_mgr.total_action_dim,), "names": expanded_names}
+
+
 def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
     lerobot_obs = {}
     for obs_key, obs_val in obs.items():
-        # make sure the observation exists among the observation features
         for feat_key in features:
             if feat_key.startswith(OBS_STR) and obs_key in feat_key:
                 break
         else:
             continue
 
-        # non concatenated terms
         if isinstance(obs_val, dict):
-            for kk, vv in obs_val.items():
-                # For images, LeRobot expects top-level keys like "rgb" or "cam_wrist".
-                # Remove the singleton batch dimension and convert CHW to HWC.
-                lerobot_obs[kk] = vv[0].permute(1, 2, 0).contiguous().numpy()
+            # build_dataset_frame strips the observation.images. prefix when looking up camera values.
+            for term_name, image in obs_val.items():
+                lerobot_obs[term_name] = image[0].permute(1, 2, 0).contiguous().numpy()
         else:
             lerobot_key = f"observation.{obs_key}"
             feature_dict = features[lerobot_key]
@@ -175,13 +172,12 @@ def ensure_output_path(root: Path, repo_id: str, *, on_exist: WriteMode = "error
       - 'overwrite' -> delete and recreate
       - 'error'     -> raise FileExistsError
     """
-    out = root / Path(repo_id)  # allow nested repo_ids like 'agx/run1'
+    out = root / Path(repo_id)
     if out.exists():
         if on_exist == "overwrite":
             logger.warning("Overwriting existing dataset directory: %s", out)
             shutil.rmtree(out)
         elif on_exist == "append":
-            # no touching existing files
             logger.info("Appending to existing dataset directory: %s", out)
         else:
             raise FileExistsError(
@@ -256,10 +252,8 @@ def create_or_open_dataset(
                 f"Additional requested features: {sorted(requested_keys - existing_keys)}. "
                 f"Changed feature definitions: {changed}. Use matching collection options or choose a new dataset ID."
             )
-        # open existing dataset for appending
         return LeRobotDataset.resume(repo_id=repo_id, root=str(output_root))
 
-    # create dataset (either overwrite/new, or append on a new path)
     return LeRobotDataset.create(
         repo_id=repo_id,
         fps=fps,
