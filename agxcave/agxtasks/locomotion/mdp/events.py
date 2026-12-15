@@ -9,7 +9,6 @@ import agxCollide
 import numpy as np
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_FOOT_BODY_NAMES
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sensors import HeightScanner
@@ -33,7 +32,7 @@ def reset_h1_on_terrain(
     terrain = env.scene.terrain
     if terrain is None:
         raise ValueError("H1 terrain placement requires a terrain.")
-    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
+    robot = env.scene.articulations[robot_cfg.name]
     scanner = cast(HeightScanner, env.scene.sensors[height_scanner_cfg.name])
     spacing = terrain.cfg.element_size
     vertical_shift = -float("inf")
