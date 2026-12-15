@@ -1,6 +1,5 @@
 """Place the H1 reset pose on deformable terrain."""
 
-from collections.abc import Sequence
 from math import ceil, isfinite
 from typing import cast
 
@@ -38,7 +37,7 @@ def reset_h1_on_terrain(
     vertical_shift = -float("inf")
     for name in UNITREE_H1_FOOT_BODY_NAMES:
         body = robot.get_rigid_body(name)
-        for geometry in cast(Sequence[agxCollide.Geometry], body.getGeometries()):
+        for geometry in body.getGeometries():
             if not geometry.getEnableCollisions():
                 continue
             # Body reset changes transforms before the next collision update.
