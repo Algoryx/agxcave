@@ -18,7 +18,7 @@ except Exception as exc:
 AGXCAVE_TASK_IDS = sorted(get_registered_task_ids())
 
 if not AGXCAVE_TASK_IDS:
-    pytest.skip("No AgxCave environments registered.", allow_module_level=True)
+    pytest.skip("No AGX Cave environments registered.", allow_module_level=True)
 
 CAMERA_TASK_IDS = [
     task_id

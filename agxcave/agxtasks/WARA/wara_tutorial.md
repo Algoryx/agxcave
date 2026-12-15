@@ -90,7 +90,7 @@ For example, you can:
 
 ## 5. Train a Policy with LeRobot
 
-To collect simulated data and train a policy, follow the [AgxCave LeRobot guide](../../../docs/guides/lerobot.md).
+To collect simulated data and train a policy, follow the [AGX Cave LeRobot guide](../../../docs/guides/lerobot.md).
 
 ## 6. Train a Reinforcement Learning policy
 
@@ -99,6 +99,6 @@ the robot to pick up an industrial part from the left table box and move it to t
 
 A validated SB3 training configuration is not included for these tasks yet.
 
-For more information on training Reinforcement-learning policies within AgxCave, see [getting_started.md](../../../docs/guides/getting_started.md).
+For more information on training Reinforcement-learning policies within AGX Cave, see [getting_started.md](../../../docs/guides/getting_started.md).
 
 Use the WARA Challenge environments with image observations enabled to collect LeRobot training data.

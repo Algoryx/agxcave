@@ -5,8 +5,7 @@ with bundled tasks from an AGX Cave checkout, use [Getting started](getting_star
 
 ## Add the dependency
 
-You need a compatible licensed AGX installation, matching Python bindings, and
-SSH access to the AGX Cave repository. Source AGX as described in
+You need a compatible licensed AGX installation and matching Python bindings. Source AGX as described in
 [Getting started](getting_started.md#install).
 
 In your project's `pyproject.toml`, add a tagged Git dependency:
@@ -14,7 +13,7 @@ In your project's `pyproject.toml`, add a tagged Git dependency:
 ```toml
 [project]
 dependencies = [
-  "agxcave @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@0.1.27",
+  "agxcave @ git+https://github.com/Algoryx/agxcave.git@0.1.27",
 ]
 ```
 
@@ -51,7 +50,7 @@ dependencies = ["agxcave[learn]"]
 
 [tool.uv.sources]
 agxcave = {
-  git = "ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git",
+  git = "https://github.com/Algoryx/agxcave.git",
   tag = "0.1.27",
   lfs = true,
 }

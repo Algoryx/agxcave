@@ -3,12 +3,11 @@ from collections.abc import Iterator
 import gymnasium as gym
 from gymnasium.envs.registration import EnvSpec
 
-
 AGXCAVE_NAMESPACE = "agxcave"
 
 
 def agxcave_task_id(name: str, version: int = 0) -> str:
-    """Return the canonical Gymnasium environment ID for an AgxCave task.
+    """Return the canonical Gymnasium environment ID for an AGX Cave task.
 
     Args:
         name: Task name without the namespace or version suffix.
