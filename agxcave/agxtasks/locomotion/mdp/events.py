@@ -4,7 +4,6 @@ from math import ceil, isfinite
 from typing import cast
 
 import agx
-import agxCollide
 import numpy as np
 
 from agxcave.agxenvs import ManagerBasedEnv
@@ -42,8 +41,8 @@ def reset_h1_on_terrain(
                 continue
             # Body reset changes transforms before the next collision update.
             geometry.updateBoundingVolume()
-            bounds = cast(agxCollide.BoundingAABB, geometry.getBoundingVolume())
-            low, high = cast(agx.Vec3, bounds.min()), cast(agx.Vec3, bounds.max())
+            bounds = geometry.getBoundingVolume()
+            low, high = bounds.min(), bounds.max()
             xs = np.linspace(low.x(), high.x(), max(2, ceil((high.x() - low.x()) / spacing) + 1))
             ys = np.linspace(low.y(), high.y(), max(2, ceil((high.y() - low.y()) / spacing) + 1))
             for x in xs:
