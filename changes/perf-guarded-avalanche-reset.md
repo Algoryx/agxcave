@@ -1,3 +1,1 @@
-  - Add opt-in terrain participation in shared reset relaxation, using AGX native avalanche activity and queued-work status. Requires the terrain avalanche Python APIs from AGX MR 4873.
-  - Preserve the full native avalanche evaluation on every deformable-terrain reset; remove guarded queueing and Python height/particle convergence checks.
-  - Add configurable initial soil compaction and layer depth, native reset regressions and a reset benchmark. Existing tasks retain disabled terrain participation.
+  - Deformable terrain can now opt into waiting for avalanches to settle during reset. Requires AGX 2.50.0.0 or later.
