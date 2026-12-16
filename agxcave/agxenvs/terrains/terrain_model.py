@@ -44,7 +44,10 @@ class TerrainBase(ABC):
     def __init__(self, cfg: TerrainBaseCfg) -> None:
         self.cfg = cfg
         self.sim = simulation()
-        self._rng = np.random.default_rng(cfg.seed)
+        # A None terrain seed inherits the environment's seeded NumPy stream,
+        # giving distinct but reproducible terrain streams in seeded workers.
+        seed = cfg.seed if cfg.seed is not None else int(np.random.randint(0, 2**32, dtype=np.uint32))
+        self._rng = np.random.default_rng(seed)
 
         source_cfg = cfg.heightfield
         self._height_source = source_cfg.class_type(source_cfg)

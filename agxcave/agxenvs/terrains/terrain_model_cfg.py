@@ -44,6 +44,12 @@ class TerrainBaseCfg(ConfigBase):
     num_elements_y: int = 300
     element_size: float = 0.1
     seed: int | None = None
+    """Explicit terrain RNG seed, or derive one from the seeded NumPy stream.
+
+    Set the environment seed before terrain construction for repeatable streams
+    across runs. Explicit terrain seeds retain their existing fixed behavior.
+    """
+
     relaxation: TerrainRelaxationCfg = TerrainRelaxationCfg()
 
     heightfield: HeightfieldSourceCfg = HeightfieldGeneratorCfg(recipe=FlatCfg())

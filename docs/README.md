@@ -31,6 +31,7 @@ your first simulation. Then choose a workflow or task below.
 | --- | --- |
 | [Task catalogue](tasks/catalogue.md) | Bundled tasks, screenshots, configuration, and policy commands |
 | [Unitree H1 locomotion](tasks/unitree_h1_locomotion.md) | Playback profile and interactive command controls |
+| [Unitree H1 deformable-terrain locomotion](tasks/unitree_h1_locomotion_deformable_terrain.md) | Fine-tuning and playback on deformable terrain |
 
 ## Concepts
 

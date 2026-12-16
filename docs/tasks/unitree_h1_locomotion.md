@@ -39,6 +39,10 @@ uv run agxcave train agxcave/UnitreeH1-Locomotion-v0 --headless --num-envs 192 -
 
 If you are using an already activated virtual environment rather than `uv`, omit `uv run`.
 
+For checkpoint-based adaptation to deformable soil, use the separate
+[deformable-terrain locomotion task](unitree_h1_locomotion_deformable_terrain.md).
+The rigid task keeps its original scene and reset-only snapshot height scanner.
+
 Training outputs are written below:
 
 ```text
@@ -141,7 +145,8 @@ recognize. If an unsupported controller has a different physical layout, adjust
 agxcave/agxtasks/locomotion/
 ├── __init__.py                         # task registration
 ├── config/unitree_h1/
-│   ├── locomotion_cfg.py               # scene, managers, rewards, and terminations
+│   ├── base_locomotion_cfg.py          # shared H1 scene, policy and timing
+│   ├── locomotion_cfg.py               # rigid terrain and ordinary H1 specialization
 │   ├── command_play_cfg.py             # keyboard/joystick command configuration
 │   └── agents/sb3_ppo_cfg.yaml          # PPO configuration
 └── mdp/                                # commands, observations, rewards, events, and curriculum
@@ -150,7 +155,17 @@ agxcave/agxenvs/assets/unitree_h1/
 └── unitree_h1.py                       # H1 articulation, controllers, and reference pose
 ```
 
-`locomotion_cfg.py` is the central task configuration. Change reward weights, command ranges, observation terms, episode duration, terrain, or curriculum there. Use the MDP modules only when changing the corresponding implementation.
+`locomotion_cfg.py` selects the rigid scene and inherits the shared H1 policy
+and timing definitions from `base_locomotion_cfg.py`. The deformable task is a
+sibling specialization of that same base. Edit shared rewards/observations or
+common timing in the base; specialize a concrete task when a change should only
+affect that task. Existing configuration imports through `locomotion_cfg.py`
+remain available. Use the MDP modules when changing the corresponding implementation.
+
+The shared scene declares terrain before the robot to preserve the original
+deformable scene order. The rigid task explicitly configures ScaleBox friction
+for the foot–ground pair. This selects the friction model that the original
+robot-first scene picked up from OpenPLX.
 
 ## Terrain experiments
 

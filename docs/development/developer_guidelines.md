@@ -34,12 +34,16 @@ If the request already has a change file, update it. When creating a change file
 
 Reserve edits to `releaselog.md` for release preparation, when the release script collects the change files.
 
-Aim for one or two short bullets that describe what changes for users. Use more when the request has several distinct changes users need to know about. Use nested bullets for related details users need, such as migration steps. For a bug fix, describe the corrected behavior.
+Write in the present tense from the user's perspective. Describe what users can now do or what now works correctly. Avoid commit-style commands such as “Add support for…” or “Fix…”. Use the imperative for migration steps that users need to take.
 
-The file must contain the entry exactly as it should appear in `releaselog.md`, including the two leading spaces before top-level list bullets and the indentation of any nested bullets or continuation lines. Do not add a heading or wrap the entry in a code fence. For example, the file contents could be:
+Aim for one or two short bullets. Use more when the request has several distinct changes users need to know about. Use nested bullets for related details, such as migration steps.
+
+The file must contain the entry exactly as it should appear in `releaselog.md`, including the two leading spaces before top-level list bullets and the indentation of any nested bullets or continuation lines. Do not add a heading or wrap the entry in a code fence.
+
+For example, the file contents could be:
 
 ```markdown
-  - Return a valid camera frame on the first read after reset.
+  - `CameraSensor` now returns a valid frame on the first read after reset.
 ```
 
 ## Running tests, linting and formatting

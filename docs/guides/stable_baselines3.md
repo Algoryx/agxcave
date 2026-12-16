@@ -35,6 +35,32 @@ Inspect task behavior as well as episode reward and length. Use the [playback gu
 to evaluate a saved checkpoint. To resume, pass `--checkpoint /path/to/final_model.zip`
 to a new training command. Keep matching normalization statistics with the checkpoint.
 
+Console tables widen to show long reward and curriculum metric names.
+TensorBoard, CSV and JSON retain the full names and episode averages.
+
+## SB3 random seeds
+
+`env.seed`, when set, seeds Python, NumPy and Torch before scene construction
+and initial command sampling. Each worker gets an isolated copy of the
+resolved environment configuration, including its construction seed.
+Programmatic `create_sb3_env(..., seed=None)` also uses that seed for action-space
+sampling when it is set.
+
+`agent.seed` controls the training process. The SB3 CLI gives worker `k` the
+seed `agent.seed + k` at its first reset, including when resuming from a
+checkpoint. That worker seed also seeds the action space at startup. Later
+episode resets continue the existing random streams.
+
+An explicit terrain `seed` fixes the terrain generator's private random stream.
+When unset, the terrain derives that seed from the environment's NumPy stream
+during scene construction. Recipe steps can also draw directly from the
+environment's NumPy stream, for example to randomize the tilt of a flat center.
+Matching those terrains also requires the same environment NumPy state at
+generation time. For SB3 runs, keep `env.seed`, `agent.seed` and worker rank
+consistent, along with the order of random draws. Components such as log piles
+may need their own seed as well. Record the code revision, dependency versions
+and initial state for comparisons.
+
 ## Training artifacts
 
 New SB3 runs are stored in
@@ -142,7 +168,7 @@ For depth observations, configure `max_depth` and an appropriate `invalid_value`
 **Observation and reward normalization**
 
 Set `normalize_obs` in the SB3 agent config to enable `VecNormalize`. For a single image observation, it leaves the image unchanged but can still normalize rewards.
-For dictionary observations, image and boolean keys are excluded from observation normalization by default. Set `norm_obs_keys` to explicitly choose which keys to normalize. 
+For dictionary observations, image and boolean keys are excluded from observation normalization by default. Set `norm_obs_keys` to explicitly choose which keys to normalize.
 
 > **Note**: Boolean values concatenated into another observation are normalized with that observation.
 
