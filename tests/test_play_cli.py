@@ -1148,8 +1148,10 @@ def test_training_saves_packaged_asset_paths_portably(tmp_path):
 @pytest.mark.parametrize("structured_output", [False, True])
 def test_lerobot_play_postprocesses_tensor_and_structured_outputs(monkeypatch, tmp_path, structured_output):
     import torch
-    from lerobot.processor import PolicyProcessorPipeline
-    from lerobot.processor.converters import policy_action_to_transition, transition_to_policy_action
+    from lerobot.policies.act.configuration_act import ACTConfig
+    from lerobot.processor import DeviceProcessorStep
+    from lerobot.processor.factory import make_policy_processor_pipelines
+    from lerobot.utils.constants import POLICY_POSTPROCESSOR_DEFAULT_NAME, POLICY_PREPROCESSOR_DEFAULT_NAME
 
     from agxcave.cli.play import play_lerobot_impl as playback
 
@@ -1163,13 +1165,13 @@ def test_lerobot_play_postprocesses_tensor_and_structured_outputs(monkeypatch, t
     action = torch.tensor([[0.25, -0.5]])
     output = {"action": action, "prediction": {"future_state": torch.ones(1, 2)}} if structured_output else action
     policy = SimpleNamespace(
-        config=SimpleNamespace(input_features={}, output_features={}),
+        config=ACTConfig(device="cpu"),
         reset=lambda: None,
         select_action=lambda frame: output,
     )
-    postprocessor = PolicyProcessorPipeline(
-        steps=[], to_transition=policy_action_to_transition, to_output=transition_to_policy_action
-    )
+    preprocessor, postprocessor = make_policy_processor_pipelines([DeviceProcessorStep(device="cpu")], [])
+    preprocessor.save_pretrained(pretrained_path, config_filename=f"{POLICY_PREPROCESSOR_DEFAULT_NAME}.json")
+    postprocessor.save_pretrained(pretrained_path, config_filename=f"{POLICY_POSTPROCESSOR_DEFAULT_NAME}.json")
     sent_actions = []
     lifecycle = []
     robot = SimpleNamespace(
@@ -1192,7 +1194,6 @@ def test_lerobot_play_postprocesses_tensor_and_structured_outputs(monkeypatch, t
     monkeypatch.setattr(
         playback, "get_policy_class", lambda policy_type: SimpleNamespace(from_pretrained=lambda *a, **kw: policy)
     )
-    monkeypatch.setattr(playback, "make_pre_post_processors", lambda *a, **kw: (lambda frame: frame, postprocessor))
     monkeypatch.setattr(playback, "build_inference_frame", lambda **kw: {})
     monkeypatch.setattr(playback, "_CheckpointPlaybackEnvironment", lambda **kw: robot)
 

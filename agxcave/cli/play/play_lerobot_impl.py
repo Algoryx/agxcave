@@ -13,6 +13,7 @@ from lerobot.policies.factory import get_policy_class, make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame
 from lerobot.processor.converters import policy_output_to_transition, transition_to_policy_action
 from lerobot.utils import register_third_party_plugins
+from lerobot.utils.constants import POLICY_POSTPROCESSOR_DEFAULT_NAME, POLICY_PREPROCESSOR_DEFAULT_NAME
 
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxrl.lerobot.dataset_utils import get_features_from_env, prepare_obs_for_lerobot
@@ -47,6 +48,18 @@ def _resolve_playback_pretrained_path(path: Path) -> Path:
         "Expected a LeRobot pretrained_model directory containing "
         f"{path / 'config.json'} and {path / 'model.safetensors'}."
     )
+
+
+def _device_processor_overrides(config_path: Path, device: torch.device) -> dict[str, dict[str, str]] | None:
+    try:
+        with config_path.open(encoding="utf-8") as config_file:
+            steps = json.load(config_file).get("steps", [])
+    except FileNotFoundError:
+        return None
+
+    if any(step.get("registry_name") == "device_processor" for step in steps):
+        return {"device_processor": {"device": device.type}}
+    return None
 
 
 def _video_path(pretrained_path: Path, task_prompt: str) -> str:
@@ -188,13 +201,16 @@ def run_play(args: argparse.Namespace) -> None:
         policy_cli_overrides.append(f"--n_action_steps={args.n_action_steps}")
     policy = get_policy_class(policy_type).from_pretrained(pretrained_path, cli_overrides=policy_cli_overrides)
 
-    device_override = {"device": device.type}
     preprocessor, postprocessor = make_pre_post_processors(
         policy.config,
         pretrained_path=str(pretrained_path),
         dataset_stats=None,
-        preprocessor_overrides={"device_processor": device_override},
-        postprocessor_overrides={"device_processor": device_override},
+        preprocessor_overrides=_device_processor_overrides(
+            pretrained_path / f"{POLICY_PREPROCESSOR_DEFAULT_NAME}.json", device
+        ),
+        postprocessor_overrides=_device_processor_overrides(
+            pretrained_path / f"{POLICY_POSTPROCESSOR_DEFAULT_NAME}.json", device
+        ),
     )
 
     input_features = policy.config.input_features
