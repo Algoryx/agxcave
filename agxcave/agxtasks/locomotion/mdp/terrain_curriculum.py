@@ -58,8 +58,6 @@ class TerrainDifficultyCurriculum(ManagerTermBase):
             for name, value in params.tracking_thresholds.items()
         ):
             raise ValueError("Terrain curriculum tracking thresholds must name supported terms and lie in (0, 1].")
-        if env.reward_manager is None:
-            raise ValueError("Terrain curriculum requires tracking rewards.")
         for name in params.tracking_thresholds:
             if env.reward_manager.get_term_cfg(name).weight <= 0.0:
                 raise ValueError(f"Terrain curriculum requires a positive weight for {name!r}.")
@@ -95,8 +93,6 @@ class TerrainDifficultyCurriculum(ManagerTermBase):
         if scored:
             self._last_scored_step = env.total_step_count
             reward_manager = env.reward_manager
-            if reward_manager is None:
-                raise ValueError("Terrain curriculum requires tracking rewards.")
             duration = steps * env.step_dt
             if duration > 0.0:
                 for name in params.tracking_thresholds:
