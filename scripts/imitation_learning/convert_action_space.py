@@ -17,6 +17,7 @@ import pandas as pd
 from lerobot.datasets import LeRobotDataset
 from lerobot.datasets.dataset_tools import delete_episodes, recompute_stats
 from lerobot.datasets.io_utils import load_stats
+from numpy.typing import NDArray
 from tqdm import tqdm
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -370,10 +371,10 @@ def _parse_new_action_space_from_task(
 
 
 def _convert_action(
-    action: Sequence | float,
+    action: Sequence | NDArray | float,
     action_processor: Callable,
     last_converted_action: Sequence | float | None,
-    state: Sequence | None,
+    state: Sequence | NDArray | None,
     episode_index: int,
     last_episode_index: int | None,
     use_last_converted_action_as_seed: bool = False,
