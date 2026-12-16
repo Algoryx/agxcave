@@ -25,6 +25,49 @@ convert_action_space = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(convert_action_space)
 
 
+def test_recompute_converted_stats_preserves_recorded_depth_units(tmp_path):
+    from lerobot.datasets import LeRobotDataset
+    from lerobot.datasets.io_utils import load_stats
+
+    meters_key = "observation.images.depth_m"
+    millimeters_key = "observation.images.depth_mm"
+    depth_feature = {"dtype": "image", "shape": (1, 8, 8), "names": ["channel", "height", "width"]}
+    features = {
+        meters_key: {**depth_feature, "info": {"is_depth_map": True, "depth_unit": "m"}},
+        millimeters_key: {**depth_feature, "info": {"is_depth_map": True, "depth_unit": "mm"}},
+        "action": {"dtype": "float32", "shape": (1,), "names": ["joint"]},
+    }
+    repo_id = "agx/depth_conversion"
+    root = tmp_path / "depth_conversion"
+    dataset = LeRobotDataset.create(repo_id=repo_id, root=root, fps=10, features=features, use_videos=False)
+    try:
+        dataset.add_frame(
+            {
+                meters_key: np.full((8, 8, 1), 2.0, dtype=np.float32),
+                millimeters_key: np.full((8, 8, 1), 1500, dtype=np.uint16),
+                "action": np.array([1.0], dtype=np.float32),
+                "task": "convert action",
+            }
+        )
+        dataset.save_episode()
+    finally:
+        dataset.finalize()
+
+    original_stats = load_stats(root)
+    assert original_stats is not None
+    convert_action_space._rewrite_action_parquets(
+        root, lambda action: action * 2, expected_action_dim=1, use_state=False
+    )
+
+    convert_action_space._recompute_converted_stats(root, repo_id)
+
+    converted_stats = load_stats(root)
+    assert converted_stats is not None
+    np.testing.assert_equal(converted_stats[meters_key], original_stats[meters_key])
+    np.testing.assert_equal(converted_stats[millimeters_key], original_stats[millimeters_key])
+    np.testing.assert_array_equal(converted_stats["action"]["mean"], [2.0])
+
+
 @dataclass
 class _ConverterEnv:
     scene: InteractiveScene

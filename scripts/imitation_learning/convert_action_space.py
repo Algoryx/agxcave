@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 from lerobot.datasets import LeRobotDataset
 from lerobot.datasets.dataset_tools import delete_episodes, recompute_stats
+from lerobot.datasets.io_utils import load_stats
 from tqdm import tqdm
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -500,6 +501,12 @@ def _drop_failed_episodes(dataset_root: Path, repo_id: str, failed_episodes: set
         shutil.move(str(staging_root), str(dataset_root))
 
 
+def _recompute_converted_stats(dataset_root: Path, repo_id: str) -> None:
+    dataset = LeRobotDataset(repo_id=repo_id, root=dataset_root)
+    dataset.meta.stats = load_stats(dataset_root)
+    recompute_stats(dataset, skip_image_video=True)
+
+
 def main() -> None:
     args = parse_args()
     logging.basicConfig(
@@ -603,8 +610,7 @@ def main() -> None:
         )
         _drop_failed_episodes(output_root, args.new_dataset_id, failed_episodes)
 
-        new_ds = LeRobotDataset(repo_id=args.new_dataset_id, root=str(output_root))
-        recompute_stats(new_ds, skip_image_video=True)
+        _recompute_converted_stats(output_root, args.new_dataset_id)
         logger.info("New dataset has been created: %s", output_root)
     finally:
         env.close()

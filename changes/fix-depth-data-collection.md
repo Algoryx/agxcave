@@ -1,1 +1,1 @@
-  - The LeRobot dataset collector can now save camera depth images.
+  - LeRobot now supports depth camera data for collection, training, action conversion, and both synchronous and asynchronous policy playback.
