@@ -21,7 +21,7 @@ from agxcave.agxenvs.managers import (
 )
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import BoomTipVelocityActionCfg, JointVelocityActionCfg
-from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
+from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, ResetRelaxationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
@@ -70,11 +70,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         ),
         controllers={name: ImplicitJointControllerCfg(locked_at_zero_speed=True) for name in JOINT_NAMES},
     )
-    reset_relaxation = ResetRelaxationCfg(
-        max_steps=50,
-        stable_steps=2,
-        log_every_n_steps=30,
-    )
+    reset_relaxation = ResetRelaxationCfg(max_steps=100, stable_steps=2, fail_on_unstable=False)
     imu = IdealIMUCfg(
         attachment_frame_name=robot.plx_cfg.get_full_name("FrontFrame.front_frame_observer"),
         euler_angle_adjustment=(0.0, 0.0, -math.pi / 2),
@@ -87,6 +83,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
     )
     tire_terrain_cm = FORWARDER_TIRE_TERRAIN_CFG
     log_pile = LogPileCfg(
+        relaxation=RelaxationCfg(),
         num_logs=11,
         position=(-1, -6, 0),
         sigma_pos=0.1,

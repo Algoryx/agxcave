@@ -8,6 +8,8 @@ import agxSDK
 from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
+from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 
 if TYPE_CHECKING:
     import agxSensor
@@ -69,6 +71,16 @@ class RigidBodyCollection(AssetBase):
                 pass
 
         raise KeyError(name)
+
+    @override
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        """Check selected bodies, or every body in the collection by default."""
+        body_cfgs = self.cfg.relaxation.bodies or tuple(RelaxedBodyCfg(body=name) for name in self.bodies)
+        return velocity_status_for_bodies(
+            name=self.cfg.name or type(self).__name__,
+            body_cfgs=body_cfgs,
+            bodies=tuple(self.bodies[body_cfg.body] for body_cfg in body_cfgs),
+        )
 
     @override
     def reset(self) -> None:

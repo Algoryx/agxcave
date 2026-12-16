@@ -7,7 +7,6 @@ For installation instructions, see [Getting started](getting_started.md).
 
 - [AGX modules cannot be imported](#agx-modules-cannot-be-imported)
 - [AGX license errors](#agx-license-errors)
-- [Repository access denied](#repository-access-denied)
 - [Missing or unreadable assets](#missing-or-unreadable-assets)
 - [Rendering errors and headless execution](#rendering-errors-and-headless-execution)
 - [Conda GLIBCXX_3.4.30 error](#conda-glibcxx_3430-error)
@@ -56,24 +55,6 @@ and that a valid AGX Dynamics license is configured and available to that
 installation. Retry the simulation after correcting the license setup.
 For help with the license itself, contact your AGX license administrator or
 Algoryx support and include the error message and AGX version.
-
-## Repository access denied
-
-`Permission denied (publickey)` or an access-denied error during cloning or
-installation of a Git dependency indicates a repository authentication or
-permission problem.
-
-Check read access without cloning:
-
-```bash
-git ls-remote git@git.algoryx.se:algoryx/external/xscave/agxcave.git HEAD
-```
-
-Use the same repository URL as your clone command or dependency declaration.
-If access fails, check that your SSH key is registered with the Git host and
-that your account has access to the repository. Once this check succeeds,
-retry the [installation](getting_started.md#install) or
-[Git dependency setup](external_projects.md#add-the-dependency).
 
 ## Missing or unreadable assets
 

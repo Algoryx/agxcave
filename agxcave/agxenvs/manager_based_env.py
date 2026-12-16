@@ -178,6 +178,8 @@ class ManagerBasedEnv(gym.Env):
         # Initial observations and manager baselines must sample the settled state.
         for sensor in self.scene.sensors.values():
             sensor.reset_after_relaxation(relaxation_result.steps)
+            if self._sim_ctx.render_interval > 0:
+                sensor.prepare_initial_observation(self._sim_ctx.render)
         self.extras["log"].update(
             {
                 "ResetRelaxation/steps": relaxation_result.steps,

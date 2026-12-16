@@ -1,0 +1,1 @@
+  - Enable reset relaxation for rigid body collection. Enable for log pile in `Forwarder-Grasping` tasks.

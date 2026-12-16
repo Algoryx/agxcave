@@ -39,6 +39,7 @@ def forwarder_task_env() -> Generator[ManagerBasedEnv, None, None]:
     cfg.seed = 7
     # Exercise free-space motion without random log contacts resisting the jaws.
     cfg.scene.log_pile.position = (20.0, 20.0, 0.0)
+    cfg.scene.log_pile.relaxation.enabled = False
     # Leave room in both directions instead of starting at the extension stop.
     joint_pos = cfg.scene.robot.init_state.joint_pos
     assert joint_pos is not None
@@ -51,6 +52,7 @@ def forwarder_task_env() -> Generator[ManagerBasedEnv, None, None]:
     )
     cfg.scene.reset_relaxation.max_steps = 1200
     cfg.scene.reset_relaxation.stable_steps = 10
+    cfg.scene.reset_relaxation.fail_on_unstable = True
     env = None
     try:
         env = gym.make(task_id, cfg=cfg)

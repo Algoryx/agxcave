@@ -74,6 +74,14 @@ class SimulationContext:
         # register singleton *after* full init succeeds
         SimulationContext._singleton = self
 
+    @classmethod
+    def is_rendering_enabled(cls) -> bool:
+        """Return whether rendering is enabled in the active context.
+
+        Without an active context, assume rendering is enabled.
+        """
+        return cls._singleton is None or cls._singleton.render_interval > 0
+
     # ------------------------------------------------------------------
     @classmethod
     def create_from_agx_env(
