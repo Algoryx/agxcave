@@ -58,7 +58,7 @@ The main components are:
 * **`table`** — A static box representing the work surface.
 * **`part_a`** — A loose Volvo part that the robot can manipulate. The properties of the rigid body is defined in the [OpenPLX](https://openplx.org/) file that is referenced in the config.
 * **`<foo>_cm`**, — Define contact materials between the objects in the scene. These configurations control properties such as friction and restitution.
-* **`fixed_camera_above`** — A fixed overhead RGB camera based on the SICK PLB-521/522 looking down at the work area, with image up roughly along world +X. [`SickCamera.openplx`](../../agxenvs/assets/wara_assets/cameras/SickCamera.openplx)
+* **`fixed_camera_above`** — A SICK PLB-522 looking down at the work area, with image up roughly along world +X. [`SickCamera.openplx`](../../agxenvs/assets/wara_assets/cameras/SickCamera.openplx)
 * **`wrist_mounted_camera`** — An RGB camera based on the RealSense D405 mounted above the gripper, pointed roughly at the robot's end-effector frame. [`D405Camera.openplx`](../../agxenvs/assets/wara_assets/cameras/D405Camera.openplx)
 * **`scene_decorator`** — Configures visual elements such as the skybox and other scene decoration.
 
@@ -85,8 +85,8 @@ For example, you can:
 * Change an asset's `init_state` to modify its initial pose.
 * Change the dimensions, appearance, or physical properties of an object.
 * Add additional objects or cameras.
-* Change camera placement in `OpenPLXCameraCfg.anchor`. In the camera's OpenPLX model, set resolution and vertical field of view using `logic.sensor.horizontal_resolution`, `logic.sensor.vertical_resolution`, and `fov_vertical`.
-  The `.agx_sensor_camera_output_preview` setting on `logic.output` controls the viewer preview.
+* Change camera placement in `OpenPLXCameraCfg.anchor`. Set the resolution in each OpenPLX model using `logic.sensor.horizontal_resolution` and `logic.sensor.vertical_resolution`.
+  The overhead camera inherits its field of view from the PLB-522 optics. The wrist camera uses `fov_vertical` and enables the viewer preview on `logic.output`.
 * Adjust contact-material parameters such as friction and restitution.
 
 

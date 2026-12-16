@@ -260,3 +260,27 @@ def test_task_camera_outputs(sim_ctx, mount, resolution):
         assert camera.get_channel_type("color_output") is np.uint8
     finally:
         camera.close()
+
+
+def test_wara_overhead_camera_capture_and_calibration(sim_ctx):
+    from agxcave.agxtasks.WARA.config.wara_task_cfg import WaraChallengeSceneCfg
+
+    cfg = WaraChallengeSceneCfg().fixed_camera_above
+    camera = OpenPLXCamera(cfg)
+    try:
+        assert camera._load_result is not None
+        scene = camera._load_result.scene()
+        assert scene is not None
+        assert scene.getNumber("logic.color_output.framerate") == 10.0
+        assert scene.getNumber("logic.stereo_depth_output.framerate") == 0.0
+        assert scene.getNumber("logic.sensor.horizontal_resolution") == 309
+        assert scene.getNumber("logic.sensor.vertical_resolution") == 258
+
+        # The PLB-522 mounts at the rear of its housing. Check the lens in world coordinates.
+        body = camera._connector_observer_frame.getRigidBody()
+        assert body is not None
+        lens = agx.Vec3(*(scene.getNumber(f"body.logic_connector.position.{axis}") for axis in "xyz"))
+        optical_center = body.getFrame().transformPointToWorld(lens)
+        assert tuple(optical_center) == pytest.approx((0.74252, 0.39614, 1.49402), abs=1e-6)
+    finally:
+        camera.close()

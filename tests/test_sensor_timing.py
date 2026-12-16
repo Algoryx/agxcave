@@ -710,3 +710,35 @@ def test_camera_observations_share_sampled_outputs(sim_ctx, monkeypatch, depth_f
         assert sorted(reads) == sorted(names * 2)
     finally:
         sensor.close()
+
+
+def test_wara_overhead_camera_samples_every_observation_and_holds_frames(sim_ctx, monkeypatch):
+    from agxcave.agxtasks.WARA.config.wara_task_cfg import WaraBasicEnvCfg
+
+    env_cfg = WaraBasicEnvCfg()
+    cfg = env_cfg.scene.fixed_camera_above
+    assert cfg.update_period == pytest.approx(env_cfg.sim.dt * env_cfg.decimation)
+    sensor = OpenPLXCamera(cfg)
+    reads = 0
+
+    def read(output_name: str) -> memoryview:
+        nonlocal reads
+        assert output_name == "color_output"
+        reads += 1
+        # A new frame arrives every fifth observation at 10 FPS.
+        if reads in (1, 6):
+            return memoryview(np.full((258, 309, 3), reads, dtype=np.uint8))
+        return memoryview(b"")
+
+    monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", read)
+    try:
+        for index, value in enumerate((1, 1, 1, 1, 1, 6), start=1):
+            for _ in range(env_cfg.decimation):
+                sensor.update(env_cfg.sim.dt)
+            np.testing.assert_array_equal(sensor.data["color_output"], value)
+            assert reads == index
+
+        sensor.reset()
+        assert sensor.data["color_output"] is None
+    finally:
+        sensor.close()

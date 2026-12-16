@@ -64,9 +64,14 @@ FINGER_JOINT_NAME = "tool.finger_joint_1"
 PALLET_HEIGHT = 0.143432
 PALLET_TOP_OFFSET = -0.071717 + PALLET_HEIGHT / 2
 
-FIXED_CAMERA_POSITION = (0.74252, 0.39614, 1.49402)
+TIME_STEP = 1 / 100
+DECIMATION = 2
+
 # The fixed camera calibration is expressed with AGX's +X forward and +Z up axes.
 FIXED_CAMERA_ROTATION = (1.5545355749740404, (-0.027233812665126474, 0.9947356824777028, -0.09878887312516325))
+# PLB-522 rear mount = calibrated optical center (0.74252, 0.39614, 1.49402)
+# minus the local mount-to-lens offset (0.0463, -0.120, 0) rotated into world coordinates.
+FIXED_CAMERA_POSITION = (0.750388482, 0.520707592, 1.525079492)
 # Align camera forward and up with the wrist observer's +Z and -Y axes.
 WRIST_CAMERA_ROTATION = (2 * math.pi / 3, (1 / math.sqrt(3), -1 / math.sqrt(3), 1 / math.sqrt(3)))
 
@@ -444,7 +449,9 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
 
     fixed_camera_above = OpenPLXCameraCfg(
+        update_period=TIME_STEP * DECIMATION,
         anchor=SensorAnchorCfg(sensor_offset=FIXED_CAMERA_POSITION, sensor_rotation=FIXED_CAMERA_ROTATION),
+        hold_last_frame=True,
         plx_cfg=OpenPLXWithSignalInterfaceCfg(
             namespace="WaraCameras",
             model_path=WARA_ASSETS_DIR / "cameras/SickCamera.openplx",
@@ -759,8 +766,8 @@ class LiftCurriculumCfg(ConfigBase):
 
 @configclass
 class WaraBasicEnvCfg(ManagerBasedEnvCfg):
-    sim: SimulationCfg = SimulationCfg(dt=1 / 100, headless=False)
-    decimation: int = 2
+    sim: SimulationCfg = SimulationCfg(dt=TIME_STEP, headless=False)
+    decimation: int = DECIMATION
     commands: LiftCommandsCfg = LiftCommandsCfg()
     curriculums: LiftCurriculumCfg = LiftCurriculumCfg()
     scene: WaraChallengeSceneCfg = WaraChallengeSceneCfg()
