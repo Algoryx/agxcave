@@ -1,9 +1,11 @@
 import math
+from itertools import combinations, product
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Literal
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 
 pytest.importorskip("agx")
@@ -11,6 +13,7 @@ pytest.importorskip("agx")
 import agx
 import agxCollide
 import agxSensor
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.assets.brick_wall.brick_wall import BrickWall
 from agxcave.agxenvs.assets.brick_wall.brick_wall_cfg import BrickWallCfg
@@ -320,7 +323,7 @@ def test_rigid_body_collection_registers_each_collision_geometry_once(sim_ctx, m
 def test_pile_spawns_clipped_positions_in_its_rotated_local_frame(application):
     cfg = PileCfg(
         object_cfg=SphereRigidBodyCfg(name="part", radius=0.1),
-        num_objects=2,
+        num_objects=1,
         init_state=PileCfg.InitialStateCfg(
             pos=(1.0, 2.0, 3.0),
             rot=(0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5)),
@@ -332,11 +335,84 @@ def test_pile_spawns_clipped_positions_in_its_rotated_local_frame(application):
     pile = Pile(cfg)
 
     # Fixed local bounds clip every sample to (1, 0, 0). The pile's 90 deg Z
-    # rotation maps that offset to (0, 1, 0) in world coordinates, so both
-    # bodies are placed at the pile origin plus that offset: (1, 3, 3).
+    # rotation maps that offset to (0, 1, 0) in world coordinates.
+    assert tuple(pile.bodies["part_000"].getPosition()) == pytest.approx((1.0, 3.0, 3.0))
+
+
+def test_pile_retries_intersections_and_allows_touching(application, monkeypatch):
+    cfg = PileCfg(object_cfg=SphereRigidBodyCfg(name="part", radius=0.1), num_objects=2)
+    rotation = (0.0, 0.0, 0.0, 1.0)
+    offsets = iter([0.0, 0.0, 0.2, 0.2, 0.15, 0.5])
+    monkeypatch.setattr(Pile, "_sample_pose", lambda self: ((next(offsets), 0.0, 0.0), rotation))
+
+    pile = Pile(cfg)
+    first, second = pile.bodies.values()
     assert set(pile.bodies) == {"part_000", "part_001"}
-    for body in pile.bodies.values():
-        assert tuple(body.getPosition()) == pytest.approx((1.0, 3.0, 3.0))
+    assert first.getPosition().x() == 0.0
+    assert second.getPosition().x() == 0.2
+    assert cfg.rigid_bodies["part_001"].init_state.pos == (0.2, 0.0, 0.0)
+
+    # The first body may take the second body's old position on reset.
+    second.setVelocity(agx.Vec3(1.0, 0.0, 0.0))
+    pile.reset()
+    assert first.getPosition().x() == 0.2
+    assert second.getPosition().x() == 0.5
+    assert second.getVelocity().length() == 0.0
+
+
+def test_pile_restarts_when_first_box_blocks_both_ends(application, monkeypatch):
+    cfg = PileCfg(object_cfg=BoxRigidBodyCfg(size=(0.4, 0.1, 0.1)), num_objects=2, max_placement_attempts=2)
+    rotation = (0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5))
+    offsets = iter([0.0, -0.3, 0.3, -0.3, 0.3])
+    monkeypatch.setattr(Pile, "_sample_pose", lambda self: ((0.0, next(offsets), 0.0), rotation))
+    pile = Pile(cfg)
+    assert [body.getPosition().y() for body in pile.bodies.values()] == pytest.approx([-0.3, 0.3])
+
+
+def test_impossible_pile_leaves_no_bodies_in_simulation(application):
+    cfg = PileCfg(name="crowded", object_cfg=SphereRigidBodyCfg(radius=0.1), num_objects=2, max_placement_attempts=2)
+    before = len(simulation().getRigidBodies())
+    with pytest.raises(RuntimeError, match="crowded.*position_bounds"):
+        Pile(cfg)
+    assert len(simulation().getRigidBodies()) == before
+
+
+def test_failed_pile_reset_restores_the_original_arrangement(application, monkeypatch):
+    cfg = PileCfg(object_cfg=SphereRigidBodyCfg(radius=0.1), num_objects=2, max_placement_attempts=1)
+    rotation = (0.0, 0.0, 0.0, 1.0)
+    offsets = iter([-0.5, 0.5])
+    monkeypatch.setattr(Pile, "_sample_pose", lambda self: ((next(offsets, 0.0), 0.0, 0.0), rotation))
+    pile = Pile(cfg)
+
+    with pytest.raises(RuntimeError, match="without overlap"):
+        pile.reset()
+    assert [body.getPosition().x() for body in pile.bodies.values()] == [-0.5, 0.5]
+
+
+def test_pile_ignores_disabled_collision_geometry(application):
+    cfg = PileCfg(object_cfg=SphereRigidBodyCfg(enable_collisions=False), num_objects=2)
+    pile = Pile(cfg)
+    assert [body.getPosition().length() for body in pile.bodies.values()] == [0.0, 0.0]
+
+
+def test_wara_pile_avoids_intersections_on_spawn_and_seeded_resets(application, monkeypatch):
+    from agxcave.agxtasks.WARA.config.wara_task_cfg import WaraChallengeSceneCfg
+
+    rng = np.random.RandomState(30)
+    monkeypatch.setattr(np.random, "normal", rng.normal)
+    pile = Pile(WaraChallengeSceneCfg().pile_part_d_rack_middle)
+    initial = [tuple(body.getPosition()) for body in pile.bodies.values()]
+    assert len(initial) == 3
+    for seed in (None, 0, 1, 30):
+        if seed is not None:
+            rng.seed(seed)
+            pile.reset()
+        for a, b in combinations(pile.bodies.values(), 2):
+            for g, h in product(a.getGeometries(), b.getGeometries()):
+                if g.getEnableCollisions() and h.getEnableCollisions():
+                    contact = agxCollide.GeometryCollider.calculateContacts(g, h)
+                    assert all(p.getDepth() <= 1e-6 for p in contact.points())
+    assert [tuple(body.getPosition()) for body in pile.bodies.values()] == initial
 
 
 def test_pile_reset_reapplies_sampled_pose(application):
@@ -366,6 +442,9 @@ def test_pile_applies_object_rotation_in_its_rotated_local_frame(application):
 
 def test_pile_cfg_rejects_invalid_sampling_parameters():
     body_cfg = SphereRigidBodyCfg(name="part", radius=0.1)
+
+    with pytest.raises(ValueError, match="max_placement_attempts"):
+        PileCfg(object_cfg=body_cfg, max_placement_attempts=0).validate()
 
     with pytest.raises(ValueError, match="num_objects"):
         PileCfg(object_cfg=body_cfg, num_objects=0).validate()

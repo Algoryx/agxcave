@@ -14,8 +14,13 @@ class PileCfg(RigidBodyCollectionCfg):
 
     ``object_cfg`` is the template configuration used to create each body, and
     ``num_objects`` controls how many bodies are created. Each body position is
-    sampled in the pile's local frame using ``sigma_pos`` and optionally clipped
-    by ``position_bounds``. Orientations combine the pile frame, ``object_rot``,
+    sampled in the pile's local frame using ``sigma_pos``. The optional
+    ``position_bounds`` clip the body origin. Keep enough room for the rest
+    of the body when placing a pile in a container.
+
+    At creation and reset, poses that penetrate another body's enabled
+    collision geometry in the pile by more than 1 micrometre are resampled.
+    Orientations combine the pile frame, ``object_rot``,
     and local roll/pitch/yaw noise sampled from ``sigma_rot``. ``object_rot`` is
     an AGX quaternion stored as ``(x, y, z, w)``.
 
@@ -32,10 +37,15 @@ class PileCfg(RigidBodyCollectionCfg):
     sigma_rot: tuple[float, float, float] = (0.0, 0.0, 0.0)
     object_rot: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 1.0)
     position_bounds: tuple[tuple[float, float], tuple[float, float], tuple[float, float]] | None = None
+    max_placement_attempts: int = 100
+    """Pose samples per body before restarting the pile. After three failed arrangements,
+    placement raises RuntimeError. Only collisions within this pile are checked."""
 
     def validate(self) -> None:
         if self.num_objects < 1:
             raise ValueError("PileCfg.num_objects must be at least 1.")
+        if self.max_placement_attempts < 1:
+            raise ValueError("PileCfg.max_placement_attempts must be at least 1.")
         if len(self.sigma_pos) != 3 or any(sigma < 0.0 for sigma in self.sigma_pos):
             raise ValueError("PileCfg.sigma_pos must contain three non-negative values.")
         if len(self.sigma_rot) != 3 or any(sigma < 0.0 for sigma in self.sigma_rot):

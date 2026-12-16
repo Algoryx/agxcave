@@ -130,6 +130,14 @@ class RigidBody(AssetBase, ABC):
         self._body.setRotation(agx_rot)
         self._body.setPosition(agx_pos)
 
+    def save_spawn_pose(self) -> None:
+        """Use the current body-frame pose as the initial pose for subsequent resets."""
+        pos = self._body.getPosition()
+        rot = self._body.getRotation()
+        self.cfg.init_state.pos = (pos.x(), pos.y(), pos.z())
+        self.cfg.init_state.rot = (rot.x(), rot.y(), rot.z(), rot.w())
+        self._spawn_transform = self._get_spawn_transform()
+
     def set_center_of_mass_pose(
         self,
         pos: tuple[float, float, float],

@@ -1,0 +1,2 @@
+  - Bodies in the same `Pile` now spawn without intersecting each other at creation and reset.
+  - WARA parts now spawn clear of the rack box walls.

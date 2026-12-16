@@ -271,7 +271,8 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         ),
         sigma_pos=(0.1, 0.03, 0.0),
         sigma_rot=(0.0, 0.0, 0.0),
-        position_bounds=((-0.1, 0.1), (-0.03, 0.03), (0.0, 0.0)),
+        # The part extends about 105 mm from its origin toward the wall on the negative local X side.
+        position_bounds=((-0.065, 0.1), (-0.03, 0.03), (0.0, 0.0)),
     )
 
     # Part in the left table box; the right box is empty.

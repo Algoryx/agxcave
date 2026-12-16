@@ -4,6 +4,7 @@ from copy import deepcopy
 from typing import TYPE_CHECKING
 
 import agx
+import agxCollide
 import numpy as np
 
 from agxcave.agxenvs.utils.agx_math import quat_from
@@ -11,40 +12,100 @@ from .rigid_body_collection import RigidBodyCollection
 
 if TYPE_CHECKING:
     from .pile_cfg import PileCfg
+    from .rigid_body import RigidBody
     from .rigid_body_cfg import RigidBodyCfg
 
 
+_MAX_ARRANGEMENTS = 3
+_PENETRATION_TOLERANCE = 1e-6  # metres
+
+
+def _intersects(candidate: list[agxCollide.Geometry], placed: list[agxCollide.Geometry]) -> bool:
+    for geometry in candidate:
+        bounds = geometry.getBoundingVolume()
+        for other in placed:
+            other_bounds = other.getBoundingVolume()
+            if bounds is not None and other_bounds is not None and not bounds.hasOverlap(other_bounds):
+                continue
+            if not geometry.canCollide(other):
+                continue
+            contact = agxCollide.GeometryCollider.calculateContacts(geometry, other)
+            if any(point.getDepth() > _PENETRATION_TOLERANCE for point in contact.points()):
+                return True
+    return False
+
+
 class Pile(RigidBodyCollection):
-    """Spawn rigid bodies around a common local origin."""
+    """Spawn rigid bodies around a common local origin without intersecting each other."""
 
     cfg: PileCfg
 
     def _initialize_impl(self) -> None:
         self.cfg.validate()
-        # RigidBodyCollection constructs assets from these object configs
         self.cfg.rigid_bodies = self._build_object_cfgs()
-        # The parent constructs one body from each generated configuration.
         super()._initialize_impl()
+        # OpenPLX collision shapes are available only after constructing the bodies.
+        try:
+            self._place_objects()
+            for name, asset in self.assets.items():
+                asset.save_spawn_pose()
+                self.cfg.rigid_bodies[name] = asset.cfg.copy()
+        except Exception:
+            self.sim.remove(self._assembly)
+            raise
 
     def _build_object_cfgs(self) -> dict[str, RigidBodyCfg]:
-        """Build one, initially sampled config for each object."""
+        """Build a named copy of the template for each object."""
         object_cfgs = {}
         prefix = self.cfg.object_cfg.name or "object"
 
         for index in range(self.cfg.num_objects):
             object_cfg = deepcopy(self.cfg.object_cfg)
             object_cfg.name = f"{prefix}_{index:03d}"
-            object_cfg.init_state.pos, object_cfg.init_state.rot = self._sample_pose()
             object_cfgs[object_cfg.name] = object_cfg
 
         return object_cfgs
 
     def reset(self) -> None:
-        """Reset each object, then resample its pose for the next episode."""
+        """Reset each object and sample a new arrangement for the next episode."""
         for asset in self.assets.values():
             asset.reset()
-            pos, rot = self._sample_pose()
-            asset.set_root_pose(pos, rot)
+        try:
+            self._place_objects()
+        except Exception:
+            for asset in self.assets.values():
+                asset.reset()
+            raise
+
+    def _place_objects(self) -> None:
+        for _ in range(_MAX_ARRANGEMENTS):
+            placed: list[agxCollide.Geometry] = []
+            for asset in self.assets.values():
+                if not self._try_place_object(asset, placed):
+                    # Earlier placements may have blocked every remaining location.
+                    break
+            else:
+                return
+
+        name = self.cfg.name or self.cfg.object_cfg.name or "unnamed"
+        raise RuntimeError(
+            f"Could not place {self.cfg.num_objects} bodies in pile {name!r} "
+            f"without overlap after {_MAX_ARRANGEMENTS} arrangements "
+            f"({self.cfg.max_placement_attempts} attempts per body). "
+            "Widen position_bounds, increase sigma_pos, or reduce num_objects."
+        )
+
+    def _try_place_object(self, asset: RigidBody, placed: list[agxCollide.Geometry]) -> bool:
+        candidate = [g for g in asset.body.getGeometries() if g.isEnabled() and g.getEnableCollisions()]
+        for _ in range(self.cfg.max_placement_attempts):
+            asset.set_root_pose(*self._sample_pose())
+            # The simulation has not stepped since the pose changed.
+            for geometry in candidate:
+                geometry.updateBoundingVolume()
+            if not _intersects(candidate, placed):
+                placed.extend(candidate)
+                return True
+        return False
 
     def _sample_pose(self) -> tuple[tuple[float, float, float], tuple[float, float, float, float]]:
         """Sample one object pose in world coordinates from pile-local inputs."""
@@ -53,7 +114,7 @@ class Pile(RigidBodyCollection):
         frame_rotation = agx.Quat(*self.cfg.init_state.rot)
         object_rotation = agx.Quat(*self.cfg.object_rot)
 
-        # Sample and optionally clip the object centre in the pile's local box.
+        # Sample and optionally clip the body origin in the pile's local box.
         local_position = np.random.normal(0.0, self.cfg.sigma_pos)
         if self.cfg.position_bounds is not None:
             lower, upper = np.asarray(self.cfg.position_bounds, dtype=float).T
