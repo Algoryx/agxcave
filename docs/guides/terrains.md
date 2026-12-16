@@ -133,9 +133,67 @@ size or initial solid mass. Both compaction and particle scaling must be positiv
 and finite; an explicit layer depth must be positive, finite and no greater
 than `max_depth`. The terrain validates these values before native construction.
 
-Deformable terrain resets use AGX's full native avalanche scan after restoring
-heights and initial compaction. AGX processes the queued work during simulation
-steps. See the [reset reference](../reference/reset.md#terrain).
+### Avalanche evaluation on reset
+
+`DeformableTerrain.reset()` always calls AGX's `triggerForceAvalancheAll()` after
+restoring heights and initial compaction. It queues the full native evaluation;
+AGX processes it during simulation stepping. Runtime avalanching is unchanged.
+There is no guarded mode or setting to skip the forced reset evaluation.
+See the [reset reference](../reference/reset.md#terrain).
+
+### Terrain readiness during reset
+
+`TerrainBaseCfg.relaxation` is a `TerrainRelaxationCfg`, disabled by default.
+Enabled terrain joins assets in the existing scene-owned relaxation lifecycle.
+The scene steps AGX before collecting statuses, requires consecutive stable
+steps, and applies its shared maximum-step and failure policy. Rigid terrain
+reports ready; deformable terrain queries two native booleans:
+
+- `isAvalanching()`: soil actually moved through avalanching during the last step.
+- `hasQueuedAvalancheVertices()`: candidates remain queued for evaluation.
+
+A deformable terrain reports ready only when both are false. A quiet previous
+step is not sufficient when work is still queued. The check does not inspect
+height arrays, cached repose thresholds, timestamps or free-particle velocities.
+It establishes avalanche readiness, not that every particle or asset has settled.
+
+**AGX requirement:** opt-in deformable-terrain readiness uses the Python APIs
+included in AGX 2.50.0.0. Existing tasks leave terrain participation disabled
+by default. [AGX MR 4873](https://git.algoryx.se/algoryx/agx/-/merge_requests/4873)
+
+```python
+from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainRelaxationCfg
+
+terrain_cfg.relaxation = TerrainRelaxationCfg(enabled=True, required=True)
+```
+
+Disabled native avalanching or blocked vertices can leave candidates queued.
+Required terrain then stays unready and reaches the scene's shared step budget;
+AGXCave does not clear the queue or silently declare it settled. Choose disabled
+or optional terrain participation explicitly if waiting for those candidates is
+not intended. `required=False` reports status without gating scene success;
+disabling scene relaxation skips all participants and performs no physics steps.
+
+Check that the scene's reset budget is sufficient for the terrain and assets
+to settle in your task. See the [reset lifecycle](../reference/reset.md#scene-owned-reset-relaxation)
+for details on the shared step budget and failure policy.
+
+### Measuring reset work
+
+With AGX 2.50 sourced, run the terrain-only benchmark:
+
+```bash
+NUMBA_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  uv run python scripts/debug/benchmark_terrain_reset.py \
+  --suite --output /tmp/terrain-reset-review.json
+```
+
+Fresh-process cases cover 751x751/.08m/particle1 and 801x801/.02m/particle.5 at
+difficulties 0 and 5. They measure the first reset, a repeated regenerated reset,
+and a reset after deliberately hardening a native column. Times include the
+forced evaluation and shared relaxation; height hashing, mass and particle
+counts are collected outside the timed region. This is not a training benchmark
+or a comparison with the removed guarded optimization.
 
 ### Height scanner live reads
 

@@ -16,6 +16,7 @@ from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import TerrainMaterialVariant
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 
 if TYPE_CHECKING:
     from .terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg, TerrainBaseCfg
@@ -84,6 +85,16 @@ class TerrainBase(ABC):
         self,
         variant: TerrainMaterialVariant,
     ) -> agx.Material: ...
+
+    def prepare_reset_relaxation(self) -> None:
+        """The scene steps the simulation before collecting terrain status."""
+
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        """Rigid terrain has no avalanche work to settle."""
+        return ResetRelaxationStatus(relaxed=True, name=self.cfg.name)
+
+    def finalize_reset_relaxation(self) -> None:
+        """Terrain relaxation does not modify persistent native settings."""
 
     @abstractmethod
     def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
@@ -336,6 +347,18 @@ class DeformableTerrain(TerrainBase):
             self._set_heights(self._initial_heights)
 
         self.terrain.triggerForceAvalancheAll()
+
+    @override
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        """Query last-step movement and pending work after the scene steps AGX."""
+        avalanching = self.terrain.isAvalanching()
+        queued = self.terrain.hasQueuedAvalancheVertices()
+        return ResetRelaxationStatus(
+            relaxed=not avalanching and not queued,
+            name=self.cfg.name,
+            reason="avalanching" if avalanching else ("avalanche_work_pending" if queued else None),
+            metrics={"avalanching": float(avalanching), "queued_avalanche_vertices": float(queued)},
+        )
 
     @override
     def get_material(

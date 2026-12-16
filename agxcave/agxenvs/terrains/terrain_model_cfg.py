@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
 from math import isfinite
+from pathlib import Path
 from typing import Literal
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from .heightfield_recipes_cfg import FlatCfg
@@ -25,6 +25,18 @@ TerrainMaterialLib = Literal[
 
 
 @configclass
+class TerrainRelaxationCfg(ConfigBase):
+    """Opt into native avalanche readiness during scene-owned reset relaxation.
+
+    Requires AGX terrain avalanche activity/queue APIs (AGX MR 4873). Readiness
+    covers avalanche work, not free-particle motion or whole-scene convergence.
+    """
+
+    enabled: bool = False
+    required: bool = True
+
+
+@configclass
 class TerrainBaseCfg(ConfigBase):
     class_type: type = MISSING
     name: str = "TerrainGeometry"  # Need to be exactly TerrainGeometry for SimulationView
@@ -37,6 +49,8 @@ class TerrainBaseCfg(ConfigBase):
     Set the environment seed before terrain construction for repeatable streams
     across runs. Explicit terrain seeds retain their existing fixed behavior.
     """
+
+    relaxation: TerrainRelaxationCfg = TerrainRelaxationCfg()
 
     heightfield: HeightfieldSourceCfg = HeightfieldGeneratorCfg(recipe=FlatCfg())
     regenerate_each_episode: bool = False
@@ -68,8 +82,9 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     initial_compaction_depth: float | None = None
     """Depth in metres below the surface to initialize, at voxel resolution.
 
-    None applies the compaction through the whole terrain depth. A positive
-    depth applies it only to a surface layer, leaving deeper soil nominal.
+    None applies the compaction through the whole terrain depth. Otherwise the
+    depth must be finite, positive and no greater than max_depth. It applies
+    compaction only to a surface layer, leaving deeper soil nominal.
     """
 
     # ----- rendering -----
@@ -88,8 +103,8 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     """Target visual particles per physical particle when upsampling is enabled; 1 disables refinement. Uses agxRender's default CPU tier."""
 
     def validate(self) -> None:
-        if self.particle_upsampling_factor < 1:
-            raise ValueError("DeformableTerrainCfg.particle_upsampling_factor must be at least 1.")
+        # These setters can warn and ignore invalid values instead of raising
+        # in AGX; fail clearly before authoring a different initial soil state.
         if not isfinite(self.initial_compaction) or self.initial_compaction <= 0.0:
             raise ValueError("DeformableTerrainCfg.initial_compaction must be positive and finite.")
         if self.initial_compaction_depth is not None and (
@@ -100,6 +115,8 @@ class DeformableTerrainCfg(TerrainBaseCfg):
             )
         if not isfinite(self.soil_particle_size_scaling) or self.soil_particle_size_scaling <= 0.0:
             raise ValueError("DeformableTerrainCfg.soil_particle_size_scaling must be positive and finite.")
+        if self.particle_upsampling_factor < 1:
+            raise ValueError("DeformableTerrainCfg.particle_upsampling_factor must be at least 1.")
         if not 0.0 <= self.visual_roughness <= 1.0:
             raise ValueError("DeformableTerrainCfg.visual_roughness must be between 0 and 1.")
         if len(self.shader_diffuse_color) != 3 or any(channel < 0.0 for channel in self.shader_diffuse_color):

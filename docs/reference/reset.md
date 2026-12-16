@@ -255,6 +255,14 @@ bootstrap AGX themselves (pytest fixtures, `init_app`-driven scripts),
 `SimulationContext.create_from_agx_env(sim, app, root)` to wrap the existing objects
 without taking over process ownership.
 
+Terrain can also participate through `TerrainBaseCfg.relaxation`, which defaults
+to disabled. Its explicit lifecycle hooks follow the same shared contract as
+assets. `DeformableTerrain` always queues a full native avalanche evaluation on
+reset. Its status uses the native last-step activity and pending-work APIs; the
+scene only registers the configured terrain participant and runs the shared
+convergence policy. The native readiness APIs are available in AGX 2.50.0.0.
+See [terrain readiness](../guides/terrains.md#terrain-readiness-during-reset).
+
 The asset hooks should separate mechanics from convergence:
 
 - `prepare_reset_relaxation()` and `finalize_reset_relaxation()` are lifecycle
