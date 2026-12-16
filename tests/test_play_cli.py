@@ -347,12 +347,12 @@ def test_lerobot_play_uses_a_direct_checkpoint_without_hydra(monkeypatch):
     assert captured["args"].path == Path("model/pretrained_model")
 
 
-def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_path):
+def test_lerobot_play_discovers_plugins_before_loading_policy(monkeypatch, tmp_path):
     from agxcave.cli.play import play_lerobot_impl as lerobot_playback
 
     pretrained_path = tmp_path / "pretrained_model"
     _create_pretrained_model(pretrained_path)
-    (pretrained_path / "config.json").write_text('{"type": "act"}', encoding="utf-8")
+    (pretrained_path / "config.json").write_text('{"type": "act_depth"}', encoding="utf-8")
     args = configure_parser(argparse.ArgumentParser()).parse_args(
         ["lerobot", "agxcave/Task-v0", str(pretrained_path), "--device", "cpu", "--num-episodes", "1"]
     )
@@ -388,6 +388,7 @@ def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_p
         last_terminated=False,
         last_truncated=False,
     )
+    monkeypatch.setattr(lerobot_playback, "register_third_party_plugins", lambda: calls.append("discover plugins"))
     monkeypatch.setattr(lerobot_playback, "get_policy_class", get_policy_class)
     monkeypatch.setattr(lerobot_playback, "make_pre_post_processors", make_pre_post_processors)
     monkeypatch.setattr(lerobot_playback, "_CheckpointPlaybackEnvironment", lambda **kwargs: robot)
@@ -395,7 +396,8 @@ def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_p
     play_lerobot_cli.run(args)
 
     assert calls == [
-        ("policy type", "act"),
+        "discover plugins",
+        ("policy type", "act_depth"),
         ("checkpoint", pretrained_path, ["--device=cpu"]),
         ("processors", policy.config, str(pretrained_path)),
         "connect",

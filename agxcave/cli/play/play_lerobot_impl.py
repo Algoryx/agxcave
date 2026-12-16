@@ -12,6 +12,7 @@ import torch
 from lerobot.policies.factory import get_policy_class, make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame
 from lerobot.processor.converters import policy_output_to_transition, transition_to_policy_action
+from lerobot.utils import register_third_party_plugins
 
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxrl.lerobot.dataset_utils import get_features_from_env, prepare_obs_for_lerobot
@@ -173,6 +174,7 @@ def run_play(args: argparse.Namespace) -> None:
     log.info("Using device: %s", device)
     pretrained_path = _resolve_playback_pretrained_path(args.path)
     log.info("Loading policy from: %s", pretrained_path)
+    register_third_party_plugins()
 
     task = args.task
 

@@ -3,8 +3,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
 import hydra
+import pytest
 from lerobot.configs.default import DatasetConfig
 from lerobot.configs.train import TrainPipelineConfig
 from lerobot.optim import AdamWConfig
@@ -279,6 +279,7 @@ def test_main_forwards_resume_from_as_lerobot_config_path(monkeypatch, tmp_path)
     resume_from = tmp_path / "run" / "train" / "checkpoints" / "010000" / "pretrained_model" / "train_config.json"
 
     def fake_make_lerobot_train_pipeline_config(cfg, resume):
+        assert captured["plugins_discovered"]
         captured["builder_resume"] = resume
         return train_cfg, tmp_path / "run" / "train"
 
@@ -286,6 +287,7 @@ def test_main_forwards_resume_from_as_lerobot_config_path(monkeypatch, tmp_path)
         captured["train_cfg"] = cfg
         captured["argv"] = module.sys.argv[:]
 
+    monkeypatch.setattr(module, "register_third_party_plugins", lambda: captured.update(plugins_discovered=True))
     monkeypatch.setattr(module, "make_lerobot_train_pipeline_config", fake_make_lerobot_train_pipeline_config)
     monkeypatch.setattr(module, "train", fake_train)
     monkeypatch.setattr(module.sys, "argv", ["train_lerobot.py"])
