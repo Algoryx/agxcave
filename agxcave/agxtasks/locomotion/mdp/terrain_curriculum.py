@@ -23,6 +23,23 @@ class TerrainDifficultyParams:
     demote_success_rate: float
     tracking_thresholds: dict[str, float]
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.enabled, bool):
+            raise ValueError("Terrain curriculum enabled must be a boolean.")
+        if not all(isfinite(value) for value in (self.initial_difficulty, self.max_difficulty, self.difficulty_step)):
+            raise ValueError("Terrain curriculum difficulty settings must be finite.")
+        if not 0.0 <= self.initial_difficulty <= self.max_difficulty or self.difficulty_step <= 0.0:
+            raise ValueError("Terrain curriculum requires 0 <= initial <= maximum difficulty and a positive step.")
+        for name, value in (("window_size", self.window_size), ("min_episode_steps", self.min_episode_steps)):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"Terrain curriculum {name} must be a positive integer.")
+        if not 0.0 <= self.demote_success_rate < self.promote_success_rate <= 1.0:
+            raise ValueError("Terrain curriculum requires 0 <= demotion rate < promotion rate <= 1.")
+        if not self.tracking_thresholds or any(
+            not isfinite(value) or not 0.0 < value <= 1.0 for value in self.tracking_thresholds.values()
+        ):
+            raise ValueError("Terrain curriculum requires at least one tracking threshold with all values in (0, 1].")
+
 
 class TerrainDifficultyCurriculum(ManagerTermBase):
     """Change recipe amplitude using completed episodes, without changing rewards.
@@ -40,24 +57,8 @@ class TerrainDifficultyCurriculum(ManagerTermBase):
         super().__init__(cfg, env)
         self.params = TerrainDifficultyParams(**cast(dict[str, Any], cfg.params))
         params = self.params
-        if not isinstance(params.enabled, bool):
-            raise ValueError("Terrain curriculum enabled must be a boolean.")
-        if not all(
-            isfinite(value) for value in (params.initial_difficulty, params.max_difficulty, params.difficulty_step)
-        ):
-            raise ValueError("Terrain curriculum difficulty settings must be finite.")
-        if not 0.0 <= params.initial_difficulty <= params.max_difficulty or params.difficulty_step <= 0.0:
-            raise ValueError("Terrain curriculum requires 0 <= initial <= maximum difficulty and a positive step.")
-        for name, value in (("window_size", params.window_size), ("min_episode_steps", params.min_episode_steps)):
-            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-                raise ValueError(f"Terrain curriculum {name} must be a positive integer.")
-        if not 0.0 <= params.demote_success_rate < params.promote_success_rate <= 1.0:
-            raise ValueError("Terrain curriculum requires 0 <= demotion rate < promotion rate <= 1.")
-        if not params.tracking_thresholds or any(
-            name not in self._tracking_maxima or not isfinite(value) or not 0.0 < value <= 1.0
-            for name, value in params.tracking_thresholds.items()
-        ):
-            raise ValueError("Terrain curriculum tracking thresholds must name supported terms and lie in (0, 1].")
+        if params.tracking_thresholds.keys() - self._tracking_maxima.keys():
+            raise ValueError("Terrain curriculum tracking thresholds must name supported terms.")
         for name in params.tracking_thresholds:
             if env.reward_manager.get_term_cfg(name).weight <= 0.0:
                 raise ValueError(f"Terrain curriculum requires a positive weight for {name!r}.")
