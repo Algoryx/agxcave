@@ -54,6 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--dataset-root",
+        type=Path,
         default=Path("./datasets"),
         help="Base directory where the dataset-id path is created.",
     )

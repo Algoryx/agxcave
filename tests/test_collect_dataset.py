@@ -6,6 +6,14 @@ import pytest
 from scripts.imitation_learning import collect_dataset
 
 
+def test_explicit_dataset_root_is_a_path(tmp_path):
+    root = tmp_path / "custom datasets"
+    args = collect_dataset.build_parser().parse_args(
+        ["--task", "test", "--dataset-id", "test", "--dataset-root", str(root)]
+    )
+    assert args.dataset_root == root
+
+
 @pytest.mark.parametrize(
     "step_dt, flags, expected_fps",
     [

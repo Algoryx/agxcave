@@ -1,1 +1,2 @@
   - Use the task's command frequency for new LeRobot dataset timestamps unless `--fps` is specified.
+  - Fix parallel LeRobot collection with a custom `--dataset-root` directory.
