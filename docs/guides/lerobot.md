@@ -89,6 +89,7 @@ Collection behavior to keep in mind:
 
 - Human control requires one environment and a visible window. Parallel collection
   (`--num-envs`) supports random or policy control.
+- To record RGB or depth images, put the camera terms in the `images` observation group and set `concatenate_terms=False` on that group.
 - For recorded `camera_depth` terms, leave `max_depth` unset to keep depths in
   meters and set a finite `invalid_value`, such as `0.0`, for missing pixels.
   LeRobot includes that replacement value in the dataset statistics.
@@ -266,6 +267,9 @@ uv run scripts/imitation_learning/train_lerobot.py \
 You can create your own configuration by copying one of the example YAML files to
 `training_configs/lerobot/<your_config>.yaml`, adapting its settings, and launching it
 with `--config-name <your_config>`.
+
+Not all policies that support image inputs support single-channel depth images.
+Use `policy.input_features` to select the inputs your policy supports.
 
 New training runs load depth in meters.
 Set `dataset.depth_output_unit` to `mm` if your workflow expects millimeters.
