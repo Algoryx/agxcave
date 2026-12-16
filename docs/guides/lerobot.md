@@ -266,6 +266,9 @@ You can create your own configuration by copying one of the example YAML files t
 `training_configs/lerobot/<your_config>.yaml`, adapting its settings, and launching it
 with `--config-name <your_config>`.
 
+New training runs load depth in meters.
+Set `dataset.depth_output_unit` to `mm` if your workflow expects millimeters.
+
 #### Configuration shape
 
 The wrapper supplies task lookup and Hydra output defaults. A custom configuration

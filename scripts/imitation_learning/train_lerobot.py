@@ -16,6 +16,7 @@ from lerobot.configs import PreTrainedConfig
 from lerobot.configs.train import TrainPipelineConfig
 from lerobot.configs.types import FeatureType, PolicyFeature
 from lerobot.scripts.lerobot_train import train
+from lerobot.utils.constants import PRETRAINED_MODEL_DIR
 from lerobot.utils.feature_utils import dataset_to_policy_features
 from omegaconf import OmegaConf
 
@@ -152,6 +153,8 @@ def make_lerobot_train_pipeline_config(cfg, resume: bool = False) -> tuple[Train
         if key in cfg and key not in excluded_keys
     }
     dataset = _as_kwargs(cfg.get("dataset") or {}, "Dataset configuration")
+    if not resume:
+        dataset.setdefault("depth_output_unit", "m")
     dataset.update(repo_id=cfg.dataset_id, root=str(ds_root))
     if dataset.get("image_transforms") is None:
         dataset.pop("image_transforms", None)
@@ -191,8 +194,16 @@ def main(cfg) -> None:
     original_argv = sys.argv.copy()
     try:
         if resume:
-            resume_path = Path(to_absolute_path(str(cfg.resume_from)))
-            resume_source = str(resume_path) if resume_path.exists() else str(cfg.resume_from)
+            resume_path = Path(to_absolute_path(str(resume)))
+            resume_source = str(resume_path) if resume_path.exists() else str(resume)
+            if not train_pipeline_config.job.is_remote:
+                if not resume_path.exists():
+                    from lerobot.common.train_utils import resolve_resume_checkpoint
+
+                    checkpoint = resolve_resume_checkpoint(resume_source, output_directory)
+                    resume_source = str(checkpoint / PRETRAINED_MODEL_DIR)
+                checkpoint_cfg = TrainPipelineConfig.from_pretrained(resume_source)
+                train_pipeline_config.dataset.depth_output_unit = checkpoint_cfg.dataset.depth_output_unit
             sys.argv.extend([f"--config_path={resume_source}", f"--output_dir={output_directory}"])
         train(train_pipeline_config)
     finally:
