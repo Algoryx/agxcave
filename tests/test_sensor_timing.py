@@ -195,6 +195,38 @@ def test_camera_holds_owned_sample_until_due_and_discards_it_on_reset(sim_ctx, m
     assert sensor.data[output_name] is None
 
 
+@pytest.mark.parametrize("hold_last_frame", [False, True])
+def test_camera_hold_last_frame(sim_ctx, monkeypatch, hold_last_frame):
+    sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(hold_last_frame=hold_last_frame))
+    output = CameraOutput("color_output", None)
+    monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.read_as_memoryview)
+    try:
+        assert sensor.data[output.name] is None
+
+        first = np.full((32, 64, 3), 1, dtype=np.uint8)
+        output.image = first
+        sensor.update(0.02)
+        np.testing.assert_array_equal(sensor.data[output.name], first)
+
+        output.image = None
+        sensor.update(0.02)
+        if hold_last_frame:
+            np.testing.assert_array_equal(sensor.data[output.name], first)
+        else:
+            assert sensor.data[output.name] is None
+
+        second = np.full_like(first, 2)
+        output.image = second
+        sensor.update(0.02)
+        np.testing.assert_array_equal(sensor.data[output.name], second)
+
+        output.image = None
+        sensor.reset()
+        assert sensor.data[output.name] is None
+    finally:
+        sensor.close()
+
+
 @pytest.mark.parametrize("depth", [False, True])
 def test_delayed_initial_camera_read_preserves_sampling_schedule(sim_ctx, monkeypatch, depth):
     name = "depth_output" if depth else "color_output"

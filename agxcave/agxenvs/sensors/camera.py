@@ -59,12 +59,14 @@ class Camera(Sensor):
     @property
     @override
     def data(self) -> dict[str, Image | None]:
-        """Return the latest sampled image for each named output.
+        """Return the latest sample for each named camera output.
 
-        An image has the shape (H, W, C) where H, W is the height and width, and
-        C is the number of channels, e.g., 3 for RGB and 1 for depth.
+        Each frame is represented by an image of shape (H, W, C), where H and W
+        are the height and width, and C is the number of channels, e.g., 3 for
+        RGB and 1 for depth.
 
-        An output is None if no fresh frame was available when sampled.
+        When no fresh frame is available, the output is ``None`` unless
+        ``hold_last_frame`` is enabled and a frame has arrived since reset.
         The configured update period controls sampling, while OpenPLX controls
         capture rates.
         """
@@ -128,7 +130,13 @@ class Camera(Sensor):
 
     @override
     def _update_buffers_impl(self) -> None:
-        self._latest_data = {output_name: self._read(output_name) for output_name in self.output_names}
+        sample: dict[str, Image | None] = {}
+        for name in self.output_names:
+            frame = self._read(name)
+            if frame is None and self.cfg.hold_last_frame:
+                frame = self._latest_data.get(name)
+            sample[name] = frame
+        self._latest_data = sample
 
     @abstractmethod
     def get_resolution(self, output_name: str) -> agx.Vec2i:
@@ -148,7 +156,7 @@ class Camera(Sensor):
 
     @abstractmethod
     def _read(self, output_name: str) -> Image | None:
-        """Returns copy of unread pixel array or None if already read."""
+        """Return a copy of the latest unread frame, or ``None`` if none is available."""
 
         raise NotImplementedError()
 

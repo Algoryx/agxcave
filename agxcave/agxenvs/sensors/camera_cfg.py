@@ -20,6 +20,15 @@ class CameraCfg(SensorCfg):
     anchor: SensorAnchorCfg = SensorAnchorCfg()
     """Specifies how to anchor the camera to the scene."""
 
+    hold_last_frame: bool = False
+    """Reuse the last frame for each output between captures.
+
+    Useful when the sampling frequency exceeds the camera's capture rate,
+    as intermediate samples would otherwise return ``None``.
+
+    Reset clears held frames.
+    """
+
 
 @configclass
 class OpenPLXCameraCfg(CameraCfg):
