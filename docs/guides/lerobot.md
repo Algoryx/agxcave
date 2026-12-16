@@ -411,6 +411,10 @@ Exporting the deployment configuration and running the client require a sourced
 AGX Dynamics environment. The server requires the LeRobot extra and can run
 without AGX.
 
+Use [synchronous inference](#synchronous-inference) for checkpoints that use
+depth inputs. The pinned LeRobot release requires RGB for visual inputs in its
+[remote policy server](https://huggingface.co/docs/lerobot/v0.7.0/en/remote_inference#schema-camera-names-and-checkpoint-requirements).
+
 First, create `deployment.yaml` from your task and checkpoint:
 
 ```bash

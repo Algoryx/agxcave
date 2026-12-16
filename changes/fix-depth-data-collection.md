@@ -1,1 +1,1 @@
-  - LeRobot now supports depth camera data for collection, training, action conversion, and both synchronous and asynchronous policy playback.
+  - The LeRobot workflow now supports depth camera data for collection, training, action conversion, and synchronous policy playback.

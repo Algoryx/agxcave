@@ -8,13 +8,15 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock
 
+import gymnasium as gym
 import numpy as np
 import pytest
 import torch
-import gymnasium as gym
 from lerobot.configs import PreTrainedConfig
+from lerobot.inference import FeatureSpec
 from lerobot.remote_inference.codec import RGBImage, decode_message, encode_message
 from lerobot.transport.protocol import Envelope, MessageType
+from lerobot_remote_helpers import ACTION, SimulationRobot, contract
 
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
 from agxcave.agxrl.lerobot.async_inference import prepare_remote_observation
@@ -28,7 +30,6 @@ from agxcave.agxrl.lerobot.remote_contract import (
 from agxcave.cli.play_async import export_lerobot_contract_impl as exporter
 from agxcave.cli.play_async import serve_lerobot_async_impl as server
 from agxcave.cli.play_async.play_async_cli import configure_parser
-from lerobot_remote_helpers import ACTION, SimulationRobot, contract
 
 
 def test_server_config_roundtrip_is_native_yaml_and_requires_explicit_overwrite(tmp_path):
@@ -94,6 +95,17 @@ def test_environment_contract_requires_all_selected_groups():
     del features["observation.state"]
     with pytest.raises(ValueError, match="missing"):
         validate_environment_contract(contract(), features, 0.01)
+
+
+def test_environment_contract_rejects_a_selected_depth_input():
+    name = "observation.images.range"
+    features = SimulationRobot().features
+    features[name] = {"dtype": "image", "shape": (1, 8, 12), "info": {"is_depth_map": True, "depth_unit": "m"}}
+    deployment = contract()
+    deployment.features.append(FeatureSpec(name, (1, 8, 12), "float32", semantics="metric depth"))
+
+    with pytest.raises(ValueError, match="Depth input .* requires synchronous playback"):
+        validate_environment_contract(deployment, features, 0.01)
 
 
 def test_contract_image_shape_and_vector_component_order():
@@ -212,6 +224,11 @@ def test_contract_export_selects_checkpoint_features_and_closes_environment(
         "names": ["channel", "height", "width"],
     }
     features["observation.unused"] = {"dtype": "float32", "shape": (1,), "names": ["unused"]}
+    features["observation.images.unused_depth"] = {
+        "dtype": "image",
+        "shape": (1, 8, 12),
+        "info": {"is_depth_map": True, "depth_unit": "m"},
+    }
     env = Mock()
     env.unwrapped.step_dt = 0.01
     monkeypatch.setattr(exporter, "create_env", Mock(return_value=env))
@@ -255,6 +272,38 @@ def test_contract_export_selects_checkpoint_features_and_closes_environment(
     args.func(args)
     assert load_server_config(args.output).deployment == "replacement"
     assert env.close.call_count == 2
+
+
+@pytest.mark.parametrize("info", [{"is_depth_map": True, "depth_unit": "m"}, {"depth_normalization_max_m": 8.0}])
+def test_contract_export_rejects_depth_checkpoint(tmp_path, monkeypatch, info):
+    name = "observation.images.range"
+    model = tmp_path / "model"
+    model.mkdir()
+    (model / "config.json").write_text(
+        json.dumps(
+            {
+                "type": "act",
+                "input_features": {name: {"shape": [1, 8, 12]}},
+                "output_features": {"action": {"shape": [1]}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    env = Mock()
+    features = SimulationRobot().features
+    features[name] = {"dtype": "image", "shape": (1, 8, 12), "info": info}
+    monkeypatch.setattr(exporter, "create_env", Mock(return_value=env))
+    monkeypatch.setattr(exporter, "get_features_from_env", lambda env: features)
+    output = tmp_path / "deployment.yaml"
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["lerobot", "export-contract", "task", str(model), "--output", str(output)]
+    )
+
+    with pytest.raises(ValueError, match="Depth input .* requires synchronous playback"):
+        args.func(args)
+
+    assert not output.exists()
+    env.close.assert_called_once()
 
 
 @pytest.mark.parametrize("existing_output", [False, True])
