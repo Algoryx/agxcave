@@ -84,6 +84,22 @@ class Camera(Sensor):
 
         raise NotImplementedError()
 
+    @abstractmethod
+    def get_resolution(self, output_name: str) -> agx.Vec2i:
+        """Get resolution of specified output."""
+
+        raise NotImplementedError()
+
+    @abstractmethod
+    def get_channel_type(self, output_name: str) -> ChannelType:
+        """Get channel type of specified output."""
+
+    @abstractmethod
+    def get_channel_count(self, output_name: str) -> int:
+        """Get channel count of specified output."""
+
+        raise NotImplementedError()
+
     @override
     def attach_scene_geometry(self, register_geometry: Callable[[agxSensor.Environment], None]) -> None:
         register_geometry(self._environment)
@@ -137,22 +153,6 @@ class Camera(Sensor):
                 frame = self._latest_data.get(name)
             sample[name] = frame
         self._latest_data = sample
-
-    @abstractmethod
-    def get_resolution(self, output_name: str) -> agx.Vec2i:
-        """Get resolution of specified output."""
-
-        raise NotImplementedError()
-
-    @abstractmethod
-    def get_channel_type(self, output_name: str) -> ChannelType:
-        """Get channel type of specified output."""
-
-    @abstractmethod
-    def get_channel_count(self, output_name: str) -> int:
-        """Get channel count of specified output."""
-
-        raise NotImplementedError()
 
     @abstractmethod
     def _read(self, output_name: str) -> Image | None:
@@ -240,13 +240,6 @@ class OpenPLXCamera(Camera):
             output = cast(CameraOutput, output)
             self._outputs[output_name] = output
 
-    @override
-    def close(self) -> None:
-        self._control_interface = None
-        self._outputs.clear()
-        self._load_result = None
-        super().close()
-
     @property
     @override
     def output_names(self) -> Sequence[str]:
@@ -275,6 +268,13 @@ class OpenPLXCamera(Camera):
                 return 1
             case _:
                 raise NotImplementedError(f"Unsupported camera output type: {type(output).__name__}")
+
+    @override
+    def close(self) -> None:
+        self._control_interface = None
+        self._outputs.clear()
+        self._load_result = None
+        super().close()
 
     @override
     def _request_capture(self) -> None:
@@ -311,33 +311,6 @@ class OpenPLXCamera(Camera):
         if output is None:
             raise ValueError(f"Camera has no {output_name} output")
         return output
-
-
-def _get_channel_type_as_numpy_type(channel_type: int) -> ChannelType:
-    """Mapping based on agxSensor::CameraColorOutput::ChannelType C++ enum."""
-    match channel_type:
-        case 1:
-            return np.int8
-        case 2:
-            return np.uint8
-        case 4:
-            return np.int16
-        case 5:
-            return np.uint16
-        case 7:
-            return np.int32
-        case 8:
-            return np.uint32
-        case 9:
-            return np.float32
-        case 10:
-            return np.int64
-        case 11:
-            return np.uint64
-        case 12:
-            return np.float64
-        case _:
-            raise ValueError(f"Unsupported camera channel type: {channel_type!r}.")
 
 
 class AssetCamera(Camera):
@@ -406,11 +379,42 @@ class AssetCamera(Camera):
         return self._internal_camera.get_channel_count(output_name)
 
     @override
+    def close(self) -> None:
+        self._internal_camera.close()
+        super().close()
+
+    @override
+    def _request_capture(self) -> None:
+        self._internal_camera._request_capture()
+
+    @override
     def _read(self, output_name: str) -> Image | None:
         # The outer camera owns the sampling period and cached frames.
         return self._internal_camera._read(output_name)
 
-    @override
-    def close(self) -> None:
-        self._internal_camera.close()
-        super().close()
+
+def _get_channel_type_as_numpy_type(channel_type: int) -> ChannelType:
+    """Mapping based on agxSensor::CameraColorOutput::ChannelType C++ enum."""
+    match channel_type:
+        case 1:
+            return np.int8
+        case 2:
+            return np.uint8
+        case 4:
+            return np.int16
+        case 5:
+            return np.uint16
+        case 7:
+            return np.int32
+        case 8:
+            return np.uint32
+        case 9:
+            return np.float32
+        case 10:
+            return np.int64
+        case 11:
+            return np.uint64
+        case 12:
+            return np.float64
+        case _:
+            raise ValueError(f"Unsupported camera channel type: {channel_type!r}.")
