@@ -75,6 +75,99 @@ env.scene.terrain.particle_upsampling_mode=DISABLED
 `regenerate_each_episode` determines whether the terrain is regenerated each episode or reused.
 The renderer is created during terrain initialization and reused across resets.
 
+An explicit terrain `seed` selects its own repeatable stream. When unset, the
+terrain derives a private seed from the environment's NumPy stream at construction;
+seed the environment before building the scene for reproducibility. Episode
+resets advance the terrain stream. This applies to the shared terrain model,
+including rigid and deformable terrain, rather than only one noise recipe.
+See [SB3 random seeds](stable_baselines3.md#sb3-random-seeds) for worker behavior.
+
+### Optional flat center
+
+Append `AndFlatInCenterCfg` to a procedural recipe to flatten its center after
+the preceding steps, including any curriculum difficulty scaling:
+
+```python
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndFlatInCenterCfg
+from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
+
+heightfield = HeightfieldGeneratorCfg(
+    recipe=my_rough_recipe + AndFlatInCenterCfg(width=0.8, transition_width=0.25, randomize_orientation=False),
+)
+```
+
+The example uses a horizontal square center at z=0 and a cubic blend across
+`transition_width` metres on each side. Grid sampling discretizes the dimensions,
+and the terrain retains its physical material and compaction.
+`AndFlatInCenterCfg` defaults to a sharp boundary (`transition_width=0.0`)
+and randomized orientation. Set `randomize_orientation=False` for a fixed plane.
+Omit the step or set `enabled=False` to leave the recipe output unchanged.
+See the [H1 task's spawn settings](../tasks/unitree_h1_locomotion_deformable_terrain.md#spawn-and-terrain-settings)
+for an example of overriding the step from the command line.
+
+### Initial soil state and particle sizing
+
+Deformable terrain exposes the following optional physical settings:
+
+| Field | Default | Behavior |
+| --- | --- | --- |
+| `initial_compaction` | `1.0` | Density ratio relative to the material's nominal state; values below one initialize looser soil. |
+| `initial_compaction_depth` | `None` | Apply compaction through the whole soil depth, or specify a positive surface-layer depth in metres. |
+| `soil_particle_size_scaling` | `1.0` | Scale AGX's target particle radius independently of terrain grid spacing. |
+
+The defaults preserve nominal compaction and unscaled particles. See the
+[deformable H1 task guide](../tasks/unitree_h1_locomotion_deformable_terrain.md#playback-settings-and-overrides)
+for an example of task-specific training and playback settings.
+
+Initial compaction is applied at construction and after each height reset;
+compaction then evolves normally during the episode. Surface-layer depth is
+resolved to whole native voxels, including the voxel containing its boundary,
+so a `0.10 m` layer has a coarser boundary on an `0.08 m` grid than an `0.02 m`
+grid. Deeper voxels retain nominal compaction. Heights stay unchanged while
+initial density changes, so this changes initial solid mass. It authors an
+initial soil state rather than simulating a mass-conserving loosening process.
+
+Particle scaling sets a target used by native dynamic resizing; individual
+particle radii can vary. It does not change the heightfield resolution, element
+size or initial solid mass. Both compaction and particle scaling must be positive
+and finite; an explicit layer depth must be positive, finite and no greater
+than `max_depth`. The terrain validates these values before native construction.
+
+Deformable terrain resets use AGX's full native avalanche scan after restoring
+heights and initial compaction. AGX processes the queued work during simulation
+steps. See the [reset reference](../reference/reset.md#terrain).
+
+### Height scanner live reads
+
+`HeightScannerCfg.height_read_mode` defaults to `"snapshot"`, preserving copied
+terrain values and the configured refresh/sampling policy. The H1 deformable
+locomotion task selects `"live"` for its small scanner; rigid H1 keeps its
+reset-only snapshot. In live mode, interpolation uses a fresh view of native
+vertex storage and reads the needed corners without copying the complete
+terrain grid.
+
+Other tasks can opt in on their own scanner configuration:
+
+```python
+scanner_cfg.height_read_mode = "live"
+scanner_cfg.update_terrain_heights_every = "step"
+scanner_cfg.update_period = 0.0
+```
+
+Live mode requires `update_terrain_heights_every="step"` and `update_period=0`.
+The sampled `data` buffer still refreshes when due; explicit point/grid queries
+read current native heights, including changes within a tick. Views are
+reacquired before queries and after resets, rather than reused across native
+updates. Both modes use the same interpolation and relative-height rules. Set
+`bounds_error=False` and `fill_value=None` to extrapolate outside the grid.
+Queries must run synchronously on the simulation
+thread: physics steps, terrain resets and native mesh changes must not run
+concurrently with interpolation. Sampled results are separate arrays; editing
+the terrain later does not change an already buffered reading. Use snapshot mode
+for reset-only terrain caches or nonzero sampling periods. Avoiding complete
+grid copies is most useful when scanning a few points on a large heightfield;
+this is not a general speedup guarantee for every scan size.
+
 ### Excavator scenes
 
 Excavator tasks share lighting and the bundled `minedump_flats_2k.hdr` background
