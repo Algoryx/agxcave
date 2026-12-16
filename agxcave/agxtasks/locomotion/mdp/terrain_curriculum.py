@@ -106,7 +106,6 @@ class TerrainDifficultyCurriculum(ManagerTermBase):
             success = (
                 truncated
                 and not terminated
-                and steps >= params.min_episode_steps
                 and all(
                     isfinite(scores.get(name, float("nan"))) and scores[name] >= threshold
                     for name, threshold in params.tracking_thresholds.items()
