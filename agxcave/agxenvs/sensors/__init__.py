@@ -1,5 +1,5 @@
-from .camera import Camera, OpenPLXCamera
-from .camera_cfg import CameraCfg, OpenPLXCameraCfg
+from .camera import AssetCamera, Camera, OpenPLXCamera
+from .camera_cfg import AssetCameraCfg, CameraCfg, OpenPLXCameraCfg
 from .contact_sensor import ContactSensor
 from .contact_sensor_cfg import ContactSensorCfg
 from .force_torque_sensor import IdealForceTorqueSensor, IdealForceTorqueSensorData

@@ -312,7 +312,7 @@ def test_reset_camera_observation_waits_for_current_frame_without_physics(
             def updateGraphics(self, render_manager):
                 pass
 
-        monkeypatch.setattr(sensor, "environment", Environment())
+        monkeypatch.setattr(sensor, "_environment", Environment())
         output = CameraOutput(name, None)
         monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.consume)
         renders = []

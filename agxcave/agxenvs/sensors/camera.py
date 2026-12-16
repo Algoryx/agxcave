@@ -20,6 +20,9 @@ from openplx.Sensors.Signals import (
     CameraStereoDepthOutput,
 )
 
+from agxcave.agxenvs.assets import ASSETS_DIR
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXWithSignalInterfaceCfg
+
 from .sensor import Sensor
 
 if TYPE_CHECKING:
@@ -27,7 +30,7 @@ if TYPE_CHECKING:
 
     from agxOpenPLX import LoadResult
 
-    from .camera_cfg import CameraCfg, OpenPLXCameraCfg
+    from .camera_cfg import AssetCameraCfg, CameraCfg, OpenPLXCameraCfg
 
 type Image = np.ndarray[tuple[int, int, int], np.dtype]
 type ChannelType = type[
@@ -50,7 +53,7 @@ class Camera(Sensor):
 
     @override
     def _initialize_impl(self) -> None:
-        self.environment = agxSensor.Environment.getOrCreate(simulation())
+        self._environment = agxSensor.Environment.getOrCreate(simulation())
         self._anchor = self.cfg.anchor.class_type(self.cfg.anchor)
 
     @property
@@ -81,7 +84,7 @@ class Camera(Sensor):
 
     @override
     def attach_scene_geometry(self, register_geometry: Callable[[agxSensor.Environment], None]) -> None:
-        register_geometry(self.environment)
+        register_geometry(self._environment)
 
     @override
     def reset(self) -> None:
@@ -106,7 +109,7 @@ class Camera(Sensor):
         frames: dict[str, Image | None] = dict.fromkeys(self.output_names)
         for _ in range(8):
             self._request_capture()
-            self.environment.updateGraphics(render_manager)
+            self._environment.updateGraphics(render_manager)
             render()
             for name in self.output_names:
                 frame = self._read(name)
@@ -327,3 +330,78 @@ def _get_channel_type_as_numpy_type(channel_type: int) -> ChannelType:
             return np.float64
         case _:
             raise ValueError(f"Unsupported camera channel type: {channel_type!r}.")
+
+
+class AssetCamera(Camera):
+    """Camera with a predefined OpenPLX model and output selection."""
+
+    cfg: AssetCameraCfg
+
+    def __init__(self, cfg: AssetCameraCfg) -> None:
+        super().__init__(cfg)
+
+    @override
+    def _initialize_impl(self) -> None:
+        # Import locally to avoid a circular dependency between the config and implementation files.
+        from .camera_cfg import OpenPLXCameraCfg
+
+        variants_directory = ASSETS_DIR / "cameras" / "Variants"
+        variants_namespace = "AGXCaveCameras.Variants"
+        match self.cfg.asset_name.split():
+            case ["basic"]:
+                namespace = variants_namespace
+                model_name = "BasicCamera"
+                model_path = variants_directory / "BasicCamera.openplx"
+                output_names = ("color_output",)
+            case ["SICK" as manufacturer, variant]:
+                namespace = f"{variants_namespace}.{manufacturer}.{variant}"
+                model_name = "Camera" + variant.replace("-", "_")
+                model_path = variants_directory / manufacturer / variant / "Camera.openplx"
+                output_names = ("color_output", "stereo_depth_output")
+            case _:
+                raise ValueError(f"Unknown camera asset {self.cfg.asset_name!r}")
+
+        if not model_path.is_file():
+            raise FileNotFoundError(model_path)
+
+        camera_cfg = OpenPLXCameraCfg(
+            anchor=self.cfg.anchor,
+            plx_cfg=OpenPLXWithSignalInterfaceCfg(
+                namespace=namespace,
+                model_name=model_name,
+                model_path=model_path,
+                signal_interface_name="signal_interface",
+            ),
+            output_names=output_names,
+        )
+        # Only the internal camera creates an anchor and registers the backend.
+        self._internal_camera = OpenPLXCamera(camera_cfg)
+        self._anchor = self._internal_camera._anchor
+        self._environment = self._internal_camera._environment
+
+    @property
+    @override
+    def output_names(self) -> Sequence[str]:
+        return self._internal_camera.output_names
+
+    @override
+    def get_resolution(self, output_name: str) -> agx.Vec2i:
+        return self._internal_camera.get_resolution(output_name)
+
+    @override
+    def get_channel_type(self, output_name: str) -> ChannelType:
+        return self._internal_camera.get_channel_type(output_name)
+
+    @override
+    def get_channel_count(self, output_name: str) -> int:
+        return self._internal_camera.get_channel_count(output_name)
+
+    @override
+    def _read(self, output_name: str) -> Image | None:
+        # The outer camera owns the sampling period and cached frames.
+        return self._internal_camera._read(output_name)
+
+    @override
+    def close(self) -> None:
+        self._internal_camera.close()
+        super().close()

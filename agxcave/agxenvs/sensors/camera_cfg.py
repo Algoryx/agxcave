@@ -1,11 +1,14 @@
-from typing import Sequence, override
+from typing import Literal, Sequence, override
 
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXWithSignalInterfaceCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
-from .camera import Camera, OpenPLXCamera
+from .camera import AssetCamera, Camera, OpenPLXCamera
 from .sensor_anchor_cfg import SensorAnchorCfg
 from .sensor_cfg import SensorCfg
+
+type CameraAssetName = Literal["basic", "SICK PLB-521", "SICK PLB-522"]
+"""Asset names are based on the corresponding .openplx filenames."""
 
 
 @configclass
@@ -38,3 +41,13 @@ class OpenPLXCameraCfg(CameraCfg):
         super().validate()
         if not self.output_names or len(set(self.output_names)) != len(self.output_names):
             raise ValueError("output_names must contain one or more distinct signal names")
+
+
+@configclass
+class AssetCameraCfg(CameraCfg):
+    """Select a bundled camera by name and use its predefined outputs."""
+
+    class_type: type[AssetCamera] = AssetCamera
+
+    asset_name: CameraAssetName = "basic"
+    """Name of the camera asset to load."""

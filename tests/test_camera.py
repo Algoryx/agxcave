@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from agxcave.agxenvs.assets import ASSETS_DIR
-from agxcave.agxenvs.sensors import OpenPLXCamera, SensorAnchorCfg
+from agxcave.agxenvs.sensors import AssetCameraCfg, OpenPLXCamera, SensorAnchorCfg
 from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 
@@ -106,19 +106,25 @@ def test_camera_close_releases_openplx_load_result(sim_ctx):
 
 
 @pytest.mark.requires_gpu
-def test_camera_reads_named_color_frame():
+@pytest.mark.parametrize(
+    "cfg",
+    [
+        TEST_CAMERA_CFG.replace(
+            plx_cfg=TEST_CAMERA_CFG.plx_cfg.replace(
+                namespace="AGXCaveCameras.Variants",
+                model_path=ASSETS_DIR / "cameras/Variants/BasicCamera.openplx",
+                model_name="BasicCamera",
+                additional_bundle_paths=(),
+            )
+        ),
+        AssetCameraCfg(asset_name="basic"),
+    ],
+    ids=["openplx", "asset"],
+)
+def test_camera_reads_named_color_frame(cfg):
     context = SimulationContext(SimulationCfg(dt=1 / 60, headless=True, render_interval=1), agx_args=None)
     try:
-        camera = OpenPLXCamera(
-            TEST_CAMERA_CFG.replace(
-                plx_cfg=TEST_CAMERA_CFG.plx_cfg.replace(
-                    namespace="AGXCaveCameras.Variants",
-                    model_path=ASSETS_DIR / "cameras/Variants/BasicCamera.openplx",
-                    model_name="BasicCamera",
-                    additional_bundle_paths=(),
-                )
-            )
-        )
+        camera = cfg.class_type(cfg)
         target = agxCollide.Geometry(agxCollide.Box(0.5, 0.5, 0.5))
         target.setPosition(agx.Vec3(2.0, 0.0, 0.0))
         context.sim.add(target)
@@ -137,6 +143,7 @@ def test_camera_reads_named_color_frame():
         assert frame.dtype == np.uint8
         red, green, blue = frame[120, 160]
         assert red > max(green, blue)
+        camera.close()
     finally:
         context.close()
 

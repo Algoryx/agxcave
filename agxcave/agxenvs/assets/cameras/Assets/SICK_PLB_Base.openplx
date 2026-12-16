@@ -1,0 +1,77 @@
+# Base for SICK PLB-521 and SICK PLB-522
+#
+# The anchor_connector is positioned centered on the back of the camera.
+# The camera logic is positioned in the left depth sensor.
+#
+# Based on focal length and sensor size, the field of view is computed to be:
+#   - Horizontal FOV: 58.88 degrees
+#   - Vertical FOV:   50.46 degrees
+
+SICK_PLB_Base is Assets.Base:
+    # To be overloaded by variants.
+    width is Real
+    stereo_camera_lens_spacing is Real
+    focus_distance is Real
+
+    # Common for all variants.
+    # Camera housing size.
+    height is Real: 58.0e-3
+    thickness is Real: 46.3e-3
+
+    body:
+        housing_geometry is Physics3D.Geometries.Box:
+            size: { thickness, width, height }
+        projector_geometry is Physics3D.Geometries.Cylinder:
+            radius: 20.4e-3
+            height: 53.0e-3
+            local_transform:
+                position: {body.projector_geometry.height / 2 + thickness / 2, 0.0, 0.0}
+                rotation: Math.Quat.from_euler_angles(0.0, 0.0, Math.Functions.deg_to_rad(90.0))
+
+        anchor_connector:
+            position: {-thickness / 2, 0, 0}
+
+        logic_connector:
+            position: { thickness / 2, -stereo_camera_lens_spacing / 2, 0 }
+
+    logic:
+        lens becomes Sensors.Optics.Lenses.CameraLens with Sensors.Optics.Lenses.Traits.ManualFocus:
+            focal_length: 6.0e-3
+            f_stop: 2.8
+            focus_distance: focus_distance
+
+        sensor becomes Sensors.Optics.CameraCMOSSensor with Sensors.Optics.Traits.GlobalElectronicShutter, Sensors.Optics.Traits.AutoExposure:
+            horizontal_resolution: 2472
+            vertical_resolution: 2064
+            # Width and height values based on the assumption that the sensor is a Sony IMX547, but could equally likely
+            # be a IMX537 or IMX568. However, the width and height differences of the different models are less than 1%.
+            width: 6.773e-3
+            height: 5.655e-3
+            # No ISO data. Fallback to AGX default.
+            ISO: 100
+            # Default exposure time according to Ensenso SDK Upgrade Notes.
+            shutter_speed: 5.0e-3
+            # No dynamic range data. Fallback to AGX default.
+            dynamic_range: 11.3
+
+        # The real camera combines depth from the stereo sensors with color from
+        # a secondary RGB sensor to produce RGB-D data relative to the left
+        # depth sensor. We directly output RGB-D from the perspective of the
+        # left depth sensor using one color output and one stereo depth output.
+        stereo_depth_output is Sensors.Signals.CameraStereoDepthOutput:
+            source: logic
+            horizontal_resolution: 2472
+            vertical_resolution: 2064
+            framerate: 10.0
+            channel_type: Sensors.Signals.CameraOutputChannelType.F32
+            baseline: stereo_camera_lens_spacing
+        color_output is Sensors.Signals.CameraColorOutput:
+            source: logic
+            # Color camera resolution is actually 1920x1200, but using the same resolution simplifies combining outputs.
+            horizontal_resolution: logic.stereo_depth_output.horizontal_resolution
+            vertical_resolution: logic.stereo_depth_output.vertical_resolution
+            framerate: logic.stereo_depth_output.framerate
+
+    signal_interface:
+        color_output is Sensors.Signals.CameraColorOutput: logic.color_output
+        stereo_depth_output is Sensors.Signals.CameraStereoDepthOutput: logic.stereo_depth_output
