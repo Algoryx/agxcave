@@ -330,7 +330,7 @@ def test_interactive_scene_close_continues_close_callchain():
     scene._sim_ctx = SimpleNamespace(viewer=scene._viewer)
     scene._assets = {"asset": Closable("asset")}
     scene._sensors = {"sensor": Closable("sensor")}
-    scene._terrain = Closable("terrain")
+    scene._terrain = ("ground", Closable("terrain"))
     scene._contact_materials = {"contact": object()}
     scene._frames = {"frame": Closable("frame")}
     scene.scene_decorator = Closable("decorator")

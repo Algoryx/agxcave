@@ -79,7 +79,7 @@ class InteractiveScene:
         self._articulations: dict[str, Articulation] = {}
         self._rigid_bodies: dict[str, RigidBody] = {}
         self._rigid_body_collections: dict[str, RigidBodyCollection] = {}
-        self._terrain: TerrainBase | None = None
+        self._terrain: tuple[str, TerrainBase] | None = None
         self._frames: dict[str, Frame] = {}
 
         self._sensors: dict[str, Sensor] = {}
@@ -121,7 +121,7 @@ class InteractiveScene:
     @property
     def terrain(self) -> TerrainBase | None:
         """Terrain owned by the scene, if configured."""
-        return self._terrain
+        return self._terrain[1] if self._terrain is not None else None
 
     @property
     def frames(self) -> Mapping[str, Frame]:
@@ -193,7 +193,7 @@ class InteractiveScene:
         # Pass local references to the callback instead of self to pevent cyclical references that are slower for Python
         # to garbage collect.
         assets = self._assets.values()
-        terrain = self._terrain
+        terrain = self.terrain
         is_geometry_registered = False
 
         def register_geometry(environment: agxSensor.Environment) -> None:
@@ -238,7 +238,7 @@ class InteractiveScene:
     def _add_terrain(self, cfg: TerrainBaseCfg, name: str) -> None:
         if self._terrain is not None:
             raise ValueError(f"Cannot add terrain {name!r}: the scene already has a terrain.")
-        self._terrain = cfg.class_type(cfg)
+        self._terrain = (name, cfg.class_type(cfg))
 
     @_add_entity.register
     def _add_asset(self, cfg: AssetBaseCfg, name: str) -> None:
@@ -335,8 +335,10 @@ class InteractiveScene:
             for name, asset in self.assets.items()
             if asset.cfg.relaxation.enabled
         ]
-        if self.terrain is not None and self.terrain.cfg.relaxation.enabled:
-            participants.append(("terrain", self.terrain, self.terrain.cfg.relaxation.required))
+        if self._terrain is not None:
+            name, terrain = self._terrain
+            if terrain.cfg.relaxation.enabled:
+                participants.append((name, terrain, terrain.cfg.relaxation.required))
         self._reset_time()
         try:
             with ResetRelaxation(

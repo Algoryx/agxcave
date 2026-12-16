@@ -9,7 +9,8 @@ import agxTerrain
 import numpy as np
 import pytest
 
-from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
+from agxcave.agxenvs.assets import BoxRigidBodyCfg
+from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, ResetRelaxationCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.sensors import HeightScanner
 from agxcave.agxenvs.sim import SimulationContext
@@ -40,7 +41,7 @@ def _cfg(*, relaxation: bool = False) -> DeformableTerrainCfg:
 def _scene(cfg: DeformableTerrainCfg, sim_ctx: SimulationContext, relaxation: ResetRelaxationCfg) -> InteractiveScene:
     @configclass
     class SceneCfg(InteractiveSceneCfg):
-        terrain: DeformableTerrainCfg = cfg
+        ground: DeformableTerrainCfg = cfg
         viewer = None
 
     scene_cfg = SceneCfg()
@@ -144,7 +145,7 @@ def test_native_pending_scan_is_not_ready_but_stable_scan_finishes_in_two_steps(
         result = scene.post_reset_relaxation()
 
         assert result.stable and result.steps == 2
-        assert result.statuses[0].name == "terrain"
+        assert result.statuses[0].name == "ground"
         assert result.statuses[0].metrics == {"avalanching": 0.0, "queued_avalanche_vertices": 0.0}
     finally:
         scene.close()
@@ -170,6 +171,29 @@ def test_pending_disabled_avalanche_uses_shared_failure_and_optional_policy(
             assert result.stable is not required
             assert result.statuses[0].reason == "avalanche_work_pending"
             assert result.statuses[0].metrics == {"avalanching": 0.0, "queued_avalanche_vertices": 1.0}
+    finally:
+        scene.close()
+
+
+@requires_avalanche_api
+def test_optional_ground_does_not_hide_required_asset_failure(sim_ctx: SimulationContext) -> None:
+    ground_cfg = _cfg(relaxation=True)
+    ground_cfg.relaxation.required = False
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        terrain = BoxRigidBodyCfg(
+            init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0.0, 0.0, 2.0), lin_vel=(1.0, 0.0, 0.0)),
+            relaxation=RelaxationCfg(),
+        )
+        ground: DeformableTerrainCfg = ground_cfg
+        reset_relaxation = ResetRelaxationCfg(max_steps=1, stable_steps=1)
+
+    scene = InteractiveScene(SceneCfg(), sim_ctx)
+    try:
+        scene.reset()
+        with pytest.raises(RuntimeError, match=r"Required participants=1, failing=1.*terrain:.*velocity thresholds"):
+            scene.post_reset_relaxation()
     finally:
         scene.close()
 
