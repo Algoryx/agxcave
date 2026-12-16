@@ -429,6 +429,9 @@ def _rewrite_action_parquets(
                 index, episode_index, action = values
                 state = None
             episode_index = int(episode_index)
+            action = np.atleast_1d(action)
+            if state is not None:
+                state = np.atleast_1d(state)
 
             converted_action = _convert_action(
                 action=action,
@@ -477,7 +480,10 @@ def _rewrite_action_parquets(
             last_converted_action = converted_action
             last_episode_index = episode_index
 
-        df["action"] = pd.Series(converted_actions, dtype=object)
+        if expected_action_dim == 1:
+            df["action"] = np.asarray(converted_actions, dtype=np.float32).reshape(-1)
+        else:
+            df["action"] = pd.Series(converted_actions, dtype=object)
         df.to_parquet(parquet_path, index=False)
 
     return failed_episodes
