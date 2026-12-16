@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import argparse
 import logging
+import math
 import multiprocessing as mp
 import tempfile
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any, cast, get_args
 
 import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
+from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxrl.lerobot.collectors import ControlMode, LeRobotCollector
 from agxcave.agxrl.lerobot.dataset_utils import (
     WriteMode,
@@ -72,7 +74,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=1,
         help="Number of parallel environments to use. Human control supports only one environment.",
     )
-    p.add_argument("--fps", type=int, default=60, help="Frame rate stored in the LeRobot dataset metadata.")
+    p.add_argument(
+        "--fps",
+        type=int,
+        help="Override the task's command frequency with a positive integer frame rate for dataset timestamps.",
+    )
     add_realtime_arg(p)
     p.add_argument(
         "--use-videos",
@@ -320,6 +326,17 @@ def make_env_and_dataset(
         keep_only_max_steps=not args.keep_task_terminations,
         max_steps=args.max_steps,
     )
+    fps = args.fps
+    if fps is None:
+        command_hz = 1 / cast(ManagerBasedEnv, env.unwrapped).step_dt
+        fps = round(command_hz)
+        if fps < 1 or not math.isclose(command_hz, fps):
+            env.close()
+            raise ValueError(
+                f"Task command frequency ({command_hz:g} Hz) is not a positive integer. "
+                "Specify an integer frame rate with --fps."
+            )
+
     image_type = "video" if args.use_videos else "image"
     features = get_features_from_env(
         env,
@@ -331,7 +348,7 @@ def make_env_and_dataset(
     # Dataset
     dataset = create_or_open_dataset(
         repo_id=repo_id,
-        fps=args.fps,
+        fps=fps,
         features=features,
         output_root=output_root,
         robot_type=args.task,
@@ -341,6 +358,7 @@ def make_env_and_dataset(
         use_videos=args.use_videos,
         on_exist=on_exist,
     )
+    logger.info("Dataset frame rate: %d FPS", dataset.fps)
 
     real_time = args.realtime if args.realtime is not None else (0.0 if headless else 1.0)
     return (
@@ -368,6 +386,8 @@ def main() -> None:
         raise ValueError("--num-envs must be at least 1.")
     if args.num_episodes < 1:
         raise ValueError("--num-episodes must be at least 1.")
+    if args.fps is not None and args.fps < 1:
+        raise ValueError("--fps must be a positive integer.")
 
     out_root = ensure_output_path(args.dataset_root, args.dataset_id, on_exist=args.on_exist)
     episode_counts = split_episode_counts(args.num_episodes, args.num_envs)

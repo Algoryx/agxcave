@@ -1,0 +1,1 @@
+  - Use the task's command frequency for new LeRobot dataset timestamps unless `--fps` is specified.

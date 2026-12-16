@@ -93,7 +93,11 @@ Collection behavior to keep in mind:
 - Frames with actions rejected by inverse kinematics are filtered by default.
   `--keep-infeasible-actions` retains them and adds `annotation.action_was_accepted`
   (`-1`: not evaluated, `0`: rejected, `1`: accepted).
-- `--realtime` controls simulation pacing without changing the recorded `--fps`.
+- New datasets use the task's command frequency for timestamps. For example,
+  WARA takes one action every two 0.01-second physics steps, so it records at 50 FPS.
+  Use `--fps` to override this rate or to choose a positive integer rate for a task
+  with a fractional command frequency. This changes timestamps without resampling actions.
+- `--realtime` controls simulation pacing without changing the dataset frame rate.
 
 Pass AGX viewer arguments after `--`.
 
