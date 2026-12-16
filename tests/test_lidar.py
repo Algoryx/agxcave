@@ -245,7 +245,7 @@ def test_lidar_environment_contains_rigid_terrain(lidar_scene):
     lidar = cast(Lidar, lidar_scene.sensors["lidar"])
     terrain = lidar_scene.terrain
     assert terrain is not None
-    assert lidar.environment.remove(terrain.geometry), "Rigid terrain height field was not registered"
+    assert lidar._environment.remove(terrain.geometry), "Rigid terrain height field was not registered"
 
 
 @pytest.mark.parametrize("lidar_scene", [LidarSceneCfg(camera=TEST_CAMERA_CFG)], indirect=True)
@@ -253,17 +253,17 @@ def test_camera_read_preserves_lidar_environment_registration(lidar_scene):
     target = cast(RigidBody, lidar_scene.assets["target"])
     disabled_target = BoxRigidBody(BoxRigidBodyCfg(name="disabled_target", enable_collisions=False))
     lidar = cast(Lidar, lidar_scene.sensors["lidar"])
-    disabled_target.add_to_sensor_environment(lidar.environment)
+    lidar.attach_scene_geometry(disabled_target.add_to_sensor_environment)
     terrain = cast(DeformableTerrain, lidar_scene.terrain)
     # Leave the terrain in the simulation but exclude it from the sensor environment.
-    assert lidar.environment.remove(terrain.terrain)
+    assert lidar._environment.remove(terrain.terrain)
 
     camera = lidar_scene.sensors["camera"]
     assert camera.data == {"color_output": None}
 
-    assert lidar.environment.remove(target.body.getGeometries()[0])
-    assert not lidar.environment.remove(disabled_target.body.getGeometries()[0])
-    assert not lidar.environment.remove(terrain.terrain)
+    assert lidar._environment.remove(target.body.getGeometries()[0])
+    assert not lidar._environment.remove(disabled_target.body.getGeometries()[0])
+    assert not lidar._environment.remove(terrain.terrain)
 
 
 @pytest.mark.parametrize("camera_cfg", [None, TEST_CAMERA_CFG], ids=["no-camera", "camera"])
