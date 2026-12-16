@@ -5,7 +5,6 @@ from agxcave.agxenvs import mdp as core_mdp
 from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import (
     UNITREE_H1_BODY_NAMES,
-    UNITREE_H1_CFG,
     UNITREE_H1_JOINT_NAMES,
     UNITREE_H1_JOINT_POSITIONS,
 )
@@ -35,12 +34,10 @@ from agxcave.agxtasks.locomotion.mdp import curriculums, rewards
 from agxcave.agxtasks.locomotion.mdp import observations as obs
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
 
-UNITREE_H1_MODEL_NAME = UNITREE_H1_CFG.plx_cfg.get_full_model_name()
-
 H1_VIEWER_CFG = ViewerCfg(
     camera_mode="orbit",
     origin_type="body",
-    origin_name=UNITREE_H1_CFG.plx_cfg.get_full_name(UNITREE_H1_CFG.reference_body_name),
+    origin_name=MISSING,
     eye=(-3.5, -2.5, 1.5),
     center=(0.0, 0.0, 0.0),
     up=(0.0, 0.0, 1.0),
@@ -49,14 +46,14 @@ H1_VIEWER_CFG = ViewerCfg(
 H1_HEIGHT_SCANNER_CFG = HeightScannerCfg(
     height_field_geometry_name=MISSING,
     origin_type="body",
-    origin_name=H1_VIEWER_CFG.origin_name,
+    origin_name=MISSING,
     size=(0.0, 0.0),
     shape=(1, 1),
     update_terrain_heights_every="reset",
     bounds_error=False,
 )
 
-H1_CONTACT_SENSOR_CFG = ContactSensorCfg(model_name=UNITREE_H1_MODEL_NAME, body_names=UNITREE_H1_BODY_NAMES)
+H1_CONTACT_SENSOR_CFG = ContactSensorCfg(model_name=MISSING, body_names=UNITREE_H1_BODY_NAMES)
 
 H1_FOOT_GROUND_CM_CFG = ContactMaterialCfg(
     entity1=AssetMaterialRef(asset_name="robot", material_name="UnitreeH1.FootMaterial"),

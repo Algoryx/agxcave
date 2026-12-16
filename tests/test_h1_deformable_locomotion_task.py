@@ -58,6 +58,12 @@ def test_tasks_register_distinct_scenes_with_shared_manual_controls() -> None:
         assert isinstance(cfg.scene, H1SceneCfg)
         order = [field.name for field in fields(cfg.scene)]
         assert order.index("terrain") < order.index("robot")
+        robot = cfg.scene.robot
+        origin_name = robot.plx_cfg.get_full_name(robot.reference_body_name)
+        assert cfg.scene.viewer is not None and cfg.scene.viewer.origin_name == origin_name
+        assert cfg.scene.terrain_height_scanner.origin_name == origin_name
+        assert cfg.scene.terrain_height_scanner.height_field_geometry_name == cfg.scene.terrain.name
+        assert cfg.scene.contact_sensor.model_name == robot.plx_cfg.get_full_model_name()
     assert isinstance(rigid.scene.terrain, RigidTerrainCfg)
     assert isinstance(soil.scene.terrain, DeformableTerrainCfg)
     assert rigid.scene.robot.class_type is Articulation
@@ -86,6 +92,10 @@ def test_shared_h1_base_requires_a_concrete_scene_selection() -> None:
         H1SceneCfg().validate()
     assert "terrain" in str(error.value)
     assert "robot" in str(error.value)
+    assert "viewer.origin_name" in str(error.value)
+    assert "terrain_height_scanner.origin_name" in str(error.value)
+    assert "terrain_height_scanner.height_field_geometry_name" in str(error.value)
+    assert "contact_sensor.model_name" in str(error.value)
 
 
 def test_shared_policy_definitions_and_config_instances_are_isolated() -> None:

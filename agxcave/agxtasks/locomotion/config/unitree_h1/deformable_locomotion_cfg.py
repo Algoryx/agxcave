@@ -18,8 +18,6 @@ from agxcave.agxtasks.locomotion.mdp.terrain_curriculum import TerrainDifficulty
 
 from . import base_locomotion_cfg as shared
 
-_DEFORMABLE_MODEL_NAME = UNITREE_H1_DEFORMABLE_CFG.plx_cfg.get_full_model_name()
-_DEFORMABLE_ROOT = UNITREE_H1_DEFORMABLE_CFG.plx_cfg.get_full_name(UNITREE_H1_DEFORMABLE_CFG.reference_body_name)
 _FLAT_CENTER = AndFlatInCenterCfg(width=0.8, transition_width=0.25, randomize_orientation=False)
 
 
@@ -64,14 +62,14 @@ class DeformableSceneCfg(shared.H1SceneCfg):
         render_compaction=True,
     )
     robot = UNITREE_H1_DEFORMABLE_CFG
-    viewer = shared.H1_VIEWER_CFG.replace(origin_name=_DEFORMABLE_ROOT)
+    viewer = shared.H1_VIEWER_CFG.replace(origin_name=robot.plx_cfg.get_full_name(robot.reference_body_name))
     terrain_height_scanner = shared.H1_HEIGHT_SCANNER_CFG.replace(
-        height_field_geometry_name="UnitreeH1.DeformableTerrain",
-        origin_name=_DEFORMABLE_ROOT,
+        height_field_geometry_name=terrain.name,
+        origin_name=viewer.origin_name,
         update_terrain_heights_every="step",
         height_read_mode="live",
     )
-    contact_sensor = shared.H1_CONTACT_SENSOR_CFG.replace(model_name=_DEFORMABLE_MODEL_NAME)
+    contact_sensor = shared.H1_CONTACT_SENSOR_CFG.replace(model_name=robot.plx_cfg.get_full_model_name())
 
 
 @configclass
