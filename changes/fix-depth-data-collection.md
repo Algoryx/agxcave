@@ -1,1 +1,1 @@
-  - The LeRobot workflow now supports depth camera data for collection, training, action conversion, and synchronous policy playback.
+  - Recording lossless metric depth in LeRobot datasets is now supported.

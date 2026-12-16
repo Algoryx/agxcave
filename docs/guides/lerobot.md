@@ -92,6 +92,7 @@ Collection behavior to keep in mind:
 - For recorded `camera_depth` terms, leave `max_depth` unset to keep depths in
   meters and set a finite `invalid_value`, such as `0.0`, for missing pixels.
   LeRobot includes that replacement value in the dataset statistics.
+  Depth is stored as lossless images, including when `--use-videos` stores RGB as video.
 - Episodes end at the maximum-step timeout unless `--keep-task-terminations` is set.
 - Frames with actions rejected by inverse kinematics are filtered by default.
   `--keep-infeasible-actions` retains them and adds `annotation.action_was_accepted`
@@ -196,7 +197,7 @@ uv run scripts/imitation_learning/convert_action_space.py \
   --operation ee_to_joint
 ```
 
-The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its statistics. The source task defaults to the original dataset's `robot_type` metadata; override it with `--task`. `--task-new-dataset` supplies the target action scale and offset and becomes the converted dataset's `robot_type`.
+The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its numeric statistics while preserving image and depth statistics. The source task defaults to the original dataset's `robot_type` metadata; override it with `--task`. `--task-new-dataset` supplies the target action scale and offset and becomes the converted dataset's `robot_type`.
 
 `--source-action-term` selects the action term on the source task to convert (default: `arm_action`). Its position is resolved from the source task's action manager, so the dataset action layout must match that task. The same term name is used to obtain the target scale and offset from `--task-new-dataset`. Use `--converted-scale` and `--converted-offset` to override those target values.
 
