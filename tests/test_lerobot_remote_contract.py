@@ -290,6 +290,7 @@ def test_contract_export_rejects_depth_checkpoint(tmp_path, monkeypatch, info):
         encoding="utf-8",
     )
     env = Mock()
+    env.unwrapped.step_dt = 0.01
     features = SimulationRobot().features
     features[name] = {"dtype": "image", "shape": (1, 8, 12), "info": info}
     monkeypatch.setattr(exporter, "create_env", Mock(return_value=env))
