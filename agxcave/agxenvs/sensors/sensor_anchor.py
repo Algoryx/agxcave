@@ -33,17 +33,18 @@ class SensorAnchor:
 
     def _make_observer_frame(self) -> agx.ObserverFrame:
         """Creates an observer frame relative to the source."""
-        T_source_to_sensor = _compose_transform(translation=self.cfg.sensor_offset, rotation=self.cfg.sensor_rotation)
+        # The observer frame doesn't need a name since it isn't looked up by name.
+        name = ""
+        transform = _compose_transform(translation=self.cfg.sensor_offset, rotation=self.cfg.sensor_rotation)
 
         match self.cfg.source_type:
             case "body":
                 source_name = cast(str, self.cfg.source_name)
-                source = simulation().getRigidBody(source_name)
-                if source is None:
+                body = simulation().getRigidBody(source_name)
+                if body is None:
                     raise RuntimeError(f"Rigid body {source_name!r} not found in simulation")
 
-                observer_frame_body = source
-                observer_frame_transform = T_source_to_sensor
+                return agx.ObserverFrame(name, body, transform)
 
             case "observer":
                 source_name = cast(str, self.cfg.source_name)
@@ -51,27 +52,17 @@ class SensorAnchor:
                 if source is None:
                     raise RuntimeError(f"Observer frame {source_name!r} not found in simulation")
 
-                observer_frame_body = source.getRigidBody()
-                if observer_frame_body is not None:
-                    T_body_to_source = source.getLocalTransform()
-                    T_body_to_sensor = T_source_to_sensor * T_body_to_source
-                    observer_frame_transform = T_body_to_sensor
-                else:
-                    T_world_to_source = source.getTransform()
-                    T_world_to_sensor = T_source_to_sensor * T_world_to_source
-                    observer_frame_transform = T_world_to_sensor
+                body = None
+                observer_frame = agx.ObserverFrame(name, body, transform)
+                observer_frame.setParentFrame(source.getFrame())
+                return observer_frame
 
             case "world":
-                observer_frame_body = None
-                observer_frame_transform = T_source_to_sensor
+                body = None
+                return agx.ObserverFrame(name, body, transform)
 
             case _:
                 raise RuntimeError(f"Unsupported sensor anchor source type: {self.cfg.source_type!r}")
-
-        # The observer frame doesn't need a name since the observer frame isn't looked up by name.
-        observer_frame_name = ""
-        observer_frame = agx.ObserverFrame(observer_frame_name, observer_frame_body, observer_frame_transform)
-        return observer_frame
 
 
 def _compose_transform(

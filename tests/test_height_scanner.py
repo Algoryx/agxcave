@@ -207,7 +207,8 @@ def test_height_scanner_preserves_agx_observer_transform_order(simulation):
     )
     expected = origin_to_scanner * body_to_origin
 
-    assert agx.equivalent(scanner.observer_frame.getLocalTransform(), expected)
+    assert agx.equivalent(scanner.observer_frame.getLocalTransform(), origin_to_scanner)
+    assert agx.equivalent(scanner.observer_frame.getTransform(), expected)
 
 
 def test_terrain_set_heights_uses_fortran_order():

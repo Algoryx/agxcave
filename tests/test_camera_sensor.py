@@ -6,12 +6,21 @@ import pytest
 from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, SensorAnchorCfg
 
 
-@pytest.mark.parametrize("source_type", ["world", "body", "observer"])
-def test_camera_uses_anchor_pose(simulation, source_type):
+@pytest.mark.parametrize(
+    ("source_type", "with_body"),
+    [
+        ("world", False),
+        ("body", True),
+        pytest.param("observer", True, id="observer-with-body"),
+        pytest.param("observer", False, id="observer-without-body"),
+    ],
+)
+def test_camera_uses_anchor_pose(simulation, source_type, with_body):
     body = None
+    observer = None
     source_name = None
     source_transform = agx.AffineMatrix4x4()
-    if source_type != "world":
+    if with_body:
         body = agx.RigidBody("camera_body")
         body.setRotation(agx.Quat(0.5, agx.Vec3(0, 0, 1)))
         body.setPosition(3, 2, 1)
@@ -19,12 +28,12 @@ def test_camera_uses_anchor_pose(simulation, source_type):
         source_name = body.getName()
         source_transform = body.getTransform()
 
-        if source_type == "observer":
-            mount_transform = agx.AffineMatrix4x4(agx.Quat(0.3, agx.Vec3(1, 0, 0)), agx.Vec3(0, 0, 2))
-            observer = agx.ObserverFrame("camera_mount", body, mount_transform)
-            simulation.add(observer)
-            source_name = observer.getName()
-            source_transform = mount_transform * source_transform
+    if source_type == "observer":
+        mount_transform = agx.AffineMatrix4x4(agx.Quat(0.3, agx.Vec3(1, 0, 0)), agx.Vec3(0, 0, 2))
+        observer = agx.ObserverFrame("camera_mount", body, mount_transform)
+        simulation.add(observer)
+        source_name = observer.getName()
+        source_transform = mount_transform * source_transform
 
     offset = (0.1, 0.2, 0.3)
     rotation = (math.pi / 2, (0, 0, 1))
@@ -50,3 +59,7 @@ def test_camera_uses_anchor_pose(simulation, source_type):
         assert tuple(frame.transformPointToWorld(agx.Vec3())) == pytest.approx(
             tuple(anchor_world.getTranslate() + translation)
         )
+
+    if observer is not None:
+        observer.setLocalTransform(agx.AffineMatrix4x4(agx.Quat(0.7, agx.Vec3(0, 1, 0)), agx.Vec3(1, 0, 3)))
+        assert agx.equivalent(frame.getMatrix(), anchor_transform * observer.getTransform())
