@@ -1,6 +1,5 @@
 """Utilities for transforming actions between action spaces."""
 
-import math
 from collections.abc import Sequence
 from typing import Any, Literal
 
@@ -183,19 +182,6 @@ class FromTaskSpaceConverter(TaskSpaceAction[agx_math.AgxPose]):
         task_space_action = list(action[: self.action_dim])
         return task_space_action, extra_action
 
-    def compute_pose_error_b(
-        self,
-        q: Sequence[float],
-        *,
-        p_target: agx.Vec3,
-        rot_target: agx.Quat,
-    ) -> tuple[float, float]:
-        rot_actual, pos_actual = self._chain.compute_FK_b(q)
-        position_error = (pos_actual - p_target).length()
-        rotation_error_quat = rot_actual.inverse() * rot_target
-        rotation_error = (rotation_error_quat.getAngle() + math.pi) % (2.0 * math.pi) - math.pi
-        return float(position_error), abs(float(rotation_error))
-
     def transform_space(
         self, ee_pose, init_guess, init_guess_type: InitGuessTypes = "joint_pos", **kwargs
     ) -> list[float] | None:
@@ -339,9 +325,6 @@ class FromJointSpaceConverter(JointPositionAction):
         extra_joint = list(q[chain_dof:])
         q = list(q[:chain_dof])
         return q, extra_joint
-
-    def _get_current_q(self) -> list[float]:
-        return [joint.affine.inv_map_position(joint.position) for joint in self._joints.values()]
 
     def _resolve_joint_state(
         self,
