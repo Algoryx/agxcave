@@ -406,12 +406,16 @@ Replace `agx/my_dataset` with your dataset ID.
 Once trained, the policy can be used for [inference](#inference) in the
 same way as a built-in policy.
 
-> **Troubleshooting:** If AGX Cave reports an unknown policy type, check
-> the startup logs for plugin import errors and verify that `policy.type`
-> matches the registered policy type.
-
 For instructions on developing and packaging your own policy, see
 [LeRobot's plugin authoring guide](https://github.com/huggingface/lerobot/blob/v0.7.0/docs/source/bring_your_own_policies.mdx#path-a-out-of-tree-plugin).
+
+> **Troubleshooting**
+>
+> - If AGX Cave reports an **unknown policy type**, check the startup logs for
+>   plugin import errors and verify that `policy.type` matches the registered type.
+> - If LeRobot 0.7.0 raises a **`KeyError`** when you [fine-tune or resume training](#fine-tune-or-resume)
+>   or run [asynchronous inference](#asynchronous-inference), check that the saved
+>   pipeline includes the step named in the error, such as `device_processor`.
 
 
 ### Run a parameter sweep
