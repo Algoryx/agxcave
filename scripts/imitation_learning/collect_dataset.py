@@ -356,17 +356,18 @@ def make_env_and_dataset(
         on_exist=on_exist,
     )
     if command_hz is not None and not math.isclose(command_hz, dataset.fps):
-        rate_message = (
-            f"The existing dataset uses {dataset.fps} FPS."
-            if appending
-            else f"The dataset frame rate was rounded to {dataset.fps} FPS."
-        )
+        if appending:
+            rate_message = f"The existing dataset uses {dataset.fps} FPS. Appended episodes will retain this rate."
+            advice = "Consider collecting a new dataset with a matching frame rate."
+        else:
+            rate_message = f"The dataset frame rate was rounded to {dataset.fps} FPS."
+            advice = "Adjust the simulation timestep or decimation to match the dataset's integer frame rate."
         logger.warning(
             "The task's command frequency is %g Hz. %s "
-            "Dataset timestamps drift from simulation time, which may affect playback speed and policy training. "
-            "Adjust the simulation timestep or decimation to match the dataset's integer frame rate.",
+            "Dataset timestamps drift from simulation time, which may affect playback speed and policy training. %s",
             command_hz,
             rate_message,
+            advice,
         )
     logger.info("Dataset frame rate: %d FPS", dataset.fps)
 

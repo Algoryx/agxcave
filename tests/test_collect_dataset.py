@@ -46,26 +46,30 @@ def test_dataset_fps(monkeypatch, tmp_path, caplog, step_dt, flags, expected_fps
         assert "timestep or decimation" in caplog.text
 
 
-@pytest.mark.parametrize("existing", [False, True])
-def test_fractional_frequency_warning_when_appending(monkeypatch, tmp_path, caplog, existing):
+@pytest.mark.parametrize("existing, command_hz, fps", [(False, 12.5, 12), (True, 12.5, 30), (True, 50, 60)])
+def test_frequency_warning_when_appending(monkeypatch, tmp_path, caplog, existing, command_hz, fps):
     output_root = tmp_path / "test"
     if existing:
         output_root.mkdir()
-    env = SimpleNamespace(unwrapped=SimpleNamespace(step_dt=0.08))
+    env = SimpleNamespace(unwrapped=SimpleNamespace(step_dt=1 / command_hz))
     monkeypatch.setattr(collect_dataset, "create_env", lambda *args, **kwargs: env)
     monkeypatch.setattr(collect_dataset, "get_features_from_env", lambda *args, **kwargs: {})
-    dataset = SimpleNamespace(fps=30 if existing else 12)
+    dataset = SimpleNamespace(fps=fps)
     monkeypatch.setattr(collect_dataset, "create_or_open_dataset", lambda **kwargs: dataset)
     args = collect_dataset.build_parser().parse_args(["--task", "test", "--dataset-id", "test"])
 
     collect_dataset.make_env_and_dataset(args, output_root, "test", on_exist="append", headless=True)
 
-    assert "12.5 Hz" in caplog.text
+    assert f"{command_hz} Hz" in caplog.text
     if existing:
-        assert "existing dataset uses 30 FPS" in caplog.text
+        assert f"existing dataset uses {fps} FPS" in caplog.text
+        assert "Appended episodes will retain this rate" in caplog.text
+        assert "collecting a new dataset" in caplog.text
+        assert "timestep or decimation" not in caplog.text
         assert "rounded" not in caplog.text
     else:
-        assert "rounded to 12 FPS" in caplog.text
+        assert f"rounded to {fps} FPS" in caplog.text
+        assert "timestep or decimation" in caplog.text
 
 
 @pytest.mark.parametrize("fps", ["0", "-1"])
