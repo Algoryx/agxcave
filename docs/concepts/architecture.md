@@ -45,8 +45,8 @@ an environment config. At runtime, `gym.make(...)` creates a `ManagerBasedEnv`
 instance from that config.
 
 The task config selects which scene, assets, managers, and MDP terms are active.
-Scenes assemble AGX-backed scene objects such as articulations, rigid bodies,
-rigid-body collections, mesh objects, contact materials, sensors, frames, and terrain.
+Scenes assemble AGX-backed objects such as articulations, rigid bodies,
+rigid-body collections, contact materials, sensors, frames, and terrain.
 Independent world-space frames use `FrameCfg` / `Frame` and the typed
 `scene.frames` registry. See [scene frames](../reference/scene_frames.md) for pose conventions,
 lifecycle and migration from `target_position`.

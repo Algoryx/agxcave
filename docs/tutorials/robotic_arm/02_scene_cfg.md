@@ -15,7 +15,7 @@ Open the file `custom_task_cfg.py` and find the `SceneCfg` class. Here we will d
 - Viewer position and debug screen options.
 - Robot or vehicle asset.
 - Terrain model and material settings.
-- Mesh objects, target markers, sensors, and contact materials.
+- Rigid bodies such as the table and cube, coordinate frames, sensors, and contact materials.
 
 Add the following to `SceneCfg`:
 

@@ -107,13 +107,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-steps",
         type=int,
         default=None,
-        help="Max number of steps for each episode. Default to task configuration",
+        help="Override the task's episode step limit. Ignored with --keep-task-terminations.",
     )
     p.add_argument(
         "--keep-task-terminations",
         action="store_true",
         default=False,
-        help="Keep episode termination conditions from task cfg. Otherwise episode only ends from timeout.",
+        help=(
+            "Keep the task's rules for ending episodes early. By default, "
+            "episodes end at the step limit or when the operator requests "
+            "termination through teleoperation."
+        ),
     )
     p.add_argument(
         "--keep-infeasible-actions",
