@@ -44,6 +44,7 @@ class RockCapturingVisionSceneCfg(SceneCfg):
     # Update the scene to include the bucket camera
     bucket_camera = OpenPLXCameraCfg(
         anchor=_bucket_camera_anchor(),
+        hold_last_frame=True,
         plx_cfg=OpenPLXWithSignalInterfaceCfg(
             namespace="excavator",
             model_path=EXCAVATOR_CAMERA_FILEPATH,

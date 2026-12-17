@@ -467,6 +467,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             source_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name("tool.gripper_house.wrist_camera_frame"),
             sensor_rotation=WRIST_CAMERA_ROTATION,
         ),
+        hold_last_frame=True,
         plx_cfg=OpenPLXWithSignalInterfaceCfg(
             namespace="WaraCameras",
             model_path=WARA_ASSETS_DIR / "cameras/D405Camera.openplx",

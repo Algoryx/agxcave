@@ -227,6 +227,33 @@ def test_camera_hold_last_frame(sim_ctx, monkeypatch, hold_last_frame):
         sensor.close()
 
 
+def test_bucket_camera_holds_reset_frame_until_next_capture(sim_ctx, monkeypatch):
+    from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_vision_cfg import RockCapturingVisionEnvCfg
+
+    cfg = RockCapturingVisionEnvCfg()
+    with CleanupStack() as cleanup:
+        sensor = OpenPLXCamera(cfg.scene.bucket_camera.replace(anchor=SensorAnchorCfg()))
+        cleanup.callback(sensor.close)
+        output = CameraOutput("color_output", None)
+        monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.consume)
+        monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=True))
+        initial = np.full((240, 320, 3), 64, dtype=np.uint8)
+
+        def render():
+            output.image = initial
+
+        sensor.reset()
+        sensor.prepare_initial_observation(render)
+        np.testing.assert_array_equal(sensor.data[output.name], initial)
+        sensor.update(cfg.sim.dt)
+        np.testing.assert_array_equal(sensor.data[output.name], initial)
+
+        fresh = np.full_like(initial, 128)
+        output.image = fresh
+        sensor.update(cfg.sim.dt)
+        np.testing.assert_array_equal(sensor.data[output.name], fresh)
+
+
 @pytest.mark.parametrize("depth", [False, True])
 def test_delayed_initial_camera_read_preserves_sampling_schedule(sim_ctx, monkeypatch, depth):
     name = "depth_output" if depth else "color_output"
@@ -742,3 +769,38 @@ def test_wara_overhead_camera_samples_every_observation_and_holds_frames(sim_ctx
         assert sensor.data["color_output"] is None
     finally:
         sensor.close()
+
+
+def test_wara_wrist_observation_holds_reset_frame_until_next_render(sim_ctx, monkeypatch):
+    from agxcave.agxtasks.WARA.config.wara_task_cfg import VisualObservationsCfg, WaraBasicEnvCfg
+
+    cfg = WaraBasicEnvCfg()
+    assert isinstance(cfg.observations, VisualObservationsCfg)
+    term = cfg.observations.images.wrist_camera
+    with CleanupStack() as cleanup:
+        sensor = OpenPLXCamera(cfg.scene.wrist_mounted_camera.replace(anchor=SensorAnchorCfg()))
+        cleanup.callback(sensor.close)
+        env = cast(
+            ManagerBasedEnv,
+            SimpleNamespace(scene=SimpleNamespace(sensors={"wrist_mounted_camera": sensor}), device="cpu"),
+        )
+        output = CameraOutput("color_output", None)
+        monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.consume)
+        monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=True))
+
+        def render():
+            output.image = np.full((288, 512, 3), 64, dtype=np.uint8)
+
+        sensor.reset()
+        sensor.prepare_initial_observation(render)
+        expected = torch.full((1, 3, 288, 512), 64 / 255)
+        torch.testing.assert_close(term.func(env, **term.params), expected)
+
+        for _ in range(cfg.decimation):
+            sensor.update(cfg.sim.dt)
+        torch.testing.assert_close(term.func(env, **term.params), expected)
+
+        output.image = np.full((288, 512, 3), 128, dtype=np.uint8)
+        for _ in range(cfg.decimation):
+            sensor.update(cfg.sim.dt)
+        torch.testing.assert_close(term.func(env, **term.params), expected * 2)
