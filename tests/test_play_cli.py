@@ -1,4 +1,5 @@
 import argparse
+import json
 import warnings
 from enum import Enum
 from pathlib import Path
@@ -345,6 +346,39 @@ def test_lerobot_play_uses_a_direct_checkpoint_without_hydra(monkeypatch):
 
     assert captured["args"] is args
     assert captured["args"].path == Path("model/pretrained_model")
+
+
+@pytest.mark.parametrize(
+    ("steps", "expected"),
+    [
+        ([{"registry_name": "device_processor"}], {"device_processor": {"device": "cuda"}}),
+        (
+            [{"class": "lerobot.processor.device_processor.DeviceProcessorStep"}],
+            {"DeviceProcessorStep": {"device": "cuda"}},
+        ),
+        (
+            [
+                {"registry_name": "device_processor"},
+                {"class": "lerobot.processor.device_processor.DeviceProcessorStep"},
+            ],
+            {"device_processor": {"device": "cuda"}, "DeviceProcessorStep": {"device": "cuda"}},
+        ),
+        ([{"registry_name": "other", "class": "lerobot.processor.device_processor.DeviceProcessorStep"}], None),
+        ([{"class": "plugin.DeviceProcessorStep"}], None),
+        (None, None),
+    ],
+)
+def test_lerobot_play_device_processor_overrides(tmp_path, steps, expected):
+    import torch
+
+    from agxcave.cli.play.play_lerobot_impl import _device_processor_overrides
+
+    config_path = tmp_path / "processor.json"
+    if steps is not None:
+        config = {"steps": [{**step, "config": {"device": "cpu"}} for step in steps]}
+        config_path.write_text(json.dumps(config), encoding="utf-8")
+
+    assert _device_processor_overrides(config_path, torch.device("cuda")) == expected
 
 
 def test_lerobot_play_discovers_plugins_before_loading_policy(monkeypatch, tmp_path):

@@ -57,9 +57,16 @@ def _device_processor_overrides(config_path: Path, device: torch.device) -> dict
     except FileNotFoundError:
         return None
 
-    if any(step.get("registry_name") == "device_processor" for step in steps):
-        return {"device_processor": {"device": device.type}}
-    return None
+    overrides = {}
+    for step in steps:
+        if step.get("registry_name") == "device_processor":
+            overrides["device_processor"] = {"device": device.type}
+        elif (
+            "registry_name" not in step
+            and step.get("class") == "lerobot.processor.device_processor.DeviceProcessorStep"
+        ):
+            overrides["DeviceProcessorStep"] = {"device": device.type}
+    return overrides or None
 
 
 def _video_path(pretrained_path: Path, task_prompt: str) -> str:
