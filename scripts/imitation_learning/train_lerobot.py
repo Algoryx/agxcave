@@ -16,6 +16,7 @@ from lerobot.configs import PreTrainedConfig
 from lerobot.configs.train import TrainPipelineConfig
 from lerobot.configs.types import FeatureType, PolicyFeature
 from lerobot.scripts.lerobot_train import train
+from lerobot.utils import register_third_party_plugins
 from lerobot.utils.feature_utils import dataset_to_policy_features
 from omegaconf import OmegaConf
 
@@ -183,6 +184,7 @@ def main(cfg) -> None:
         format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
         force=True,
     )
+    register_third_party_plugins()
 
     resume = cfg.get("resume_from")
 
