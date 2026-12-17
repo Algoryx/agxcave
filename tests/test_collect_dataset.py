@@ -41,20 +41,31 @@ def test_dataset_fps(monkeypatch, tmp_path, caplog, step_dt, flags, expected_fps
         assert "command frequency" not in caplog.text
     else:
         assert expected_warning in caplog.text
-        assert f"{expected_fps} FPS" in caplog.text
+        assert f"rounded to {expected_fps} FPS" in caplog.text
+        assert "drift" in caplog.text
+        assert "timestep or decimation" in caplog.text
 
 
-def test_fractional_frequency_warning_reports_existing_dataset_fps(monkeypatch, tmp_path, caplog):
+@pytest.mark.parametrize("existing", [False, True])
+def test_fractional_frequency_warning_when_appending(monkeypatch, tmp_path, caplog, existing):
+    output_root = tmp_path / "test"
+    if existing:
+        output_root.mkdir()
     env = SimpleNamespace(unwrapped=SimpleNamespace(step_dt=0.08))
     monkeypatch.setattr(collect_dataset, "create_env", lambda *args, **kwargs: env)
     monkeypatch.setattr(collect_dataset, "get_features_from_env", lambda *args, **kwargs: {})
-    monkeypatch.setattr(collect_dataset, "create_or_open_dataset", lambda **kwargs: SimpleNamespace(fps=30))
+    dataset = SimpleNamespace(fps=30 if existing else 12)
+    monkeypatch.setattr(collect_dataset, "create_or_open_dataset", lambda **kwargs: dataset)
     args = collect_dataset.build_parser().parse_args(["--task", "test", "--dataset-id", "test"])
 
-    collect_dataset.make_env_and_dataset(args, tmp_path, "test", on_exist="append", headless=True)
+    collect_dataset.make_env_and_dataset(args, output_root, "test", on_exist="append", headless=True)
 
     assert "12.5 Hz" in caplog.text
-    assert "30 FPS" in caplog.text
+    if existing:
+        assert "existing dataset uses 30 FPS" in caplog.text
+        assert "rounded" not in caplog.text
+    else:
+        assert "rounded to 12 FPS" in caplog.text
 
 
 @pytest.mark.parametrize("fps", ["0", "-1"])

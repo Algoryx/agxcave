@@ -342,6 +342,7 @@ def make_env_and_dataset(
     logger.info("Features: %s", list(features.keys()))
 
     # Dataset
+    appending = on_exist == "append" and output_root.exists()
     dataset = create_or_open_dataset(
         repo_id=repo_id,
         fps=fps,
@@ -355,11 +356,17 @@ def make_env_and_dataset(
         on_exist=on_exist,
     )
     if command_hz is not None and not math.isclose(command_hz, dataset.fps):
+        rate_message = (
+            f"The existing dataset uses {dataset.fps} FPS."
+            if appending
+            else f"The dataset frame rate was rounded to {dataset.fps} FPS."
+        )
         logger.warning(
-            "The task's command frequency is %g Hz, but dataset timestamps use %d FPS. "
-            "Use --fps to set the rate for new datasets.",
+            "The task's command frequency is %g Hz. %s "
+            "Dataset timestamps drift from simulation time, which may affect playback speed and policy training. "
+            "Adjust the simulation timestep or decimation to match the dataset's integer frame rate.",
             command_hz,
-            dataset.fps,
+            rate_message,
         )
     logger.info("Dataset frame rate: %d FPS", dataset.fps)
 
