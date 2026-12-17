@@ -35,7 +35,7 @@ def object_dropping(
 
 
 def time_out(env: ManagerBasedEnv, limit: int) -> torch.Tensor:
-    is_timeout = env.step_count >= limit - 1
+    is_timeout = env.step_count >= limit
     return torch.tensor([is_timeout], dtype=torch.bool, device=env.device)
 ```
 
@@ -47,7 +47,8 @@ leaving the workspace, or penetrating terrain too deeply.
 
 We will add a termination condition for dropping the object below the table. In this case the `time_out` flag is set to false, meaning the episode terminated prematurely.
 
-The other termination condition is a timeout after a fixed number of steps. Here the `time_out` flag is set to true.
+The environment increments `step_count` before checking terminations. With a
+limit of 250, the timeout truncates the episode on the 250th action step.
 
 Add this to `TerminationCfg`:
 
