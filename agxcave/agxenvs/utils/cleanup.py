@@ -2,40 +2,34 @@
 
 from collections.abc import Callable
 from contextlib import ExitStack
-import sys
+from contextvars import ContextVar
 from types import TracebackType
 
 
-class CleanupStack(ExitStack):
-    """ExitStack whose callbacks run with preceding exceptions active.
+_cleanup_error: ContextVar[BaseException | None] = ContextVar("cleanup_error", default=None)
 
-    Plain `ExitStack` callbacks can lose exception context when a callback closes
-    another stack. `CleanupStack` instead run each callback while handling the
-    preceding failure, so nested cleanup can retrieve that failure as the active
-    exception.
+
+class CleanupStack(ExitStack):
+    """Runs callbacks with preceding failures active across nested ``close()`` calls.
+
+    Plain ``ExitStack`` callbacks can lose exception context when a callback closes
+    another stack. ``CleanupStack`` runs each callback while handling the preceding
+    failure and makes that failure available to nested ``close()`` calls through
+    a context variable. This preserves the exception chain without propagating
+    unrelated exceptions being handled by the caller.
     """
 
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> bool | None:
-        """Use the currently handled exception when no exception was supplied.
+    def close(self) -> None:
+        """Forward a failure from an enclosing cleanup callback to this stack.
 
-        Forward it to `ExitStack.__exit__()` so nested `close()` calls preserve
-        earlier failures as exception context.
+        A normal with-block exit uses ``ExitStack.__exit__`` directly, so a
+        successful block never inherits an exception being handled by its caller.
         """
-        # This lets errors propagate from an other stack into an inner stack, providing better error context, which is
-        # important since `__exit__` is only passed an exception when exiting a `with` block, but not when calling
-        # `ExitStack.close()` from within an exception handler.
+        exc = _cleanup_error.get()
         if exc is None:
-            # Get the exception being handled by an other stack, if any.
-            exc = sys.exception()
-            if exc is not None:
-                exc_type = type(exc)
-                traceback = exc.__traceback__
-        return super().__exit__(exc_type, exc, traceback)
+            super().close()
+        else:
+            self.__exit__(type(exc), exc, exc.__traceback__)
 
     def callback[**P, T](self, callback: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> Callable[P, T]:
         """Register a callback to run when the stack closes.
@@ -52,24 +46,31 @@ class CleanupStack(ExitStack):
             traceback: TracebackType | None,
         ) -> bool:
             """Run the registered callback with any preceding failure as exception context."""
-            if exc is None:
-                callback(*args, **kwargs)
-            else:
-                previous_traceback = exc.__traceback__
-                previous_context = exc.__context__
-                # Temporarily raise and catch the preceding exception so nested cleanup can retrieve it through
-                # sys.exception() and use it as context for new failures.
-                try:
-                    raise exc
-                except BaseException:
+            # Set even when exc is None to prevent callbacks from inheriting a
+            # failure from an enclosing cleanup stack.
+            token = _cleanup_error.set(exc)
+            try:
+                if exc is None:
+                    callback(*args, **kwargs)
+                else:
+                    # Keep the failure active so Python chains errors raised by the callback.
+                    previous_traceback = exc.__traceback__
+                    previous_context = exc.__context__
+                    # Temporarily raise and catch the preceding exception so Python automatically
+                    # sets it as the __context__ of any new exception raised by the callback.
                     try:
+                        raise exc
+                    except BaseException:
                         callback(*args, **kwargs)
                     finally:
-                        # Undo changes to the preceding exception caused by temporarily raising it.
+                        # Prevent the temporary raise from altering the original exception's traceback and context.
                         exc.__traceback__ = previous_traceback
                         exc.__context__ = previous_context
-            # Do not supress the preceding exception.
+            finally:
+                _cleanup_error.reset(token)
+            # Return False to tell ExitStack not to suppress the preceding exception.
             return False
 
+        # Register the wrapper as an exit callback so it receives the preceding exception, if any.
         self.push(cleanup)
         return callback

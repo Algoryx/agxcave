@@ -1,6 +1,18 @@
+from contextlib import AbstractContextManager
+from unittest.mock import ANY, Mock
+
 import pytest
 
 from agxcave.agxenvs.utils.cleanup import CleanupStack
+
+
+class ExitRecorder(AbstractContextManager):
+    def __init__(self):
+        self.on_exit = Mock()
+
+    def __exit__(self, exc_type, exc, traceback):
+        self.on_exit(exc_type, exc, traceback)
+        return False
 
 
 @pytest.mark.parametrize("initial_error_type", [None, LookupError, KeyboardInterrupt])
@@ -46,13 +58,52 @@ def test_transferring_cleanup_keeps_resources_alive_until_new_owner_closes():
 
 def test_successful_cleanup_inside_exception_handler_does_not_reraise_handled_error():
     calls: list[str] = []
+    resource = ExitRecorder()
     try:
         raise ValueError("already handled")
     except ValueError:
         with CleanupStack() as cleanup:
+            cleanup.enter_context(resource)
             cleanup.callback(calls.append, "closed")
 
     assert calls == ["closed"]
+    resource.on_exit.assert_called_once_with(None, None, None)
+
+
+def test_close_inside_exception_handler_ignores_handled_error():
+    resource = ExitRecorder()
+    cleanup = CleanupStack()
+    cleanup.enter_context(resource)
+    try:
+        raise ValueError("already handled")
+    except ValueError:
+        cleanup.close()
+
+    resource.on_exit.assert_called_once_with(None, None, None)
+
+
+def test_only_nested_close_inherits_cleanup_failure():
+    nested = CleanupStack()
+    inherited = ExitRecorder()
+    nested.enter_context(inherited)
+    independent = ExitRecorder()
+    failure = ValueError("cleanup failed")
+
+    def close_resources():
+        with CleanupStack() as cleanup:
+            cleanup.enter_context(independent)
+        nested.close()
+
+    def fail():
+        raise failure
+
+    with pytest.raises(ValueError, match="cleanup failed"):
+        with CleanupStack() as cleanup:
+            cleanup.callback(close_resources)
+            cleanup.callback(fail)
+
+    independent.on_exit.assert_called_once_with(None, None, None)
+    inherited.on_exit.assert_called_once_with(ValueError, failure, ANY)
 
 
 @pytest.mark.parametrize("fixture_name", ["panda_action_env", "forwarder_action_env"])
