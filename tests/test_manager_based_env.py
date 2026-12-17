@@ -1022,6 +1022,25 @@ def test_reset_initial_consumers_see_zero_episode_counters(reset_env, with_event
     assert reset_env._sim_step_count == 274
 
 
+def test_lift_timeout_truncates_on_configured_action_step():
+    from agxcave.agxtasks.manipulation.lift.lift_env_cfg import LiftTerminationsCfg
+
+    cfg = _empty_env_cfg()
+    max_steps = LiftTerminationsCfg().max_steps
+    max_steps.params["limit"] = 2
+    cfg.terminations = TerminationsCfg(max_steps=max_steps)
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
+        env.reset()
+
+        _, _, terminated, truncated, _ = env.step(torch.empty(0))
+        assert not terminated and not truncated
+
+        _, _, terminated, truncated, _ = env.step(torch.empty(0))
+        assert not terminated and truncated
+
+
 @pytest.mark.parametrize("teleop_termination", [False, True])
 def test_step_uses_public_metric_snapshots(monkeypatch: pytest.MonkeyPatch, teleop_termination: bool):
     from agxcave.agxenvs.managers import CurriculumTermCfg, RewardTermCfg
