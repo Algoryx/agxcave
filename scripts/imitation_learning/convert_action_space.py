@@ -78,8 +78,9 @@ def parse_args() -> argparse.Namespace:
         type=str,
         default=None,
         help=(
-            "AGX Cave task for the converted dataset; used to obtain the target action-term scale and offset, "
-            "and used as 'robot_type' metadata in the new dataset."
+            "AGX Cave task for the converted dataset. Provides the target action-term scale and offset "
+            "and sets the new dataset's 'robot_type' metadata. For abs_to_rel pose conversions, "
+            "it also determines the target tilt frame and rotation action bounds."
         ),
     )
     p.add_argument("--dataset-id", required=True, help="Source dataset repo_id to convert.")
