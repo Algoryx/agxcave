@@ -144,12 +144,12 @@ def sim_ctx():
     pytest.importorskip("agx", reason="AGX Dynamics bindings are required for simulation tests.")
     from agxcave.agxenvs.sim import SimulationContext
     from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
+    from agxcave.agxenvs.utils.cleanup import CleanupStack
 
-    context = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        context = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
+        cleanup.callback(context.close)
         yield context
-    finally:
-        context.close()
 
 
 @pytest.fixture()
@@ -168,6 +168,14 @@ def reset_env():
     import torch
 
     from agxcave.agxenvs import ManagerBasedEnv
+    from agxcave.agxenvs.managers import (
+        CostManager,
+        CurriculumManager,
+        EventManager,
+        RewardManager,
+        TeleoperationManager,
+        TerminationManager,
+    )
     from agxcave.agxenvs.relaxation import ResetRelaxationResult
 
     class Manager:
@@ -188,8 +196,12 @@ def reset_env():
     class Scene:
         scene_decorator = None
         sensors = {}
+        viewer = None
 
         def reset(self):
+            pass
+
+        def update_overlay(self, context):
             pass
 
         def post_reset_relaxation(self):
@@ -197,22 +209,21 @@ def reset_env():
 
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
     env._pending_gymnasium_seed = None
-    env._sim_ctx = SimpleNamespace(device=torch.device("cpu"), render=lambda: None, render_interval=1)
-    env.cfg = SimpleNamespace(sim=SimpleNamespace(dt=0.01), decimation=2)
+    env.cfg = SimpleNamespace(sim=SimpleNamespace(dt=0.01), decimation=2, costs=None)
+    env._sim_ctx = SimpleNamespace(device=torch.device("cpu"), dt=env.cfg.sim.dt, render_interval=0)
     env.scene = Scene()
     env.extras = {}
     env.command_manager = Manager()
-    env.curriculum_manager = None
+    env.curriculum_manager = CurriculumManager(None, env)
     env.action_manager = Manager()
     env.observation_manager = Observation()
-    env.reward_manager = None
-    env.cost_manager = None
-    env.event_manager = None
-    env.termination_manager = None
-    env.teleoperation_manager = None
+    env.reward_manager = RewardManager({}, env)
+    env.cost_manager = CostManager(None, env)
+    env.event_manager = EventManager(None, env)
+    env.termination_manager = TerminationManager({}, env)
+    env.teleoperation_manager = TeleoperationManager(None, env)
     env.cost_buf = 0.0
     env.step_count = 37
-    env.episode_length_buf = torch.tensor(37)
     env.total_step_count = 137
     env._sim_step_count = 274
     return env

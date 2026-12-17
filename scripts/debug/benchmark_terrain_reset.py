@@ -30,6 +30,7 @@ def run_case(args: argparse.Namespace) -> dict:
     from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
     from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
     from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg, TerrainRelaxationCfg
+    from agxcave.agxenvs.utils.cleanup import CleanupStack
     from agxcave.agxenvs.utils.configclass import configclass
 
     @configclass
@@ -71,11 +72,12 @@ def run_case(args: argparse.Namespace) -> dict:
             ),
         )
 
-    ctx = SimulationContext(SimulationCfg(headless=True, render_interval=0, num_threads=1), agx_args=[])
-    scene = None
-    try:
+    with CleanupStack() as cleanup:
+        ctx = SimulationContext(SimulationCfg(headless=True, render_interval=0, num_threads=1), agx_args=[])
+        cleanup.callback(ctx.close)
         start = time.perf_counter()
         scene = InteractiveScene(SceneCfg(), ctx)
+        cleanup.callback(scene.close)
         construction_s = time.perf_counter() - start
         terrain = scene.terrain
         assert isinstance(terrain, DeformableTerrain)
@@ -117,10 +119,6 @@ def run_case(args: argparse.Namespace) -> dict:
             construction_s=construction_s,
             resets=resets,
         )
-    finally:
-        if scene is not None:
-            scene.close()
-        ctx.close()
 
 
 def main() -> None:

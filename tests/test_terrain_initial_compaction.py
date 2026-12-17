@@ -7,6 +7,7 @@ import pytest
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg, TerrainMaterialLib
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 def _material_signature(terrain: agxTerrain.Terrain) -> tuple[float, ...]:
@@ -45,11 +46,12 @@ def test_initial_compaction_reaches_native_grid_and_is_restored_on_reset(
         initial_compaction_depth=depth,
         regenerate_each_episode=regenerate,
     )
-    terrain = DeformableTerrain(cfg)
-    native = terrain.terrain
-    grid = native.getTerrainGridControl()
-    indices = (agx.Vec2i64(0, 0), agx.Vec2i64(2, 2), agx.Vec2i64(4, 4))
-    try:
+    with CleanupStack() as cleanup:
+        terrain = DeformableTerrain(cfg)
+        cleanup.callback(terrain.close)
+        native = terrain.terrain
+        grid = native.getTerrainGridControl()
+        indices = (agx.Vec2i64(0, 0), agx.Vec2i64(2, 2), agx.Vec2i64(4, 4))
         for _ in range(3):
             assert _material_signature(native) == pytest.approx(expected_material)
             assert native.calculateTotalSolidMass() < reference.calculateTotalSolidMass()
@@ -64,8 +66,6 @@ def test_initial_compaction_reaches_native_grid_and_is_restored_on_reset(
             assert grid.getSurfaceCompaction(indices[1]) == pytest.approx(1.1)
             native.setHeight(indices[1], -0.04)
             terrain.reset()
-    finally:
-        terrain.close()
 
 
 @pytest.mark.parametrize("material", ["sand_1", "dirt_1", "snow"])
@@ -77,8 +77,9 @@ def test_default_compaction_preserves_nominal_native_state_and_height(
     cfg = DeformableTerrainCfg(
         terrain_material=material, num_elements_x=5, num_elements_y=5, element_size=0.04, max_depth=0.4
     )
-    terrain = DeformableTerrain(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        terrain = DeformableTerrain(cfg)
+        cleanup.callback(terrain.close)
         index = agx.Vec2i64(2, 2)
         grid = terrain.terrain.getTerrainGridControl()
         assert cfg.initial_compaction == 1.0
@@ -93,8 +94,6 @@ def test_default_compaction_preserves_nominal_native_state_and_height(
             )
             grid.setSurfaceCompaction(index, 1.1)
             terrain.reset()
-    finally:
-        terrain.close()
 
 
 @pytest.mark.parametrize("compaction", [0.0, -0.1, float("nan"), float("inf"), float("-inf")])
@@ -113,23 +112,24 @@ def test_invalid_compaction_depth_is_rejected_before_native_construction(depth: 
 def test_h1_surface_profile_and_nominal_deep_soil_survive_reset(
     sim_ctx: SimulationContext, spacing: float, particle_scale: float
 ) -> None:
-    terrain = DeformableTerrain(
-        DeformableTerrainCfg(
-            terrain_material="sand_1",
-            num_elements_x=7,
-            num_elements_y=5,
-            element_size=spacing,
-            max_depth=0.4,
-            soil_particle_size_scaling=particle_scale,
-            initial_compaction=0.85,
-            initial_compaction_depth=0.10,
-            regenerate_each_episode=True,
+    with CleanupStack() as cleanup:
+        terrain = DeformableTerrain(
+            DeformableTerrainCfg(
+                terrain_material="sand_1",
+                num_elements_x=7,
+                num_elements_y=5,
+                element_size=spacing,
+                max_depth=0.4,
+                soil_particle_size_scaling=particle_scale,
+                initial_compaction=0.85,
+                initial_compaction_depth=0.10,
+                regenerate_each_episode=True,
+            )
         )
-    )
-    native = terrain.terrain
-    grid = native.getTerrainGridControl()
-    index = agx.Vec2i64(3, 2)
-    try:
+        cleanup.callback(terrain.close)
+        native = terrain.terrain
+        grid = native.getTerrainGridControl()
+        index = agx.Vec2i64(3, 2)
         for _ in range(3):
             assert grid.getSurfaceCompaction(index) == pytest.approx(0.85)
             boundary = grid.findIndexFromSurfaceDepth(index, 0.10)
@@ -140,5 +140,3 @@ def test_h1_surface_profile_and_nominal_deep_soil_survive_reset(
             sim_ctx.step(render=False)
             assert grid.getSurfaceCompaction(index) == pytest.approx(1.1)
             terrain.reset()
-    finally:
-        terrain.close()

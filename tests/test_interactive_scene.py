@@ -11,7 +11,10 @@ from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, ResetRelaxationCfg
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.assets import BoxRigidBody, BoxRigidBodyCfg
+from agxcave.agxenvs.assets import ArticulationCfg, BoxRigidBody, BoxRigidBodyCfg
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
+from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
+from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
@@ -21,6 +24,8 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
 )
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
+from agxcave.agxenvs.sim import SimulationContext
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.terrains import RigidTerrain, RigidTerrainCfg
 
 try:
@@ -41,10 +46,10 @@ class _RecordingSimCtx:
         self.sim = sim
         self.app = None
         self.root = None
-        self.render_calls: list[bool] = []
+        self.render_calls: list[tuple[bool, Viewer | None]] = []
 
-    def step(self, render: bool):
-        self.render_calls.append(render)
+    def step(self, render: bool, *, viewer: Viewer | None = None):
+        self.render_calls.append((render, viewer))
         self.sim.stepForward()
 
     def reset_sim_and_capture_time(self) -> None:
@@ -72,12 +77,11 @@ def test_uniform_gravity_scene(
     class SceneCfg(InteractiveSceneCfg):
         gravity = UniformGravityFieldCfg(z=-1.62)
 
-    scene = InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
+        cleanup.callback(scene.close)
         gravity = simulation.getUniformGravity()
         assert agx.equivalent(agx.Vec3(0, 0, -1.62), gravity), "Uniform gravity not set correctly"
-    finally:
-        scene.close()
 
 
 @pytest.mark.parametrize("nested", [False, True], ids=["missing-entity", "missing-entity-setting"])
@@ -109,12 +113,11 @@ def test_interactive_scene_allows_none_to_disable_inherited_entity(sim_ctx):
     class SceneCfg(BaseSceneCfg):
         box: BoxRigidBodyCfg | None = None
 
-    scene = InteractiveScene(SceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         assert scene.assets == {}
         assert scene.rigid_bodies == {}
-    finally:
-        scene.close()
 
 
 def test_interactive_scene_rejects_unsupported_entry(sim_ctx):
@@ -137,15 +140,14 @@ def test_interactive_scene_accepts_optional_frame(sim_ctx, position):
     class SceneCfg(InteractiveSceneCfg):
         target: FrameCfg | None = None if position is None else FrameCfg(pos=position)
 
-    scene = InteractiveScene(SceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         if position is None:
             assert scene.frames == {}
         else:
             assert isinstance(scene.frames["target"], Frame)
             assert tuple(scene.frames["target"].get_position()) == pytest.approx(position)
-    finally:
-        scene.close()
 
 
 def test_interactive_scene_defers_sensor_construction(sim_ctx):
@@ -170,14 +172,13 @@ def test_interactive_scene_defers_sensor_construction(sim_ctx):
         scanner: SensorCfg = SensorCfg(class_type=RecordingSensor)
         box: BoxRigidBodyCfg = BoxRigidBodyCfg()
 
-    scene.__init__(SceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene.__init__(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         assert calls == ["sensor"]
         assert isinstance(scene.sensors["scanner"], RecordingSensor)
         assert not hasattr(scene, "_sensor_cfgs")
         assert not hasattr(scene, "_contact_material_cfgs")
-    finally:
-        scene.close()
 
 
 @pytest.mark.parametrize("render_interval", [0, 1, 4])
@@ -251,8 +252,9 @@ def test_interactive_scene_builds_configured_frame_before_sensors(
     cfg = SceneCfg()
     if not viewer_enabled:
         cfg.viewer = None
-    scene.__init__(cfg, sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene.__init__(cfg, sim_ctx)
+        cleanup.callback(scene.close)
         expected = ["decorator", "entities", "frame", "contact_materials", "sensor"]
         if render_interval > 0 and viewer_enabled:
             expected.append("viewer")
@@ -263,8 +265,6 @@ def test_interactive_scene_builds_configured_frame_before_sensors(
         assert calls == expected
         with pytest.raises(AttributeError):
             setattr(scene, "viewer", None)
-    finally:
-        scene.close()
 
 
 def test_interactive_scene_reset_orders_assets_frames_and_sensors():
@@ -293,59 +293,256 @@ def test_interactive_scene_reset_orders_assets_frames_and_sensors():
     assert reset_calls == ["asset", "frame", "sensor"]
 
 
+@pytest.mark.parametrize("sensor_count", [0, 2])
+def test_interactive_scene_sensor_lifecycle_preserves_lazy_sampling(sim_ctx, sensor_count):
+    class CountingSensor(Sensor):
+        def _initialize_impl(self):
+            self.samples = 0
+
+        def _update_buffers_impl(self):
+            self.samples += 1
+
+        @property
+        def data(self):
+            self._update_outdated_buffers()
+            return self.samples
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        first: SensorCfg | None = SensorCfg(class_type=CountingSensor, update_period=0.1) if sensor_count else None
+        second: SensorCfg | None = SensorCfg(class_type=CountingSensor, update_period=0.2) if sensor_count else None
+
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
+        assert len(scene.sensors) == sensor_count
+        sensors = list(scene.sensors.values())
+
+        def advance_sensor_clocks(dt: float) -> None:
+            for sensor in sensors:
+                sensor.update(dt)
+
+        assert [sensor.data for sensor in sensors] == [1] * sensor_count
+        advance_sensor_clocks(0.1)
+        assert [sensor.data for sensor in sensors] == ([2, 1] if sensor_count else [])
+        advance_sensor_clocks(0.1)
+        assert [sensor.data for sensor in sensors] == ([3, 2] if sensor_count else [])
+        advance_sensor_clocks(0.05)
+        scene.reset()
+        before = [sensor.data for sensor in sensors]
+        assert before == ([4, 3] if sensor_count else [])
+        advance_sensor_clocks(0.05)
+        assert [sensor.data for sensor in sensors] == before
+
+
 def test_interactive_scene_rejects_second_terrain(sim_ctx):
     class MustNotConstructTerrain(RigidTerrain):
         def __init__(self, cfg):
             raise AssertionError("A second terrain must be rejected before construction")
 
-    scene = InteractiveScene(InteractiveSceneCfg(), sim_ctx)
-    try:
-        scene._add_entity(RigidTerrainCfg(num_elements_x=3, num_elements_y=3), "ground")
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        ground: RigidTerrainCfg = RigidTerrainCfg(num_elements_x=3, num_elements_y=3)
+
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         first_terrain = scene.terrain
         assert isinstance(first_terrain, RigidTerrain)
 
         with pytest.raises(ValueError, match="Cannot add terrain 'second': the scene already has a terrain"):
-            scene._add_entity(RigidTerrainCfg(class_type=MustNotConstructTerrain), "second")
+            scene._add_entity(RigidTerrainCfg(class_type=MustNotConstructTerrain), "second", cleanup=cleanup)
 
         assert scene.terrain is first_terrain
-    finally:
-        scene.close()
 
 
-def test_interactive_scene_close_continues_close_callchain():
+@pytest.mark.parametrize("failure", [None, "viewer", "sensor", "frame", "asset_1", "asset_2", "terrain", "decorator"])
+def test_interactive_scene_close_continues_close_callchain(sim_ctx, monkeypatch, failure):
     calls: list[str] = []
 
-    class Closable:
-        def __init__(self, name: str):
-            self.name = name
+    def record_cleanup(name: str) -> None:
+        calls.append(name)
+        if name == failure:
+            raise RuntimeError(f"{name} cleanup failed")
+
+    class RecordingViewer(Viewer):
+        def __init__(self, cfg):
+            self.cfg = cfg
 
         def close(self):
-            calls.append(f"{self.name}.close")
+            record_cleanup("viewer")
 
+    class RecordingSensor(Sensor):
+        def _initialize_impl(self):
+            pass
+
+        def _update_buffers_impl(self):
+            pass
+
+        @property
+        def data(self):
+            return None
+
+        def close(self):
+            record_cleanup("sensor")
+
+    class RecordingFrame(Frame):
         def set_debug_vis(self, enabled):
-            calls.append(f"{self.name}.debug_vis:{enabled}")
+            super().set_debug_vis(enabled)
+            if not enabled:
+                record_cleanup("frame")
 
-    scene: Any = InteractiveScene.__new__(InteractiveScene)
-    scene._viewer = Closable("viewer")
-    scene._sim_ctx = SimpleNamespace(viewer=scene._viewer)
-    scene._assets = {"asset": Closable("asset")}
-    scene._sensors = {"sensor": Closable("sensor")}
-    scene._terrain = ("ground", Closable("terrain"))
-    scene._contact_materials = {"contact": object()}
-    scene._frames = {"frame": Closable("frame")}
-    scene.scene_decorator = Closable("decorator")
+    class RecordingBody(BoxRigidBody):
+        def close(self):
+            super().close()
+            record_cleanup(self.body.getName())
 
-    scene.close()
+    class RecordingTerrain(RigidTerrain):
+        def close(self):
+            super().close()
+            record_cleanup("terrain")
 
-    assert scene._sim_ctx.viewer is None
-    assert calls == [
-        "viewer.close",
-        "sensor.close",
-        "frame.debug_vis:False",
-        "asset.close",
-        "terrain.close",
-        "decorator.close",
-    ]
+    class RecordingDecorator(SceneDecorator):
+        def close(self):
+            super().close()
+            record_cleanup("decorator")
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        viewer: ViewerCfg = ViewerCfg(class_type=RecordingViewer)
+        scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg(class_type=RecordingDecorator)
+        first: BoxRigidBodyCfg = BoxRigidBodyCfg(class_type=RecordingBody, name="asset_1")
+        marker: FrameCfg = FrameCfg(class_type=RecordingFrame, debug_vis=True)
+        terrain: RigidTerrainCfg = RigidTerrainCfg(class_type=RecordingTerrain, num_elements_x=3, num_elements_y=3)
+        second: BoxRigidBodyCfg = BoxRigidBodyCfg(class_type=RecordingBody, name="asset_2")
+        sensor: SensorCfg = SensorCfg(class_type=RecordingSensor)
+
+    monkeypatch.setattr(sim_ctx, "_render_interval", 1)
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
+        assert calls == []
+
+        if failure is None:
+            scene.close()
+        else:
+            with pytest.raises(RuntimeError, match=f"{failure} cleanup failed"):
+                scene.close()
+
+        scene.close()
+        assert calls == ["viewer", "sensor", "asset_2", "terrain", "frame", "asset_1", "decorator"]
+
+
+@pytest.mark.parametrize("stage", ["asset", "sensor", "viewer"])
+@pytest.mark.parametrize("cleanup_fails", [False, True])
+def test_failed_scene_construction_closes_completed_entities(sim_ctx, monkeypatch, stage, cleanup_fails):
+    calls: list[str] = []
+
+    class RecordingDecorator(SceneDecorator):
+        def close(self):
+            super().close()
+            calls.append("decorator.close")
+
+    class RecordingBody(BoxRigidBody):
+        def close(self):
+            calls.append("asset.close")
+            super().close()
+            if cleanup_fails:
+                raise ValueError("asset cleanup failed")
+
+    class FailedBody(BoxRigidBody):
+        def __init__(self, cfg):
+            raise RuntimeError("asset initialization failed")
+
+    class RecordingSensor(Sensor):
+        def _initialize_impl(self):
+            pass
+
+        def _update_buffers_impl(self):
+            pass
+
+        @property
+        def data(self):
+            return None
+
+        def close(self):
+            calls.append("sensor.close")
+            super().close()
+
+    class FailedSensor(RecordingSensor):
+        def _initialize_impl(self):
+            raise RuntimeError("sensor initialization failed")
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg(class_type=RecordingDecorator)
+        box: BoxRigidBodyCfg = BoxRigidBodyCfg(class_type=RecordingBody)
+        broken_box: BoxRigidBodyCfg | None = BoxRigidBodyCfg(class_type=FailedBody) if stage == "asset" else None
+        sensor: SensorCfg = SensorCfg(class_type=RecordingSensor)
+        broken_sensor: SensorCfg | None = SensorCfg(class_type=FailedSensor) if stage == "sensor" else None
+
+    def fail_viewer(scene):
+        raise RuntimeError("viewer initialization failed")
+
+    monkeypatch.setattr(InteractiveScene, "close", lambda scene: pytest.fail("Constructor must unwind its own stack"))
+    if stage == "viewer":
+        monkeypatch.setattr(InteractiveScene, "_create_viewer", fail_viewer)
+
+    error_type = ValueError if cleanup_fails else RuntimeError
+    message = "asset cleanup failed" if cleanup_fails else f"{stage} initialization failed"
+    with pytest.raises(error_type, match=message) as error:
+        InteractiveScene(SceneCfg(), sim_ctx)
+
+    expected = ["asset.close"] if stage == "asset" else ["sensor.close", "asset.close"]
+    assert calls == [*expected, "decorator.close"]
+    if cleanup_fails:
+        assert isinstance(error.value.__context__, RuntimeError)
+        assert str(error.value.__context__) == f"{stage} initialization failed"
+    # A scene never closes the caller's context, including during rollback.
+    sim_ctx.step()
+
+
+@pytest.mark.parametrize(
+    "robot_cfg",
+    [pytest.param(FRANKA_PANDA_CFG, id="franka"), pytest.param(KOMATSU_FORWARDER_CFG, id="forwarder")],
+)
+@pytest.mark.parametrize("rollback", [False, True], ids=["close", "rollback"])
+def test_standalone_scene_unregisters_articulation_listeners(
+    sim_ctx: SimulationContext, monkeypatch: pytest.MonkeyPatch, robot_cfg: ArticulationCfg, rollback: bool
+):
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        robot: ArticulationCfg = robot_cfg.copy()
+
+    sim = sim_ctx.sim
+    borrowed_context = SimulationContext.create_from_agx_env(sim, render_interval=0)
+    listener_ids: list[agx.Uuid] = []
+
+    def create_viewer(scene: InteractiveScene) -> None:
+        robot = scene.articulations["robot"]
+        listener_ids.extend((robot.joint_interface.getUuid(), robot.joint_interface.signals.getUuid()))
+        if isinstance(robot, Forwarder895):
+            listener_ids.append(robot.engine_control.getUuid())
+        assert all(sim.getEventListener(listener_id) is not None for listener_id in listener_ids)
+        if rollback:
+            raise RuntimeError("viewer initialization failed")
+
+    monkeypatch.setattr(InteractiveScene, "_create_viewer", create_viewer)
+    with CleanupStack() as cleanup:
+        if rollback:
+            with pytest.raises(RuntimeError, match="^viewer initialization failed$"):
+                scene = InteractiveScene(SceneCfg(), borrowed_context)
+                cleanup.callback(scene.close)
+        else:
+            scene = InteractiveScene(SceneCfg(), borrowed_context)
+            cleanup.callback(scene.close)
+
+    assert listener_ids
+    remaining = [listener_id for listener_id in listener_ids if sim.getEventListener(listener_id) is not None]
+    assert remaining == []
+    start_time = sim.getTimeStamp()
+    sim_ctx.step()
+    assert sim.getTimeStamp() == pytest.approx(start_time + sim_ctx.dt)
 
 
 def test_interactive_scene_post_reset_relaxation_steps_until_stable():
@@ -376,6 +573,7 @@ def test_interactive_scene_post_reset_relaxation_steps_until_stable():
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5, stable_steps=2))
     sim = Sim()
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": Asset()}
 
@@ -396,7 +594,7 @@ def test_interactive_scene_post_reset_relaxation_steps_until_stable():
 
 
 @pytest.mark.parametrize("render", [False, True])
-def test_interactive_scene_post_reset_relaxation_forwards_render_flag(render: bool):
+def test_interactive_scene_post_reset_relaxation_forwards_render_flag_and_viewer(render: bool):
     class Asset:
         cfg = SimpleNamespace(relaxation=RelaxationCfg())
 
@@ -415,12 +613,13 @@ def test_interactive_scene_post_reset_relaxation_forwards_render_flag(render: bo
     )
     sim = _ResetTestSim()
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = object()
     scene._terrain = None
     scene._assets = {"asset": Asset()}
 
     scene.post_reset_relaxation()
 
-    assert scene._sim_ctx.render_calls == [render]
+    assert scene._sim_ctx.render_calls == [(render, scene._viewer)]
 
 
 def test_that_scene_post_reset_relaxation_resets_simulation_timestamp():
@@ -454,6 +653,7 @@ def test_that_scene_post_reset_relaxation_resets_simulation_timestamp():
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5, stable_steps=2))
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": Asset()}
 
@@ -471,6 +671,7 @@ def test_interactive_scene_post_reset_relaxation_resets_timestamp_when_disabled(
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(enabled=False))
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._terrain = None
     scene._assets = {}
 
@@ -505,6 +706,7 @@ def test_interactive_scene_post_reset_relaxation_skips_disabled_asset_with_lifec
     sim = Sim()
     sim.setTimeStamp(42.0)
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": Asset()}
 
@@ -540,6 +742,7 @@ def test_interactive_scene_post_reset_relaxation_raises_when_status_not_implemen
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5))
     sim = _ResetTestSim()
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": asset}
 
@@ -575,6 +778,7 @@ def test_interactive_scene_post_reset_relaxation_logs_at_configured_interval(cap
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=3, stable_steps=1, log_every_n_steps=3))
     sim = _ResetTestSim()
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": Asset()}
 
@@ -617,6 +821,7 @@ def test_interactive_scene_post_reset_relaxation_finalizes_when_stepping_fails()
     sim = Sim()
     sim.setTimeStamp(42.0)
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": Asset()}
 
@@ -650,6 +855,7 @@ def test_interactive_scene_post_reset_relaxation_fails_unstable_required_asset()
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=2))
     sim = _ResetTestSim()
     scene._sim_ctx = _RecordingSimCtx(sim)
+    scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": Asset()}
 

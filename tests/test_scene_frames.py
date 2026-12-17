@@ -20,6 +20,7 @@ from agxcave.agxenvs.scene import Frame, FrameCfg, InteractiveScene, Interactive
 from agxcave.agxenvs.scene import frame as frame_module
 from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
 from agxcave.agxenvs.utils import agx_math
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxtasks.excavator.mdp.rewards import stone_goal_tracking
 from agxcave.agxtasks.excavator.mdp.terminations import stone_position_reached
@@ -58,11 +59,13 @@ def test_frame_pose_accessors_update_world_pose_and_reset(sim_ctx):
 
 
 def test_multiple_frames_reset_before_events_and_follow_simulation_lifetime():
-    sim_ctx = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
-    sim = sim_ctx.sim
-    try:
-        scene = InteractiveScene(_FramesSceneCfg(), sim_ctx)
-        try:
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
+        cleanup.callback(sim_ctx.close)
+        sim = sim_ctx.sim
+        with CleanupStack() as scene_cleanup:
+            scene = InteractiveScene(_FramesSceneCfg(), sim_ctx)
+            scene_cleanup.callback(scene.close)
             env = cast(ManagerBasedEnv, SimpleNamespace(scene=scene))
             target = scene.frames["target"]
             native = target.observer_frame
@@ -84,21 +87,18 @@ def test_multiple_frames_reset_before_events_and_follow_simulation_lifetime():
             with pytest.raises(KeyError, match="missing"):
                 sample_reach_target_pos(env, frame_cfg=SceneEntityCfg(name="missing"))
             assert not hasattr(env, "reach_target_pos")
-        finally:
-            scene.close()
         # Scene teardown hides visuals; native observers live until SimulationContext.close().
         assert sim.getObserverFrame("target") == native
         assert sim.getObserverFrame("other") is not None
-    finally:
-        sim_ctx.close()
     assert sim.getObserverFrame("target") is None
     assert sim.getObserverFrame("other") is None
 
 
 @pytest.mark.parametrize("debug_vis", [False, True])
 def test_frame_visual_toggle_detaches_axes_and_keeps_native_observer(sim_ctx, debug_vis):
-    frame = Frame(FrameCfg(name="visual_frame", debug_vis=debug_vis))
-    try:
+    with CleanupStack() as cleanup:
+        frame = Frame(FrameCfg(name="visual_frame", debug_vis=debug_vis))
+        cleanup.callback(frame.set_debug_vis, False)
         assert (frame._axes is not None) is debug_vis
         for _ in range(3):
             frame.set_debug_vis(True)
@@ -111,8 +111,6 @@ def test_frame_visual_toggle_detaches_axes_and_keeps_native_observer(sim_ctx, de
             frame.set_position((3.0, 2.0, 1.0))
             assert tuple(frame.get_position()) == pytest.approx((3.0, 2.0, 1.0))
             frame.set_debug_vis(True)
-    finally:
-        frame.set_debug_vis(False)
     frame.set_debug_vis(False)
     assert sim_ctx.sim.getObserverFrame("visual_frame") == frame.observer_frame
     assert frame._axes is None
@@ -148,11 +146,12 @@ def test_stone_consumers_follow_live_named_target_and_preserve_distance_math(sim
             mesh_type="convex",
         )
 
-    scene = InteractiveScene(StoneSceneCfg(), sim_ctx)
-    scene.rigid_bodies["stone"].body.setCmPosition(agx.Vec3(7.0, 8.0, 9.0))
-    env = SimpleNamespace(scene=scene, device="cpu", extras={})
-    stone_cfg = SceneEntityCfg(name="stone")
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(StoneSceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
+        scene.rigid_bodies["stone"].body.setCmPosition(agx.Vec3(7.0, 8.0, 9.0))
+        env = SimpleNamespace(scene=scene, device="cpu", extras={})
+        stone_cfg = SceneEntityCfg(name="stone")
         scene.frames["other"].set_position((7.0, 8.0, 9.0))
         target_cfg = SceneEntityCfg(name="other")
         assert stone_goal_tracking(env, stone_cfg, SceneEntityCfg(name="robot"), target_cfg=target_cfg).item() == 1.0
@@ -164,8 +163,6 @@ def test_stone_consumers_follow_live_named_target_and_preserve_distance_math(sim
         assert stone_position_reached(env, stone_cfg, target_cfg=target_cfg).item()
         scene.frames["other"].set_position((7.0, 9.0, 9.0))
         assert not stone_position_reached(env, stone_cfg, target_cfg=target_cfg).item()
-    finally:
-        scene.close()
 
 
 def test_command_markers_are_private_and_hidden_for_teardown(sim_ctx, monkeypatch):
@@ -182,11 +179,13 @@ def test_command_markers_are_private_and_hidden_for_teardown(sim_ctx, monkeypatc
 
     monkeypatch.setattr(agxRender, "createAxes", record_axes)
     measured = Frame(FrameCfg(name="ee_frame"))
-    scene = InteractiveScene(_FramesSceneCfg(), sim_ctx)
-    env = cast(ManagerBasedEnv, SimpleNamespace(scene=scene, device="cpu"))
-    cfg = UniformPositionCommandCfg(frame_name="ee_frame", position_range={}, debug_vis=True)
-    manager = CommandManager({"first": cfg, "second": cfg.copy()}, env)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(_FramesSceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
+        env = cast(ManagerBasedEnv, SimpleNamespace(scene=scene, device="cpu"))
+        cfg = UniformPositionCommandCfg(frame_name="ee_frame", position_range={}, debug_vis=True)
+        manager = CommandManager({"first": cfg, "second": cfg.copy()}, env)
+        cleanup.callback(manager.set_debug_vis, False)
         marker_names = [f"command_goal_{id(manager.get_term(name)):x}" for name in manager.active_terms]
         markers = [sim_ctx.sim.getObserverFrame(name) for name in marker_names]
         assert all(marker is not None for marker in markers)
@@ -200,9 +199,6 @@ def test_command_markers_are_private_and_hidden_for_teardown(sim_ctx, monkeypatc
         manager.set_debug_vis(True)
         manager.set_debug_vis(True)
         assert active_axes() == 2
-    finally:
-        manager.set_debug_vis(False)
-        scene.close()
     assert active_axes() == 0
     assert sim_ctx.sim.getObserverFrame("ee_frame") == measured.observer_frame
     for name in marker_names:

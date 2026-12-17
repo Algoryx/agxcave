@@ -16,6 +16,7 @@ from agxcave.agxenvs.sensors import HeightScanner
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndFlatInCenterCfg, CombinedHeightfieldRecipeCfg, FlatCfg
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldGenerator
 from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxtasks.locomotion.config.unitree_h1.deformable_locomotion_cfg import DeformableLocomotionEnvCfg
 from agxcave.cli.play.play_sb3_impl import _apply_play_hydra_overrides, _load_play_env_cfg
 
@@ -101,8 +102,9 @@ def test_saved_reference_and_hydra_controls_provide_two_supported_native_feet(n:
     cfg.scene.terrain.num_elements_x = cfg.scene.terrain.num_elements_y = n
     cfg.scene.terrain.element_size = spacing
     cfg.scene.terrain.soil_particle_size_scaling = 0.5 if spacing == 0.02 else 1.0
-    env = ManagerBasedEnv(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         env.command_manager.set_override("base_velocity", torch.zeros(4))
         for _ in range(2):
             env.reset()
@@ -120,5 +122,3 @@ def test_saved_reference_and_hydra_controls_provide_two_supported_native_feet(n:
                         for y in (low.y(), high.y()):
                             assert scanner.get_height_from_point(np.array([x, y])) == pytest.approx(0.0, abs=1e-9)
                     assert low.z() == pytest.approx(0.005, abs=0.0002)
-    finally:
-        env.close()

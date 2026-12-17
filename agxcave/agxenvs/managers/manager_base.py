@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from __future__ import annotations
 
 import copy
@@ -46,7 +43,12 @@ class ManagerTermBase(ABC):
 
 
 class ManagerBase(ABC):
-    """Base class for all AGX managers (actions, observations, rewards, events, terminations)."""
+    """Base class for all AGX managers (actions, observations, rewards, events, terminations).
+
+    A configuration of None skips term preparation. Subclasses that accept absent
+    configuration initialize their bookkeeping before calling this constructor,
+    allowing empty managers to support their normal lifecycle methods.
+    """
 
     def __init__(self, cfg: object, env: Any):
         # deep copy the config to avoid external mutations
@@ -68,7 +70,25 @@ class ManagerBase(ABC):
         raise NotImplementedError
 
     def reset(self) -> dict[str, float]:
-        """Reset the manager state; return logging info."""
+        """Capture reset metrics, reset manager state, and return the metrics."""
+        return self._get_reset_metrics()
+
+    def get_step_metrics(self) -> dict[str, float]:
+        """Return a fresh snapshot for step reporting without changing state.
+
+        Reads do not evaluate or reset terms. Managers own metric names and
+        units; managers without snapshot metrics return an empty dictionary.
+        """
+        return {}
+
+    def _get_reset_metrics(self) -> dict[str, float]:
+        """Return a fresh snapshot for reset reporting without changing state.
+
+        Called by reset before clearing manager state or resetting terms.
+        Reset metrics may differ from get_step_metrics(), for example episode
+        sums instead of step rates. Managers without reset metrics return an
+        empty dictionary.
+        """
         return {}
 
     def find_terms(self, name_keys: str | Sequence[str]) -> list[str]:

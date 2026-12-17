@@ -18,6 +18,7 @@ from stable_baselines3.common.logger import (
 )
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxrl.sb3.callbacks import RewardBreakdownCallback
 
 
@@ -35,22 +36,26 @@ def test_long_metrics_remain_distinct_in_console_and_structured_output(tmp_path:
         CSVOutputFormat(str(csv_path)),
         TensorBoardOutputFormat(str(tensorboard_path)),
     ]
-    log = Logger(str(tmp_path), [human, human_log, *formats] if human_readable else formats)
-    callback = RewardBreakdownCallback()
-    # This callback's only model dependency is its real SB3 Logger.
-    callback.model = cast(BaseAlgorithm, SimpleNamespace(logger=log))
-    first = "Curriculum/terrain_prog/tracking_fraction/tracking_lin_vel_x"
-    second = "Curriculum/terrain_prog/tracking_fraction/tracking_ang_vel_z"
-    reward_term = "long_reward_term_" + "x" * 80
-    expected = {
-        first: 0.5,
-        second: 0.7,
-        f"episode_reward/{reward_term}_a": 10.0,
-        f"episode_reward_per_step/{reward_term}_a": 0.625,
-        f"episode_reward/{reward_term}_b": 20.0,
-        f"episode_reward_per_step/{reward_term}_b": 1.25,
-    }
-    try:
+    with CleanupStack() as cleanup:
+        if not human_readable:
+            cleanup.callback(human.close)
+            cleanup.callback(human_log.close)
+        log = Logger(str(tmp_path), [human, human_log, *formats] if human_readable else formats)
+        cleanup.callback(log.close)
+        callback = RewardBreakdownCallback()
+        # This callback's only model dependency is its real SB3 Logger.
+        callback.model = cast(BaseAlgorithm, SimpleNamespace(logger=log))
+        first = "Curriculum/terrain_prog/tracking_fraction/tracking_lin_vel_x"
+        second = "Curriculum/terrain_prog/tracking_fraction/tracking_ang_vel_z"
+        reward_term = "long_reward_term_" + "x" * 80
+        expected = {
+            first: 0.5,
+            second: 0.7,
+            f"episode_reward/{reward_term}_a": 10.0,
+            f"episode_reward_per_step/{reward_term}_a": 0.625,
+            f"episode_reward/{reward_term}_b": 20.0,
+            f"episode_reward_per_step/{reward_term}_b": 1.25,
+        }
         for value, reward, length in ((0.2, 5.0, 10), (0.8, 15.0, 20)):
             callback.locals = {
                 "infos": [
@@ -86,21 +91,17 @@ def test_long_metrics_remain_distinct_in_console_and_structured_output(tmp_path:
             event = events.Scalars(name)[0]
             assert event.step == 12
             assert event.value == pytest.approx(value)
-    finally:
-        log.close()
-        if not human_readable:
-            human.close()
-            human_log.close()
 
 
 def test_short_displayed_names_keep_existing_console_widths(tmp_path: Path):
     console = StringIO()
     human = HumanOutputFormat(console)
     wide = HumanOutputFormat(StringIO(), max_length=120)
-    log = Logger(str(tmp_path), [human, wide])
-    callback = RewardBreakdownCallback()
-    callback.model = cast(BaseAlgorithm, SimpleNamespace(logger=log))
-    try:
+    with CleanupStack() as cleanup:
+        log = Logger(str(tmp_path), [human, wide])
+        cleanup.callback(log.close)
+        callback = RewardBreakdownCallback()
+        callback.model = cast(BaseAlgorithm, SimpleNamespace(logger=log))
         callback.locals = {
             "infos": [
                 {
@@ -116,5 +117,3 @@ def test_short_displayed_names_keep_existing_console_widths(tmp_path: Path):
         log.dump(12)
         assert "joint_position_tracking" in console.getvalue()
         assert "terrain_prog/difficulty" in console.getvalue()
-    finally:
-        log.close()

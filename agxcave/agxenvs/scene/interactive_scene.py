@@ -22,11 +22,12 @@ from agxcave.agxenvs.scene.frame_cfg import FrameCfg
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
 from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
-from agxcave.agxenvs.scene.scene_decorator import SceneDecorator, StepContext
+from agxcave.agxenvs.scene.scene_decorator import StepContext
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.terrains import TerrainBase, TerrainBaseCfg
 from agxcave.agxenvs.ui import Viewer
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 if TYPE_CHECKING:
     import agxSensor
@@ -84,14 +85,22 @@ class InteractiveScene:
 
         self._sensors: dict[str, Sensor] = {}
         self._contact_materials: dict[str, ContactMaterial] = {}
+        self._viewer: Viewer | None = None
 
-        self.scene_decorator: SceneDecorator = cfg.scene_decorator.class_type(cfg.scene_decorator)
+        # Ensure resources are cleaned up in reverse order on initialization failure.
+        with CleanupStack() as cleanup:
+            self.scene_decorator = cfg.scene_decorator.class_type(cfg.scene_decorator)
+            cleanup.callback(self.scene_decorator.close)
 
-        logger.debug("Initializing InteractiveScene...")
-        self._build_scene()
+            logger.debug("Initializing InteractiveScene...")
+            self._build_scene(cleanup=cleanup)
 
-        self._viewer: Viewer | None = self._create_viewer()
-        self._sim_ctx.viewer = self._viewer
+            self._viewer = self._create_viewer()
+            if self._viewer is not None:
+                cleanup.callback(self._viewer.close)
+            # Transfer cleanup callbacks to a new stack so that they don't automatically run at the end of this block.
+            # This clean stack is later used to close all reasources.
+            self._cleanup = cleanup.pop_all()
 
     @property
     def assets(self) -> Mapping[str, AssetBase]:
@@ -153,7 +162,7 @@ class InteractiveScene:
         """agxRender visuals are global and do not use a scene root."""
         return None
 
-    def _build_scene(self) -> None:
+    def _build_scene(self, *, cleanup: CleanupStack) -> None:
         """Build enabled entity config fields in dependency phases.
 
         Fields in _NON_ENTITY_CFG_FIELDS are handled separately; None disables
@@ -183,7 +192,7 @@ class InteractiveScene:
         # Construct all CREATE entries, then CONFIGURE entries, then ATTACH entries.
         for entries in phases.values():
             for name, cfg in entries:
-                self._add_entity(cfg, name)
+                self._add_entity(cfg, name, cleanup=cleanup)
 
         self._attach_scene_geometry_to_sensors()
         logger.debug("Scene initialization complete.")
@@ -230,36 +239,43 @@ class InteractiveScene:
         return _BuildPhase.ATTACH
 
     @singledispatchmethod
-    def _add_entity(self, cfg: object, name: str) -> None:
+    def _add_entity(self, cfg: object, name: str, *, cleanup: CleanupStack) -> None:
         """Reject scene entries without a registered construction handler."""
         raise TypeError(f"Unsupported scene entry {name!r}: {type(cfg).__name__}")
 
     @_add_entity.register
-    def _add_terrain(self, cfg: TerrainBaseCfg, name: str) -> None:
+    def _add_terrain(self, cfg: TerrainBaseCfg, name: str, *, cleanup: CleanupStack) -> None:
         if self._terrain is not None:
             raise ValueError(f"Cannot add terrain {name!r}: the scene already has a terrain.")
-        self._terrain = (name, cfg.class_type(cfg))
+        terrain = cfg.class_type(cfg)
+        cleanup.callback(terrain.close)
+        self._terrain = (name, terrain)
 
     @_add_entity.register
-    def _add_asset(self, cfg: AssetBaseCfg, name: str) -> None:
+    def _add_asset(self, cfg: AssetBaseCfg, name: str, *, cleanup: CleanupStack) -> None:
         asset = cfg.class_type(cfg)
+        cleanup.callback(asset.close)
         self._assets[name] = asset
         self._index_asset(asset, name)
 
     @_add_entity.register
-    def _add_sensor(self, cfg: SensorCfg, name: str) -> None:
-        self._sensors[name] = cfg.class_type(cfg)
+    def _add_sensor(self, cfg: SensorCfg, name: str, *, cleanup: CleanupStack) -> None:
+        sensor = cfg.class_type(cfg)
+        cleanup.callback(sensor.close)
+        self._sensors[name] = sensor
 
     @_add_entity.register
-    def _add_contact_material(self, cfg: ContactMaterialCfg, name: str) -> None:
+    def _add_contact_material(self, cfg: ContactMaterialCfg, name: str, *, cleanup: CleanupStack) -> None:
         self._contact_materials[name] = cfg.class_type(cfg, self)
 
     @_add_entity.register
-    def _add_frame(self, cfg: FrameCfg, name: str) -> None:
-        self._frames[name] = cfg.class_type(cfg.replace(name=name))
+    def _add_frame(self, cfg: FrameCfg, name: str, *, cleanup: CleanupStack) -> None:
+        frame = cfg.class_type(cfg.replace(name=name))
+        cleanup.callback(frame.set_debug_vis, False)
+        self._frames[name] = frame
 
     @_add_entity.register
-    def _add_gravity(self, cfg: GravityFieldCfg, name: str) -> None:
+    def _add_gravity(self, cfg: GravityFieldCfg, name: str, *, cleanup: CleanupStack) -> None:
         cfg.class_type(cfg)
 
     @singledispatchmethod
@@ -301,26 +317,7 @@ class InteractiveScene:
             sensor.reset()
 
     def close(self) -> None:
-        """Close the viewer and sensors, hide frame axes, then close assets, terrain and decorator.
-
-        Simulation teardown handles remaining AGX objects. If a close() call
-        raises, subsequent objects are not closed.
-        """
-        if self._viewer is not None:
-            self._viewer.close()
-            self._sim_ctx.viewer = None
-        for sensor in self.sensors.values():
-            sensor.close()
-
-        for frame in self.frames.values():
-            frame.set_debug_vis(False)
-
-        for asset in self.assets.values():
-            asset.close()
-
-        if self.terrain is not None:
-            self.terrain.close()
-        self.scene_decorator.close()
+        self._cleanup.close()
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
         """Step the simulation to settle participating assets and terrain after reset events.
@@ -350,7 +347,7 @@ class InteractiveScene:
                     return relaxation.result
 
                 while not relaxation.done:
-                    self._sim_ctx.step(render=self.cfg.reset_relaxation.render_relaxation)
+                    self._sim_ctx.step(render=self.cfg.reset_relaxation.render_relaxation, viewer=self._viewer)
                     result = relaxation.collect_relaxation_result()
                     if result is not None:
                         return result
