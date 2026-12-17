@@ -45,8 +45,8 @@ def build_scene(simulation: agxSDK.Simulation) -> OpenPLXCamera:
             ),
             plx_cfg=OpenPLXWithSignalInterfaceCfg(
                 namespace="AGXCaveCameras.Variants",
-                model_path=ASSETS_DIR / "cameras/Variants/BasicCamera.openplx",
-                model_name="BasicCamera",
+                model_path=ASSETS_DIR / "cameras/Variants/Camera.openplx",
+                model_name="Camera",
                 signal_interface_name="signal_interface",
             ),
             output_names=("color_output",),

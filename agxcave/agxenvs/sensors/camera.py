@@ -363,16 +363,15 @@ class AssetCamera(Camera):
 
         variants_directory = ASSETS_DIR / "cameras" / "Variants"
         variants_namespace = "AGXCaveCameras.Variants"
+        model_name="Camera"
         match self.cfg.asset_name.split():
             case ["basic"]:
                 namespace = variants_namespace
-                model_name = "BasicCamera"
-                model_path = variants_directory / "BasicCamera.openplx"
+                model_path = variants_directory / "Camera.openplx"
                 output_names = ("color_output",)
             case ["SICK" as manufacturer, product_name]:
                 variant = product_name.replace("-", "_")
                 namespace = f"{variants_namespace}.{manufacturer}.{variant}"
-                model_name = "Camera"
                 model_path = variants_directory / manufacturer / variant / "Camera.openplx"
                 output_names = ("color_output", "stereo_depth_output")
             case _:

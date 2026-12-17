@@ -168,8 +168,8 @@ def test_camera_close_releases_openplx_load_result(sim_ctx):
         TEST_CAMERA_CFG.replace(
             plx_cfg=TEST_CAMERA_CFG.plx_cfg.replace(
                 namespace="AGXCaveCameras.Variants",
-                model_path=ASSETS_DIR / "cameras/Variants/BasicCamera.openplx",
-                model_name="BasicCamera",
+                model_path=ASSETS_DIR / "cameras/Variants/Camera.openplx",
+                model_name="Camera",
                 additional_bundle_paths=(),
             )
         ),
@@ -197,9 +197,9 @@ def test_camera_reads_named_color_frame(cfg):
                 break
 
         assert frame is not None
-        assert frame.shape == (240, 320, 3)
+        assert frame.shape == (480, 640, 3)
         assert frame.dtype == np.uint8
-        red, green, blue = frame[120, 160]
+        red, green, blue = frame[240, 320]
         assert red > max(green, blue)
 
 
@@ -303,7 +303,7 @@ def test_failed_asset_camera_skips_mount_on_signal_error(sim_ctx, monkeypatch):
 def test_vertical_fov_trait_sets_lens_focal_length(sim_ctx):
     cfg = TEST_CAMERA_CFG.plx_cfg.replace(
         namespace="AGXCaveCameras.Examples",
-        model_name="ExampleBasicCamera60Fov",
+        model_name="ExampleCamera60Fov",
         model_path=ASSETS_DIR / "cameras/Examples/BasicCamera60Fov.openplx",
         additional_bundle_paths=(),
     )
@@ -318,7 +318,7 @@ def test_vertical_fov_trait_sets_lens_focal_length(sim_ctx):
 
 @pytest.mark.parametrize(
     "mount, resolution",
-    [("fixed_camera_above", (309, 258)), ("wrist_mounted_camera", (512, 288)), ("bucket_camera", (320, 240))],
+    [("fixed_camera_above", (309, 258)), ("wrist_mounted_camera", (512, 288)), ("bucket_camera", (640, 480))],
 )
 def test_task_camera_outputs(sim_ctx, mount, resolution):
     from agxcave.agxtasks.WARA.config.wara_task_cfg import WaraChallengeSceneCfg

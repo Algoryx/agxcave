@@ -1,6 +1,6 @@
 # Example of using the WithVerticalFOV trait on the basic camera.
 
-ExampleBasicCamera60Fov is Variants.BasicCamera:
+ExampleCamera60Fov is Variants.Camera:
     with Assets.WithVerticalFOV
 
     fov_vertical: Math.Functions.deg_to_rad(60.0)

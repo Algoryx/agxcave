@@ -238,7 +238,7 @@ def test_bucket_camera_holds_reset_frame_until_next_capture(sim_ctx, monkeypatch
         output = CameraOutput("color_output", None)
         monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.consume)
         monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=True))
-        initial = np.full((240, 320, 3), 64, dtype=np.uint8)
+        initial = np.full((480, 640, 3), 64, dtype=np.uint8)
 
         def render():
             output.image = initial

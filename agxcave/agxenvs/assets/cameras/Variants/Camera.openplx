@@ -1,6 +1,6 @@
 import $"{AGX_DATA_DIR}/models/openplx/basic_camera.obj" as AGXBasicCamera.Visual
 
-BasicCamera is Assets.Base:
+Camera is Assets.Base:
     body:
         inertia:
             mass: 1.0
@@ -35,8 +35,8 @@ BasicCamera is Assets.Base:
 
         output is Sensors.Signals.CameraColorOutput:
             source: logic
-            horizontal_resolution: 320
-            vertical_resolution: 240
+            horizontal_resolution: logic.sensor.horizontal_resolution
+            vertical_resolution: logic.sensor.vertical_resolution
             framerate: 60.0
 
             .agx_sensor_camera_output_preview: true

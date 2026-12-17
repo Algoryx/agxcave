@@ -40,7 +40,7 @@ def test_basic_asset_camera_shares_one_aligned_anchor(simulation, source_type):
         cleanup.callback(camera.close)
         assert isinstance(camera, AssetCamera)
         assert camera.output_names == ("color_output",)
-        assert camera.get_resolution("color_output") == agx.Vec2i(320, 240)
+        assert camera.get_resolution("color_output") == agx.Vec2i(640, 480)
         assert anchors == [camera._anchor]
         assert camera._anchor is camera._internal_camera._anchor
         connector = camera._internal_camera._connector_observer_frame
