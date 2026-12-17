@@ -13,6 +13,7 @@ from agxcave.agxenvs.utils import agx_math
 
 from .ik_methods import BaseIKMethod
 from .ik_objectives import LINEAR_VELOCITY, POSE, POSITION, TWIST, IKObjective
+from .tool_rotation import resolve_relative_tool_rotation
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -20,25 +21,6 @@ if TYPE_CHECKING:
     from . import actions_cfg
 
 logger = logging.getLogger(__name__)
-
-
-def resolve_relative_tool_rotation(
-    current: agx.Quat,
-    delta: agx.Vec3,
-    tilt_frame: actions_cfg.TiltFrame,
-    heading: float = 0.0,
-) -> agx.Quat:
-    """Apply a relative pose command using the configured axes."""
-    if tilt_frame == "ee":
-        return agx_math.quat_from_angle_axis(delta) * current
-
-    tilt = agx.Vec3(delta.x(), delta.y(), 0.0)
-    z_axis = agx.Vec3(0.0, 0.0, 1.0)
-    if tilt_frame == "heading":
-        tilt = agx.Quat(heading, z_axis) * tilt
-    # AGX composes left to right. Turn about tool Z, then tilt about the base axes.
-    turn = agx.Quat(delta.z(), z_axis)
-    return turn * current * agx_math.quat_from_angle_axis(tilt)
 
 
 class TaskSpaceAction[TargetT](ActionTerm):

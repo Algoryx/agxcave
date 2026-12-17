@@ -15,6 +15,7 @@ pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for act
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction
+from agxcave.agxenvs.mdp.actions.tool_rotation import invert_relative_tool_rotation, resolve_relative_tool_rotation
 from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxrl.lerobot import convert_spaces
@@ -561,8 +562,8 @@ def test_pose_conversion_matches_live_action_in_each_tilt_frame(panda_conversion
     assert absolute[-1] == command[-1]
     live_absolute.process_actions(torch.tensor(absolute[:6]))
     actual_rotation, actual_position = live_absolute._target
-    np.testing.assert_allclose(list(actual_position), list(expected_position), atol=1e-6)
-    assert abs(np.dot(list(actual_rotation), list(expected_rotation))) == pytest.approx(1.0, abs=1e-7)
+    np.testing.assert_allclose(np.asarray(actual_position), np.asarray(expected_position), atol=1e-6)
+    assert abs(np.dot(np.asarray(actual_rotation), np.asarray(expected_rotation))) == pytest.approx(1.0, abs=1e-7)
 
     # The source absolute task has the default EE frame. The CLI must take the relative frame from the target.
     monkeypatch.setattr(
@@ -589,15 +590,23 @@ def test_pose_conversion_matches_live_action_in_each_tilt_frame(panda_conversion
 def test_half_turn_absolute_target_has_finite_relative_components(tilt_frame):
     import agx
 
-    from agxcave.agxenvs.mdp.actions.task_space_actions import resolve_relative_tool_rotation
-
     current = agx.Quat()
     target = agx.Quat(math.pi, agx.Vec3(1.0, 0.0, 0.0))
     heading = 0.6
-    delta, _ = convert_spaces._relative_tool_rotation_components(current, target, tilt_frame, heading)
+    limits = np.full(3, math.pi)
+    delta = invert_relative_tool_rotation(current, target, tilt_frame, heading, bounds=(-limits, limits))
+    assert delta is not None
     actual = resolve_relative_tool_rotation(current, delta, tilt_frame, heading)
-    assert np.isfinite(list(delta)).all()
-    assert abs(np.dot(list(target), list(actual))) == pytest.approx(1.0, abs=1e-7)
+    assert np.isfinite(np.asarray(delta)).all()
+    assert abs(np.dot(np.asarray(target), np.asarray(actual))) == pytest.approx(1.0, abs=1e-7)
+
+
+def test_pose_rotation_bounds_apply_scale_sign_and_offset_per_axis():
+    low, high = convert_spaces._rotation_bounds_in_radians(
+        (-0.1, 0.2), scale=[1, 1, 1, -0.5, 0.25, 2.0], offset=[0, 0, 0, 0.03, -0.01, 0.1]
+    )
+    np.testing.assert_allclose(low, [-0.07, -0.035, -0.1])
+    np.testing.assert_allclose(high, [0.08, 0.04, 0.5])
 
 
 @pytest.mark.parametrize("tilt_frame", ["base", "heading"])
@@ -606,7 +615,6 @@ def test_absolute_to_relative_handles_nearly_horizontal_rotations_within_target_
     import agx
 
     from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg
-    from agxcave.agxenvs.mdp.actions.task_space_actions import resolve_relative_tool_rotation
     from agxcave.agxenvs.utils import agx_math
 
     heading = 0.6
@@ -635,12 +643,7 @@ def test_absolute_to_relative_handles_nearly_horizontal_rotations_within_target_
     assert np.all(np.abs(rotation_action) <= 0.1)
     angles = agx.Vec3(*(rotation_action * np.asarray(converter._converted_action_scale[3:])).tolist())
     actual = resolve_relative_tool_rotation(current, angles, tilt_frame, heading)
-    np.testing.assert_allclose(
-        [actual.x(), actual.y(), actual.z(), actual.w()],
-        [target.x(), target.y(), target.z(), target.w()],
-        rtol=0,
-        atol=5e-7,
-    )
+    np.testing.assert_allclose(np.asarray(actual), np.asarray(target), rtol=0, atol=5e-7)
 
     fixed_processor = convert_action_space._resolve_processor(
         converter, "abs_to_rel", target_tilt_frame=tilt_frame, target_action_bounds=(0.0, 0.0)
