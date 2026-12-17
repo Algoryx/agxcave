@@ -77,6 +77,8 @@ def _load_franka():
     cfg = FRANKA_PANDA_CFG.copy()
     load_result, interface = _load_cfg(cfg)
     assembly = load_result.assembly().get()
+    if assembly is None:
+        raise RuntimeError("The Franka model has no AGX assembly.")
     constraints = {
         "panda_joint1_input": assembly.getConstraint(cfg.plx_cfg.get_full_name("panda_joint1_actuator")),
         "panda_joint2_input": assembly.getConstraint(cfg.plx_cfg.get_full_name("panda_joint2_actuator")),

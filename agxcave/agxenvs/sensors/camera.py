@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from agxOpenPLX import LoadResult
+    from agxSDK import Assembly
 
     from .camera_cfg import AssetCameraCfg, CameraCfg, OpenPLXCameraCfg
 
@@ -189,12 +190,45 @@ class OpenPLXCamera(Camera):
         # Cameras capture their rendering backend at construction time. Register
         # before loading so cameras defined in the OpenPLX model use agxRender.
         agxRender.registerCameraSensorBackend()
-
-        # Load model.
-        openplx_loader = self.cfg.plx_cfg.class_type(self.cfg.plx_cfg)
+        loader = self.cfg.plx_cfg.class_type(self.cfg.plx_cfg)
         # Keep the OpenPLX model alive while the control interface reads frames.
-        self._load_result, assembly = openplx_loader.load()
+        self._load_result, assembly = loader.load()
+        self._initialize_signals(self._load_result)
+        self._attach_to_mount(assembly)
 
+    def _initialize_signals(self, load_result: LoadResult) -> None:
+        scene = load_result.scene()
+        signal_interface_name = self.cfg.plx_cfg.signal_interface_name
+        signal_interface = scene.getObject(signal_interface_name) if scene is not None else None
+        if signal_interface is None:
+            raise RuntimeError(f"Cannot find camera signal interface {signal_interface_name!r}")
+        if not isinstance(signal_interface, SignalInterface):
+            raise TypeError(f"Object {signal_interface_name!r} is not a signal interface")
+        self._control_interface = PyControlInterface(
+            load_result=load_result,
+            interface=signal_interface,
+            collapse_single_field_controls=True,
+        )
+
+        self._has_capture_input = isinstance(signal_interface.getInputs().get("capture"), CameraCaptureInput)
+        if self._has_capture_input:
+            # Work around AGX 2.50.0.0 leaving the CameraCaptureInput buffer size at zero,
+            # which causes write("capture", True) to fail.
+            marshalling = cast(Marshalling, self._control_interface.heap_if.prepare_write("capture"))
+            marshalling.infer_buffer_size()
+
+        self._outputs = {}
+        outputs = cast(dict[str, Output], signal_interface.getOutputs())
+        for output_name in self.cfg.output_names:
+            output = outputs.get(output_name)
+            if output is None:
+                raise RuntimeError(f"Could not find camera output {output_name!r}")
+            if not isinstance(output, CameraOutput):
+                raise TypeError(f"Unsupported camera output {output_name!r} of type {type(output).__name__}")
+            output = cast(CameraOutput, output)
+            self._outputs[output_name] = output
+
+    def _attach_to_mount(self, assembly: Assembly) -> None:
         # Get camera connector observer frame to attach to sensor anchor.
         assembly_name = assembly.getName()
         observer_frame_name = f"{assembly_name}.body.anchor_connector"
@@ -222,40 +256,8 @@ class OpenPLXCamera(Camera):
         # Cache the body-relative pose because the lock joint ignores later changes to the observer frame.
         self._camera_to_mount = self._camera_body.getTransform() * world_to_mount
         lock_joint = agx.LockJoint(self._camera_body, self._mount_body)
-        simulation().add(lock_joint)
-
-        # Get signal interface and create control interface.
-        scene = self._load_result.scene()
-        signal_interface_name = self.cfg.plx_cfg.signal_interface_name
-        signal_interface = scene.getObject(signal_interface_name) if scene is not None else None
-        if signal_interface is None:
-            raise RuntimeError(f"Cannot find camera signal interface {signal_interface_name!r}")
-        if not isinstance(signal_interface, SignalInterface):
-            raise TypeError(f"Object {signal_interface_name!r} is not a signal interface")
-        self._control_interface = PyControlInterface(
-            load_result=self._load_result,
-            interface=signal_interface,
-            collapse_single_field_controls=True,
-        )
-
-        self._has_capture_input = isinstance(signal_interface.getInputs().get("capture"), CameraCaptureInput)
-        if self._has_capture_input:
-            # Work around AGX 2.50.0.0 leaving the CameraCaptureInput buffer size at zero,
-            # which causes write("capture", True) to fail.
-            marshalling = cast(Marshalling, self._control_interface.heap_if.prepare_write("capture"))
-            marshalling.infer_buffer_size()
-
-        # Get outputs.
-        self._outputs = {}
-        outputs = cast(dict[str, Output], signal_interface.getOutputs())
-        for output_name in self.cfg.output_names:
-            output = outputs.get(output_name)
-            if output is None:
-                raise RuntimeError(f"Could not find camera output {output_name!r}")
-            if not isinstance(output, CameraOutput):
-                raise TypeError(f"Unsupported camera output {output_name!r} of type {type(output).__name__}")
-            output = cast(CameraOutput, output)
-            self._outputs[output_name] = output
+        if not simulation().add(lock_joint):
+            raise RuntimeError("Failed to attach camera to its mount")
 
     @property
     @override
@@ -301,7 +303,6 @@ class OpenPLXCamera(Camera):
             body.setVelocity(agx.Vec3())
             body.setAngularVelocity(agx.Vec3())
             return
-
 
     @override
     def close(self) -> None:

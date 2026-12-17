@@ -57,6 +57,7 @@ def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, r
             "Revisit OpenPLXLoad's visual-mapping assumptions."
         )
         assembly = result.assembly().get()
+        assert assembly is not None
         body = assembly.getRigidBodies()[0].get()
         assert len(body.getGeometries()) == 2
         ctx.step(render=True)

@@ -265,14 +265,39 @@ def test_camera_requires_distinct_output_names(names):
 
 
 def test_camera_rejects_unknown_output(sim_ctx):
-    with pytest.raises(RuntimeError, match="Could not find camera output 'missing'"):
-        OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=("missing",)))
+    cfg = TEST_CAMERA_CFG.replace(output_names=("color_output", "missing"))
+    with CleanupStack() as cleanup, pytest.raises(RuntimeError, match="Could not find camera output 'missing'"):
+        camera = OpenPLXCamera(cfg)
+        cleanup.callback(camera.close)
 
 
 def test_camera_rejects_unknown_signal_interface(sim_ctx):
-    plx_cfg = TEST_CAMERA_CFG.plx_cfg.replace(signal_interface_name="missing")
-    with pytest.raises(RuntimeError, match="Cannot find camera signal interface 'missing'"):
-        OpenPLXCamera(TEST_CAMERA_CFG.replace(plx_cfg=plx_cfg))
+    cfg = TEST_CAMERA_CFG.replace(plx_cfg=TEST_CAMERA_CFG.plx_cfg.replace(signal_interface_name="missing"))
+    with CleanupStack() as cleanup, pytest.raises(RuntimeError, match="Cannot find camera signal interface 'missing'"):
+        camera = OpenPLXCamera(cfg)
+        cleanup.callback(camera.close)
+
+
+def test_camera_rejects_incorrect_namespace(sim_ctx):
+    cfg = TEST_CAMERA_CFG.replace(plx_cfg=TEST_CAMERA_CFG.plx_cfg.replace(namespace="wrong"))
+    with CleanupStack() as cleanup, pytest.raises(ValueError, match="does not match loaded namespace"):
+        camera = OpenPLXCamera(cfg)
+        cleanup.callback(camera.close)
+
+
+def test_failed_asset_camera_skips_mount_on_signal_error(sim_ctx, monkeypatch):
+    def reject_signals(self, load_result):
+        raise RuntimeError("signal setup failed")
+
+    def unexpected_mount(self, assembly):
+        pytest.fail("Camera attached before signal validation")
+
+    monkeypatch.setattr(OpenPLXCamera, "_initialize_signals", reject_signals)
+    monkeypatch.setattr(OpenPLXCamera, "_attach_to_mount", unexpected_mount)
+    cfg = AssetCameraCfg(anchor=SensorAnchorCfg(debug_vis=True))
+    with CleanupStack() as cleanup, pytest.raises(RuntimeError, match="signal setup failed"):
+        camera = AssetCamera(cfg)
+        cleanup.callback(camera.close)
 
 
 def test_vertical_fov_trait_sets_lens_focal_length(sim_ctx):

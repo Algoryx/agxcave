@@ -18,7 +18,6 @@ class SensorAnchor:
 
         self._observer_frame = self._make_observer_frame()
         simulation().add(self._observer_frame)
-
         if self.cfg.debug_vis:
             agxRender.createAxes(self._observer_frame.getFrame(), 1.0)
 
