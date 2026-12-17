@@ -106,9 +106,13 @@ class Camera(Sensor):
 
     @override
     def reset(self) -> None:
-        super().reset()
-        self._initial_frame_renderer = None
-        self._latest_data = {}
+        self.sync_to_mount()
+        self._reset_buffers()
+
+    @override
+    def reset_after_relaxation(self, steps: int) -> None:
+        # Skip sync_to_mount() to preserve the pose and velocities computed during relaxation.
+        self._reset_buffers()
 
     @override
     def prepare_initial_observation(self, render: Callable[[], None]) -> None:
@@ -143,6 +147,11 @@ class Camera(Sensor):
     @abstractmethod
     def _request_capture(self) -> None:
         """Request a frame from all outputs without changing their capture rates."""
+
+    def _reset_buffers(self) -> None:
+        super().reset()
+        self._initial_frame_renderer = None
+        self._latest_data = {}
 
     @override
     def _update_buffers_impl(self) -> None:
@@ -202,9 +211,17 @@ class OpenPLXCamera(Camera):
         aligned_assembly_to_world = assembly_to_connector * anchor_to_world
         assembly.setTransform(aligned_assembly_to_world)
 
-        # The anchor's local transform may be relative to an intermediate
-        # observer frame, so let the lock joint preserve the aligned body poses.
-        lock_joint = agx.LockJoint(self._connector_observer_frame.getRigidBody(), self._anchor.rigid_body)
+        body = connector_observer_frame.getRigidBody()
+        if body is None:
+            raise RuntimeError(f"Camera connector {observer_frame_name!r} must belong to a rigid body")
+        self._camera_body = body
+        self._mount_body = self._anchor.rigid_body
+        world_to_mount = (
+            self._mount_body.getTransform().inverse() if self._mount_body is not None else agx.AffineMatrix4x4()
+        )
+        # Cache the body-relative pose because the lock joint ignores later changes to the observer frame.
+        self._camera_to_mount = self._camera_body.getTransform() * world_to_mount
+        lock_joint = agx.LockJoint(self._camera_body, self._mount_body)
         simulation().add(lock_joint)
 
         # Get signal interface and create control interface.
@@ -268,6 +285,23 @@ class OpenPLXCamera(Camera):
                 return 1
             case _:
                 raise NotImplementedError(f"Unsupported camera output type: {type(output).__name__}")
+
+    @override
+    def sync_to_mount(self) -> None:
+        body = self._camera_body
+        parent = self._mount_body
+        if parent is not None:
+            body.setTransform(self._camera_to_mount * parent.getTransform())
+            angular_velocity = parent.getAngularVelocity()
+            offset = body.getCmPosition() - parent.getCmPosition()
+            body.setVelocity(parent.getVelocity() + angular_velocity.cross(offset))
+            body.setAngularVelocity(angular_velocity)
+        else:
+            body.setTransform(self._camera_to_mount)
+            body.setVelocity(agx.Vec3())
+            body.setAngularVelocity(agx.Vec3())
+            return
+
 
     @override
     def close(self) -> None:
@@ -377,6 +411,10 @@ class AssetCamera(Camera):
     @override
     def get_channel_count(self, output_name: str) -> int:
         return self._internal_camera.get_channel_count(output_name)
+
+    @override
+    def sync_to_mount(self) -> None:
+        self._internal_camera.sync_to_mount()
 
     @override
     def close(self) -> None:

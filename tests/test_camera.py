@@ -7,10 +7,14 @@ import agxRender
 import numpy as np
 import pytest
 
-from agxcave.agxenvs.assets import ASSETS_DIR
-from agxcave.agxenvs.sensors import AssetCameraCfg, OpenPLXCamera, SensorAnchorCfg
+from agxcave.agxenvs.assets import ASSETS_DIR, BoxRigidBodyCfg
+from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, ResetRelaxationCfg
+from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg
+from agxcave.agxenvs.sensors import AssetCamera, AssetCameraCfg, CameraCfg, OpenPLXCamera, SensorAnchorCfg
 from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
 from agxcave.agxenvs.utils.cleanup import CleanupStack
+from agxcave.agxenvs.utils.configclass import configclass
 
 from camera_output_utils import TEST_CAMERA_CFG
 
@@ -79,6 +83,56 @@ def test_camera_uses_anchor_pose(simulation, source_type, with_body):
                 sensor._anchor.observer_frame.getTransform(),
                 anchor_transform * observer.getTransform(),
             )
+            sensor.reset()
+            assert agx.equivalent(connector.getTransform(), current_anchor)
+
+
+@pytest.mark.parametrize("camera_cfg", [TEST_CAMERA_CFG, AssetCameraCfg()], ids=["openplx", "asset"])
+@pytest.mark.parametrize("relax", [False, True])
+def test_camera_follows_parent_reset_before_first_physics_step(sim_ctx, camera_cfg, relax):
+    anchor = SensorAnchorCfg(source_type="body", source_name="parent", sensor_offset=(0.5, 0, 0))
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        parent: BoxRigidBodyCfg = BoxRigidBodyCfg(name="parent", size=(0.1, 0.1, 0.1), relaxation=RelaxationCfg())
+        camera: CameraCfg = camera_cfg.replace(anchor=anchor)
+
+    cfg = SceneCfg(
+        gravity=UniformGravityFieldCfg(z=0.0),
+        reset_relaxation=ResetRelaxationCfg(enabled=relax, max_steps=1, stable_steps=1),
+    )
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(cfg, sim_ctx)
+        cleanup.callback(scene.close)
+        parent = scene.rigid_bodies["parent"].body
+        sensor = scene.sensors["camera"]
+        camera = sensor._internal_camera if isinstance(sensor, AssetCamera) else sensor
+        assert isinstance(camera, OpenPLXCamera)
+        connector = camera._connector_observer_frame
+        body = connector.getRigidBody()
+        assert body is not None
+        scene.reset()
+
+        # Reset events may teleport the parent after the scene has reset its sensors.
+        parent.setPosition(1, 2, 3)
+        parent.setRotation(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()))
+        pose = parent.getTransform()
+        body.setVelocity(agx.Vec3(3, 0, 0))
+        body.setAngularVelocity(agx.Vec3(0, 1, 0))
+        result = scene.post_reset_relaxation()
+        assert result.steps == int(relax)
+        assert agx.equivalent(connector.getTransform(), camera._anchor.observer_frame.getTransform())
+        if not relax:
+            sim_ctx.step()
+        assert agx.equivalent(parent.getTransform(), pose)
+        assert parent.getVelocity().length() < 1e-8
+        assert parent.getAngularVelocity().length() < 1e-8
+
+        parent.setVelocity(agx.Vec3(1, 2, 3))
+        parent.setAngularVelocity(agx.Vec3(0, 0, 2))
+        sensor.reset()
+        assert agx.equivalent(body.getAngularVelocity(), parent.getAngularVelocity())
+        assert agx.equivalent(connector.getVelocity(), agx.Vec3(0, 2, 3))
 
 
 def test_camera_reports_configured_outputs_before_rendering(sim_ctx):

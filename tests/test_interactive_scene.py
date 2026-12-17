@@ -576,6 +576,7 @@ def test_interactive_scene_post_reset_relaxation_steps_until_stable():
     scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": Asset()}
+    scene._sensors = {}
 
     result = scene.post_reset_relaxation()
 
@@ -616,6 +617,7 @@ def test_interactive_scene_post_reset_relaxation_forwards_render_flag_and_viewer
     scene._viewer = object()
     scene._terrain = None
     scene._assets = {"asset": Asset()}
+    scene._sensors = {}
 
     scene.post_reset_relaxation()
 
@@ -656,6 +658,7 @@ def test_that_scene_post_reset_relaxation_resets_simulation_timestamp():
     scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": Asset()}
+    scene._sensors = {}
 
     result = scene.post_reset_relaxation()
 
@@ -674,6 +677,7 @@ def test_interactive_scene_post_reset_relaxation_resets_timestamp_when_disabled(
     scene._viewer = None
     scene._terrain = None
     scene._assets = {}
+    scene._sensors = {}
 
     result = scene.post_reset_relaxation()
 
@@ -709,6 +713,7 @@ def test_interactive_scene_post_reset_relaxation_skips_disabled_asset_with_lifec
     scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": Asset()}
+    scene._sensors = {}
 
     result = scene.post_reset_relaxation()
 
@@ -745,6 +750,7 @@ def test_interactive_scene_post_reset_relaxation_raises_when_status_not_implemen
     scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": asset}
+    scene._sensors = {}
 
     with pytest.raises(
         NotImplementedError,
@@ -781,6 +787,7 @@ def test_interactive_scene_post_reset_relaxation_logs_at_configured_interval(cap
     scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": Asset()}
+    scene._sensors = {}
 
     with caplog.at_level(logging.INFO, logger="agxcave.agxenvs.relaxation"):
         result = scene.post_reset_relaxation()
@@ -824,6 +831,7 @@ def test_interactive_scene_post_reset_relaxation_finalizes_when_stepping_fails()
     scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": Asset()}
+    scene._sensors = {}
 
     with pytest.raises(RuntimeError, match="step failed"):
         scene.post_reset_relaxation()
@@ -858,6 +866,7 @@ def test_interactive_scene_post_reset_relaxation_fails_unstable_required_asset()
     scene._viewer = None
     scene._terrain = None
     scene._assets = {"asset": Asset()}
+    scene._sensors = {}
 
     with pytest.raises(RuntimeError, match="asset.*still moving.*body.linear_velocity=1"):
         scene.post_reset_relaxation()
