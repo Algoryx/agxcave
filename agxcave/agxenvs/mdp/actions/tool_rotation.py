@@ -79,6 +79,37 @@ def rotation_matches(rotation: agx.Quat, target: agx.Quat) -> bool:
     return bool(np.linalg.norm(_rotation_residual(rotation, np.asarray(target))) <= _ROTATION_TOLERANCE)
 
 
+def _equivalent_rotation_in_bounds(
+    angles: np.ndarray, tilt_frame: TiltFrame, low: np.ndarray, high: np.ndarray
+) -> agx.Vec3 | None:
+    # EE is one rotation vector. Base and heading have an XY tilt and a separate tool turn.
+    groups = (slice(None),) if tilt_frame == "ee" else (slice(0, 2), slice(2, 3))
+    candidate = angles.copy()
+    for group in groups:
+        vector = angles[group]
+        lower, upper = low[group], high[group]
+        if np.all((lower <= vector) & (vector <= upper)):
+            continue
+
+        # All components share one integer turn count. At zero, try the nearest allowed direction.
+        direction = vector if np.any(vector) else np.clip(0.0, lower, upper)
+        step = math.tau * direction / np.linalg.norm(direction)
+        moving = step != 0
+        if np.any((lower[~moving] > _ROTATION_TOLERANCE) | (upper[~moving] < -_ROTATION_TOLERANCE)):
+            return None
+        start = (lower[moving] - vector[moving] - _ROTATION_TOLERANCE) / step[moving]
+        stop = (upper[moving] - vector[moving] + _ROTATION_TOLERANCE) / step[moving]
+        first = np.ceil(np.max(np.minimum(start, stop)))
+        last = np.floor(np.min(np.maximum(start, stop)))
+        if first > last:
+            return None
+        turns = np.clip(0.0, first, last)
+        candidate[group] = vector + turns * step
+
+    # Bounds can be rounded to float32. The caller verifies the final orientation.
+    return agx.Vec3(*np.clip(candidate, low, high).tolist())
+
+
 def invert_relative_tool_rotation(
     current: agx.Quat,
     target: agx.Quat,
@@ -95,9 +126,14 @@ def invert_relative_tool_rotation(
     analytic = np.asarray(angles)
 
     # Near a horizontal tool axis, rounding can select large, opposing tilt and turn angles.
-    if turn_constraint >= 1e-3 and np.all((low <= analytic) & (analytic <= high)):
-        if rotation_matches(resolve_relative_tool_rotation(current, angles, tilt_frame, heading), target):
-            return angles
+    if turn_constraint >= 1e-3:
+        candidate = angles
+        if not np.all((low <= analytic) & (analytic <= high)):
+            candidate = _equivalent_rotation_in_bounds(analytic, tilt_frame, low, high)
+        if candidate is not None and rotation_matches(
+            resolve_relative_tool_rotation(current, candidate, tilt_frame, heading), target
+        ):
+            return candidate
     if np.all(low == high):
         fixed = agx.Vec3(*low.tolist())
         rotation = resolve_relative_tool_rotation(current, fixed, tilt_frame, heading)

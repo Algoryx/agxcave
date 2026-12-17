@@ -601,6 +601,61 @@ def test_half_turn_absolute_target_has_finite_relative_components(tilt_frame):
     assert abs(np.dot(np.asarray(target), np.asarray(actual))) == pytest.approx(1.0, abs=1e-7)
 
 
+@pytest.fixture
+def require_analytic_rotation(monkeypatch):
+    def unexpected_solve(*args):
+        pytest.fail("Full turns about the original axes should give a valid analytic solution.")
+
+    monkeypatch.setattr("agxcave.agxenvs.mdp.actions.tool_rotation._solve_bounded_rotation", unexpected_solve)
+
+
+@pytest.mark.usefixtures("require_analytic_rotation")
+@pytest.mark.parametrize("tilt_frame", ["ee", "base", "heading"])
+def test_inverse_uses_equivalent_positive_turn_before_numerical_solve(tilt_frame):
+    import agx
+
+    current = agx.Quat()
+    target = agx.Quat(math.radians(-10), agx.Vec3(0, 0, 1))
+    bounds = (np.zeros(3), np.full(3, math.tau))
+    delta = invert_relative_tool_rotation(current, target, tilt_frame, bounds=bounds)
+    assert delta is not None
+    np.testing.assert_allclose(np.asarray(delta), [0, 0, math.radians(350)], atol=1e-10)
+
+
+@pytest.mark.usefixtures("require_analytic_rotation")
+@pytest.mark.parametrize("tilt_frame", ["ee", "base", "heading"])
+def test_inverse_wraps_about_the_original_rotation_axis(tilt_frame):
+    import agx
+
+    current = agx.Quat(0.4, agx.Vec3(0, 1, 0))
+    heading = 0.6
+    if tilt_frame == "ee":
+        axis = np.array([1.0, 2.0, -2.0]) / 3
+        original = axis * 0.3
+        expected = axis * (0.3 - 2 * math.tau)
+    else:
+        axis = np.array([0.6, -0.8])
+        original = np.append(axis * 0.3, -0.2)
+        expected = np.append(axis * (0.3 - 2 * math.tau), math.tau - 0.2)
+    target = resolve_relative_tool_rotation(current, agx.Vec3(*original.tolist()), tilt_frame, heading)
+    bounds = (expected - 0.01, expected + 0.01)
+    delta = invert_relative_tool_rotation(current, target, tilt_frame, heading, bounds=bounds)
+    assert delta is not None
+    np.testing.assert_allclose(np.asarray(delta), expected, atol=1e-10)
+    actual = resolve_relative_tool_rotation(current, delta, tilt_frame, heading)
+    assert abs(np.dot(np.asarray(target), np.asarray(actual))) == pytest.approx(1.0, abs=1e-10)
+
+
+def test_inverse_rejects_full_turn_on_only_one_component_of_a_tilt():
+    import agx
+
+    current = agx.Quat()
+    target = resolve_relative_tool_rotation(current, agx.Vec3(0.3, 0.4, 0), "base")
+    invalid = np.array([0.3 + math.tau, 0.4, 0])
+    bounds = (invalid - 0.01, invalid + 0.01)
+    assert invert_relative_tool_rotation(current, target, "base", bounds=bounds) is None
+
+
 def test_pose_rotation_bounds_apply_scale_sign_and_offset_per_axis():
     low, high = convert_spaces._rotation_bounds_in_radians(
         (-0.1, 0.2), scale=[1, 1, 1, -0.5, 0.25, 2.0], offset=[0, 0, 0, 0.03, -0.01, 0.1]
