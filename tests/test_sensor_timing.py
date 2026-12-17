@@ -174,33 +174,36 @@ def test_sensor_rejects_invalid_period(period):
 
 @pytest.mark.parametrize("output_name", ["color_output", "depth_output", "stereo_depth_output"])
 def test_camera_holds_owned_sample_until_due_and_discards_it_on_reset(sim_ctx, monkeypatch, output_name):
-    sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=(output_name,), update_period=0.1))
-    shape, dtype = ((32, 64, 3), np.uint8) if output_name == "color_output" else ((32, 64, 1), np.float32)
-    image = np.ones(shape, dtype=dtype)
-    output = CameraOutput(output_name, image)
-    monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.read_as_memoryview)
+    with CleanupStack() as cleanup:
+        sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=(output_name,), update_period=0.1))
+        cleanup.callback(sensor.close)
+        shape, dtype = ((32, 64, 3), np.uint8) if output_name == "color_output" else ((32, 64, 1), np.float32)
+        image = np.ones(shape, dtype=dtype)
+        output = CameraOutput(output_name, image)
+        monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.read_as_memoryview)
 
-    np.testing.assert_array_equal(sensor.data[output_name], image)
-    image.fill(2)
-    sensor.update(0.08)
-    np.testing.assert_array_equal(sensor.data[output_name], np.ones(shape, dtype=dtype))
-    sensor.update(0.02)
-    np.testing.assert_array_equal(sensor.data[output_name], image)
+        np.testing.assert_array_equal(sensor.data[output_name], image)
+        image.fill(2)
+        sensor.update(0.08)
+        np.testing.assert_array_equal(sensor.data[output_name], np.ones(shape, dtype=dtype))
+        sensor.update(0.02)
+        np.testing.assert_array_equal(sensor.data[output_name], image)
 
-    image.fill(3)
-    sensor.reset()
-    np.testing.assert_array_equal(sensor.data[output_name], image)
-    output.image = None
-    sensor.reset()
-    assert sensor.data[output_name] is None
+        image.fill(3)
+        sensor.reset()
+        np.testing.assert_array_equal(sensor.data[output_name], image)
+        output.image = None
+        sensor.reset()
+        assert sensor.data[output_name] is None
 
 
 @pytest.mark.parametrize("hold_last_frame", [False, True])
 def test_camera_hold_last_frame(sim_ctx, monkeypatch, hold_last_frame):
-    sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(hold_last_frame=hold_last_frame))
-    output = CameraOutput("color_output", None)
-    monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.read_as_memoryview)
-    try:
+    with CleanupStack() as cleanup:
+        sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(hold_last_frame=hold_last_frame))
+        cleanup.callback(sensor.close)
+        output = CameraOutput("color_output", None)
+        monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.read_as_memoryview)
         assert sensor.data[output.name] is None
 
         first = np.full((32, 64, 3), 1, dtype=np.uint8)
@@ -223,8 +226,6 @@ def test_camera_hold_last_frame(sim_ctx, monkeypatch, hold_last_frame):
         output.image = None
         sensor.reset()
         assert sensor.data[output.name] is None
-    finally:
-        sensor.close()
 
 
 def test_bucket_camera_holds_reset_frame_until_next_capture(sim_ctx, monkeypatch):
@@ -257,21 +258,23 @@ def test_bucket_camera_holds_reset_frame_until_next_capture(sim_ctx, monkeypatch
 @pytest.mark.parametrize("depth", [False, True])
 def test_delayed_initial_camera_read_preserves_sampling_schedule(sim_ctx, monkeypatch, depth):
     name = "depth_output" if depth else "color_output"
-    sensor = OpenPLXCamera(RESET_CAMERA_CFG.replace(output_names=(name,), update_period=0.1))
-    shape, dtype = ((24, 32, 1), np.float32) if depth else ((24, 32, 3), np.uint8)
-    image = np.ones(shape, dtype=dtype)
-    output = CameraOutput(name, image)
-    monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.read_as_memoryview)
-    monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=True))
-    sensor.prepare_initial_observation(lambda: None)
-    sensor.update(0.12)
-    np.testing.assert_array_equal(sensor.data[name], np.ones(shape, dtype=dtype))
+    with CleanupStack() as cleanup:
+        sensor = OpenPLXCamera(RESET_CAMERA_CFG.replace(output_names=(name,), update_period=0.1))
+        cleanup.callback(sensor.close)
+        shape, dtype = ((24, 32, 1), np.float32) if depth else ((24, 32, 3), np.uint8)
+        image = np.ones(shape, dtype=dtype)
+        output = CameraOutput(name, image)
+        monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.read_as_memoryview)
+        monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=True))
+        sensor.prepare_initial_observation(lambda: None)
+        sensor.update(0.12)
+        np.testing.assert_array_equal(sensor.data[name], np.ones(shape, dtype=dtype))
 
-    image.fill(2)
-    sensor.update(0.01)
-    np.testing.assert_array_equal(sensor.data[name], np.ones(shape, dtype=dtype))
-    sensor.update(0.07)
-    np.testing.assert_array_equal(sensor.data[name], image)
+        image.fill(2)
+        sensor.update(0.01)
+        np.testing.assert_array_equal(sensor.data[name], np.ones(shape, dtype=dtype))
+        sensor.update(0.07)
+        np.testing.assert_array_equal(sensor.data[name], image)
 
 
 @pytest.mark.parametrize("depth", [False, True])
@@ -281,30 +284,34 @@ def test_camera_observations_preserve_configured_shape_and_validate_mode(sim_ctx
     from agxcave.agxenvs.mdp.observations import camera, camera_depth, camera_rgb
 
     output_name = "depth_output" if depth else "color_output"
-    sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=(output_name,)))
-    shape = (32, 64, 1) if depth else (32, 64, 3)
-    dtype = np.float32 if depth else np.uint8
-    output = CameraOutput(output_name, np.full(shape, 128, dtype=dtype) if has_image else None)
-    monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.read_as_memoryview)
-    env = cast(
-        ManagerBasedEnv, SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
-    )
-    entity = SceneEntityCfg(name="camera")
+    with CleanupStack() as cleanup:
+        sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=(output_name,)))
+        cleanup.callback(sensor.close)
+        shape = (32, 64, 1) if depth else (32, 64, 3)
+        dtype = np.float32 if depth else np.uint8
+        output = CameraOutput(output_name, np.full(shape, 128, dtype=dtype) if has_image else None)
+        monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.read_as_memoryview)
+        env = cast(
+            ManagerBasedEnv, SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
+        )
+        entity = SceneEntityCfg(name="camera")
 
-    raw = camera(env, entity, output_name)
-    expected_shape = (1, shape[2], shape[0], shape[1])
-    expected_raw = torch.full(expected_shape, 128 if has_image else 0, dtype=torch.float32 if depth else torch.uint8)
-    torch.testing.assert_close(raw, expected_raw)
+        raw = camera(env, entity, output_name)
+        expected_shape = (1, shape[2], shape[0], shape[1])
+        expected_raw = torch.full(
+            expected_shape, 128 if has_image else 0, dtype=torch.float32 if depth else torch.uint8
+        )
+        torch.testing.assert_close(raw, expected_raw)
 
-    observation = (camera_depth if depth else camera_rgb)(env, entity, output_name)
-    assert observation.shape == expected_shape
-    assert observation.dtype == torch.float32
-    torch.testing.assert_close(
-        observation, torch.full_like(observation, (128 if depth else 128 / 255) if has_image else 0)
-    )
+        observation = (camera_depth if depth else camera_rgb)(env, entity, output_name)
+        assert observation.shape == expected_shape
+        assert observation.dtype == torch.float32
+        torch.testing.assert_close(
+            observation, torch.full_like(observation, (128 if depth else 128 / 255) if has_image else 0)
+        )
 
-    with pytest.raises(RuntimeError, match="output should have"):
-        (camera_rgb if depth else camera_depth)(env, entity, output_name)
+        with pytest.raises(RuntimeError, match="output should have"):
+            (camera_rgb if depth else camera_depth)(env, entity, output_name)
 
 
 def test_reset_discards_samples_read_before_relaxation(reset_env):
@@ -426,22 +433,24 @@ def test_reset_camera_observation_waits_for_current_frame_without_physics(
 
 def test_initial_camera_capture_collects_outputs_across_renders(sim_ctx, monkeypatch):
     names = ("color_output", "depth_output", "stereo_depth_output")
-    sensor = OpenPLXCamera(RESET_CAMERA_CFG.replace(output_names=names))
-    monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=True))
-    outputs = {name: CameraOutput(name, None) for name in names}
-    monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", lambda name: outputs[name].consume(name))
-    renders = []
+    with CleanupStack() as cleanup:
+        sensor = OpenPLXCamera(RESET_CAMERA_CFG.replace(output_names=names))
+        cleanup.callback(sensor.close)
+        monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=True))
+        outputs = {name: CameraOutput(name, None) for name in names}
+        monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", lambda name: outputs[name].consume(name))
+        renders = []
 
-    def render():
-        name = names[len(renders)]
-        renders.append(name)
-        shape = (24, 32, sensor.get_channel_count(name))
-        outputs[name].image = np.full(shape, len(renders), dtype=sensor.get_channel_type(name))
+        def render():
+            name = names[len(renders)]
+            renders.append(name)
+            shape = (24, 32, sensor.get_channel_count(name))
+            outputs[name].image = np.full(shape, len(renders), dtype=sensor.get_channel_type(name))
 
-    sensor.prepare_initial_observation(render)
-    for index, name in enumerate(names, 1):
-        np.testing.assert_array_equal(sensor.data[name], index)
-    assert renders == list(names)
+        sensor.prepare_initial_observation(render)
+        for index, name in enumerate(names, 1):
+            np.testing.assert_array_equal(sensor.data[name], index)
+        assert renders == list(names)
 
 
 @pytest.mark.requires_gpu
@@ -495,16 +504,18 @@ def test_initial_camera_capture_refreshes_moved_geometry_without_sensor_steps(mo
 
 @pytest.mark.parametrize("read_before_capture", [False, True])
 def test_camera_requires_render_context_for_initial_capture(sim_ctx, monkeypatch, read_before_capture):
-    sensor = OpenPLXCamera(TEST_CAMERA_CFG)
-    monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=False))
-    if read_before_capture:
-        assert sensor.data == {"color_output": None}
-    control = sensor._control_interface
-    sensor.prepare_initial_observation(sim_ctx.render)
-    for _ in range(2):
-        with pytest.raises(RuntimeError, match="active agxRender session"):
-            _ = sensor.data
-        assert sensor._control_interface is control
+    with CleanupStack() as cleanup:
+        sensor = OpenPLXCamera(TEST_CAMERA_CFG)
+        cleanup.callback(sensor.close)
+        monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=False))
+        if read_before_capture:
+            assert sensor.data == {"color_output": None}
+        control = sensor._control_interface
+        sensor.prepare_initial_observation(sim_ctx.render)
+        for _ in range(2):
+            with pytest.raises(RuntimeError, match="active agxRender session"):
+                _ = sensor.data
+            assert sensor._control_interface is control
 
 
 def test_camera_does_not_require_render_context_for_shape_sampling(sim_ctx, monkeypatch):
@@ -515,11 +526,13 @@ def test_camera_does_not_require_render_context_for_shape_sampling(sim_ctx, monk
         return SimpleNamespace(renderContextReady=False)
 
     monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", render_status)
-    sensor = OpenPLXCamera(TEST_CAMERA_CFG)
-    for _ in range(3):
-        sensor.reset()
-        assert sensor.data == {"color_output": None}
-    assert readiness_checks == []
+    with CleanupStack() as cleanup:
+        sensor = OpenPLXCamera(TEST_CAMERA_CFG)
+        cleanup.callback(sensor.close)
+        for _ in range(3):
+            sensor.reset()
+            assert sensor.data == {"color_output": None}
+        assert readiness_checks == []
 
 
 def test_reset_does_not_render_unused_camera(reset_env, sim_ctx, monkeypatch):
@@ -546,27 +559,31 @@ def test_reset_can_read_camera_observations_with_rendering_disabled(reset_env, s
 
     monkeypatch.setattr(agxRender, "getRuntimeFoundationStatus", lambda: SimpleNamespace(renderContextReady=False))
     name = "depth_output" if depth else "color_output"
-    sensor = OpenPLXCamera(RESET_CAMERA_CFG.replace(output_names=(name,)))
-    reset_env._sim_ctx = sim_ctx
-    reset_env.scene = SimpleNamespace(
-        sensors={"camera": sensor},
-        scene_decorator=None,
-        reset=sensor.reset,
-        post_reset_relaxation=lambda: SimpleNamespace(steps=0, stable=True),
-    )
+    with CleanupStack() as cleanup:
+        sensor = OpenPLXCamera(RESET_CAMERA_CFG.replace(output_names=(name,)))
+        cleanup.callback(sensor.close)
+        reset_env._sim_ctx = sim_ctx
+        reset_env.scene = SimpleNamespace(
+            sensors={"camera": sensor},
+            scene_decorator=None,
+            reset=sensor.reset,
+            post_reset_relaxation=lambda: SimpleNamespace(steps=0, stable=True),
+        )
 
-    def reset_observations():
-        reset_env.observation_manager.observations = {"camera": camera(reset_env, SceneEntityCfg(name="camera"), name)}
-        return {}
+        def reset_observations():
+            reset_env.observation_manager.observations = {
+                "camera": camera(reset_env, SceneEntityCfg(name="camera"), name)
+            }
+            return {}
 
-    reset_env.observation_manager = SimpleNamespace(reset=reset_observations)
-    shape, dtype = ((1, 1, 24, 32), torch.float32) if depth else ((1, 3, 24, 32), torch.uint8)
-    for _ in range(2):
-        sensor._latest_data[name] = np.full((24, 32, shape[1]), 99)
-        obs, _ = reset_env.reset()
-        torch.testing.assert_close(obs["camera"], torch.zeros(shape, dtype=dtype))
-        assert sim_ctx.app is None
-        assert sim_ctx.sim.getTimeStamp() == 0
+        reset_env.observation_manager = SimpleNamespace(reset=reset_observations)
+        shape, dtype = ((1, 1, 24, 32), torch.float32) if depth else ((1, 3, 24, 32), torch.uint8)
+        for _ in range(2):
+            sensor._latest_data[name] = np.full((24, 32, shape[1]), 99)
+            obs, _ = reset_env.reset()
+            torch.testing.assert_close(obs["camera"], torch.zeros(shape, dtype=dtype))
+            assert sim_ctx.app is None
+            assert sim_ctx.sim.getTimeStamp() == 0
 
 
 @pytest.fixture
@@ -702,24 +719,25 @@ def test_camera_observations_share_sampled_outputs(sim_ctx, monkeypatch, depth_f
     from agxcave.agxenvs.mdp.observations import camera_depth, camera_rgb
 
     names = ("color_output", "depth_output")
-    sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=names, update_period=0.1))
-    env = cast(
-        ManagerBasedEnv, SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
-    )
-    entity = SceneEntityCfg(name="camera")
-    pixels = np.tile(np.array([0, 127, 255], dtype=np.uint8), (32, 64, 1))
-    frames = {"color_output": pixels, "depth_output": np.full((32, 64, 1), 1.5, dtype=np.float32)}
-    reads = []
+    with CleanupStack() as cleanup:
+        sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=names, update_period=0.1))
+        cleanup.callback(sensor.close)
+        env = cast(
+            ManagerBasedEnv, SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
+        )
+        entity = SceneEntityCfg(name="camera")
+        pixels = np.tile(np.array([0, 127, 255], dtype=np.uint8), (32, 64, 1))
+        frames = {"color_output": pixels, "depth_output": np.full((32, 64, 1), 1.5, dtype=np.float32)}
+        reads = []
 
-    def read(output_name):
-        reads.append(output_name)
-        return memoryview(frames[output_name])
+        def read(output_name):
+            reads.append(output_name)
+            return memoryview(frames[output_name])
 
-    monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", read)
-    observations = {"color_output": camera_rgb, "depth_output": camera_depth}
-    order = names[::-1] if depth_first else names
-    expected_rgb = torch.from_numpy(pixels).permute(2, 0, 1).unsqueeze(0).float() / 255
-    try:
+        monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", read)
+        observations = {"color_output": camera_rgb, "depth_output": camera_depth}
+        order = names[::-1] if depth_first else names
+        expected_rgb = torch.from_numpy(pixels).permute(2, 0, 1).unsqueeze(0).float() / 255
         for dt in (0.0, 0.08):
             sensor.update(dt)
             images = {name: observations[name](env, entity, name) for name in order}
@@ -735,8 +753,6 @@ def test_camera_observations_share_sampled_outputs(sim_ctx, monkeypatch, depth_f
         assert sensor.data["depth_output"] is None
         torch.testing.assert_close(camera_depth(env, entity, "depth_output"), torch.zeros((1, 1, 32, 64)))
         assert sorted(reads) == sorted(names * 2)
-    finally:
-        sensor.close()
 
 
 def test_wara_overhead_camera_samples_every_observation_and_holds_frames(sim_ctx, monkeypatch):
@@ -745,20 +761,21 @@ def test_wara_overhead_camera_samples_every_observation_and_holds_frames(sim_ctx
     env_cfg = WaraBasicEnvCfg()
     cfg = env_cfg.scene.fixed_camera_above
     assert cfg.update_period == pytest.approx(env_cfg.sim.dt * env_cfg.decimation)
-    sensor = OpenPLXCamera(cfg)
-    reads = 0
+    with CleanupStack() as cleanup:
+        sensor = OpenPLXCamera(cfg)
+        cleanup.callback(sensor.close)
+        reads = 0
 
-    def read(output_name: str) -> memoryview:
-        nonlocal reads
-        assert output_name == "color_output"
-        reads += 1
-        # A new frame arrives every fifth observation at 10 FPS.
-        if reads in (1, 6):
-            return memoryview(np.full((258, 309, 3), reads, dtype=np.uint8))
-        return memoryview(b"")
+        def read(output_name: str) -> memoryview:
+            nonlocal reads
+            assert output_name == "color_output"
+            reads += 1
+            # A new frame arrives every fifth observation at 10 FPS.
+            if reads in (1, 6):
+                return memoryview(np.full((258, 309, 3), reads, dtype=np.uint8))
+            return memoryview(b"")
 
-    monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", read)
-    try:
+        monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", read)
         for index, value in enumerate((1, 1, 1, 1, 1, 6), start=1):
             for _ in range(env_cfg.decimation):
                 sensor.update(env_cfg.sim.dt)
@@ -767,8 +784,6 @@ def test_wara_overhead_camera_samples_every_observation_and_holds_frames(sim_ctx
 
         sensor.reset()
         assert sensor.data["color_output"] is None
-    finally:
-        sensor.close()
 
 
 def test_wara_wrist_observation_holds_reset_frame_until_next_render(sim_ctx, monkeypatch):

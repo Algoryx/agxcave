@@ -137,23 +137,25 @@ def test_camera_follows_parent_reset_before_first_physics_step(sim_ctx, camera_c
 
 def test_camera_reports_configured_outputs_before_rendering(sim_ctx):
     output_names = ("color_output", "depth_output", "stereo_depth_output")
-    camera = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=output_names))
-    assert camera.output_names == output_names
-    assert camera.data == dict.fromkeys(output_names)
-    for output_name, channel_count in zip(output_names, (3, 1, 1), strict=True):
-        resolution = camera.get_resolution(output_name)
-        assert (resolution.x(), resolution.y()) == (64, 32)
-        assert camera.get_channel_count(output_name) == channel_count
-        assert camera.get_channel_type(output_name) is (np.uint8 if channel_count == 3 else np.float32)
+    with CleanupStack() as cleanup:
+        camera = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=output_names))
+        cleanup.callback(camera.close)
+        assert camera.output_names == output_names
+        assert camera.data == dict.fromkeys(output_names)
+        for output_name, channel_count in zip(output_names, (3, 1, 1), strict=True):
+            resolution = camera.get_resolution(output_name)
+            assert (resolution.x(), resolution.y()) == (64, 32)
+            assert camera.get_channel_count(output_name) == channel_count
+            assert camera.get_channel_type(output_name) is (np.uint8 if channel_count == 3 else np.float32)
 
 
 def test_camera_close_releases_openplx_load_result(sim_ctx):
-    camera = OpenPLXCamera(TEST_CAMERA_CFG)
-    assert camera._load_result is not None
-    result_ref = weakref.ref(camera._load_result)
-    assert camera.data == {"color_output": None}
-
-    camera.close()
+    with CleanupStack() as cleanup:
+        camera = OpenPLXCamera(TEST_CAMERA_CFG)
+        cleanup.callback(camera.close)
+        assert camera._load_result is not None
+        result_ref = weakref.ref(camera._load_result)
+        assert camera.data == {"color_output": None}
 
     assert result_ref() is None
     camera.close()
@@ -176,9 +178,11 @@ def test_camera_close_releases_openplx_load_result(sim_ctx):
     ids=["openplx", "asset"],
 )
 def test_camera_reads_named_color_frame(cfg):
-    context = SimulationContext(SimulationCfg(dt=1 / 60, headless=True, render_interval=1), agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        context = SimulationContext(SimulationCfg(dt=1 / 60, headless=True, render_interval=1), agx_args=None)
+        cleanup.callback(context.close)
         camera = cfg.class_type(cfg)
+        cleanup.callback(camera.close)
         target = agxCollide.Geometry(agxCollide.Box(0.5, 0.5, 0.5))
         target.setPosition(agx.Vec3(2.0, 0.0, 0.0))
         context.sim.add(target)
@@ -197,17 +201,16 @@ def test_camera_reads_named_color_frame(cfg):
         assert frame.dtype == np.uint8
         red, green, blue = frame[120, 160]
         assert red > max(green, blue)
-        camera.close()
-    finally:
-        context.close()
 
 
 @pytest.mark.requires_gpu
 @pytest.mark.parametrize("depth_name", ["depth_output", "stereo_depth_output"])
 def test_camera_renders_color_and_depth_grid(depth_name):
-    context = SimulationContext(SimulationCfg(dt=1 / 60, headless=True, render_interval=1), agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        context = SimulationContext(SimulationCfg(dt=1 / 60, headless=True, render_interval=1), agx_args=None)
+        cleanup.callback(context.close)
         camera = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=("color_output", depth_name)))
+        cleanup.callback(camera.close)
         # Looking along +X, the upper left quadrant is +Y, +Z.
         distances = np.array([[0.5, 0.6], [0.7, 0.8]])
         colors = np.array([[[1, 0, 0], [0, 1, 0]], [[0, 0, 1], [1, 1, 1]]])
@@ -253,9 +256,6 @@ def test_camera_renders_color_and_depth_grid(depth_name):
                 break
         else:
             pytest.fail(f"Did not receive both grid and moved-target frames for {depth_name}")
-        camera.close()
-    finally:
-        context.close()
 
 
 @pytest.mark.parametrize("names", [(), ("color_output", "color_output")], ids=["empty", "duplicate"])
@@ -331,22 +331,22 @@ def test_task_camera_outputs(sim_ctx, mount, resolution):
         "bucket_camera": RockCapturingVisionSceneCfg().bucket_camera,
     }
     # Isolate the task's camera model from its robot-mounted observer frame.
-    camera = OpenPLXCamera(configs[mount].replace(anchor=SensorAnchorCfg()))
-    try:
+    with CleanupStack() as cleanup:
+        camera = OpenPLXCamera(configs[mount].replace(anchor=SensorAnchorCfg()))
+        cleanup.callback(camera.close)
         assert camera.output_names == ("color_output",)
         assert camera.get_resolution("color_output") == agx.Vec2i(*resolution)
         assert camera.get_channel_count("color_output") == 3
         assert camera.get_channel_type("color_output") is np.uint8
-    finally:
-        camera.close()
 
 
 def test_wara_overhead_camera_capture_and_calibration(sim_ctx):
     from agxcave.agxtasks.WARA.config.wara_task_cfg import WaraChallengeSceneCfg
 
     cfg = WaraChallengeSceneCfg().fixed_camera_above
-    camera = OpenPLXCamera(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        camera = OpenPLXCamera(cfg)
+        cleanup.callback(camera.close)
         assert camera._load_result is not None
         scene = camera._load_result.scene()
         assert scene is not None
@@ -361,5 +361,3 @@ def test_wara_overhead_camera_capture_and_calibration(sim_ctx):
         lens = agx.Vec3(*(scene.getNumber(f"body.logic_connector.position.{axis}") for axis in "xyz"))
         optical_center = body.getFrame().transformPointToWorld(lens)
         assert tuple(optical_center) == pytest.approx((0.74252, 0.39614, 1.49402), abs=1e-6)
-    finally:
-        camera.close()
