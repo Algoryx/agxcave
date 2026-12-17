@@ -14,15 +14,15 @@ these entry points complement the behavioral reference pages.
 
 ## Sources
 
-- [Environment](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/manager_based_env.py)
-  and [environment configuration](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/manager_based_env_cfg.py).
-- [Configuration helpers](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/utils/configclass.py).
-- [Scene](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/scene/interactive_scene.py)
-  and [scene configuration](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/scene/interactive_scene_cfg.py).
-- [Asset base](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/assets/asset_base.py).
-- [Manager base](https://git.algoryx.se/algoryx/external/xscave/agxcave/-/blob/main/agxcave/agxenvs/managers/manager_base.py).
+- [Environment](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxenvs/manager_based_env.py)
+  and [environment configuration](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxenvs/manager_based_env_cfg.py).
+- [Configuration helpers](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxenvs/utils/configclass.py).
+- [Scene](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxenvs/scene/interactive_scene.py)
+  and [scene configuration](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxenvs/scene/interactive_scene_cfg.py).
+- [Asset base](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxenvs/assets/asset_base.py).
+- [Manager base](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxenvs/managers/manager_base.py).
 
-Source links target development `main` and require repository access. Check your
+Source links target development `main` in the public GitHub repository. Check your
 installed release's source when exact version matching matters. Use the
 [task-building tutorial](../tutorials/robotic_arm.md) for a complete example;
 [configuration overrides](../guides/configuration.md) cover changes without code.

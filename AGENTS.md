@@ -34,6 +34,8 @@ AGX Cave is a Python package for AGX Dynamics-based robotics simulation and lear
 - Give each topic one canonical home and link to it from related pages.
 - When changing documentation or task catalogue inputs, follow
   [Documentation maintenance](docs/development/developer_guidelines.md#documentation-maintenance).
+- When a code change makes docs or docstrings inaccurate or leaves out
+  information readers need, update them. Keep the edit focused on that gap.
 
 ## Development
 
@@ -84,15 +86,15 @@ Run `uv run pytest` unless user has opted out - they take about 75 sec in total.
 
 Use this both when generating code and reviewing code
 
+- Add a short comment only to explain a constraint or workaround that a future maintainer needs to know and cannot infer from the code. Make it understandable without the task or conversation history.
 - Follow the [file-header policy](docs/development/developer_guidelines.md#file-headers): remove personal author/contact and optional inspiration blocks when editing files, while preserving required third-party copyright and license notices.
 - using getattr is discouraged, use only when absolutely needed. Specifically do not use for class attributes or instance attributes defined in `__init__`.
 
 
 ## Releaselog entries
 
-- Do not edit `releaselog.md` directly for merge requests. Instead add a Markdown file under `changes/`.
-- Use a unique filename based on the branch name, replacing `/` with `-`; for example, `fix/interactive-scene` becomes `changes/fix-interactive-scene.md`. Add a distinguishing suffix if needed to keep the filename unique.
-- Write the entry exactly as it should appear in `releaselog.md`, including the two leading spaces before top-level list bullets and the indentation of any nested bullets or continuation lines. Do not add a heading or wrap the entry in a code fence.
+For each pull request or merge request that affects users, write one brief entry under `changes/`. Follow the
+[releaselog entry guidelines](docs/development/developer_guidelines.md#releaselog-entries) for content, naming, and format.
 
 ## Releases
 

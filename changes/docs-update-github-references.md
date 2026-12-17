@@ -1,0 +1,1 @@
+  - `create-agxcave-project` now uses the public GitHub HTTPS URL for the AGX Cave dependency by default.

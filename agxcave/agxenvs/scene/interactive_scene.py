@@ -16,7 +16,7 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.rigid_body import RigidBody
 from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
-from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationResult
+from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationParticipant, ResetRelaxationResult
 from agxcave.agxenvs.scene.frame import Frame
 from agxcave.agxenvs.scene.frame_cfg import FrameCfg
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
@@ -80,7 +80,7 @@ class InteractiveScene:
         self._articulations: dict[str, Articulation] = {}
         self._rigid_bodies: dict[str, RigidBody] = {}
         self._rigid_body_collections: dict[str, RigidBodyCollection] = {}
-        self._terrain: TerrainBase | None = None
+        self._terrain: tuple[str, TerrainBase] | None = None
         self._frames: dict[str, Frame] = {}
 
         self._sensors: dict[str, Sensor] = {}
@@ -130,7 +130,7 @@ class InteractiveScene:
     @property
     def terrain(self) -> TerrainBase | None:
         """Terrain owned by the scene, if configured."""
-        return self._terrain
+        return self._terrain[1] if self._terrain is not None else None
 
     @property
     def frames(self) -> Mapping[str, Frame]:
@@ -202,7 +202,7 @@ class InteractiveScene:
         # Pass local references to the callback instead of self to pevent cyclical references that are slower for Python
         # to garbage collect.
         assets = self._assets.values()
-        terrain = self._terrain
+        terrain = self.terrain
         is_geometry_registered = False
 
         def register_geometry(environment: agxSensor.Environment) -> None:
@@ -249,7 +249,7 @@ class InteractiveScene:
             raise ValueError(f"Cannot add terrain {name!r}: the scene already has a terrain.")
         terrain = cfg.class_type(cfg)
         cleanup.callback(terrain.close)
-        self._terrain = terrain
+        self._terrain = (name, terrain)
 
     @_add_entity.register
     def _add_asset(self, cfg: AssetBaseCfg, name: str, *, cleanup: CleanupStack) -> None:
@@ -320,18 +320,22 @@ class InteractiveScene:
         self._cleanup.close()
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
-        """Step the simulation to settle participating assets after reset events.
+        """Step the simulation to settle participating assets and terrain after reset events.
 
-        Uses asset cfg.relaxation settings and scene cfg.reset_relaxation.
+        Uses entity cfg.relaxation settings and scene cfg.reset_relaxation.
         Resets simulation and capture times before and after relaxation, even
         when disabled or on failure. Reset sensor buffers before collecting
         initial observations.
         """
-        participants = [
+        participants: list[ResetRelaxationParticipant] = [
             (name, asset, asset.cfg.relaxation.required)
             for name, asset in self.assets.items()
             if asset.cfg.relaxation.enabled
         ]
+        if self._terrain is not None:
+            name, terrain = self._terrain
+            if terrain.cfg.relaxation.enabled:
+                participants.append((name, terrain, terrain.cfg.relaxation.required))
         self._reset_time()
         try:
             with ResetRelaxation(

@@ -45,7 +45,7 @@ class HeightScanner(Sensor):
             self._relative_heights_frame = None
 
         height_field_geometry, self._height_field = self._resolve_height_field()
-        self._terrain_heights = self._height_field_heights(self._height_field)
+        self._terrain_heights = self._read_terrain_heights()
         self._interpolator = self._create_interpolator(height_field_geometry)
         self._data = np.zeros(cfg.shape, dtype=np.float64)
 
@@ -58,7 +58,7 @@ class HeightScanner(Sensor):
         return self._data
 
     def _update_buffers_impl(self) -> None:
-        if self.cfg.update_terrain_heights_every == "step":
+        if self.cfg.update_terrain_heights_every == "step" and self.cfg.height_read_mode == "snapshot":
             self._refresh_terrain_heights()
 
         yaw = self.yaw_from_xy_projection(self.observer_frame)
@@ -83,15 +83,16 @@ class HeightScanner(Sensor):
 
     def scan_cached_heights(self, grid_points: np.ndarray) -> np.ndarray:
         """
-        Interpolate cached terrain at world XY points into a grid of cfg.shape.
+        Interpolate terrain at world XY points into a grid of cfg.shape.
 
         Applies the configured relative-height adjustment without refreshing the
-        terrain cache or sensor buffers. Use data for a timed sensor reading, or
+        snapshot cache or sensor buffers. Live mode reacquires native heights
+        for this query. Use data for a timed sensor reading, or
         get_height_from_point for a single world height with lazy buffer updates.
         Reset events use this helper to query terrain before the episode starts.
         """
 
-        heights = self._interpolator(grid_points)
+        heights = self._interpolate_heights(grid_points)
         height_map = heights.reshape(self.cfg.shape)
 
         # Possibly adjust heights using height of reference frame
@@ -104,11 +105,11 @@ class HeightScanner(Sensor):
 
     def get_height_from_point(self, point: np.ndarray) -> float:
         """
-        Interpolate height at an explicit point using the current sensor terrain cache.
+        Interpolate a point using the sampled snapshot or current native live heights.
         """
         self._update_outdated_buffers()
         xy = point[..., :2]
-        height = self._interpolator(xy)
+        height = self._interpolate_heights(xy)
         return float(height.squeeze())
 
     def scale_heights(
@@ -263,17 +264,37 @@ class HeightScanner(Sensor):
             (x0, y0),
             self._terrain_heights,
             bounds_error=self.cfg.bounds_error,
-            fill_value=self.cfg.fill_value,
+            # SciPy supports None for extrapolation; its installed constructor
+            # annotation only lists float. Keep the documented runtime value.
+            fill_value=cast(float, self.cfg.fill_value),
         )
 
+    def _interpolate_heights(self, points: np.ndarray) -> np.ndarray:
+        if self.cfg.height_read_mode == "live":
+            # Reacquire before every interpolation: native updates may replace
+            # vertex storage. Physics/reset must not run concurrently with this
+            # synchronous read. Only interpolated results enter sensor buffers.
+            self._refresh_terrain_heights()
+        return self._interpolator(points)
+
     def _refresh_terrain_heights(self) -> None:
-        self._terrain_heights = self._height_field_heights(self._height_field)
+        self._terrain_heights = self._read_terrain_heights()
         self._interpolator.values = self._terrain_heights
+
+    def _read_terrain_heights(self) -> np.ndarray:
+        if self.cfg.height_read_mode == "live":
+            return self._height_field_view(self._height_field)
+        return self._height_field_heights(self._height_field)
 
     @staticmethod
     def _height_field_heights(
         height_field: agxCollide.HeightField,
     ) -> np.ndarray:
+        return HeightScanner._height_field_view(height_field).copy()
+
+    @staticmethod
+    def _height_field_view(height_field: agxCollide.HeightField) -> np.ndarray:
+        """Borrow native storage for immediate synchronous interpolation only."""
         nx = height_field.getResolutionX()
         ny = height_field.getResolutionY()
 
@@ -282,7 +303,7 @@ class HeightScanner(Sensor):
 
         # AGX stores vertex (x, y) at x + y * resolutionX.
         # Vec3 occupies four scalar columns because of alignment.
-        return vertex_array[:, 2].reshape(ny, nx).T.copy()
+        return vertex_array[:, 2].reshape(ny, nx).T
 
     def _setup_grid(self) -> np.ndarray:
         half_x = self.cfg.size[0] / 2

@@ -1,0 +1,2 @@
+  - Add configurable visual materials for `Log` instances. Use `texture_file=None` and `use_mesh_visual=False` for the previous appearance.
+  - Preserve full log configurations when reconstructing logs, copying piles, or saving and loading piles.

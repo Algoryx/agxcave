@@ -37,7 +37,7 @@ class RigidBodyCfg(AssetBaseCfg):
     color: tuple[float, float, float] = (0.7, 0.7, 0.7)
     enable_collisions: bool = True
     visible: bool = True
-    texture_file: str | None = None
+    texture_file: str | Path | None = None
     texture_scale: tuple[float, float] = (1.0, 1.0)
     texture_repeat: bool = True
     cm_frame_visual: bool = False

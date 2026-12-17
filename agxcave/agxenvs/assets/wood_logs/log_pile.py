@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import operator
-import sys
 import random
 import struct
 from copy import deepcopy
@@ -10,13 +9,9 @@ from typing import TYPE_CHECKING, Any, Iterator, Sequence, cast
 
 import agx
 import agxSDK
-import agxRender
-
-from agxPythonModules.agxRender.environment import create_or_set_script_context, simulation
-
 import numpy as np
 import numpy.typing as npt
-
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
 from agxcave.agxenvs.assets.wood_logs.wood_log import (
@@ -145,8 +140,7 @@ class LogPile(RigidBodyCollection):
                 tuple(rotation),
                 tuple(position),
             )
-            cfg.name = f"Log_{i:05d}"
-            log_cfgs[cfg.name] = cfg
+            log_cfgs[f"Log_{i:05d}"] = cfg
 
         pile_obj = cls(cfg=LogPileCfg(rigid_bodies=log_cfgs, position=(0.0, 0.0, 0.0), yaw=0.0))
         for i, (_, _, transform) in enumerate(records):
@@ -186,10 +180,11 @@ class LogPile(RigidBodyCollection):
 
     def save(self, filename, info_dict=None):
         """
-        Save a versioned pile file, including sampled segmented-log bends.
+        Save full log configurations, sampled segmented-log bends and world poses.
 
-        New files use version 2 with nested segmented-log settings. ``load_pile_info``
+        New files use version 2 with nested config snapshots. ``load_pile_info``
         and ``from_file`` also accept the original fixed-record binary format.
+        Current velocities and the pile's generation settings are not captured.
 
         Args:
           filename: (str) filename (path) to save to
@@ -429,44 +424,3 @@ def load_pile_info(filename):
         log_class_and_kwargs_list.append((log_class, log_cfg, log_transform))
 
     return pile_info_dict, log_class_and_kwargs_list
-
-
-def build_scene():
-    # pylint: disable=import-outside-toplevel
-
-    from agxcave.agxenvs.assets.wood_logs.wood_log import SquareLog
-    from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
-
-    from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
-    from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
-
-    # Read and set up forwarder from OpenPLX-file
-    vehicle = Forwarder895(KOMATSU_FORWARDER_CFG)
-    vehicle.reset()
-
-    # Read and set up pile of logs
-    pile_cfg = LogPileCfg(num_logs=5, wood_log_cfg=WoodLogCfg(class_type=SquareLog, diameter=0.4, length=5.5))
-    log_pile = LogPile(pile_cfg)
-    log_pile.reset()
-
-    # Fix near and far plane of camera to remove some flickering
-    camera_data = agxRender.getCameraData()
-    camera_data.nearClippingPlane = 0.1
-    camera_data.farClippingPlane = 5000
-    agxRender.applyCameraData(camera_data)
-
-    agxRender.setBackgroundColor(agx.Vec4f(0.53, 0.81, 0.98, 1.0))
-
-
-if __name__ == "__main__":
-    # pylint: disable=import-outside-toplevel
-
-    sim = agxSDK.Simulation()
-    create_or_set_script_context(sim)
-    build_scene()
-    app = agxRender.Application()
-    if not app.parseArgumentList(sys.argv):
-        raise RuntimeError("agxRender.Application.parseArgumentList failed")
-    app.options().simulation = sim
-    if not app.run():
-        raise RuntimeError("agxRender.Application.run failed")

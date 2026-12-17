@@ -6,15 +6,19 @@ import math
 import pickle
 import random
 import struct
+from collections import Counter
+from pathlib import Path
 from typing import cast
 
 import agx
 import agxCollide
+import agxRender
 import numpy as np
 import pytest
 import yaml
 from omegaconf import OmegaConf
 
+from agxcave import config_path_utils
 from agxcave.agxenvs.assets import RigidBody, RigidBodyCfg
 from agxcave.agxenvs.assets.wood_logs import HexagonalLog, OctagonalLog
 from agxcave.agxenvs.assets.wood_logs.log_pile import LogPile, SingleLogPile, load_pile_info
@@ -26,7 +30,9 @@ from agxcave.agxenvs.assets.wood_logs.wood_log import (
     CylinderLog,
     Log,
     MeshLog,
+    MultiSquareLog,
     SquareLog,
+    _build_visual_mesh,
 )
 from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
     LOG_CFG_TYPES,
@@ -45,6 +51,234 @@ from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
 )
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, RelaxedBodyCfg
+from agxcave.agxenvs.utils.hydra_utils import hydra_overrides_to_config
+from agxcave.cli.play.play_sb3_impl import _load_play_env_cfg, _rehydrate_path_values
+from agxcave.cli.train_impl import _cfg_to_yaml_data, _save_resolved_configs
+
+
+LOG_TEXTURE_FIELDS = (
+    "texture_file",
+    "normal_texture_file",
+    "surface_texture_file",
+    "cut_end_texture_file_1",
+    "cut_end_texture_file_2",
+)
+
+
+def test_log_texture_paths_survive_saved_config_relocation(monkeypatch, tmp_path):
+    @configclass
+    class LogTextureEnvCfg(ConfigBase):
+        log: CylinderLogCfg = CylinderLogCfg()
+
+    cfg = LogTextureEnvCfg()
+    _save_resolved_configs(str(tmp_path), cfg, {})
+    saved = cast(dict, yaml.safe_load((tmp_path / "env.yaml").read_text()))
+    prefix = "agxcave://agxenvs/assets/wood_logs/textures/"
+    assert saved["log"]["texture_file"] == prefix + "pine_bark_diff_2k.jpg"
+    assert saved["log"]["normal_texture_file"] == prefix + "pine_bark_nor_gl_2k.jpg"
+    assert saved["log"]["surface_texture_file"] == prefix + "pine_bark_arm_2k.jpg"
+    assert saved["log"]["cut_end_texture_file_1"] == prefix + "pine_endgrain_01.png"
+    assert saved["log"]["cut_end_texture_file_2"] == prefix + "pine_endgrain_02.png"
+
+    relocated_root = tmp_path / "other-installation" / "agxcave"
+    monkeypatch.setattr(config_path_utils, "agxcave_package_root", lambda: relocated_root)
+    restored = _load_play_env_cfg(str(tmp_path / "model.zip"), LogTextureEnvCfg(), "LogTextureTest-v0")
+    textures = relocated_root / "agxenvs/assets/wood_logs/textures"
+    assert restored.log.texture_file == textures / "pine_bark_diff_2k.jpg"
+    assert restored.log.normal_texture_file == textures / "pine_bark_nor_gl_2k.jpg"
+    assert restored.log.surface_texture_file == textures / "pine_bark_arm_2k.jpg"
+    assert restored.log.cut_end_texture_file_1 == textures / "pine_endgrain_01.png"
+    assert restored.log.cut_end_texture_file_2 == textures / "pine_endgrain_02.png"
+
+
+@pytest.mark.parametrize("record_style", ["complete", "properties_only", "config_only"])
+@pytest.mark.parametrize("path_type", [str, Path])
+def test_pile_texture_paths_survive_relocation(sim_ctx, tmp_path, monkeypatch, record_style, path_type):
+    cfg = CylinderLogCfg(visible=False)
+    original_root = config_path_utils.agxcave_package_root()
+    old_root = tmp_path / "old-agxcave"
+    new_root = tmp_path / "new-agxcave"
+    relative_paths = {}
+    config = cfg.to_dict()
+    for field in LOG_TEXTURE_FIELDS:
+        source = cast(Path, config[field])
+        relative = source.relative_to(original_root)
+        destination = old_root / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(source.read_bytes())
+        relative_paths[field] = relative
+    # Pass paths directly to the constructor; from_dict() already normalizes strings.
+    cfg = CylinderLogCfg(**{field: path_type(old_root / relative) for field, relative in relative_paths.items()})
+    assert isinstance(cfg.texture_file, path_type)
+    assert sim_ctx.render_interval == 0
+    monkeypatch.setattr(config_path_utils, "agxcave_package_root", lambda: old_root)
+    with CleanupStack() as cleanup:
+        pile = LogPile(LogPileCfg(rigid_bodies={"log": cfg}))
+        cleanup.callback(pile.close)
+        path = tmp_path / "portable.bin"
+        pile.save(path)
+        contents = path.read_bytes()
+        payload = json.loads(contents[12:])
+        record = payload["logs"][0]
+        for field, relative in relative_paths.items():
+            expected = "agxcave://" + relative.as_posix()
+            assert record[field] == expected
+            assert record["config"][field] == expected
+
+        old_root.rename(new_root)
+        assert not old_root.exists()
+        monkeypatch.setattr(config_path_utils, "agxcave_package_root", lambda: new_root)
+        if record_style == "properties_only":
+            record.pop("config")
+        elif record_style == "config_only":
+            for field in LOG_TEXTURE_FIELDS:
+                record.pop(field)
+        path.write_bytes(contents[:12] + json.dumps(payload).encode())
+        restored = LogPile.from_file(path)
+        cleanup.callback(restored.close)
+        loaded_config = restored.logs[0].cfg.to_dict()
+        for field, relative in relative_paths.items():
+            assert loaded_config[field] == new_root / relative
+            assert loaded_config[field].is_file()
+
+        resaved_path = tmp_path / "resaved.bin"
+        restored.save(resaved_path)
+        resaved = json.loads(resaved_path.read_bytes()[12:])["logs"][0]
+        for field, relative in relative_paths.items():
+            expected = "agxcave://" + relative.as_posix()
+            assert resaved[field] == expected
+            assert resaved["config"][field] == expected
+
+
+@pytest.mark.parametrize("use_config_snapshot", [False, True])
+def test_log_reconstruction_preserves_literal_texture_paths(sim_ctx, tmp_path, monkeypatch, use_config_snapshot):
+    with CleanupStack() as cleanup:
+        source = CylinderLog(CylinderLogCfg(visible=False))
+        cleanup.callback(source.close)
+        properties = json.loads(json.dumps(source.get_properties()))
+        literal_paths = {
+            "texture_file": str(tmp_path / "previous-installation" / "bark.jpg"),
+            "normal_texture_file": "textures/custom-normal.jpg",
+            "surface_texture_file": None,
+            "cut_end_texture_file_1": None,
+            "cut_end_texture_file_2": str(source.cfg.cut_end_texture_file_2),
+        }
+        if use_config_snapshot:
+            properties["config"].update(literal_paths)
+            for field in LOG_TEXTURE_FIELDS:
+                properties.pop(field)
+        else:
+            properties.pop("config")
+            properties.update(literal_paths)
+        before = copy.deepcopy(properties)
+        monkeypatch.setattr(config_path_utils, "agxcave_package_root", lambda: tmp_path / "other-agxcave")
+        restored = WoodLogCfg.from_properties(properties).to_dict()
+        for field, value in literal_paths.items():
+            assert restored[field] == (Path(value) if value is not None else None)
+        assert properties == before
+
+
+@pytest.mark.parametrize("disable_bark", [False, True])
+@pytest.mark.parametrize("disable_normal", [False, True])
+@pytest.mark.parametrize("disable_surface", [False, True])
+def test_log_bark_maps_load_on_native_visuals(application, monkeypatch, disable_bark, disable_normal, disable_surface):
+    cfg = CylinderLogCfg(visible=False, texture_scale=(2.0, 3.0))
+    expected_normal = "" if disable_bark or disable_normal else str(cfg.normal_texture_file)
+    expected_surface = "" if disable_bark or disable_surface else str(cfg.surface_texture_file)
+    overrides = []
+    if disable_bark:
+        overrides.append("texture_file=null")
+    if disable_normal:
+        overrides.append("normal_texture_file=null")
+    if disable_surface:
+        overrides.append("surface_texture_file=null")
+    cfg.from_dict(cast(dict, OmegaConf.to_container(hydra_overrides_to_config(overrides))))
+    with CleanupStack() as cleanup:
+        log = CylinderLog(cfg)
+        cleanup.callback(log.close)
+        visuals = []
+        create_mesh_visual = agxRender.createMeshVisual
+
+        def capture_visual(*args):
+            visual = create_mesh_visual(*args)
+            visuals.append(visual)
+            return visual
+
+        monkeypatch.setattr(agxRender, "createMeshVisual", capture_visual)
+        cfg.visible = True
+        log._create_visual()
+        assert len(visuals) == 3
+        bark, *ends = visuals
+        assert bark.isValid()
+        assert agxRender.getBaseColorTexturePath(bark) == ("" if disable_bark else str(cfg.texture_file))
+        assert tuple(agxRender.getBaseColor(bark)) == pytest.approx((*cfg.color, 1) if disable_bark else (1, 1, 1, 1))
+        assert agxRender.getNormalTexturePath(bark) == expected_normal
+        assert agxRender.getSurfaceTexturePath(bark) == expected_surface
+        scale = agxRender.getTextureScale(bark)
+        assert (scale.x(), scale.y()) == pytest.approx((1, 1) if disable_bark else cfg.texture_scale)
+        for end, expected_texture in zip(ends, (cfg.cut_end_texture_file_1, cfg.cut_end_texture_file_2), strict=True):
+            texture = agxRender.getBaseColorTexturePath(end)
+            assert texture == str(expected_texture)
+            assert Path(texture).is_file()
+            scale = agxRender.getTextureScale(end)
+            assert (scale.x(), scale.y()) == pytest.approx((1, 1))
+            assert not agxRender.getNormalTexturePath(end)
+            assert not agxRender.getSurfaceTexturePath(end)
+
+
+@pytest.mark.parametrize(
+    ("disable_first", "disable_second"),
+    [(True, True), (False, True), (True, False), (False, False)],
+    ids=["both-plain", "start-textured", "end-textured", "both-textured"],
+)
+def test_cut_end_appearance_is_repeatable_without_advancing_random_streams(
+    application, monkeypatch, disable_first, disable_second
+):
+    cfg = CylinderLogCfg(name="repeatable-grain", visible=False)
+    overrides = []
+    if disable_first:
+        overrides.append("cut_end_texture_file_1=null")
+    if disable_second:
+        overrides.append("cut_end_texture_file_2=null")
+    cfg.from_dict(cast(dict, OmegaConf.to_container(hydra_overrides_to_config(overrides))))
+    with CleanupStack() as cleanup:
+        log = CylinderLog(cfg)
+        cleanup.callback(log.close)
+        visuals = []
+        create_mesh_visual = agxRender.createMeshVisual
+
+        def capture_visual(*args):
+            visual = create_mesh_visual(*args)
+            visuals.append(visual)
+            return visual
+
+        monkeypatch.setattr(agxRender, "createMeshVisual", capture_visual)
+        numpy_state = pickle.dumps(np.random.get_state())
+        python_state = random.getstate()
+        appearances = []
+        cfg.visible = True
+        for _ in range(2):
+            log._create_visual()
+            ends = []
+            for visual, expected_texture in zip(
+                visuals[-2:], (cfg.cut_end_texture_file_1, cfg.cut_end_texture_file_2), strict=True
+            ):
+                texture = agxRender.getBaseColorTexturePath(visual)
+                color = tuple(agxRender.getBaseColor(visual))
+                rotation = agxRender.getTextureRotation(visual)
+                if expected_texture is not None:
+                    assert texture == str(expected_texture)
+                    assert color == pytest.approx((1, 1, 1, 1))
+                    assert any(rotation == pytest.approx(angle) for angle in (0, np.pi / 2, np.pi, 3 * np.pi / 2))
+                else:
+                    assert not texture
+                    assert color == pytest.approx((1, 0.88, 0.70, 1))
+                ends.append((texture, color, rotation))
+            appearances.append(ends)
+        assert appearances[0] == appearances[1]
+        assert pickle.dumps(np.random.get_state()) == numpy_state
+        assert random.getstate() == python_state
 
 
 @configclass
@@ -111,6 +345,226 @@ def _geometry_snapshot(log):
             )
         )
     return np.array(snapshot)
+
+
+def _mesh_edge_counts(meshes):
+    """Count shared edges after welding coincident UV seams and flat-normal vertices."""
+    edges = Counter()
+    for mesh in meshes:
+        vertices = [tuple(round(value, 10) for value in vertex) for vertex in mesh.vertices]
+        for indices in np.asarray(mesh.indices).reshape(-1, 3):
+            a, b, c = (vertices[int(index)] for index in indices)
+            # Ignore degenerate triangles when checking surface boundaries.
+            if len({a, b, c}) < 3:
+                continue
+            for start, end in ((a, b), (b, c), (c, a)):
+                edges[tuple(sorted((start, end)))] += 1
+    return edges
+
+
+@pytest.mark.parametrize("cap_start", [False, True])
+@pytest.mark.parametrize("cap_end", [False, True])
+def test_native_bark_mesh_preserves_uvs_and_only_caps_requested_ends(application, cap_start, cap_end):
+    mesh = _build_visual_mesh(2.0, 0.6, cap_start=cap_start, cap_end=cap_end)
+    vertices = np.array([tuple(vertex) for vertex in mesh.vertices])
+    normals = np.array([tuple(normal) for normal in mesh.normals])
+    uvs = np.array([tuple(uv) for uv in mesh.texCoords])
+    triangles = np.asarray(mesh.indices).reshape(-1, 3)
+    assert len(vertices) == len(normals) == len(uvs)
+    assert np.all((uvs >= 0) & (uvs <= 1))
+    side_vertices = normals[:, 1] == 0
+    np.testing.assert_allclose(uvs[side_vertices, 1], vertices[side_vertices, 1] / 2 + 0.5)
+    face_normals = np.cross(
+        vertices[triangles[:, 1]] - vertices[triangles[:, 0]],
+        vertices[triangles[:, 2]] - vertices[triangles[:, 0]],
+    )
+    assert np.all(np.sum(face_normals * normals[triangles].mean(axis=1), axis=1) > 0)
+    for sign, capped in ((-1, cap_start), (1, cap_end)):
+        cap_triangles = np.all(vertices[triangles, 1] == sign, axis=1)
+        assert bool(cap_triangles.any()) == capped
+        if capped:
+            np.testing.assert_allclose(normals[triangles[cap_triangles], 1], sign)
+            area = np.linalg.norm(face_normals[cap_triangles], axis=1).sum() / 2
+            assert area == pytest.approx(32 / 2 * 0.3**2 * np.sin(2 * np.pi / 32))
+    edges = _mesh_edge_counts([mesh])
+    assert all(count in (1, 2) for count in edges.values())
+    assert sum(count == 1 for count in edges.values()) == 32 * (2 - cap_start - cap_end)
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_cut_end_is_a_single_flat_cap_with_planar_uvs(application, sign):
+    mesh = _build_visual_mesh(2.0, 0.6, cap_start=sign < 0, cap_end=sign > 0, include_side=False)
+    assert 0 < len(mesh.indices) // 3 <= 32
+    assert len(mesh.vertices) == len(mesh.normals) == len(mesh.texCoords)
+    assert not len(mesh.colors)
+    assert all(vertex.y() == sign for vertex in mesh.vertices)
+    assert all(tuple(normal) == (0, sign, 0) for normal in mesh.normals)
+    uvs = np.array([tuple(uv) for uv in mesh.texCoords])
+    assert np.all((uvs >= 0) & (uvs <= 1))
+    for offset in range(0, len(mesh.indices), 3):
+        a, b, c = (mesh.vertices[mesh.indices[offset + index]] for index in range(3))
+        assert ((b - a) ^ (c - a)).y() * sign > 0
+
+
+@pytest.mark.parametrize(
+    ("num_segments", "taper_ratio", "bend"),
+    [(1, 1.0, 0.0), (3, 1.0, 0.0), (3, 0.8, 0.0), (3, 1.0, 0.2), (3, 0.8, 0.2)],
+    ids=["single", "straight", "tapered", "bent", "tapered-and-bent"],
+)
+def test_log_visual_segments_have_closed_surfaces(application, monkeypatch, num_segments, taper_ratio, bend):
+    cfg = CylinderLogCfg(
+        visible=False,
+        length=4.0,
+        diameter=0.6,
+        segmented_geometry=SegmentedGeometryCfg(
+            num_segments=num_segments,
+            taper_ratio=taper_ratio,
+            segment_bends=tuple((bend, -bend / 2) for _ in range(num_segments)),
+        ),
+    )
+    with CleanupStack() as cleanup:
+        log = CylinderLog(cfg)
+        cleanup.callback(log.close)
+        meshes_by_segment = {}
+        create_mesh_visual = agxRender.createMeshVisual
+
+        def capture_visual(mesh, frame, transform):
+            meshes_by_segment.setdefault(tuple(transform.getTranslate()), []).append(mesh)
+            return create_mesh_visual(mesh, frame, transform)
+
+        monkeypatch.setattr(agxRender, "createMeshVisual", capture_visual)
+        cfg.visible = True
+        log._create_visual()
+        assert len(meshes_by_segment) == num_segments
+        assert sum(len(meshes) for meshes in meshes_by_segment.values()) == num_segments + 2
+        for meshes in meshes_by_segment.values():
+            edges = _mesh_edge_counts(meshes)
+            assert edges
+            assert all(count == 2 for count in edges.values())
+            bark_y = np.array([vertex.y() for vertex in meshes[0].vertices])
+            bark_triangles = np.asarray(meshes[0].indices).reshape(-1, 3)
+            for cut_end in meshes[1:]:
+                assert not np.any(
+                    np.all(np.isclose(bark_y[bark_triangles], cut_end.vertices[0].y(), rtol=0, atol=1e-12), axis=1)
+                )
+
+
+def test_cylinder_visuals_follow_segmented_collision_geometry(application, monkeypatch):
+    cfg = MultiSquareLogCfg(
+        visible=False,
+        length=4.0,
+        diameter=0.6,
+        segmented_geometry=SegmentedGeometryCfg(
+            num_segments=2, taper_ratio=0.8, segment_bends=((0.1, 0.0), (0.0, 0.2))
+        ),
+    )
+    with CleanupStack() as cleanup:
+        log = MultiSquareLog(cfg)
+        cleanup.callback(log.close)
+        shapes = _shapes(log)
+        calls = []
+        create_mesh_visual = agxRender.createMeshVisual
+
+        def capture_visual(mesh, frame, transform):
+            calls.append((mesh, frame, transform))
+            return create_mesh_visual(mesh, frame, transform)
+
+        monkeypatch.setattr(agxRender, "createMeshVisual", capture_visual)
+        cfg.visible = True
+        log._create_visual()
+        assert len(calls) == 4  # Two bark segments and only the two exposed cut ends.
+        for index, (mesh, frame, transform) in enumerate(calls[::2]):
+            collision = shapes[index * cfg.num_boxes].getLocalTransform()
+            assert tuple(transform.getTranslate()) == pytest.approx(tuple(collision.getTranslate()))
+            assert tuple(transform.getRotate() * agx.Vec3.Y_AXIS()) == pytest.approx(
+                tuple(collision.getRotate() * agx.Vec3.Y_AXIS())
+            )
+            assert frame == log.body.getFrame()
+            assert min(vertex.y() for vertex in mesh.vertices) == pytest.approx(-1.0)
+            assert max(vertex.y() for vertex in mesh.vertices) == pytest.approx(1.0)
+            assert max(np.hypot(vertex.x(), vertex.z()) for vertex in mesh.vertices) == pytest.approx(
+                log._visual_segments[index][3] / 2
+            )
+        for sign, (mesh, frame, _) in zip((-1, 1), calls[1::2]):
+            assert frame == log.body.getFrame()
+            assert all(normal.y() == sign for normal in mesh.normals)
+            assert all(vertex.y() == sign for vertex in mesh.vertices)
+
+
+@pytest.mark.parametrize(("texture_file", "cm_frame_visual"), [(None, False), (Path("custom.jpg"), True)])
+def test_log_collision_visual_uses_body_and_configured_appearance(
+    application, monkeypatch, texture_file, cm_frame_visual
+):
+    cfg = MultiSquareLogCfg(
+        visible=False,
+        use_mesh_visual=False,
+        texture_file=texture_file,
+        texture_scale=(2.0, 3.0),
+        color=(0.2, 0.3, 0.4),
+        cm_frame_visual=cm_frame_visual,
+    )
+    with CleanupStack() as cleanup:
+        log = MultiSquareLog(cfg)
+        cleanup.callback(log.close)
+        bodies, colors, textures, scales, axes = [], [], [], [], []
+        monkeypatch.setattr(agxRender, "createVisual", lambda body: bodies.append(body))
+        monkeypatch.setattr(agxRender, "createMeshVisual", lambda *args: pytest.fail("Unexpected log mesh visual"))
+        monkeypatch.setattr(agxRender, "setBaseColor", lambda visual, color: colors.append(tuple(color)))
+        monkeypatch.setattr(agxRender, "setBaseColorTexturePath", lambda visual, path: textures.append(path))
+        monkeypatch.setattr(agxRender, "setTextureScale", lambda visual, u, v: scales.append((u, v)))
+        monkeypatch.setattr(agxRender, "createAxes", lambda *args: axes.append(args))
+
+        cfg.visible = True
+        log._create_visual()
+
+        assert bodies == [log.body]
+        assert colors[0] == pytest.approx((1, 1, 1, 1) if texture_file else (*cfg.color, 1))
+        assert textures == ([str(texture_file)] if texture_file else [])
+        assert scales == ([cfg.texture_scale] if texture_file else [])
+        assert len(axes) == int(cm_frame_visual)
+        if cm_frame_visual:
+            assert axes[0][0] == log.body.getFrame()
+
+
+@pytest.mark.parametrize("use_mesh_visual", [False, True])
+def test_invisible_log_skips_all_visuals(application, monkeypatch, use_mesh_visual):
+    def unexpected_visual(*args):
+        pytest.fail("Invisible logs must not create visuals or axes")
+
+    monkeypatch.setattr(agxRender, "createVisual", unexpected_visual)
+    monkeypatch.setattr(agxRender, "createMeshVisual", unexpected_visual)
+    monkeypatch.setattr(agxRender, "createAxes", unexpected_visual)
+    with CleanupStack() as cleanup:
+        log = MultiSquareLog(MultiSquareLogCfg(visible=False, use_mesh_visual=use_mesh_visual, cm_frame_visual=True))
+        cleanup.callback(log.close)
+        log._create_visual()
+
+
+@pytest.mark.parametrize("num_segments", [1, 8])
+def test_disabled_rendering_skips_log_pile_visual_construction(sim_ctx, monkeypatch, num_segments):
+    from agxcave.agxenvs.assets.wood_logs import wood_log
+
+    def unexpected_visual(*args, **kwargs):
+        pytest.fail("Rendering-disabled piles must not build meshes, visuals, or axes")
+
+    monkeypatch.setattr(wood_log, "_build_visual_mesh", unexpected_visual)
+    monkeypatch.setattr(agxRender, "createVisual", unexpected_visual)
+    monkeypatch.setattr(agxRender, "createMeshVisual", unexpected_visual)
+    monkeypatch.setattr(agxRender, "createAxes", unexpected_visual)
+    assert sim_ctx.render_interval == 0
+    cfg = CylinderLogCfg(
+        use_mesh_visual=True,
+        cm_frame_visual=True,
+        segmented_geometry=SegmentedGeometryCfg(num_segments=num_segments),
+    )
+    with CleanupStack() as cleanup:
+        pile = LogPile(LogPileCfg(wood_log_cfg=cfg, num_logs=1))
+        cleanup.callback(pile.close)
+        (log,) = pile.logs
+        assert len(_shapes(log)) == num_segments
+        assert not agxRender.findVisual(log.body.getGeometries()[0]).isValid()
+        sim_ctx.step()
+        assert sim_ctx.sim.getTimeStamp() == pytest.approx(sim_ctx.dt)
 
 
 @pytest.mark.parametrize(
@@ -212,6 +666,267 @@ def test_save_load_preserves_mixed_pile_after_shuffle(application, tmp_path, mon
             np.testing.assert_allclose(_geometry_snapshot(loaded), _geometry_snapshot(original), atol=1e-12)
 
 
+@pytest.mark.parametrize(
+    "disabled_maps",
+    [
+        (),
+        ("texture_file",),
+        ("normal_texture_file", "cut_end_texture_file_2"),
+        (
+            "texture_file",
+            "normal_texture_file",
+            "surface_texture_file",
+            "cut_end_texture_file_1",
+            "cut_end_texture_file_2",
+        ),
+    ],
+)
+def test_pile_round_trip_preserves_texture_settings(sim_ctx, tmp_path, monkeypatch, disabled_maps):
+    # Visual handles can be tested without initializing a GPU viewer session.
+    monkeypatch.setattr(sim_ctx, "_render_interval", 1)
+    cfg = CylinderLogCfg(color=(0.0, 0.0, 1.0), texture_scale=(2.0, 3.0))
+    # Use a nondefault path so restoring defaults cannot pass as a round trip.
+    custom_bark = tmp_path / "custom-bark.jpg"
+    custom_bark.write_bytes(cast(Path, cfg.texture_file).read_bytes())
+    cfg.texture_file = custom_bark
+    cfg.from_dict(dict.fromkeys(disabled_maps))
+    with CleanupStack() as cleanup:
+        pile = LogPile(LogPileCfg(rigid_bodies={"blue": cfg}))
+        cleanup.callback(pile.close)
+        path = tmp_path / "appearance.bin"
+        visuals = []
+        create_mesh_visual = agxRender.createMeshVisual
+
+        def capture_visual(*args):
+            visual = create_mesh_visual(*args)
+            visuals.append(visual)
+            return visual
+
+        pile.save(path)
+        record = json.loads(path.read_bytes()[12:])["logs"][0]
+        configured_paths = cfg.to_dict()
+        for field in LOG_TEXTURE_FIELDS:
+            texture = configured_paths[field]
+            if texture is None:
+                expected = None
+            elif field == "texture_file":
+                expected = str(custom_bark)
+            else:
+                expected = "agxcave://agxenvs/assets/wood_logs/textures/" + texture.name
+            assert record[field] == expected
+            assert record["config"][field] == expected
+        monkeypatch.setattr(agxRender, "createMeshVisual", capture_visual)
+        restored = LogPile.from_file(path)
+        cleanup.callback(restored.close)
+        loaded_cfg = restored.logs[0].cfg
+        assert loaded_cfg.texture_file == cfg.texture_file
+        assert loaded_cfg.normal_texture_file == cfg.normal_texture_file
+        assert loaded_cfg.surface_texture_file == cfg.surface_texture_file
+        assert loaded_cfg.cut_end_texture_file_1 == cfg.cut_end_texture_file_1
+        assert loaded_cfg.cut_end_texture_file_2 == cfg.cut_end_texture_file_2
+        assert loaded_cfg.texture_scale == cfg.texture_scale
+        assert loaded_cfg.color == cfg.color
+        assert agxRender.getBaseColorTexturePath(visuals[0]) == (str(cfg.texture_file) if cfg.texture_file else "")
+        assert tuple(agxRender.getBaseColor(visuals[0])) == pytest.approx(
+            (1, 1, 1, 1) if cfg.texture_file else (*cfg.color, 1)
+        )
+
+
+@pytest.mark.parametrize("use_mesh_visual", [False, True])
+def test_log_round_trip_preserves_visual_mode(sim_ctx, tmp_path, monkeypatch, use_mesh_visual):
+    monkeypatch.setattr(sim_ctx, "_render_interval", 1)
+    cfg = SquareLogCfg(texture_file=None, use_mesh_visual=use_mesh_visual)
+    with CleanupStack() as cleanup:
+        pile = LogPile(LogPileCfg(rigid_bodies={"square": cfg}))
+        cleanup.callback(pile.close)
+        body_visuals, mesh_visuals = [], []
+        create_visual = agxRender.createVisual
+        create_mesh_visual = agxRender.createMeshVisual
+
+        def capture_body_visual(body):
+            body_visuals.append(body)
+            return create_visual(body)
+
+        def capture_mesh_visual(*args):
+            visual = create_mesh_visual(*args)
+            mesh_visuals.append(visual)
+            return visual
+
+        path = tmp_path / "visual-mode.bin"
+        pile.save(path)
+        monkeypatch.setattr(agxRender, "createVisual", capture_body_visual)
+        monkeypatch.setattr(agxRender, "createMeshVisual", capture_mesh_visual)
+        restored = LogPile.from_file(path)
+        cleanup.callback(restored.close)
+        loaded = restored.logs[0]
+        assert isinstance(loaded, SquareLog)
+        assert loaded.cfg.use_mesh_visual is use_mesh_visual
+        if use_mesh_visual:
+            assert not body_visuals
+            assert len(mesh_visuals) == 3
+        else:
+            assert body_visuals == [loaded.body]
+            assert not mesh_visuals
+            visual = agxRender.findVisual(loaded.body.getGeometries()[0])
+            assert tuple(agxRender.getBaseColor(visual)) == pytest.approx((*cfg.color, 1))
+
+
+@pytest.mark.parametrize("restore_method", ["properties", "pile_copy", "pile_file"])
+@pytest.mark.parametrize("density", [None, 650])
+def test_log_round_trip_preserves_full_config(sim_ctx, tmp_path, restore_method, density):
+    cfg = MultiSkewLogCfg(
+        name="saved-log",
+        diameter=0.6,
+        length=2.0,
+        num_boxes=1,
+        skew=1.25,
+        material_name="SavedLogMaterial",
+        density=density,
+        enable_collisions=False,
+        motion_control="kinematics",
+        visible=False,
+        cm_frame_visual=True,
+        color=(0.2, 0.3, 0.4),
+        texture_file=tmp_path / "bark.jpg",
+        normal_texture_file=None,
+        surface_texture_file=tmp_path / "surface.jpg",
+        cut_end_texture_file_1=None,
+        cut_end_texture_file_2=tmp_path / "end.png",
+        texture_scale=(2.0, 3.0),
+        texture_repeat=False,
+        use_mesh_visual=False,
+        relaxation=RelaxationCfg(
+            enabled=True,
+            required=False,
+            bodies=(RelaxedBodyCfg(body="saved-log", max_linear_velocity=0.2, max_angular_velocity=0.3),),
+        ),
+        init_state=RigidBodyCfg.InitialStateCfg(
+            pos=(1.0, 2.0, 3.0),
+            lin_vel=(0.1, 0.2, 0.3),
+            ang_vel=(0.4, 0.5, 0.6),
+        ),
+        pose=((0.0, 0.0, 0.0, 1.0), (10.0, 20.0, 30.0)),
+        segmented_geometry=SegmentedGeometryCfg(
+            num_segments=2,
+            bend_angle_sigma=0.1,
+            taper_ratio=0.9,
+            segment_bends=((0.1, 0.2), (0.3, 0.4)),
+        ),
+    )
+    with CleanupStack() as cleanup:
+        source = cfg.class_type(cfg)
+        cleanup.callback(source.close)
+        transform = agx.AffineMatrix4x4(agx.Quat(0.4, agx.Vec3.Z_AXIS()), agx.Vec3(4, 5, 6))
+        source.set_pose(transform)
+        # Current velocities are not the saved initialization contract.
+        source.body.setVelocity(agx.Vec3(7, 8, 9))
+        properties = json.loads(json.dumps(source.get_properties()))
+        before = copy.deepcopy(properties)
+
+        generated_cfg = WoodLogCfg.from_properties(properties, restore_pose=False)
+        expected_generated = cfg.replace(pose=None)
+        assert generated_cfg.to_dict() == expected_generated.to_dict()
+
+        if restore_method == "properties":
+            loaded = Log.from_properties(properties)
+            cleanup.callback(loaded.close)
+        else:
+            if restore_method == "pile_copy":
+                restored = LogPile.from_list([source])
+                cleanup.callback(restored.close)
+            else:
+                payload = {
+                    "header": {
+                        "pile_type_int": 2,
+                        "terrain_type_int": 0,
+                        "num_logs": 1,
+                        "grip_position": [0, 0, 0],
+                        "grip_direction": [0, 0, 0],
+                    },
+                    "logs": [properties],
+                }
+                path = tmp_path / "full-config.bin"
+                path.write_bytes(b"AGXCPILE" + struct.pack("<I", 2) + json.dumps(payload).encode())
+                restored = LogPile.from_file(path)
+                cleanup.callback(restored.close)
+                restored.save(tmp_path / "resaved.bin")
+                _, records = load_pile_info(tmp_path / "resaved.bin")
+                assert records[0][1].to_dict() == restored.logs[0].cfg.to_dict()
+            loaded = restored.logs[0]
+
+        expected = cfg.copy()
+        expected.init_state.pos = cast(tuple[float, float, float], tuple(transform.getTranslate()))
+        expected.init_state.rot = cast(tuple[float, float, float, float], tuple(transform.getRotate()))
+        expected.pose = (expected.init_state.rot, expected.init_state.pos)
+        assert loaded.cfg.to_dict() == expected.to_dict()
+        assert loaded.body.getName() == "saved-log"
+        assert loaded.body.getMotionControl() == agx.RigidBody.KINEMATICS
+        assert all(not geometry.getEnableCollisions() for geometry in loaded.body.getGeometries())
+        if density is not None:
+            assert loaded.get_material(cfg.material_name).getBulkMaterial().getDensity() == pytest.approx(density)
+        assert agx.equivalent(loaded.body.getTransform(), transform, 1e-12)
+        np.testing.assert_allclose(_geometry_snapshot(loaded), _geometry_snapshot(source), atol=1e-12)
+        assert properties == before
+        loaded.cfg.relaxation.bodies[0].max_linear_velocity = 0.9
+        assert properties == before
+        assert source.cfg.relaxation.bodies[0].max_linear_velocity == 0.2
+
+
+def test_saved_config_cannot_override_registered_log_type():
+    properties = {
+        "log_type_int": LOG_TYPES[CylinderLog],
+        "config": {"class_type": "os:system"},
+    }
+    with pytest.raises(ValueError, match="class_type does not match"):
+        WoodLogCfg.from_properties(properties)
+
+
+def test_older_versioned_pile_uses_default_textures(application, tmp_path):
+    record = {
+        "log_type_int": LOG_TYPES[CylinderLog],
+        "diameter": 0.4,
+        "length": 2.0,
+        "color": [0.0, 0.0, 1.0],
+        "transform": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+        "segmented_geometry": {
+            "num_segments": 1,
+            "bend_angle_sigma": 0.0,
+            "taper_ratio": 1.0,
+            "segment_bends": None,
+        },
+    }
+    payload = {
+        "header": {
+            "pile_type_int": 0,
+            "terrain_type_int": 0,
+            "num_logs": 1,
+            "grip_position": [0, 0, 0],
+            "grip_direction": [0, 0, 0],
+        },
+        "logs": [record],
+    }
+    path = tmp_path / "older-versioned.bin"
+    path.write_bytes(b"AGXCPILE" + struct.pack("<I", 2) + json.dumps(payload).encode())
+    with CleanupStack() as cleanup:
+        restored = LogPile.from_file(path)
+        cleanup.callback(restored.close)
+        cfg = restored.logs[0].cfg
+        defaults = CylinderLogCfg()
+        assert cfg.color == (0.0, 0.0, 1.0)
+        assert cfg.texture_file == defaults.texture_file
+        assert cfg.normal_texture_file == defaults.normal_texture_file
+        assert cfg.surface_texture_file == defaults.surface_texture_file
+        assert cfg.cut_end_texture_file_1 == defaults.cut_end_texture_file_1
+        assert cfg.cut_end_texture_file_2 == defaults.cut_end_texture_file_2
+        assert cfg.texture_scale == defaults.texture_scale
+        assert cfg.use_mesh_visual is defaults.use_mesh_visual
+        assert cfg.density == defaults.density
+        assert cfg.enable_collisions is defaults.enable_collisions
+        assert cfg.motion_control == defaults.motion_control
+        assert cfg.relaxation.to_dict() == defaults.relaxation.to_dict()
+        assert cfg.init_state.lin_vel == defaults.init_state.lin_vel
+
+
 def test_load_legacy_fixed_record_file(application, tmp_path):
     legacy_log_type = SquareLog
     # Freeze the original on-disk layout independently of production dtypes.
@@ -224,6 +939,7 @@ def test_load_legacy_fixed_record_file(application, tmp_path):
     assert info["pile_type"] is SingleLogPile
     assert info["grip_position"] == pytest.approx((1.0, 2.0, 3.0))
     assert len(records) == 1
+
     with CleanupStack() as cleanup:
         loaded_pile = LogPile.from_file(path)
         cleanup.callback(loaded_pile.close)
@@ -233,6 +949,12 @@ def test_load_legacy_fixed_record_file(application, tmp_path):
         assert loaded.diameter == 0.25
         assert tuple(loaded.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
         assert loaded.cfg.segmented_geometry.num_segments == 1
+        defaults = SquareLogCfg()
+        assert loaded.cfg.texture_file == defaults.texture_file
+        assert loaded.cfg.normal_texture_file == defaults.normal_texture_file
+        assert loaded.cfg.surface_texture_file == defaults.surface_texture_file
+        assert loaded.cfg.cut_end_texture_file_1 == defaults.cut_end_texture_file_1
+        assert loaded.cfg.cut_end_texture_file_2 == defaults.cut_end_texture_file_2
         # Legacy input can be migrated simply by saving the loaded pile.
         migrated = tmp_path / "migrated.bin"
         migrated_pile = LogPile.from_list([loaded])
@@ -262,7 +984,17 @@ def test_rejects_unsupported_or_truncated_pile_file(tmp_path, contents, message)
         load_pile_info(path)
 
 
-def test_from_properties_restores_mesh_source_and_geometry(application, tmp_path):
+def test_from_properties_restores_mesh_source_and_geometry(sim_ctx, tmp_path, monkeypatch):
+    monkeypatch.setattr(sim_ctx, "_render_interval", 1)
+    visual_bodies = []
+    create_visual = agxRender.createVisual
+
+    def capture_visual(body):
+        visual_bodies.append(body)
+        return create_visual(body)
+
+    monkeypatch.setattr(agxRender, "createVisual", capture_visual)
+    monkeypatch.setattr(agxRender, "createMeshVisual", lambda *args: pytest.fail("Unexpected procedural log visual"))
     mesh_file = tmp_path / "tetrahedron.obj"
     mesh_file.write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n")
     with CleanupStack() as cleanup:
@@ -271,9 +1003,13 @@ def test_from_properties_restores_mesh_source_and_geometry(application, tmp_path
         properties = original.get_properties()
         restored = Log.from_properties(properties)
         cleanup.callback(restored.close)
+        assert visual_bodies == [original.body, restored.body]
         assert type(restored) is MeshLog
         assert type(restored.cfg) is MeshLogCfg
-        assert restored.get_properties() == properties
+        expected = copy.deepcopy(properties)
+        assert restored.cfg.pose is not None
+        expected["config"]["pose"] = [list(part) for part in restored.cfg.pose]
+        assert restored.get_properties() == expected
         original_mesh = cast(agxCollide.Trimesh, _shapes(original)[0].asTrimesh())
         restored_mesh = cast(agxCollide.Trimesh, _shapes(restored)[0].asTrimesh())
         vertices = np.array([tuple(original_mesh.getVertex(index)) for index in range(original_mesh.getNumVertices())])
@@ -406,9 +1142,9 @@ def test_explicit_mapping_survives_nested_hydra_and_yaml_environment_round_trip(
         expected = LogPile(env_cfg.scene.log_pile)
         cleanup.callback(expected.close)
 
-        saved = yaml.safe_load(OmegaConf.to_yaml(OmegaConf.create(env_cfg.to_dict())))
+        saved = yaml.safe_load(yaml.safe_dump(_cfg_to_yaml_data(env_cfg)))
         restored_env = template.copy()
-        restored_env.from_dict(saved)
+        restored_env.from_dict(cast(dict, _rehydrate_path_values(saved, restored_env)))
         restored_env.validate()
         restored = LogPile(restored_env.scene.log_pile)
         cleanup.callback(restored.close)
@@ -926,6 +1662,8 @@ def test_profiles_round_trip_geometry_mode_and_sampled_bends(
         assert isinstance(decoded, WoodLogCfg)
         assert LOG_CFG_TYPES[type(source)] is type(decoded)
         assert (decoded.segmented_geometry.num_segments > 1) == use_segmented_geometry
+        if isinstance(decoded, RandomDiameterLogCfg):
+            assert decoded.sigma == 0.0
         direct = Log.from_properties(properties)
         cleanup.callback(direct.close)
         pile = LogPile.from_list([source])
@@ -976,9 +1714,9 @@ def test_nested_hydra_override_enables_updates_and_disables_segmented_geometry(a
         assert len(_shapes(segmented_pile.logs[0])) == 2
 
         # YAML playback updates the existing one-segment config from a straight default.
-        saved = yaml.safe_load(OmegaConf.to_yaml(OmegaConf.create(env_cfg.to_dict())))
+        saved = yaml.safe_load(yaml.safe_dump(_cfg_to_yaml_data(env_cfg)))
         restored = SegmentedLogOverrideEnvCfg()
-        restored.from_dict(saved)
+        restored.from_dict(cast(dict, _rehydrate_path_values(saved, restored)))
         restored_log_cfg = restored.scene.log_pile.wood_log_cfg
         assert restored_log_cfg is not None
         assert _segmented_geometry(restored_log_cfg).num_segments == 2

@@ -21,7 +21,7 @@ uv run create-agxcave-project
 
 or from anywhere:
 ```bash
-uvx --from "git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git" create-agxcave-project
+uvx --from "git+https://github.com/Algoryx/agxcave.git" create-agxcave-project
 ```
 
 ### 1b) Start the wizard from a Conda environment
@@ -130,7 +130,7 @@ Check the generated AGX Cave dependency:
 
 ```toml
 dependencies = [
-  "agxcave[learn] @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@main",
+  "agxcave[learn] @ git+https://github.com/Algoryx/agxcave.git@main",
 ]
 ```
 

@@ -144,7 +144,7 @@ class AgxCaveRobot(Robot):
         return cast(ManagerBasedEnv, self.env.unwrapped).step_dt
 
     def connect(self, calibrate: bool = True) -> None:
-        """Start AgxCave task in simulation."""
+        """Start AGX Cave task in simulation."""
         self._env = create_env(
             self.config.task,
             "policy",
@@ -224,7 +224,7 @@ class AgxCaveRobot(Robot):
 
     def send_action(self, action: dict[str, Any]) -> dict[str, Any]:
         if not self._is_connected or self._env is None:
-            raise RuntimeError("AGX Cave robot is not connected.")
+            raise RuntimeError("AgxCaveRobot is not connected.")
 
         action_names = self.action_names
         action_array = np.array([action[name] for name in action_names], dtype=np.float32)

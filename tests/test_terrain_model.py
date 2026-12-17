@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 
 import agxcave.agxenvs.terrains.terrain_model as terrain_model_module
+from agxcave.agxenvs.sensors import HeightScanner
+from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import (
     CombinedHeightfieldRecipeCfg,
     FlatCfg,
@@ -350,3 +352,30 @@ def test_deformable_terrain_applies_soil_particle_size_scaling(sim_ctx):
         terrain = DeformableTerrain(cfg)
         cleanup.callback(terrain.close)
         assert terrain.terrain.getProperties().getSoilParticleSizeScaling() == pytest.approx(0.5)
+
+
+def test_deformable_reset_retains_native_avalanche_processing(sim_ctx: SimulationContext, tmp_path: Path):
+    heights = np.zeros((21, 21))
+    heights[8:13, 8:13] = 0.3
+    filename = tmp_path / "cliff.npz"
+    np.savez(filename, heights=heights, extent=np.array([-0.4, 0.4, -0.4, 0.4]))
+    with CleanupStack() as cleanup:
+        terrain = DeformableTerrain(
+            DeformableTerrainCfg(
+                num_elements_x=21,
+                num_elements_y=21,
+                element_size=0.04,
+                max_depth=0.5,
+                terrain_material="sand_1",
+                initial_compaction=0.85,
+                initial_compaction_depth=0.10,
+                heightfield=NpzHeightfieldCfg(filename=str(filename)),
+            )
+        )
+        cleanup.callback(terrain.close)
+        for _ in range(2):
+            terrain.reset()
+            assert np.array_equal(HeightScanner._height_field_heights(terrain.height_field), heights)
+            for _ in range(30):
+                sim_ctx.step(render=False)
+            assert np.max(np.abs(heights - HeightScanner._height_field_heights(terrain.height_field))) > 0.01

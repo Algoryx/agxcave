@@ -1,4 +1,4 @@
-"""Visibility and CM axes use agxRender in both headless and rendered scenes."""
+"""Asset visuals respect rendering availability, visibility, and CM axes settings."""
 
 from pathlib import Path
 
@@ -15,7 +15,9 @@ from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 @pytest.mark.parametrize("visible", [False, True])
-def test_primitive_visibility_controls_visuals_and_cm_axes(sim_ctx, monkeypatch, visible):
+@pytest.mark.parametrize("render_interval", [0, 3])
+def test_primitive_visibility_controls_visuals_and_cm_axes(sim_ctx, monkeypatch, visible, render_interval):
+    monkeypatch.setattr(sim_ctx, "_render_interval", render_interval)
     axes = []
     create_axes = agxRender.createAxes
 
@@ -31,12 +33,29 @@ def test_primitive_visibility_controls_visuals_and_cm_axes(sim_ctx, monkeypatch,
         asset = cfg.class_type(cfg)
         cleanup.callback(asset.close)
         geometry = asset.body.getGeometries()[0]
-        assert agxRender.findVisual(geometry).isValid() == visible
-        assert len(axes) == int(visible)
+        assert agxRender.findVisual(geometry).isValid() == (visible and render_interval > 0)
+        assert len(axes) == int(visible and render_interval > 0)
+
+
+def test_empty_texture_override_creates_plain_body_visual(sim_ctx, monkeypatch):
+    monkeypatch.setattr(sim_ctx, "_render_interval", 1)
+    cfg = BoxRigidBodyCfg(color=(0.2, 0.3, 0.4))
+    cfg.from_dict({"texture_file": ""})
+    # Fail before entering native texture loading if empty paths regress to Path(".").
+    assert cfg.texture_file is None
+    with CleanupStack() as cleanup:
+        asset = cfg.class_type(cfg)
+        cleanup.callback(asset.close)
+        visual = agxRender.findVisual(asset.body.getGeometries()[0])
+        assert visual.isValid()
+        assert agxRender.getBaseColorTexturePath(visual) == ""
+        assert tuple(agxRender.getBaseColor(visual)) == pytest.approx((*cfg.color, 1))
 
 
 @pytest.mark.parametrize("visible", [False, True])
-def test_imported_visibility_controls_visuals_and_cm_axes(sim_ctx, tmp_path, monkeypatch, visible):
+@pytest.mark.parametrize("render_interval", [0, 3])
+def test_imported_visibility_controls_visuals_and_cm_axes(sim_ctx, tmp_path, monkeypatch, visible, render_interval):
+    monkeypatch.setattr(sim_ctx, "_render_interval", render_interval)
     model = tmp_path / "cube.openplx"
     model.write_text(
         """cube is Physics3D.System:
@@ -78,13 +97,22 @@ def test_imported_visibility_controls_visuals_and_cm_axes(sim_ctx, tmp_path, mon
         assert len(asset.body.getGeometries()) == 2
         assert len(loads) == 1
         assert loads[0] == (sim_ctx.sim, str(model))
-        assert len(axes) == int(visible)
+        assert len(axes) == int(visible and render_interval > 0)
         assert sum(agxRender.findVisual(geometry).isValid() for geometry in asset.body.getGeometries()) == 1
         for geometry in asset.body.getGeometries():
             visual = agxRender.findVisual(geometry)
             assert visual.isValid() == (not geometry.getEnableCollisions())
             if visual.isValid():
                 assert agxRender.getVisualVisible(visual) == visible
+
+
+def test_externally_managed_simulation_preserves_visual_creation(sim_ctx, monkeypatch):
+    monkeypatch.setattr(SimulationContext, "_singleton", None)
+    cfg = BoxRigidBodyCfg()
+    with CleanupStack() as cleanup:
+        asset = cfg.class_type(cfg)
+        cleanup.callback(asset.close)
+        assert agxRender.findVisual(asset.body.getGeometries()[0]).isValid()
 
 
 @pytest.mark.requires_gpu
