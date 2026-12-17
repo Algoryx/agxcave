@@ -34,7 +34,16 @@ If the request already has a change file, update it. When creating a change file
 
 Reserve edits to `releaselog.md` for release preparation, when the release script collects the change files.
 
-Write in the present tense from the user's perspective. Describe what users can now do or what now works correctly. Avoid commit-style commands such as “Add support for…” or “Fix…”. Use the imperative for migration steps that users need to take.
+Write in the present tense using a neutral, professional tone. Focus on the affected feature or component and describe what users can now do or what now works correctly. Avoid addressing the reader directly (“you”, “your”) or referring to the authors (“we”, “our”).
+
+Use active or passive voice, whichever makes the entry clearer and more concise. Avoid commit-style commands such as “Add support for…” or “Fix…”. Reserve the imperative for migration steps that users need to take.
+
+| Avoid | Prefer |
+| --- | --- |
+| Fix parallel LeRobot collection with a custom `--dataset-root` directory. | LeRobot datasets can now be collected in parallel with a custom `--dataset-root` directory. |
+| You can now pause and resume teleoperation. | Teleoperation can now be paused and resumed. |
+| We added support for AGX 2.50. | AGX Cave now supports AGX 2.50. |
+| Fix invalid camera frames after reset. | `CameraSensor` now returns a valid frame on the first read after reset. |
 
 Aim for one or two short bullets. Use more when the request has several distinct changes users need to know about. Use nested bullets for related details, such as migration steps.
 
