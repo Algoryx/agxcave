@@ -12,8 +12,6 @@ import sys
 
 import pytest
 
-import gpu_test_support
-
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
@@ -29,7 +27,9 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 def pytest_runtest_setup(item: pytest.Item) -> None:
     """Check marked tests before pytest's runner starts fixture setup."""
     if item.get_closest_marker("requires_gpu") is not None:
-        gpu_test_support.require_gpu(item.session)
+        from gpu_test_support import require_gpu
+
+        require_gpu(item.session)
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -67,22 +67,56 @@ def _isolate_lerobot_logs(config: pytest.Config) -> None:
     config.add_cleanup(close_handler)
 
 
+@pytest.fixture
+def preserve_logging() -> Generator[None, None, None]:
+    """Restore process-wide logging after tests that run Hydra or configure handlers."""
+    root = logging.getLogger()
+    loggers = [root, *(logger for logger in root.manager.loggerDict.values() if isinstance(logger, logging.Logger))]
+    states = {
+        logger: (logger.level, logger.disabled, logger.propagate, logger.handlers[:], logger.filters[:])
+        for logger in loggers
+    }
+    original_handlers = {handler for logger in loggers for handler in logger.handlers}
+    original_disable = root.manager.disable
+    try:
+        yield
+    finally:
+        current_loggers = [
+            root,
+            *(logger for logger in root.manager.loggerDict.values() if isinstance(logger, logging.Logger)),
+        ]
+        added_handlers = {handler for logger in current_loggers for handler in logger.handlers} - original_handlers
+        try:
+            default_state = (logging.NOTSET, False, True, [], [])
+            for logger in current_loggers:
+                level, disabled, propagate, handlers, filters = states.get(logger, default_state)
+                logger.setLevel(level)
+                logger.disabled = disabled
+                logger.propagate = propagate
+                logger.handlers[:] = handlers
+                logger.filters[:] = filters
+            logging.disable(original_disable)
+        finally:
+            for handler in added_handlers:
+                handler.close()
+
+
 def _articulation_action_env(sim_ctx, robot_cfg) -> Generator["ManagerBasedEnv", None, None]:
     from agxcave.agxenvs import ManagerBasedEnv
     from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
     from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+    from agxcave.agxenvs.utils.cleanup import CleanupStack
     from agxcave.agxenvs.utils.configclass import configclass
 
     @configclass
     class ActionSceneCfg(InteractiveSceneCfg):
         robot: AssetBaseCfg = robot_cfg
 
-    scene = InteractiveScene(cfg=ActionSceneCfg(), sim_ctx=sim_ctx)
-    scene.reset()
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(cfg=ActionSceneCfg(), sim_ctx=sim_ctx)
+        cleanup.callback(scene.close)
+        scene.reset()
         yield cast(ManagerBasedEnv, SimpleNamespace(scene=scene, device="cpu"))
-    finally:
-        scene.close()
 
 
 @pytest.fixture()

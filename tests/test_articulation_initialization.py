@@ -14,6 +14,7 @@ import agxSDK
 
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 @pytest.mark.parametrize("component_enabled", [False, True], ids=["disabled-body", "enabled-body"])
@@ -71,8 +72,9 @@ def test_initialization_caches_model_components_before_capturing_additional_stat
     cfg.init_state.pos = (1.0, -2.0, 0.5)
     root_rotation = agx.Quat(0.3, agx.Vec3.Z_AXIS())
     cfg.init_state.rot = (root_rotation.x(), root_rotation.y(), root_rotation.z(), root_rotation.w())
-    robot = ArticulationWithComponent(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        robot = ArticulationWithComponent(cfg)
+        cleanup.callback(robot.close)
         assert events == ["joint-pose", "components", "cache", "additional-state"]
         assert not robot._is_initializing
         position = tuple(robot.component_body.getPosition())
@@ -95,5 +97,3 @@ def test_initialization_caches_model_components_before_capturing_additional_stat
             assert robot.component_body.isEnabled() is component_enabled
 
         assert events == ["joint-pose", "components", "cache", "additional-state"]
-    finally:
-        robot.close()

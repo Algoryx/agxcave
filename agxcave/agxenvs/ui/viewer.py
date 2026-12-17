@@ -234,7 +234,6 @@ class Viewer:
     def close(self) -> None:
         if self._tracked_orbit is not None:
             agxRender.detachCamera()
-            self._sim.remove(self._tracked_orbit)
             self._tracked_orbit.close()
             self._tracked_orbit = None
         self._last_orbit_submission = None

@@ -18,6 +18,7 @@ from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndSetDifficulty, F
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldData, HeightfieldGenerator
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxtasks.locomotion.config.unitree_h1.deformable_locomotion_cfg import (
     DeformableCurriculumCfg,
     DeformableLocomotionEnvCfg,
@@ -232,8 +233,9 @@ def test_promotion_regenerates_native_heights_before_reward_reset_without_rebuil
     cfg.scene.terrain.num_elements_x = cfg.scene.terrain.num_elements_y = 41
     cfg.scene.terrain.element_size = 0.05
     cfg.scene.terrain.max_depth = 0.3
-    env = ManagerBasedEnv(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         terrain = cast(DeformableTerrain, env.scene.terrain)
         robot = env.scene.articulations["robot"]
         tools = agxSDK.TerrainToolInstanceRefVector()
@@ -264,8 +266,6 @@ def test_promotion_regenerates_native_heights_before_reward_reset_without_rebuil
         assert [tool.getUuid() for tool in after] == [tool.getUuid() for tool in tools]
         env.reset()
         assert _term(env).difficulty == 0.5
-    finally:
-        env.close()
     assert all(tool.getSimulation() is None for tool in tools)
 
 

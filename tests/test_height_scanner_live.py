@@ -7,6 +7,7 @@ import pytest
 
 from agxcave.agxenvs.sensors import HeightScanner, HeightScannerCfg
 from agxcave.agxenvs.terrains.terrain_model import set_heightfield_heights
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 def _field(simulation):
@@ -38,9 +39,14 @@ def test_live_queries_match_snapshot_interpolation_bounds_and_deformation(simula
     cfg.fill_value = fill
     old_cfg = cfg.copy()
     old_cfg.height_read_mode = "snapshot"
-    live, snapshot = HeightScanner(cfg), HeightScanner(old_cfg)
-    points = [np.array(p) for p in [(8.0, -5.0), (12.0, -3.0), (10.17, -4.13), (9.0, -4.7), (13.0, -4.0), (10.0, -6.0)]]
-    try:
+    with CleanupStack() as cleanup:
+        live = HeightScanner(cfg)
+        cleanup.callback(live.close)
+        snapshot = HeightScanner(old_cfg)
+        cleanup.callback(snapshot.close)
+        points = [
+            np.array(p) for p in [(8.0, -5.0), (12.0, -3.0), (10.17, -4.13), (9.0, -4.7), (13.0, -4.0), (10.0, -6.0)]
+        ]
         for iteration in range(3):
             for point in points:
                 a, b = live.get_height_from_point(point), snapshot.get_height_from_point(point)
@@ -49,26 +55,25 @@ def test_live_queries_match_snapshot_interpolation_bounds_and_deformation(simula
             set_heightfield_heights(field, np.arange(15, dtype=float).reshape(5, 3) / 7.0 + iteration)
             live.reset()
             snapshot.reset()
-    finally:
-        live.close()
-        snapshot.close()
 
 
 def test_live_mode_never_calls_full_copy_and_keeps_data_buffering(simulation, monkeypatch):
     field = _field(simulation)
     snapshot_cfg = _cfg()
     snapshot_cfg.height_read_mode = "snapshot"
-    snapshot = HeightScanner(snapshot_cfg)
-    snapshot_initial = snapshot.data.copy()
+    with CleanupStack() as cleanup:
+        snapshot = HeightScanner(snapshot_cfg)
+        cleanup.callback(snapshot.close)
+        snapshot_initial = snapshot.data.copy()
 
-    def unexpected_copy(_field):
-        raise AssertionError("Live queries must not copy the complete heightfield")
+        def unexpected_copy(_field):
+            raise AssertionError("Live queries must not copy the complete heightfield")
 
-    monkeypatch.setattr(HeightScanner, "_height_field_heights", staticmethod(unexpected_copy))
-    live_cfg = _cfg()
-    live_cfg.bounds_error = True
-    scanner = HeightScanner(live_cfg)
-    try:
+        monkeypatch.setattr(HeightScanner, "_height_field_heights", staticmethod(unexpected_copy))
+        live_cfg = _cfg()
+        live_cfg.bounds_error = True
+        scanner = HeightScanner(live_cfg)
+        cleanup.callback(scanner.close)
         initial = scanner.data.copy()
         set_heightfield_heights(field, np.full((5, 3), 42.0))
         np.testing.assert_array_equal(scanner.data, initial)
@@ -94,9 +99,6 @@ def test_live_mode_never_calls_full_copy_and_keeps_data_buffering(simulation, mo
         with pytest.raises(ValueError, match="out of bounds"):
             scanner.get_height_from_point(np.array([100.0, 100.0]))
         assert scanner.get_height_from_point(np.array([10.0, -4.0])) == 44.0
-    finally:
-        scanner.close()
-        snapshot.close()
 
 
 def test_live_preserves_bounds_errors_and_relative_height_adjustment(simulation):
@@ -111,15 +113,15 @@ def test_live_preserves_bounds_errors_and_relative_height_adjustment(simulation)
     cfg.heights_offset = 0.1
     old_cfg = cfg.copy()
     old_cfg.height_read_mode = "snapshot"
-    live, snapshot = HeightScanner(cfg), HeightScanner(old_cfg)
-    try:
+    with CleanupStack() as cleanup:
+        live = HeightScanner(cfg)
+        cleanup.callback(live.close)
+        snapshot = HeightScanner(old_cfg)
+        cleanup.callback(snapshot.close)
         np.testing.assert_array_equal(live.data, snapshot.data)
         for scanner in (live, snapshot):
             with pytest.raises(ValueError, match="out of bounds"):
                 scanner.get_height_from_point(np.array([100.0, 100.0]))
-    finally:
-        live.close()
-        snapshot.close()
 
 
 @pytest.mark.parametrize("period, refresh", [(0.1, "step"), (0.0, "reset")])

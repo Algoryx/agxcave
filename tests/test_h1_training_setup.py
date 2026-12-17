@@ -20,6 +20,7 @@ from agxcave.agxenvs.sensors import HeightScanner
 from agxcave.agxenvs.terrains import HeightfieldGeneratorCfg
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldData, HeightfieldGenerator
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxrl.sb3.envs import create_sb3_env
 from agxcave.agxtasks.locomotion.config.unitree_h1.deformable_locomotion_cfg import DeformableLocomotionEnvCfg
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command import UniformVelocityCommand
@@ -57,8 +58,9 @@ def test_reset_places_collision_feet_above_regenerated_height_and_keeps_nominal_
     cfg = _small_cfg()
     cfg.seed = 123
     cfg.scene.reset_relaxation.enabled = relaxation
-    env = ManagerBasedEnv(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         robot = cast(Articulation, env.scene.assets["robot"])
         joints_before = robot.joint_interface.positions(UNITREE_H1_JOINT_NAMES)
         env.reset()
@@ -85,8 +87,6 @@ def test_reset_places_collision_feet_above_regenerated_height_and_keeps_nominal_
         observation, reward, _, _, _ = env.step(action)
         assert torch.isfinite(cast(dict[str, torch.Tensor], observation)["policy"]).all()
         assert np.isfinite(reward)
-    finally:
-        env.close()
 
 
 def test_rough_spawn_checks_both_foot_bounds_without_changing_terrain(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -107,8 +107,9 @@ def test_rough_spawn_checks_both_foot_bounds_without_changing_terrain(monkeypatc
     # Isolate the geometric event from later gravity/settling; the parameterized
     # flat/elevated-ground test above covers the complete relaxation path too.
     cfg.scene.reset_relaxation.enabled = False
-    env = ManagerBasedEnv(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         env.reset()
         scanner = cast(HeightScanner, env.scene.sensors["terrain_height_scanner"])
         robot = cast(Articulation, env.scene.assets["robot"])
@@ -128,8 +129,6 @@ def test_rough_spawn_checks_both_foot_bounds_without_changing_terrain(monkeypatc
             cfg.events.place_on_terrain.params["height_scanner_cfg"],
         )
         np.testing.assert_array_equal(HeightScanner._height_field_heights(terrain.height_field), heights_before)
-    finally:
-        env.close()
 
 
 def test_final_stage_velocity_ranges_and_gait_remain_fixed_after_a_qualifying_episode() -> None:
@@ -139,8 +138,9 @@ def test_final_stage_velocity_ranges_and_gait_remain_fixed_after_a_qualifying_ep
     assert command_cfg.ranges.lin_vel_x == (-1.0, 2.0)
     assert command_cfg.ranges.lin_vel_y == (-0.5, 0.5)
     assert command_cfg.ranges.ang_vel_z == (-1.0, 1.0)
-    env = ManagerBasedEnv(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         env.reset(seed=123)
         command = cast(UniformVelocityCommand, env.command_manager.get_term("base_velocity"))
         manager = cast(CurriculumManager, env.curriculum_manager)
@@ -165,8 +165,6 @@ def test_final_stage_velocity_ranges_and_gait_remain_fixed_after_a_qualifying_ep
             assert -1.0 <= command.command[0] <= 2.0
             assert -0.5 <= command.command[1] <= 0.5
             assert -1.0 <= command.command[2] <= 1.0
-    finally:
-        env.close()
 
 
 @pytest.mark.parametrize(
@@ -186,8 +184,9 @@ def test_worker_construction_seeds_terrain_reproducibly_and_does_not_mutate_inpu
     snapshots: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
     for rank in (0, 1, 0):
         factory = create_sb3_env(rank, "agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0", cfg, seed=master_seed)
-        wrapped = factory()
-        try:
+        with CleanupStack() as cleanup:
+            wrapped = factory()
+            cleanup.callback(wrapped.close)
             native = cast(ManagerBasedEnv, wrapped.unwrapped)
             terrain = cast(DeformableTerrain, native.scene.terrain)
             command = native.command_manager.get_term("base_velocity")
@@ -209,8 +208,6 @@ def test_worker_construction_seeds_terrain_reproducibly_and_does_not_mutate_inpu
             worker_cfg = cast(DeformableLocomotionEnvCfg, native.cfg)
             worker_cfg.commands.base_velocity.ranges.lin_vel_x = (9.0, 10.0)
             worker_cfg.curriculums.terrain_prog.params["initial_difficulty"] = 4.0
-        finally:
-            wrapped.close()
         assert json.dumps(cfg.to_dict(), default=str, sort_keys=True) == before
     first, other, repeat = snapshots
     for original, repeated in zip(first, repeat, strict=True):

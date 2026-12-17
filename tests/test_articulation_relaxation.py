@@ -9,6 +9,7 @@ import agx
 from agxcave.agxenvs.assets import Articulation, ArticulationCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 @pytest.mark.parametrize("enable_locking", [False, True])
@@ -46,8 +47,9 @@ def test_excavator_and_forwarder_use_configurable_shared_relaxation_hooks(sim_ct
     cfg = asset_cfg.copy()
     assert cfg.lock_motors_during_relaxation is True
     cfg.plx_cfg.visible = False
-    robot = cfg.class_type(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        robot = cfg.class_type(cfg)
+        cleanup.callback(robot.close)
         hinge = robot.joint_interface.joints["slew_hinge_joint"].constraints.main.asHinge()
         assert hinge is not None
         motor = hinge.getMotor1D()
@@ -65,5 +67,3 @@ def test_excavator_and_forwarder_use_configurable_shared_relaxation_hooks(sim_ct
         assert motor.getLockedAtZeroSpeed() is True
         robot.finalize_reset_relaxation()
         assert motor.getLockedAtZeroSpeed() is True
-    finally:
-        robot.close()

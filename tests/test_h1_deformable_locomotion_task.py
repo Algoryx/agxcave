@@ -22,6 +22,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import FrictionModelCf
 from agxcave.agxenvs.terrains import HeightfieldGeneratorCfg
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndFlatInCenterCfg, CombinedHeightfieldRecipeCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.hydra_utils import register_task_to_hydra
 from agxcave.agxtasks.locomotion.config.unitree_h1.base_locomotion_cfg import H1LocomotionEnvCfg, H1SceneCfg
 from agxcave.agxtasks.locomotion.config.unitree_h1.deformable_locomotion_cfg import DeformableLocomotionEnvCfg
@@ -229,8 +230,9 @@ def test_bundled_policy_predicts_for_both_native_task_contracts(deformable: bool
     cfg.scene.robot.plx_cfg.visible = False
     cfg.scene.terrain.num_elements_x = cfg.scene.terrain.num_elements_y = 51
     cfg.scene.viewer = None
-    env = ManagerBasedEnv(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         if not deformable:
             material = env.scene.contact_materials["foot_ground_cm"].contact_material
             friction_model = material.getFrictionModel()
@@ -253,8 +255,6 @@ def test_bundled_policy_predicts_for_both_native_task_contracts(deformable: bool
                     action, _ = model.predict(policy, deterministic=True)
                     observation, reward, _, _, _ = env.step(action)
                     assert np.isfinite(reward)
-    finally:
-        env.close()
 
 
 def test_bundled_h1_playback_loads_openplx_feet_and_attachments() -> None:
@@ -285,8 +285,9 @@ def test_openplx_foot_deformers_displace_soil_after_each_reset() -> None:
     cfg.curriculums.terrain_prog.params.update(initial_difficulty=0.0, max_difficulty=0.0)
     model = PPO.load(str(SAND_TRAINED_MODEL), device="cpu")
 
-    env = gym.make(SOIL_TASK, cfg=cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = gym.make(SOIL_TASK, cfg=cfg)
+        cleanup.callback(env.close)
         base = cast(ManagerBasedEnv, env.unwrapped)
         robot = base.scene.articulations["robot"]
         assert type(robot) is Articulation
@@ -307,5 +308,3 @@ def test_openplx_foot_deformers_displace_soil_after_each_reset() -> None:
                 if terrain.getNumSoilParticles() > 0:
                     break
             assert terrain.getNumSoilParticles() > 0
-    finally:
-        env.close()

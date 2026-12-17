@@ -17,6 +17,7 @@ from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.terrains.heightfield_source_cfg import NpzHeightfieldCfg
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg, TerrainRelaxationCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 
 requires_avalanche_api = pytest.mark.skipif(
@@ -71,11 +72,12 @@ def test_readiness_distinguishes_last_step_activity_from_queued_work(avalanching
 def test_reset_forces_native_scan_restores_compaction_and_clears_particles(
     sim_ctx: SimulationContext, locked_borders: bool
 ) -> None:
-    terrain = DeformableTerrain(_cfg())
-    native = terrain.terrain
-    native.getProperties().setEnableLockedBorders(locked_borders)
-    center = agx.Vec2i64(10, 10)
-    try:
+    with CleanupStack() as cleanup:
+        terrain = DeformableTerrain(_cfg())
+        cleanup.callback(terrain.close)
+        native = terrain.terrain
+        native.getProperties().setEnableLockedBorders(locked_borders)
+        center = agx.Vec2i64(10, 10)
         terrain.reset()
         sim_ctx.step(render=False)
         baseline = native.getTanReposeAngle(center)
@@ -93,8 +95,6 @@ def test_reset_forces_native_scan_restores_compaction_and_clears_particles(
         assert native.getTanReposeAngle(center) == baseline
         assert native.getTerrainGridControl().getSurfaceCompaction(center) == pytest.approx(0.85)
         assert native.getProperties().getEnableAvalanching()
-    finally:
-        terrain.close()
 
 
 def test_reset_forces_processing_of_an_unstable_surface(sim_ctx: SimulationContext, tmp_path: Path) -> None:
@@ -104,15 +104,14 @@ def test_reset_forces_processing_of_an_unstable_surface(sim_ctx: SimulationConte
     np.savez(path, heights=heights, extent=np.array([-0.4, 0.4, -0.4, 0.4]))
     cfg = _cfg()
     cfg.heightfield = NpzHeightfieldCfg(filename=str(path))
-    terrain = DeformableTerrain(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        terrain = DeformableTerrain(cfg)
+        cleanup.callback(terrain.close)
         for _ in range(2):
             terrain.reset()
             for _ in range(30):
                 sim_ctx.step(render=False)
             assert np.max(np.abs(heights - HeightScanner._height_field_heights(terrain.height_field))) > 0.01
-    finally:
-        terrain.close()
 
 
 def test_disabled_terrain_participation_preserves_existing_lifecycle(sim_ctx: SimulationContext) -> None:
@@ -121,22 +120,22 @@ def test_disabled_terrain_participation_preserves_existing_lifecycle(sim_ctx: Si
     restored = _cfg(relaxation=True)
     restored.from_dict(cfg.to_dict())
     assert not restored.relaxation.enabled
-    scene = _scene(cfg, sim_ctx, ResetRelaxationCfg())
-    try:
+    with CleanupStack() as cleanup:
+        scene = _scene(cfg, sim_ctx, ResetRelaxationCfg())
+        cleanup.callback(scene.close)
         scene.reset()
         assert scene.post_reset_relaxation().reason == "no_participants"
         cast(DeformableTerrain, scene.terrain).cfg.relaxation.enabled = True
         scene.cfg.reset_relaxation.enabled = False
         assert scene.post_reset_relaxation().reason == "disabled"
-    finally:
-        scene.close()
 
 
 @requires_avalanche_api
 def test_native_pending_scan_is_not_ready_but_stable_scan_finishes_in_two_steps(sim_ctx: SimulationContext) -> None:
-    scene = _scene(_cfg(relaxation=True), sim_ctx, ResetRelaxationCfg())
-    terrain = cast(DeformableTerrain, scene.terrain)
-    try:
+    with CleanupStack() as cleanup:
+        scene = _scene(_cfg(relaxation=True), sim_ctx, ResetRelaxationCfg())
+        cleanup.callback(scene.close)
+        terrain = cast(DeformableTerrain, scene.terrain)
         scene.reset()
         assert terrain.terrain.hasQueuedAvalancheVertices()
         assert not terrain.terrain.isAvalanching()
@@ -147,8 +146,6 @@ def test_native_pending_scan_is_not_ready_but_stable_scan_finishes_in_two_steps(
         assert result.stable and result.steps == 2
         assert result.statuses[0].name == "ground"
         assert result.statuses[0].metrics == {"avalanching": 0.0, "queued_avalanche_vertices": 0.0}
-    finally:
-        scene.close()
 
 
 @requires_avalanche_api
@@ -158,9 +155,10 @@ def test_pending_disabled_avalanche_uses_shared_failure_and_optional_policy(
 ) -> None:
     cfg = _cfg(relaxation=True)
     cfg.relaxation.required = required
-    scene = _scene(cfg, sim_ctx, ResetRelaxationCfg(max_steps=1, stable_steps=1, fail_on_unstable=fail_on_unstable))
-    terrain = cast(DeformableTerrain, scene.terrain)
-    try:
+    with CleanupStack() as cleanup:
+        scene = _scene(cfg, sim_ctx, ResetRelaxationCfg(max_steps=1, stable_steps=1, fail_on_unstable=fail_on_unstable))
+        cleanup.callback(scene.close)
+        terrain = cast(DeformableTerrain, scene.terrain)
         terrain.terrain.getProperties().setEnableAvalanching(False)
         scene.reset()
         if required and fail_on_unstable:
@@ -171,8 +169,6 @@ def test_pending_disabled_avalanche_uses_shared_failure_and_optional_policy(
             assert result.stable is not required
             assert result.statuses[0].reason == "avalanche_work_pending"
             assert result.statuses[0].metrics == {"avalanching": 0.0, "queued_avalanche_vertices": 1.0}
-    finally:
-        scene.close()
 
 
 @requires_avalanche_api
@@ -189,20 +185,21 @@ def test_optional_ground_does_not_hide_required_asset_failure(sim_ctx: Simulatio
         ground: DeformableTerrainCfg = ground_cfg
         reset_relaxation = ResetRelaxationCfg(max_steps=1, stable_steps=1)
 
-    scene = InteractiveScene(SceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(SceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         scene.reset()
         with pytest.raises(RuntimeError, match=r"Required participants=1, failing=1.*terrain:.*velocity thresholds"):
             scene.post_reset_relaxation()
-    finally:
-        scene.close()
 
 
 @requires_avalanche_api
 def test_free_particle_motion_is_not_an_avalanche_readiness_requirement(sim_ctx: SimulationContext) -> None:
-    terrain = DeformableTerrain(_cfg(relaxation=True))
-    granular = terrain.terrain.getSoilSimulationInterface().getGranularBodySystem()
-    try:
+    with CleanupStack() as cleanup:
+        terrain = DeformableTerrain(_cfg(relaxation=True))
+        cleanup.callback(terrain.close)
+        granular = terrain.terrain.getSoilSimulationInterface().getGranularBodySystem()
+        cleanup.callback(granular.clearAllParticles)
         terrain.reset()
         for _ in range(2):
             sim_ctx.step(render=False)
@@ -211,6 +208,3 @@ def test_free_particle_motion_is_not_an_avalanche_readiness_requirement(sim_ctx:
         particle.setVelocity(agx.Vec3(1, 0, 0))
         sim_ctx.step(render=False)
         assert terrain.reset_relaxation_status().relaxed
-    finally:
-        granular.clearAllParticles()
-        terrain.close()
