@@ -62,7 +62,8 @@ def test_tasks_register_distinct_scenes_with_shared_manual_controls() -> None:
         robot = cfg.scene.robot
         origin_name = robot.plx_cfg.get_full_name(robot.reference_body_name)
         assert cfg.scene.viewer is not None and cfg.scene.viewer.origin_name == origin_name
-        assert cfg.scene.terrain_height_scanner.origin_name == origin_name
+        assert cfg.scene.terrain_height_scanner.anchor.source_type == "body"
+        assert cfg.scene.terrain_height_scanner.anchor.source_name == origin_name
         assert cfg.scene.terrain_height_scanner.height_field_geometry_name == cfg.scene.terrain.name
         assert cfg.scene.contact_sensor.model_name == robot.plx_cfg.get_full_model_name()
     assert isinstance(rigid.scene.terrain, RigidTerrainCfg)
@@ -94,7 +95,7 @@ def test_shared_h1_base_requires_a_concrete_scene_selection() -> None:
     assert "terrain" in str(error.value)
     assert "robot" in str(error.value)
     assert "viewer.origin_name" in str(error.value)
-    assert "terrain_height_scanner.origin_name" in str(error.value)
+    assert "terrain_height_scanner.anchor.source_name" in str(error.value)
     assert "terrain_height_scanner.height_field_geometry_name" in str(error.value)
     assert "contact_sensor.model_name" in str(error.value)
 
@@ -264,7 +265,7 @@ def test_bundled_h1_playback_loads_openplx_feet_and_attachments() -> None:
     assert scene.robot.class_type is Articulation
     assert scene.robot.plx_cfg.model_name == expected.model_name
     assert scene.robot.plx_cfg.model_path == expected.model_path
-    assert scene.terrain_height_scanner.origin_name == expected.get_full_name("pelvis")
+    assert scene.terrain_height_scanner.anchor.source_name == expected.get_full_name("pelvis")
     assert scene.contact_sensor.model_name == expected.get_full_model_name()
     assert scene.viewer is not None
     assert scene.viewer.origin_name == expected.get_full_name("pelvis")

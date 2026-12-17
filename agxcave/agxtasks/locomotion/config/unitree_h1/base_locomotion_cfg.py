@@ -26,7 +26,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TerrainMaterialRef,
 )
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
-from agxcave.agxenvs.sensors import ContactSensorCfg, HeightScannerCfg
+from agxcave.agxenvs.sensors import ContactSensorCfg, HeightScannerCfg, SensorAnchorCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.terrains import TerrainBaseCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
@@ -45,8 +45,7 @@ H1_VIEWER_CFG = ViewerCfg(
 
 H1_HEIGHT_SCANNER_CFG = HeightScannerCfg(
     height_field_geometry_name=MISSING,
-    origin_type="body",
-    origin_name=MISSING,
+    anchor=SensorAnchorCfg(source_type="body", source_name=MISSING),
     size=(0.0, 0.0),
     shape=(1, 1),
     update_terrain_heights_every="reset",

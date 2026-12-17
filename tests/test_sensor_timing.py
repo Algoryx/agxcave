@@ -19,7 +19,7 @@ from agxcave.agxenvs.managers import (
     TeleoperationManager,
     TerminationManager,
 )
-from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, Lidar, LidarCfg, Sensor, SensorCfg
+from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, Lidar, LidarCfg, Sensor, SensorAnchorCfg, SensorCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg, SceneDecoratorCfg
 from agxcave.agxenvs.scene.scene_decorator import StepContext
 from agxcave.agxenvs.utils.cleanup import CleanupStack
@@ -136,7 +136,7 @@ def test_lidar_holds_owned_sample_and_handles_empty_returns_and_reset(monkeypatc
     lidar_module = importlib.import_module("agxcave.agxenvs.sensors.lidar")
     points = np.ones((2, 4), dtype=np.float32)
     view = SimpleNamespace(size=lambda: len(points), begin=lambda: SimpleNamespace(ptr=lambda: 0))
-    sensor = Lidar(LidarCfg(origin_type="world", render_pointcloud=False, update_period=0.1))
+    sensor = Lidar(LidarCfg(anchor=SensorAnchorCfg(source_type="world"), render_pointcloud=False, update_period=0.1))
     monkeypatch.setattr(sensor, "output", SimpleNamespace(view=lambda: view))
     monkeypatch.setattr(lidar_module, "create_numpy_array", lambda *args: points)
 
@@ -410,8 +410,6 @@ def test_initial_camera_capture_refreshes_moved_geometry_without_sensor_steps(mo
             height=24,
             depth_camera=depth,
             show_in_viewer=False,
-            eye_relative=(0.0, 0.0, 0.0),
-            center_relative=(1.0, 0.0, 0.0),
         )
 
     def reject_sensor_step(environment, dt):
