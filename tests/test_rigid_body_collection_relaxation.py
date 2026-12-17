@@ -12,26 +12,26 @@ from agxcave.agxenvs.assets import (
 )
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, RelaxedBodyCfg, ResetRelaxationCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 
 
 @pytest.fixture
 def collection(sim_ctx):
-    asset = RigidBodyCollection(
-        RigidBodyCollectionCfg(
-            name="parts",
-            relaxation=RelaxationCfg(),
-            rigid_bodies={
-                "box": BoxRigidBodyCfg(name="box_body", visible=False),
-                "sphere": SphereRigidBodyCfg(name="sphere_body", visible=False),
-                "cylinder": CylinderRigidBodyCfg(name="cylinder_body", visible=False),
-            },
+    with CleanupStack() as cleanup:
+        asset = RigidBodyCollection(
+            RigidBodyCollectionCfg(
+                name="parts",
+                relaxation=RelaxationCfg(),
+                rigid_bodies={
+                    "box": BoxRigidBodyCfg(name="box_body", visible=False),
+                    "sphere": SphereRigidBodyCfg(name="sphere_body", visible=False),
+                    "cylinder": CylinderRigidBodyCfg(name="cylinder_body", visible=False),
+                },
+            )
         )
-    )
-    try:
+        cleanup.callback(asset.close)
         yield asset
-    finally:
-        asset.close()
 
 
 @pytest.mark.parametrize("body_key", ["box", "sphere", "cylinder"])
@@ -108,15 +108,14 @@ def test_collection_relaxation_requires_valid_collection_keys(collection, body_k
 
 
 def test_empty_collection_relaxation_is_stable(sim_ctx):
-    collection = RigidBodyCollection(RigidBodyCollectionCfg(relaxation=RelaxationCfg()))
-    try:
+    with CleanupStack() as cleanup:
+        collection = RigidBodyCollection(RigidBodyCollectionCfg(relaxation=RelaxationCfg()))
+        cleanup.callback(collection.close)
         status = collection.reset_relaxation_status()
         assert status.relaxed
         assert status.name == "RigidBodyCollection"
         assert status.reason is None
         assert status.metrics == {}
-    finally:
-        collection.close()
 
 
 def test_scene_relaxation_settles_rigid_body_collection(sim_ctx):
@@ -146,8 +145,9 @@ def test_scene_relaxation_settles_rigid_body_collection(sim_ctx):
         )
         reset_relaxation = ResetRelaxationCfg(max_steps=240, stable_steps=2)
 
-    scene = InteractiveScene(SceneCfg(), sim_ctx=sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(SceneCfg(), sim_ctx=sim_ctx)
+        cleanup.callback(scene.close)
         for _ in range(2):
             scene.reset()
             result = scene.post_reset_relaxation()
@@ -159,5 +159,3 @@ def test_scene_relaxation_settles_rigid_body_collection(sim_ctx):
             for body in scene.rigid_body_collections["parts"].bodies.values():
                 assert body.getPosition().z() == pytest.approx(0.1, abs=0.01)
             assert sim_ctx.sim.getTimeStamp() == 0.0
-    finally:
-        scene.close()

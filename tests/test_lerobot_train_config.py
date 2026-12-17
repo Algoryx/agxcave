@@ -15,6 +15,9 @@ from omegaconf import OmegaConf
 from agxcave.agxrl.lerobot.run_utils import resolve_hydra_config_path, resolve_pretrained_path
 
 
+pytestmark = pytest.mark.usefixtures("preserve_logging")
+
+
 def load_train_lerobot_module():
     script_path = Path(__file__).resolve().parents[1] / "scripts" / "imitation_learning" / "train_lerobot.py"
     spec = importlib.util.spec_from_file_location("train_lerobot", script_path)

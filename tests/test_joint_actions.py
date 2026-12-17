@@ -10,6 +10,7 @@ from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_FINGER2_VEL_CTRL
 from agxcave.agxenvs.mdp.actions.actions_cfg import JointVelocityActionCfg
 from agxcave.agxenvs.mdp.actions.joint_actions import JointVelocityAction
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 
 
@@ -30,8 +31,9 @@ class _SceneCfg(InteractiveSceneCfg):
 def test_joint_velocity_action_converts_processed_command_to_native_velocity(
     sim_ctx, monkeypatch, raw, affine_scale, control_sign, processed, native
 ):
-    scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
+        cleanup.callback(scene.close)
         scene.reset()
         env = cast(ManagerBasedEnv, SimpleNamespace(scene=scene))
         action = JointVelocityAction(
@@ -60,5 +62,3 @@ def test_joint_velocity_action_converts_processed_command_to_native_velocity(
         assert action.processed_actions.tolist() == pytest.approx([processed])
         assert controller.target.velocity == pytest.approx(processed)
         assert controller.compute() == pytest.approx(native)
-    finally:
-        scene.close()

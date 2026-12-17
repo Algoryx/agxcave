@@ -17,6 +17,7 @@ from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 # Grapple bodies that are thrown around to wind up the grapple's rotational constraints
@@ -51,14 +52,15 @@ def _shaft_rotations(robot: Forwarder895) -> dict[str, agx.Quat]:
 
 
 def test_forwarder_reset_restores_grapple_angle_state_after_wild_motion():
-    sim_ctx = SimulationContext(
-        SimulationCfg(headless=True, render_interval=0),
-        agx_args=None,
-    )
-    robot = None
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(
+            SimulationCfg(headless=True, render_interval=0),
+            agx_args=None,
+        )
+        cleanup.callback(sim_ctx.close)
 
-    try:
         robot = Forwarder895(KOMATSU_FORWARDER_CFG.copy())
+        cleanup.callback(robot.close)
         robot.reset()
         baseline_angles = {name: angle.getValue() for name, angle in _rotational_angles(robot).items()}
         baseline_shafts = _shaft_rotations(robot)
@@ -94,7 +96,3 @@ def test_forwarder_reset_restores_grapple_angle_state_after_wild_motion():
             # q and -q are the same rotation, so compare |q . baseline| with 1
             dot = sum(rotation[i] * baseline[i] for i in range(4))
             assert abs(dot) == pytest.approx(1.0, abs=1e-6), name
-    finally:
-        if robot is not None:
-            robot.close()
-        sim_ctx.close()

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import sys
+import subprocess
+from textwrap import dedent
 from types import SimpleNamespace
 from typing import cast
 
@@ -11,10 +13,12 @@ from hydra.core.config_store import ConfigStore
 
 try:
     import agx
+    import agxRender
     import agxSDK
     import agxcave.agxenvs.sim.simulation_context as simulation_context_module
     from agxcave.agxenvs import ManagerBasedEnvCfg
     from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
+    from agxcave.agxenvs.utils.cleanup import CleanupStack
     from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 except Exception:
     pytest.skip(
@@ -23,7 +27,7 @@ except Exception:
     )
 
 
-def _start_viewer(monkeypatch):
+def _start_renderer(monkeypatch):
     calls = []
 
     class App:
@@ -52,13 +56,13 @@ def _start_viewer(monkeypatch):
     context._render_interval = 1
     context._cfg = SimulationCfg(headless=True)
 
-    result = context._start_viewer([])
+    result = context._start_renderer([])
 
     return context, app, calls, result
 
 
-def test_start_viewer_initializes_renderer_session(monkeypatch):
-    context, app, calls, result = _start_viewer(monkeypatch)
+def test_start_renderer_initializes_session(monkeypatch):
+    context, app, calls, result = _start_renderer(monkeypatch)
 
     assert result is app
     assert calls == [("parse", []), ("auto", False), ("begin",)]
@@ -85,6 +89,110 @@ def test_wrapped_simulation_context_preserves_render_interval(sim_ctx, render_in
     assert context.render_interval == render_interval
 
 
+def test_wrapped_simulation_context_rejects_cleanup_without_releasing_owner(sim_ctx):
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, sim_ctx.app, sim_ctx.root)
+
+    with pytest.raises(RuntimeError, match="does not own the AGX process"):
+        context.close()
+
+    assert context.sim is sim_ctx.sim
+    assert SimulationContext._singleton is sim_ctx
+    sim_ctx.step()
+
+
+@pytest.mark.parametrize("failure_type", ["RuntimeError", "KeyboardInterrupt"])
+def test_context_propagates_native_cleanup_errors(failure_type):
+    # Isolate the failure so this test need not retry unconfirmed native cleanup.
+    script = dedent("""
+        import sys
+        import agxSDK
+        import pytest
+        from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
+        from agxcave.agxenvs.sim.simulation_context import ExitException
+
+        cfg = SimulationCfg(headless=True, render_interval=0)
+        context = SimulationContext(cfg, agx_args=None)
+        simulation = context.sim
+        failure_type = {"RuntimeError": RuntimeError, "KeyboardInterrupt": KeyboardInterrupt}[sys.argv[1]]
+        failure = failure_type("native cleanup failed")
+        calls = []
+
+        def fail_cleanup(sim, flags, remove_all):
+            calls.append(sim)
+            # Fail before running any real cleanup; recovery is not established.
+            raise failure
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(agxSDK.Simulation, "cleanup", fail_cleanup)
+            with pytest.raises(failure_type) as result:
+                context.close()
+            assert result.value is failure
+            assert context._sim is simulation
+            assert SimulationContext._singleton is context
+            assert context.sim is simulation
+            with pytest.raises(ExitException, match="already exists"):
+                SimulationContext(cfg, agx_args=None)
+            assert calls == [simulation]
+            assert context._sim is simulation
+            assert SimulationContext._singleton is context
+    """)
+    result = subprocess.run([sys.executable, "-c", script, failure_type], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("owner_kind", ["base", "subclass"])
+def test_base_and_subclass_contexts_share_singleton_lifecycle(monkeypatch, owner_kind):
+    class DerivedContext(SimulationContext):
+        pass
+
+    class ShadowingContext(DerivedContext):
+        # A subclass-local attribute must not bypass process-wide ownership.
+        _singleton = None
+
+    def reject_native_initialization(num_threads):
+        pytest.fail("A second context reached native initialization")
+
+    assert SimulationContext._singleton is None
+    # Restore the marker even if a regression leaves a closed subclass registered.
+    monkeypatch.setattr(SimulationContext, "_singleton", None)
+    cfg = SimulationCfg(headless=True, render_interval=0)
+    owner_type = SimulationContext if owner_kind == "base" else DerivedContext
+    with CleanupStack() as cleanup:
+        context = owner_type(cfg, agx_args=None)
+        cleanup.callback(context.close)
+        assert SimulationContext._singleton is context
+        with monkeypatch.context() as patch:
+            # Catch a broken singleton check before it creates overlapping AGX contexts.
+            patch.setattr(agx, "setNumThreads", reject_native_initialization)
+            for candidate in (SimulationContext, DerivedContext, ShadowingContext):
+                with pytest.raises(simulation_context_module.ExitException, match="already exists"):
+                    candidate(cfg, agx_args=None)
+
+    assert SimulationContext._singleton is None
+    with CleanupStack() as cleanup:
+        replacement = SimulationContext(cfg, agx_args=None)
+        cleanup.callback(replacement.close)
+        replacement.step()
+
+
+def test_context_releases_simulation_and_singleton_after_successful_cleanup():
+    context = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
+    try:
+        context.close()
+        assert SimulationContext._singleton is None
+        assert context._sim is None
+        assert context.app is None
+        assert context.root is None
+        with pytest.raises(RuntimeError, match="Simulation Context has been closed"):
+            _ = context.sim
+
+        replacement = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
+        replacement.close()
+    finally:
+        if SimulationContext._singleton is not None:
+            SimulationContext._singleton.close()
+
+
 @pytest.fixture
 def restore_thread_count():
     original = agx.getNumThreads()
@@ -96,20 +204,18 @@ def restore_thread_count():
 
 def test_simulation_sets_explicit_thread_count(restore_thread_count):
     agx.setNumThreads(1)
-    context = SimulationContext(SimulationCfg(headless=True, render_interval=0, num_threads=2), agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        context = SimulationContext(SimulationCfg(headless=True, render_interval=0, num_threads=2), agx_args=None)
+        cleanup.callback(context.close)
         assert agx.getNumThreads() == 2
-    finally:
-        context.close()
 
 
 def test_simulation_defaults_to_one_thread(restore_thread_count):
     agx.setNumThreads(2)
-    context = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        context = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
+        cleanup.callback(context.close)
         assert agx.getNumThreads() == 1
-    finally:
-        context.close()
 
 
 def test_hydra_override_sets_simulation_thread_count(monkeypatch, tmp_path, restore_thread_count):
@@ -142,12 +248,11 @@ def test_hydra_override_sets_simulation_thread_count(monkeypatch, tmp_path, rest
 
     @hydra_task_config(task_name, "")
     def run(env_cfg: ManagerBasedEnvCfg, agent_cfg):
-        context = SimulationContext(env_cfg.sim, agx_args=None)
-        try:
+        with CleanupStack() as cleanup:
+            context = SimulationContext(env_cfg.sim, agx_args=None)
+            cleanup.callback(context.close)
             resolved_thread_counts.append(env_cfg.sim.num_threads)
             assert agx.getNumThreads() == 2
-        finally:
-            context.close()
 
     agx.setNumThreads(1)
     try:
@@ -199,8 +304,6 @@ def test_context_validates_mutated_config_before_applying_to_agx(monkeypatch):
 
 
 def test_render_reports_ended_application_session(sim_ctx):
-    import agxRender
-
     from agxcave.agxenvs.sim.simulation_context import ExitException
 
     # A real Application without an active session returns false from stepFrame().
@@ -219,17 +322,38 @@ def test_render_does_not_advance_physics():
     context._app.getAutoStepping.return_value = False
     context._app.stepFrame.return_value = True
     context._sim = Mock()
-    context.viewer = Mock()
     context._render_interval = 1
+    viewer = Mock()
 
-    context.render()
+    context.render(viewer=viewer)
 
-    context.viewer.prepare_render.assert_called_once_with()
+    viewer.prepare_render.assert_called_once_with()
     context._app.stepFrame.assert_called_once_with()
     context._sim.stepForward.assert_not_called()
-    context._render_interval = 0
+
     context.render()
-    assert context._app.stepFrame.call_count == 1
+    assert context._app.stepFrame.call_count == 2
+    viewer.prepare_render.assert_called_once_with()
+
+    context._render_interval = 0
+    context.render(viewer=viewer)
+    assert context._app.stepFrame.call_count == 2
+    viewer.prepare_render.assert_called_once_with()
+
+
+@pytest.mark.parametrize("render", [False, True])
+def test_step_prepares_viewer_only_when_rendering(sim_ctx, render):
+    from unittest.mock import Mock
+
+    app = FrameApplication(sim_ctx.sim)
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, cast(agxRender.Application, app))
+    viewer = Mock()
+    before = sim_ctx.sim.getTimeStamp()
+
+    context.step(render=render, viewer=viewer)
+
+    assert sim_ctx.sim.getTimeStamp() == pytest.approx(before + sim_ctx.dt)
+    assert viewer.prepare_render.call_count == int(render)
 
 
 class FrameApplication:
@@ -254,7 +378,7 @@ class FrameApplication:
 @pytest.mark.parametrize("auto_stepping", [False, True])
 def test_render_preserves_physics_and_autostepping(sim_ctx, auto_stepping):
     app = FrameApplication(sim_ctx.sim)
-    context = SimulationContext.create_from_agx_env(sim_ctx.sim, app)
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, cast(agxRender.Application, app))
     app.setAutoStepping(auto_stepping)
     before = sim_ctx.sim.getTimeStamp()
 
@@ -271,7 +395,7 @@ def test_render_preserves_physics_and_autostepping(sim_ctx, auto_stepping):
 @pytest.mark.parametrize("auto_stepping", [False, True])
 def test_render_restores_autostepping_after_error(sim_ctx, monkeypatch, auto_stepping):
     app = FrameApplication(sim_ctx.sim)
-    context = SimulationContext.create_from_agx_env(sim_ctx.sim, app)
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, cast(agxRender.Application, app))
     app.setAutoStepping(auto_stepping)
     before = sim_ctx.sim.getTimeStamp()
 

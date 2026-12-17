@@ -25,9 +25,8 @@ class RealtimeWrapper(gym.Wrapper):
         self.real_time_factor = real_time_factor
         self._first_step = True
         self._init_wall_clock_time = time.perf_counter()
-        base_env = cast("ManagerBasedEnv", env.unwrapped)
-        self._sim_ctx = base_env._sim_ctx
-        self._render_enabled = base_env.cfg.sim.render_interval > 0
+        self._base_env = cast("ManagerBasedEnv", env.unwrapped)
+        self._render_enabled = self._base_env.cfg.sim.render_interval > 0
         self._render_period = 1 / 60
         self._next_render_time = self._init_wall_clock_time + self._render_period
         self._init_simulation_time: float = simulation().getTimeStamp()
@@ -56,7 +55,7 @@ class RealtimeWrapper(gym.Wrapper):
                 if now >= self._next_render_time:
                     # Pace render starts; a render that exceeds the period needs no extra wait.
                     self._next_render_time = now + self._render_period
-                    self._sim_ctx.render()
+                    self._base_env._sim_ctx.render(viewer=self._base_env.viewer)
                     now = time.perf_counter()
                     remaining = target - now
                     continue

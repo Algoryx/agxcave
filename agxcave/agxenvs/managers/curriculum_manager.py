@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
@@ -96,7 +93,7 @@ class CurriculumManager(ManagerBase):
     def reset(self) -> dict[str, float]:
         """Collect the last computed metrics, then reset class-based term instances.
 
-        Metrics are logged as ``Curriculum/<term>/<metric>`` with plain float
+        Metrics are returned as ``Curriculum/<term>/<metric>`` with plain float
         values. Terms returning ``None`` or an empty dictionary produce no
         metrics, but class-based terms are still reset.
         This method does not compute curricula or clear their last results.
@@ -104,15 +101,24 @@ class CurriculumManager(ManagerBase):
         Returns:
             Dictionary of metric names and their last computed values.
         """
-        extras: dict[str, float] = {}
-        for term_name, term_state in self._curriculum_state.items():
-            for key, value in term_state.items():
-                extras[f"Curriculum/{term_name}/{key}"] = value
+        extras = self._get_reset_metrics()
         # Reset the same instances selected during registration.
         for term in self._class_terms:
             term.reset()
         # return logged information
         return extras
+
+    def get_step_metrics(self) -> dict[str, float]:
+        """Snapshot the last computed curriculum values in term-defined units."""
+        return {
+            f"Curriculum/{term_name}/{key}": value
+            for term_name, term_state in self._curriculum_state.items()
+            for key, value in term_state.items()
+        }
+
+    def _get_reset_metrics(self) -> dict[str, float]:
+        """Return the same metrics as `get_step_metrics`."""
+        return self.get_step_metrics()
 
     def compute(self) -> None:
         """Execute curricula and copy their named float metrics.

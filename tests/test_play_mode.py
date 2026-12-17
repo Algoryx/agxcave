@@ -377,6 +377,39 @@ def test_saferl_applies_profile_before_hydra_and_cli_overrides(registered_task, 
     assert cfg.scene.terrain.num_elements_y == 51
 
 
+def test_sb3_loads_height_scanner_anchor(tmp_path):
+    from agxcave.agxtasks.locomotion.config.unitree_h1.locomotion_cfg import LocomotionEnvCfg
+
+    (tmp_path / "env.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "scene": {
+                    "terrain_height_scanner": {
+                        "anchor": {
+                            "source_type": "observer",
+                            "source_name": "custom_mount",
+                            "sensor_offset": [0.2, 0.3, 0.4],
+                            "sensor_rotation": [0.2, [0, 0, 1]],
+                        },
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    cfg = play_sb3_impl._load_play_env_cfg(
+        str(tmp_path / "model.zip"), LocomotionEnvCfg(), "agxcave/UnitreeH1-Locomotion-v0"
+    )
+
+    anchor = cfg.scene.terrain_height_scanner.anchor
+    assert anchor.source_type == "observer"
+    assert anchor.source_name == "custom_mount"
+    assert anchor.sensor_offset == (0.2, 0.3, 0.4)
+    angle, axis = anchor.sensor_rotation
+    assert angle == 0.2
+    assert tuple(axis) == (0, 0, 1)
+
+
 @pytest.mark.parametrize("saved_config", [False, True])
 def test_standalone_sb3_applies_h1_profile_after_saved_config_before_hydra_overrides(
     tmp_path, monkeypatch, saved_config

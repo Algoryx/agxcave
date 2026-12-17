@@ -27,12 +27,12 @@ uses AGX Dynamics and OpenPLX, so scenes, assets, sensors, terrains, reset
 behavior, and teardown are implemented around AGX objects and AGX lifecycle
 requirements rather than Omniverse/USD objects.
 
-The main similarities are
+Both projects share several design patterns.
 
 - the `ManagerBasedEnv` runtime environment pattern
 - declarative `XXXCfg` config classes
 - separate managers for actions, observations, rewards, commands, events, terminations, curricula, etc.
-- *TermCfg objects that point to functions/classes with parameters.
+- `*TermCfg` objects that point to functions/classes with parameters.
 - Reusable MDP functions used by configs instead of putting all task behavior in one env class.
 - Gymnasium task registration pointing to an env class plus config.
 - Hydra/config parsing utilities and some SB3/RL wrapper patterns.

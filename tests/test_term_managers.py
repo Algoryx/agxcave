@@ -41,12 +41,14 @@ class _StagedCurriculum(ManagerTermBase):
     def __init__(self, cfg: object, env: Any):
         super().__init__(cfg, env)
         self.stage = torch.tensor(2.0)
+        self.compute_count = 0
         self.reset_count = 0
 
     def reset(self) -> None:
         self.reset_count += 1
 
     def __call__(self, env: Any) -> dict[str, float]:
+        self.compute_count += 1
         return {"stage": float(self.stage.item())}
 
 
@@ -233,11 +235,13 @@ class _CountingTermination(ManagerTermBase):
     def __init__(self, cfg: object, env: Any):
         super().__init__(cfg, env)
         self.reset_count = 0
+        self.compute_count = 0
 
     def reset(self) -> None:
         self.reset_count += 1
 
     def __call__(self, env: Any) -> torch.Tensor:
+        self.compute_count += 1
         return torch.tensor(False)
 
 
@@ -286,3 +290,108 @@ def test_command_term_compute_updates_metrics(env: Any):
     term.compute(dt=0.01)
 
     assert term.metrics["norm"].item() == pytest.approx(torch.tensor([1.0, 2.0, 3.0]).norm().item())
+
+
+@pytest.mark.parametrize("manager_type", [RewardManager, TerminationManager, CurriculumManager])
+@pytest.mark.parametrize("cfg", [None, SimpleNamespace()])
+def test_empty_manager_metrics(manager_type, cfg, env):
+    manager = manager_type(cfg, env)
+    metrics = manager.get_step_metrics()
+    assert metrics == {}
+    metrics["caller_value"] = 1.0
+    assert manager.get_step_metrics() == {}
+    reset_metrics = manager._get_reset_metrics()
+    assert reset_metrics == {}
+    reset_metrics["caller_value"] = 1.0
+    assert manager._get_reset_metrics() == {}
+    assert manager.reset() == {}
+
+
+def test_reward_metrics_preserve_rates_episode_sums_and_term_state(env: ManagerBasedEnv):
+    class Reward(ManagerTermBase):
+        def __init__(self, cfg: object, env: ManagerBasedEnv):
+            super().__init__(cfg, env)
+            self.computes = 0
+            self.resets = 0
+
+        def __call__(self, env: ManagerBasedEnv) -> float:
+            self.computes += 1
+            return 3.0
+
+        def reset(self) -> None:
+            self.resets += 1
+
+    manager = RewardManager(
+        SimpleNamespace(
+            score=RewardTermCfg(func=Reward, weight=2.0),
+            disabled=RewardTermCfg(func=Reward, weight=0.0),
+        ),
+        env,
+    )
+    term = cast(Reward, manager.get_term_cfg("score").func)
+    disabled = cast(Reward, manager.get_term_cfg("disabled").func)
+    assert manager.get_step_metrics() == {"Step_Reward/score": 0.0, "Step_Reward/disabled": 0.0}
+    assert manager.compute(dt=0.25) == 1.5
+    episode_snapshot = manager._get_reset_metrics()
+    assert episode_snapshot == {"Episode_Reward/score": 1.5, "Episode_Reward/disabled": 0.0}
+    modified_snapshot = manager._get_reset_metrics()
+    modified_snapshot["Episode_Reward/score"] = -100.0
+    expected = {"Step_Reward/score": 6.0, "Step_Reward/disabled": 0.0}
+    snapshot = manager.get_step_metrics()
+    snapshot["Step_Reward/score"] = -100.0
+    for _ in range(2):
+        assert manager.get_step_metrics() == expected
+        assert manager._get_reset_metrics() == episode_snapshot
+    assert (term.computes, term.resets, disabled.computes, disabled.resets) == (1, 0, 0, 0)
+    assert manager.compute(dt=0.5) == 3.0
+    assert manager.reset() == {"Episode_Reward/score": 4.5, "Episode_Reward/disabled": 0.0}
+    assert episode_snapshot == {"Episode_Reward/score": 1.5, "Episode_Reward/disabled": 0.0}
+    assert manager._get_reset_metrics() == {"Episode_Reward/score": 0.0, "Episode_Reward/disabled": 0.0}
+    assert term.resets == disabled.resets == 1
+    assert manager.reset() == {"Episode_Reward/score": 0.0, "Episode_Reward/disabled": 0.0}
+    manager.compute(dt=0.0)
+    assert manager.get_step_metrics() == {"Step_Reward/score": 0.0, "Step_Reward/disabled": 0.0}
+
+
+def test_termination_metrics_preserve_flags_and_term_state(env: ManagerBasedEnv):
+    manager = TerminationManager(TerminationsCfg(), env)
+    term = cast(_CountingTermination, manager.get_term_cfg("counting").func)
+    assert manager.get_step_metrics() == {"Episode_Termination/done": 0, "Episode_Termination/counting": 0}
+    manager.compute()
+    expected = {"Episode_Termination/done": 1, "Episode_Termination/counting": 0}
+    snapshot = manager.get_step_metrics()
+    snapshot.clear()
+    reset_snapshot = manager._get_reset_metrics()
+    assert reset_snapshot == expected
+    reset_snapshot.clear()
+    for _ in range(2):
+        assert manager.get_step_metrics() == expected
+        assert manager._get_reset_metrics() == expected
+        assert manager.terminated and not manager.time_outs
+    assert (term.compute_count, term.reset_count) == (1, 0)
+    assert manager.reset() == expected
+    assert not manager.dones
+    assert manager.get_step_metrics() == {"Episode_Termination/done": 0, "Episode_Termination/counting": 0}
+    assert term.reset_count == 1
+
+
+def test_curriculum_metrics_preserve_last_results_and_term_state(env: ManagerBasedEnv):
+    manager = CurriculumManager(CurriculaCfg(), env)
+    term = cast(_StagedCurriculum, manager.get_term("staged"))
+    assert manager.get_step_metrics() == {}
+    manager.compute()
+    expected = {"Curriculum/level/value": 0.5, "Curriculum/staged/stage": 2.0}
+    snapshot = manager.get_step_metrics()
+    snapshot["Curriculum/staged/stage"] = -100.0
+    reset_snapshot = manager._get_reset_metrics()
+    assert reset_snapshot == expected
+    reset_snapshot.clear()
+    term.stage.fill_(3.0)
+    for _ in range(2):
+        assert manager.get_step_metrics() == expected
+        assert manager._get_reset_metrics() == expected
+    assert (term.compute_count, term.reset_count) == (1, 0)
+    assert manager.reset() == expected
+    assert term.reset_count == 1
+    manager.compute()
+    assert manager.get_step_metrics()["Curriculum/staged/stage"] == 3.0

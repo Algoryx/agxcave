@@ -26,6 +26,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 )
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 
 
@@ -43,8 +44,9 @@ class _SharedBoxMaterialSceneCfg(InteractiveSceneCfg):
 
 
 def test_rigid_bodies_with_same_material_name_share_registered_material(sim_ctx):
-    scene = InteractiveScene(_SharedBoxMaterialSceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(_SharedBoxMaterialSceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         first = scene.rigid_bodies["first"].get_material("SharedMaterial")
         second = scene.rigid_bodies["second"].get_material("SharedMaterial")
 
@@ -53,8 +55,6 @@ def test_rigid_bodies_with_same_material_name_share_registered_material(sim_ctx)
         # Compare UUIDs, not identity: separate SWIG proxies can wrap the same native material.
         assert first.getUuid() == second.getUuid()
         assert registered.getUuid() == first.getUuid()
-    finally:
-        scene.close()
 
 
 @pytest.mark.parametrize("through_scene", [False, True], ids=["constructor", "scene-class-type"])
@@ -88,8 +88,9 @@ def test_contact_material_construction_applies_parameters_and_supports_updates(
         contact_cfg.class_type = CustomContactMaterial
         scene_cfg.contact = contact_cfg
 
-    scene = InteractiveScene(scene_cfg, sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(scene_cfg, sim_ctx)
+        cleanup.callback(scene.close)
         if through_scene:
             contact = scene.contact_materials["contact"]
             assert isinstance(contact, CustomContactMaterial)
@@ -127,14 +128,13 @@ def test_contact_material_construction_applies_parameters_and_supports_updates(
         with pytest.raises(RuntimeError, match="Parameter application failed"):
             contact.update_parameters(ContactMaterialParametersCfg(restitution=0.5))
         assert contact.cfg.parameters is updated_parameters
-    finally:
-        scene.close()
 
 
 @pytest.mark.parametrize("asset_name", ["first", "second"])
 def test_contact_material_construction_rejects_unavailable_material(sim_ctx, asset_name):
-    scene = InteractiveScene(_BoxContactSceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(_BoxContactSceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         cfg = ContactMaterialCfg(
             entity1=AssetMaterialRef(asset_name=asset_name, material_name="MissingMaterial"),
             entity2=AssetMaterialRef(asset_name="second", material_name="SecondMaterial"),
@@ -142,8 +142,6 @@ def test_contact_material_construction_rejects_unavailable_material(sim_ctx, ass
         )
         with pytest.raises(KeyError, match="MissingMaterial"):
             ContactMaterial(cfg, scene)
-    finally:
-        scene.close()
 
 
 def test_contact_attenuation_and_directional_friction_compliance(sim_ctx):
@@ -178,8 +176,9 @@ def test_contact_attenuation_and_directional_friction_compliance(sim_ctx):
 
 @pytest.mark.parametrize("existing_pair", [False, True], ids=["create", "reuse"])
 def test_contact_material_creates_or_reuses_pair_and_preserves_unspecified_parameters(sim_ctx, existing_pair):
-    scene = InteractiveScene(_BoxContactSceneCfg(), sim_ctx)
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(_BoxContactSceneCfg(), sim_ctx)
+        cleanup.callback(scene.close)
         manager = scene.sim.getMaterialManager()
         first = scene.rigid_bodies["first"].get_material("FirstMaterial")
         second = scene.rigid_bodies["second"].get_material("SecondMaterial")
@@ -202,8 +201,6 @@ def test_contact_material_creates_or_reuses_pair_and_preserves_unspecified_param
             # Mutations are visible through the original handle, proving reuse.
             assert original.getRestitution() == pytest.approx(0.25)
             assert contact.contact_material.getFrictionCoefficient() == pytest.approx(0.8)
-    finally:
-        scene.close()
 
 
 @configclass
@@ -246,27 +243,24 @@ class _PandaContactSceneCfg(InteractiveSceneCfg):
 
 
 def test_named_asset_material_refs_create_scene_contact_materials():
-    sim_ctx = SimulationContext(
-        SimulationCfg(headless=True, render_interval=0),
-        agx_args=None,
-    )
-    scene = None
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(
+            SimulationCfg(headless=True, render_interval=0),
+            agx_args=None,
+        )
+        cleanup.callback(sim_ctx.close)
 
-    try:
         scene = InteractiveScene(
             cfg=_PandaContactSceneCfg(),
             sim_ctx=sim_ctx,
         )
+        cleanup.callback(scene.close)
 
         assert scene.articulations["robot"].get_material("PandaFingerMaterial").getName() == "PandaFingerMaterial"
         assert scene.rigid_bodies["cube"].get_material("BoxMaterial").getName() == "BoxMaterial"
         assert scene.rigid_bodies["table"].get_material("TableMaterial").getName() == "TableMaterial"
         assert scene.contact_materials["cube_table_cm"].contact_material is not None
         assert scene.contact_materials["finger_cube_cm"].contact_material is not None
-    finally:
-        if scene is not None:
-            scene.close()
-        sim_ctx.close()
 
 
 @pytest.mark.parametrize(
@@ -279,19 +273,16 @@ def test_named_asset_material_refs_create_scene_contact_materials():
     ),
 )
 def test_openplx_robot_material_names_are_collected(cfg, material_names):
-    sim_ctx = SimulationContext(
-        SimulationCfg(headless=True, render_interval=0),
-        agx_args=None,
-    )
-    robot = None
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(
+            SimulationCfg(headless=True, render_interval=0),
+            agx_args=None,
+        )
+        cleanup.callback(sim_ctx.close)
 
-    try:
         robot_cfg = cfg.copy()
         robot = robot_cfg.class_type(robot_cfg)
+        cleanup.callback(robot.close)
 
         for material_name in material_names:
             assert robot.get_material(material_name).getName() == material_name
-    finally:
-        if robot is not None:
-            robot.close()
-        sim_ctx.close()

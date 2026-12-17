@@ -70,8 +70,11 @@ class JointInterface(DeallocateableStepEventListener):
         self._update()
 
     def close(self) -> None:
-        self.signals.close()
+        # Unregister the joint listener first so it can continue to use Signals if removal fails.
+        # Save signals in a local variable before super().close() clears self.signals.
+        signals = self.signals
         super().close()
+        signals.close()
 
     def _update(self) -> None:
         for controller in self._controllers.values():

@@ -12,6 +12,7 @@ from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.control.controllers import DelayedImplicitJointControllerCfg, ImplicitJointControllerCfg
 from agxcave.agxenvs.managers import EventTermCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxtasks.excavator.reaching.config.reaching_cfg import EventsCfg, ExcavatorReachEnvCfg
 
@@ -113,8 +114,9 @@ def test_excavator_reset_restores_configured_pose_and_constraints(sim_ctx, locke
 
     sim = sim_ctx.sim
     sim.setUniformGravity(agx.Vec3())
-    robot = cfg.class_type(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        robot = cfg.class_type(cfg)
+        cleanup.callback(robot.close)
         # 2. Verify and record the initial state.
         interface = robot.joint_interface
         assert cfg.init_state.joint_pos is not None
@@ -212,5 +214,3 @@ def test_excavator_reset_restores_configured_pose_and_constraints(sim_ctx, locke
             # This relaxation after a reset should match the relaxation done in step 3.
             for name in commands:
                 assert interface.position(name) == pytest.approx(relaxed_joint_positions[name], abs=5e-3), name
-    finally:
-        robot.close()

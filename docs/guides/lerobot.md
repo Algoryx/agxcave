@@ -89,7 +89,8 @@ Collection behavior to keep in mind:
 
 - Human control requires one environment and a visible window. Parallel collection
   (`--num-envs`) supports random or policy control.
-- Episodes end at the maximum-step timeout unless `--keep-task-terminations` is set.
+- Episodes end at the maximum-step timeout or on a teleoperation termination request.
+  `--keep-task-terminations` retains the task's rules for ending episodes early.
 - Frames with actions rejected by inverse kinematics are filtered by default.
   `--keep-infeasible-actions` retains them and adds `annotation.action_was_accepted`
   (`-1`: not evaluated, `0`: rejected, `1`: accepted).

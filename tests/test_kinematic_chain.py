@@ -13,6 +13,7 @@ from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 
 
@@ -44,22 +45,20 @@ class _MultiChainSceneCfg(InteractiveSceneCfg):
 
 @pytest.fixture()
 def panda_scene(sim_ctx) -> Generator[InteractiveScene, None, None]:
-    scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
-    scene.reset()
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
+        cleanup.callback(scene.close)
+        scene.reset()
         yield scene
-    finally:
-        scene.close()
 
 
 @pytest.fixture()
 def multi_chain_panda_scene(sim_ctx) -> Generator[InteractiveScene, None, None]:
-    scene = InteractiveScene(cfg=_MultiChainSceneCfg(), sim_ctx=sim_ctx)
-    scene.reset()
-    try:
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(cfg=_MultiChainSceneCfg(), sim_ctx=sim_ctx)
+        cleanup.callback(scene.close)
+        scene.reset()
         yield scene
-    finally:
-        scene.close()
 
 
 def _current_chain_q(robot, chain_name: str = "arm") -> list[float]:
