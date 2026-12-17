@@ -2,6 +2,7 @@
 
 import math
 import sys
+from contextlib import suppress
 
 import agx
 import agxCollide
@@ -11,6 +12,7 @@ import agxSDK
 from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, SensorAnchorCfg
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 from agxcave.agxenvs.sim.simulation_context import ExitException, SimulationContext
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 def build_scene(simulation: agxSDK.Simulation) -> CameraSensor:
@@ -44,9 +46,11 @@ def build_scene(simulation: agxSDK.Simulation) -> CameraSensor:
 
 
 def main() -> None:
-    sim_ctx = SimulationContext(SimulationCfg(), agx_args=sys.argv[1:])
-    try:
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(SimulationCfg(), agx_args=sys.argv[1:])
+        cleanup.callback(sim_ctx.close)
         camera = build_scene(sim_ctx.sim)
+        cleanup.callback(camera.close)
         viewer = agxRender.getCameraData()
         viewer.eye = agx.Vec3(-7.0, -8.0, 5.0)
         viewer.center = agx.Vec3(-1.0, -1.0, 0.5)
@@ -54,14 +58,11 @@ def main() -> None:
         agxRender.applyCameraData(viewer)
         _ = camera.data  # Register the preview and capture output before stepping.
 
-        while True:
-            sim_ctx.step(render=True)
-            camera.update(sim_ctx.dt)
-            _ = camera.data
-    except (ExitException, KeyboardInterrupt):
-        pass
-    finally:
-        sim_ctx.close()
+        with suppress(ExitException, KeyboardInterrupt):
+            while True:
+                sim_ctx.step(render=True)
+                camera.update(sim_ctx.dt)
+                _ = camera.data
 
 
 if __name__ == "__main__":

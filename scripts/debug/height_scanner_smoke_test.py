@@ -1,6 +1,7 @@
 """Exercise the excavator-mounted height scanner in an interactive agxRender scene."""
 
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 import agx
@@ -19,16 +20,19 @@ from agxcave.agxenvs.terrains.heightfield_recipes_cfg import MountansInHorizonCf
 from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
-def build_scene() -> HeightScanner:
+def build_scene(cleanup: CleanupStack) -> HeightScanner:
     robot = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG)
+    cleanup.callback(robot.close)
     agxRender.createAxes(robot.cabin_frame.getFrame(), 2.0)
 
     terrain_cfg = DeformableTerrainCfg(
         name="TerrainGeometry", heightfield=HeightfieldGeneratorCfg(recipe=MountansInHorizonCfg())
     )
     terrain = DeformableTerrain(terrain_cfg)
+    cleanup.callback(terrain.close)
     terrain.reset()
 
     # Add a stone. The height scanner won't see it.
@@ -42,7 +46,8 @@ def build_scene() -> HeightScanner:
         init_state=MeshRigidBodyCfg.InitialStateCfg(pos=(0.1, 4, 0.5)),
         cm_frame_visual=True,
     )
-    MeshRigidBody(stone_cfg)
+    stone = MeshRigidBody(stone_cfg)
+    cleanup.callback(stone.close)
 
     scanner_cfg = HeightScannerCfg(
         height_field_geometry_name="TerrainGeometry",
@@ -54,7 +59,9 @@ def build_scene() -> HeightScanner:
         update_terrain_heights_every="step",
     )
 
-    return HeightScanner(scanner_cfg)
+    scanner = HeightScanner(scanner_cfg)
+    cleanup.callback(scanner.close)
+    return scanner
 
 
 def setup_camera() -> None:
@@ -69,20 +76,18 @@ def setup_camera() -> None:
 
 
 def main() -> None:
-    sim_ctx = SimulationContext(SimulationCfg(), agx_args=sys.argv[1:])
-    try:
-        scanner = build_scene()
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(SimulationCfg(), agx_args=sys.argv[1:])
+        cleanup.callback(sim_ctx.close)
+        scanner = build_scene(cleanup)
         setup_camera()
 
-        while True:
-            sim_ctx.step()
-            scanner.update(sim_ctx.dt)
-            _ = scanner.data  # Refresh the debug markers before drawing the frame.
-            sim_ctx.render()
-    except (ExitException, KeyboardInterrupt):
-        pass
-    finally:
-        sim_ctx.close()
+        with suppress(ExitException, KeyboardInterrupt):
+            while True:
+                sim_ctx.step()
+                scanner.update(sim_ctx.dt)
+                _ = scanner.data  # Refresh the debug markers before drawing the frame.
+                sim_ctx.render()
 
 
 if __name__ == "__main__":

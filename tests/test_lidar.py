@@ -24,6 +24,7 @@ from agxcave.agxenvs.sensors import (
 from agxcave.agxenvs.terrains.heightfield_source_cfg import NpzHeightfieldCfg
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 
 
@@ -368,7 +369,9 @@ def test_lidar_creates_frame_from_anchor(simulation, source_type):
         simulation.add(mount)
         expected_transform = expected_transform * mount_transform
 
-    lidar = Lidar(LidarCfg(anchor=anchor_cfg, render_pointcloud=False))
-    frame = lidar.sensor.getFrame()
-    assert frame is not None
-    assert agx.equivalent(frame.getMatrix(), expected_transform)
+    with CleanupStack() as cleanup:
+        lidar = Lidar(LidarCfg(anchor=anchor_cfg, render_pointcloud=False))
+        cleanup.callback(lidar.close)
+        frame = lidar.sensor.getFrame()
+        assert frame is not None
+        assert agx.equivalent(frame.getMatrix(), expected_transform)

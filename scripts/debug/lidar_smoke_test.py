@@ -2,6 +2,7 @@
 
 import math
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 import agx
@@ -20,14 +21,17 @@ from agxcave.agxenvs.terrains.heightfield_recipes_cfg import MountansInHorizonCf
 from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
-def build_scene() -> Lidar:
+def build_scene(cleanup: CleanupStack) -> Lidar:
     robot = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG)
+    cleanup.callback(robot.close)
     agxRender.createAxes(robot.cabin_frame.getFrame(), 2.0)
 
     terrain_cfg = DeformableTerrainCfg(heightfield=HeightfieldGeneratorCfg(recipe=MountansInHorizonCfg()))
     terrain = DeformableTerrain(terrain_cfg)
+    cleanup.callback(terrain.close)
     terrain.reset()
 
     # Add a stone
@@ -42,6 +46,7 @@ def build_scene() -> Lidar:
         cm_frame_visual=True,
     )
     stone = MeshRigidBody(stone_cfg)
+    cleanup.callback(stone.close)
 
     lidar_cfg = LidarCfg(
         anchor=SensorAnchorCfg(
@@ -53,6 +58,7 @@ def build_scene() -> Lidar:
         ),
     )
     lidar = Lidar(lidar_cfg)
+    cleanup.callback(lidar.close)
     for asset in (robot, terrain, stone):
         asset.add_to_sensor_environment(lidar.environment)
 
@@ -71,22 +77,20 @@ def setup_camera() -> None:
 
 
 def main() -> None:
-    sim_ctx = SimulationContext(SimulationCfg(), agx_args=sys.argv[1:])
-    try:
-        lidar = build_scene()
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(SimulationCfg(), agx_args=sys.argv[1:])
+        cleanup.callback(sim_ctx.close)
+        lidar = build_scene(cleanup)
         setup_camera()
         _ = lidar.output  # Register the lidar output before the first physics step.
 
-        while True:
-            sim_ctx.step()
-            lidar.update(sim_ctx.dt)
-            point_data = lidar.data
-            print(f"Lidar data shape: {point_data.shape if point_data is not None else None}")
-            sim_ctx.render()
-    except (ExitException, KeyboardInterrupt):
-        pass
-    finally:
-        sim_ctx.close()
+        with suppress(ExitException, KeyboardInterrupt):
+            while True:
+                sim_ctx.step()
+                lidar.update(sim_ctx.dt)
+                point_data = lidar.data
+                print(f"Lidar data shape: {point_data.shape if point_data is not None else None}")
+                sim_ctx.render()
 
 
 if __name__ == "__main__":

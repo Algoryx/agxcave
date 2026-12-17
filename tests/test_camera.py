@@ -4,6 +4,7 @@ import agx
 import pytest
 
 from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, SensorAnchorCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 @pytest.mark.parametrize(
@@ -37,29 +38,31 @@ def test_camera_uses_anchor_pose(simulation, source_type, with_body):
 
     offset = (0.1, 0.2, 0.3)
     rotation = (math.pi / 2, (0, 0, 1))
-    sensor = CameraSensor(
-        CameraSensorCfg(
-            anchor=SensorAnchorCfg(
-                source_type=source_type, source_name=source_name, sensor_offset=offset, sensor_rotation=rotation
-            ),
-            show_in_viewer=False,
+    with CleanupStack() as cleanup:
+        sensor = CameraSensor(
+            CameraSensorCfg(
+                anchor=SensorAnchorCfg(
+                    source_type=source_type, source_name=source_name, sensor_offset=offset, sensor_rotation=rotation
+                ),
+                show_in_viewer=False,
+            )
         )
-    )
+        cleanup.callback(sensor.close)
 
-    _ = sensor.data  # Create the native camera on first access.
-    frame = sensor.camera.getFrame()
-    assert frame is not None
-    anchor_transform = agx.AffineMatrix4x4(agx.Quat(rotation[0], agx.Vec3(*rotation[1])), agx.Vec3(*offset))
-    anchor_world = anchor_transform * source_transform
-    assert agx.equivalent(frame.getMatrix(), anchor_world)
+        _ = sensor.data  # Create the native camera on first access.
+        frame = sensor.camera.getFrame()
+        assert frame is not None
+        anchor_transform = agx.AffineMatrix4x4(agx.Quat(rotation[0], agx.Vec3(*rotation[1])), agx.Vec3(*offset))
+        anchor_world = anchor_transform * source_transform
+        assert agx.equivalent(frame.getMatrix(), anchor_world)
 
-    if body is not None:
-        translation = agx.Vec3(1, -2, 0.5)
-        body.setPosition(body.getPosition() + translation)
-        assert tuple(frame.transformPointToWorld(agx.Vec3())) == pytest.approx(
-            tuple(anchor_world.getTranslate() + translation)
-        )
+        if body is not None:
+            translation = agx.Vec3(1, -2, 0.5)
+            body.setPosition(body.getPosition() + translation)
+            assert tuple(frame.transformPointToWorld(agx.Vec3())) == pytest.approx(
+                tuple(anchor_world.getTranslate() + translation)
+            )
 
-    if observer is not None:
-        observer.setLocalTransform(agx.AffineMatrix4x4(agx.Quat(0.7, agx.Vec3(0, 1, 0)), agx.Vec3(1, 0, 3)))
-        assert agx.equivalent(frame.getMatrix(), anchor_transform * observer.getTransform())
+        if observer is not None:
+            observer.setLocalTransform(agx.AffineMatrix4x4(agx.Quat(0.7, agx.Vec3(0, 1, 0)), agx.Vec3(1, 0, 3)))
+            assert agx.equivalent(frame.getMatrix(), anchor_transform * observer.getTransform())
