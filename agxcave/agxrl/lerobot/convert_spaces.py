@@ -132,12 +132,12 @@ def _bounded_relative_rotation_action(
     if not low <= high:
         raise ValueError("Pose action_bounds must satisfy low <= high.")
 
-    target_quaternion = np.asarray([target.x(), target.y(), target.z(), target.w()])
+    target_quaternion = np.asarray(target)
 
     def orientation_error(action: np.ndarray) -> np.ndarray:
         delta = agx.Vec3(*(action * scale + offset).tolist())
         rotation = resolve_relative_tool_rotation(current, delta, tilt_frame, heading)
-        quaternion = np.asarray([rotation.x(), rotation.y(), rotation.z(), rotation.w()])
+        quaternion = np.asarray(rotation)
         if np.dot(quaternion, target_quaternion) < 0:
             quaternion = -quaternion
         # Twice the quaternion chord distance approximates the angle error near the target.
@@ -150,7 +150,7 @@ def _bounded_relative_rotation_action(
         )
 
     angles, turn_constraint = _relative_tool_rotation_components(current, target, tilt_frame, heading)
-    analytic_action = (np.asarray([angles.x(), angles.y(), angles.z()]) - offset) / scale
+    analytic_action = (np.asarray(angles) - offset) / scale
     # Keep the closed-form solution when the turn is well determined. Near a horizontal tool axis,
     # a small turn constraint can amplify float32 noise and select large, opposing rotations.
     analytic_float32 = analytic_action.astype(np.float32)
