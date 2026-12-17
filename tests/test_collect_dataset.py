@@ -15,15 +15,18 @@ def test_explicit_dataset_root_is_a_path(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "step_dt, flags, expected_fps",
+    "step_dt, flags, expected_fps, expected_warning",
     [
-        (0.01 * 2, [], 50),
-        (10 / 60, [], 6),
-        (0.01 * 2, ["--fps", "30"], 30),
-        (0.08, ["--fps", "12"], 12),
+        (0.01 * 2, [], 50, None),
+        (10 / 60, [], 6, None),
+        (0.01 * 2, ["--fps", "30"], 30, None),
+        (0.08, ["--fps", "20"], 20, None),
+        (0.08, [], 12, "12.5 Hz"),
+        (1 / 12.8, [], 13, "12.8 Hz"),
+        (2.5, [], 1, "0.4 Hz"),
     ],
 )
-def test_dataset_fps(monkeypatch, tmp_path, step_dt, flags, expected_fps):
+def test_dataset_fps(monkeypatch, tmp_path, caplog, step_dt, flags, expected_fps, expected_warning):
     env = SimpleNamespace(unwrapped=SimpleNamespace(step_dt=step_dt))
     create_dataset = Mock(return_value=SimpleNamespace(fps=expected_fps))
     monkeypatch.setattr(collect_dataset, "create_env", lambda *args, **kwargs: env)
@@ -34,17 +37,24 @@ def test_dataset_fps(monkeypatch, tmp_path, step_dt, flags, expected_fps):
     collect_dataset.make_env_and_dataset(args, tmp_path, "test", headless=True)
 
     assert create_dataset.call_args.kwargs["fps"] == expected_fps
+    if expected_warning is None:
+        assert "command frequency" not in caplog.text
+    else:
+        assert expected_warning in caplog.text
+        assert f"{expected_fps} FPS" in caplog.text
 
 
-def test_fractional_task_frequency_requires_explicit_fps(monkeypatch, tmp_path):
-    env = Mock()
-    env.unwrapped.step_dt = 0.08
+def test_fractional_frequency_warning_reports_existing_dataset_fps(monkeypatch, tmp_path, caplog):
+    env = SimpleNamespace(unwrapped=SimpleNamespace(step_dt=0.08))
     monkeypatch.setattr(collect_dataset, "create_env", lambda *args, **kwargs: env)
+    monkeypatch.setattr(collect_dataset, "get_features_from_env", lambda *args, **kwargs: {})
+    monkeypatch.setattr(collect_dataset, "create_or_open_dataset", lambda **kwargs: SimpleNamespace(fps=30))
     args = collect_dataset.build_parser().parse_args(["--task", "test", "--dataset-id", "test"])
 
-    with pytest.raises(ValueError, match=r"12\.5 Hz.*--fps"):
-        collect_dataset.make_env_and_dataset(args, tmp_path, "test", headless=True)
-    env.close.assert_called_once()
+    collect_dataset.make_env_and_dataset(args, tmp_path, "test", on_exist="append", headless=True)
+
+    assert "12.5 Hz" in caplog.text
+    assert "30 FPS" in caplog.text
 
 
 @pytest.mark.parametrize("fps", ["0", "-1"])

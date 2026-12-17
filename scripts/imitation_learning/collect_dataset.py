@@ -328,15 +328,10 @@ def make_env_and_dataset(
         max_steps=args.max_steps,
     )
     fps = args.fps
+    command_hz = None
     if fps is None:
         command_hz = 1 / cast(ManagerBasedEnv, env.unwrapped).step_dt
-        fps = round(command_hz)
-        if fps < 1 or not math.isclose(command_hz, fps):
-            env.close()
-            raise ValueError(
-                f"Task command frequency ({command_hz:g} Hz) is not a positive integer. "
-                "Specify an integer frame rate with --fps."
-            )
+        fps = max(1, round(command_hz))
 
     image_type = "video" if args.use_videos else "image"
     features = get_features_from_env(
@@ -359,6 +354,13 @@ def make_env_and_dataset(
         use_videos=args.use_videos,
         on_exist=on_exist,
     )
+    if command_hz is not None and not math.isclose(command_hz, dataset.fps):
+        logger.warning(
+            "The task's command frequency is %g Hz, but dataset timestamps use %d FPS. "
+            "Use --fps to set the rate for new datasets.",
+            command_hz,
+            dataset.fps,
+        )
     logger.info("Dataset frame rate: %d FPS", dataset.fps)
 
     real_time = args.realtime if args.realtime is not None else (0.0 if headless else 1.0)
