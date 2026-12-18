@@ -1,4 +1,5 @@
 import importlib.util
+import math
 from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,6 +15,7 @@ pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for act
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction
+from agxcave.agxenvs.mdp.actions.tool_rotation import invert_relative_tool_rotation, resolve_relative_tool_rotation
 from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxrl.lerobot import convert_spaces
@@ -225,9 +227,9 @@ def test_task_space_pose_uses_rel_init_joint_positions_for_forward_kinematics():
     )
     converter._chain = SimpleNamespace(compute_FK_b=compute_fk_b)
 
-    position, quaternion = converter._get_pose([1.0, 2.0, 3.0], "rel_init_joint_pos")
+    position, quaternion, joint_state = converter._get_pose_and_joint_state([1.0, 2.0, 3.0], "rel_init_joint_pos")
 
-    assert captured_q == [11.0, 22.0]
+    assert captured_q == joint_state == [11.0, 22.0]
     assert (position, quaternion) == ("position", "quaternion")
 
 
@@ -512,19 +514,231 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, panda_
 def test_ee_absolute_relative_conversion_applies_source_and_target_scales(operation, expected):
     agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 
+    from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg
+
     converter = cast(Any, object.__new__(FromTaskSpaceConverter))
-    converter.cfg = SimpleNamespace(class_type=TaskSpacePoseAction)
+    converter.cfg = TaskSpacePoseActionCfg(asset_name="robot", chain_name="arm")
     converter._joint_names = ()
     converter._raw_actions = torch.zeros(6)
     converter._processed_actions = torch.zeros(6)
     converter._scale = torch.full((6,), 2.0)
     converter._converted_action_scale = [0.5] * 6
     converter._converted_action_offset = [0.25] * 6
-    converter._get_pose = lambda state, init_guess_type: (agx.Vec3(0.25, 0.5, 0.75), agx.Quat())
+    converter._get_pose_and_joint_state = lambda state, init_guess_type: (agx.Vec3(0.25, 0.5, 0.75), agx.Quat(), [])
 
     converted = getattr(converter, operation)([0.5, 1.0, 1.5, 0.0, 0.0, 0.0], [])
 
     np.testing.assert_allclose(converted, expected, atol=1e-6)
+
+
+@pytest.mark.parametrize("tilt_frame", ["ee", "base", "heading"])
+def test_pose_conversion_matches_live_action_in_each_tilt_frame(panda_conversion_env, monkeypatch, tilt_frame):
+    from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg
+    from agxcave.agxenvs.utils import parse_cfg
+
+    env = cast(ManagerBasedEnv, panda_conversion_env)
+    relative_cfg = TaskSpacePoseActionCfg(
+        asset_name="robot",
+        chain_name="arm",
+        scale=0.5,
+        action_bounds=(-0.35, 0.35),
+        use_relative_targets=True,
+        tilt_frame=tilt_frame,
+    )
+    absolute_cfg = TaskSpacePoseActionCfg(asset_name="robot", chain_name="arm", scale=0.25)
+    live_relative = TaskSpacePoseAction(relative_cfg, env)
+    live_absolute = TaskSpacePoseAction(absolute_cfg, env)
+    q = live_relative._get_current_q()
+    q[0] += 0.6
+    state = convert_spaces._apply_affine_map(q, live_relative._joints)
+    monkeypatch.setattr(live_relative, "_get_current_q", lambda: q)
+    command = [0.02, -0.01, 0.03, 0.3, -0.18, 0.26, -1.0]
+
+    live_relative.process_actions(torch.tensor(command[:6]))
+    expected_rotation, expected_position = live_relative._target
+
+    to_absolute = FromTaskSpaceConverter(relative_cfg, env, converted_action_scale=absolute_cfg.scale)
+    absolute = to_absolute.relative_to_absolute_action(command, state)
+    assert absolute[-1] == command[-1]
+    live_absolute.process_actions(torch.tensor(absolute[:6]))
+    actual_rotation, actual_position = live_absolute._target
+    np.testing.assert_allclose(np.asarray(actual_position), np.asarray(expected_position), atol=1e-6)
+    assert abs(np.dot(np.asarray(actual_rotation), np.asarray(expected_rotation))) == pytest.approx(1.0, abs=1e-7)
+
+    # The source absolute task has the default EE frame. The CLI must take the relative frame from the target.
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=relative_cfg)),
+    )
+    scale, offset, target_tilt_frame, target_action_bounds = convert_action_space._parse_new_action_space_from_task(
+        "agxcave/relative-target", "arm_action", "abs_to_rel", absolute_cfg, None, None
+    )
+    assert target_tilt_frame == tilt_frame
+    assert target_action_bounds == relative_cfg.action_bounds
+    to_relative = FromTaskSpaceConverter(
+        absolute_cfg, env, converted_action_scale=scale, converted_action_offset=offset or 0.0
+    )
+    processor = convert_action_space._resolve_processor(
+        to_relative, "abs_to_rel", target_tilt_frame=target_tilt_frame, target_action_bounds=target_action_bounds
+    )
+    recovered = processor(absolute, state)
+    np.testing.assert_allclose(recovered, command, atol=1e-5)
+
+
+@pytest.mark.parametrize("tilt_frame", ["base", "heading"])
+def test_half_turn_absolute_target_has_finite_relative_components(tilt_frame):
+    import agx
+
+    current = agx.Quat()
+    target = agx.Quat(math.pi, agx.Vec3(1.0, 0.0, 0.0))
+    heading = 0.6
+    limits = np.full(3, math.pi)
+    delta = invert_relative_tool_rotation(current, target, tilt_frame, heading, bounds=(-limits, limits))
+    assert delta is not None
+    actual = resolve_relative_tool_rotation(current, delta, tilt_frame, heading)
+    assert np.isfinite(np.asarray(delta)).all()
+    assert abs(np.dot(np.asarray(target), np.asarray(actual))) == pytest.approx(1.0, abs=1e-7)
+
+
+@pytest.fixture
+def require_analytic_rotation(monkeypatch):
+    def unexpected_solve(*args):
+        pytest.fail("Full turns about the original axes should give a valid analytic solution.")
+
+    monkeypatch.setattr("agxcave.agxenvs.mdp.actions.tool_rotation._solve_bounded_rotation", unexpected_solve)
+
+
+@pytest.mark.usefixtures("require_analytic_rotation")
+@pytest.mark.parametrize("tilt_frame", ["ee", "base", "heading"])
+def test_inverse_uses_equivalent_positive_turn_before_numerical_solve(tilt_frame):
+    import agx
+
+    current = agx.Quat()
+    target = agx.Quat(math.radians(-10), agx.Vec3(0, 0, 1))
+    bounds = (np.zeros(3), np.full(3, math.tau))
+    delta = invert_relative_tool_rotation(current, target, tilt_frame, bounds=bounds)
+    assert delta is not None
+    np.testing.assert_allclose(np.asarray(delta), [0, 0, math.radians(350)], atol=1e-10)
+
+
+@pytest.mark.parametrize("tilt_frame", ["base", "heading"])
+def test_inverse_recovers_equivalent_turn_near_horizontal_pose(tilt_frame):
+    import agx
+
+    current = agx.Quat(math.radians(89.99), agx.Vec3(0, 1, 0))
+    target = resolve_relative_tool_rotation(current, agx.Vec3(0, 0, math.radians(-10)), tilt_frame)
+    # With tilt fixed and only positive turns allowed, the only solution is +350 degrees.
+    bounds = (np.zeros(3), np.array([0.0, 0.0, math.tau]))
+    delta = invert_relative_tool_rotation(current, target, tilt_frame, bounds=bounds)
+    assert delta is not None
+    np.testing.assert_allclose(np.asarray(delta), [0, 0, math.radians(350)], atol=1e-10)
+
+
+@pytest.mark.usefixtures("require_analytic_rotation")
+@pytest.mark.parametrize("tilt_frame", ["ee", "base", "heading"])
+def test_inverse_wraps_about_the_original_rotation_axis(tilt_frame):
+    import agx
+
+    current = agx.Quat(0.4, agx.Vec3(0, 1, 0))
+    heading = 0.6
+    if tilt_frame == "ee":
+        axis = np.array([1.0, 2.0, -2.0]) / 3
+        original = axis * 0.3
+        expected = axis * (0.3 - 2 * math.tau)
+    else:
+        axis = np.array([0.6, -0.8])
+        original = np.append(axis * 0.3, -0.2)
+        expected = np.append(axis * (0.3 - 2 * math.tau), math.tau - 0.2)
+    target = resolve_relative_tool_rotation(current, agx.Vec3(*original.tolist()), tilt_frame, heading)
+    bounds = (expected - 0.01, expected + 0.01)
+    delta = invert_relative_tool_rotation(current, target, tilt_frame, heading, bounds=bounds)
+    assert delta is not None
+    np.testing.assert_allclose(np.asarray(delta), expected, atol=1e-10)
+    actual = resolve_relative_tool_rotation(current, delta, tilt_frame, heading)
+    assert abs(np.dot(np.asarray(target), np.asarray(actual))) == pytest.approx(1.0, abs=1e-10)
+
+
+def test_inverse_rejects_full_turn_on_only_one_component_of_a_tilt():
+    import agx
+
+    current = agx.Quat()
+    target = resolve_relative_tool_rotation(current, agx.Vec3(0.3, 0.4, 0), "base")
+    invalid = np.array([0.3 + math.tau, 0.4, 0])
+    bounds = (invalid - 0.01, invalid + 0.01)
+    assert invert_relative_tool_rotation(current, target, "base", bounds=bounds) is None
+
+
+def test_pose_rotation_bounds_apply_scale_sign_and_offset_per_axis():
+    low, high = convert_spaces._rotation_bounds_in_radians(
+        (-0.1, 0.2), scale=[1, 1, 1, -0.5, 0.25, 2.0], offset=[0, 0, 0, 0.03, -0.01, 0.1]
+    )
+    np.testing.assert_allclose(low, [-0.07, -0.035, -0.1])
+    np.testing.assert_allclose(high, [0.08, 0.04, 0.5])
+
+
+@pytest.mark.parametrize("tilt_frame", ["base", "heading"])
+@pytest.mark.parametrize("turn", [0.0, 0.01])
+def test_absolute_to_relative_handles_nearly_horizontal_rotations_within_target_bounds(tilt_frame, turn):
+    import agx
+
+    from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg
+    from agxcave.agxenvs.utils import agx_math
+
+    heading = 0.6
+    z_axis = agx.Vec3(0, 0, 1)
+    current = cast(
+        agx.Quat, agx.Quat(0.39, z_axis) * agx.Quat(math.pi / 2 + 1e-8, agx.Vec3(0, 1, 0)) * agx.Quat(0.73, z_axis)
+    )
+    target = resolve_relative_tool_rotation(current, agx.Vec3(0, 0, turn), tilt_frame, heading)
+    angle, axis = agx_math.angle_axis_from(target)
+    absolute = np.asarray([0, 0, 0, *(axis * angle)], dtype=np.float32)
+
+    converter = cast(Any, object.__new__(FromTaskSpaceConverter))
+    converter.cfg = TaskSpacePoseActionCfg(asset_name="robot", chain_name="arm")
+    converter._raw_actions = torch.zeros(6)
+    converter._processed_actions = torch.zeros(6)
+    converter._scale = torch.ones(6)
+    converter._converted_action_scale = [1.0, 1.0, 1.0, -0.5, 0.5, 0.5]
+    converter._converted_action_offset = 0.0
+    converter._get_pose_and_joint_state = lambda state, init_guess_type: (agx.Vec3(), current, [heading])
+    processor = convert_action_space._resolve_processor(
+        converter, "abs_to_rel", target_tilt_frame=tilt_frame, target_action_bounds=(-0.1, 0.1)
+    )
+    converted = processor(absolute.tolist())
+    rotation_action = np.asarray(converted[3:6])
+    assert np.linalg.norm(rotation_action) <= 2 * turn + 1e-5
+    assert np.all(np.abs(rotation_action) <= 0.1)
+    angles = agx.Vec3(*(rotation_action * np.asarray(converter._converted_action_scale[3:])).tolist())
+    actual = resolve_relative_tool_rotation(current, angles, tilt_frame, heading)
+    np.testing.assert_allclose(np.asarray(actual), np.asarray(target), rtol=0, atol=5e-7)
+
+    fixed_processor = convert_action_space._resolve_processor(
+        converter, "abs_to_rel", target_tilt_frame=tilt_frame, target_action_bounds=(0.0, 0.0)
+    )
+    if turn:
+        with pytest.raises(convert_spaces.UnrepresentableRotationError, match="destination rotation action bounds"):
+            fixed_processor(absolute.tolist())
+    else:
+        assert fixed_processor(absolute.tolist()) == [0.0] * 6
+
+
+def test_unrepresentable_rotation_uses_recorded_pose_and_reports_failing_frame(tmp_path):
+    parquet_path = tmp_path / "data/chunk-000/file-000.parquet"
+    parquet_path.parent.mkdir(parents=True)
+    convert_action_space.pd.DataFrame(
+        {"index": [12], "episode_index": [3], "action": [[0.0] * 6], "observation.state": [[0.0] * 6]}
+    ).to_parquet(parquet_path)
+
+    def convert_pose(action, state):
+        assert state is not None
+        raise convert_spaces.UnrepresentableRotationError("Could not match the target orientation within bounds.")
+
+    with pytest.raises(RuntimeError, match="frame index 12.*within bounds"):
+        convert_action_space._rewrite_action_parquets(tmp_path, convert_pose, expected_action_dim=6)
+    assert convert_action_space._rewrite_action_parquets(
+        tmp_path, convert_pose, expected_action_dim=6, drop_failed_episodes=True
+    ) == {3}
 
 
 @pytest.mark.parametrize(

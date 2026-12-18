@@ -219,6 +219,8 @@ uv run scripts/imitation_learning/convert_action_space.py \
 ```
 
 For absolute/relative conversions, the task stored as `robot_type` in the source dataset metadata determines whether actions are interpreted in joint or end-effector space.
+For pose actions, `abs_to_rel` matches the recorded orientation within the rotation action bounds of `--task-new-dataset`, or within the source task's bounds when no destination task is supplied. If the converter cannot find a matching command within those bounds, it reports the failing frame. Use `--drop-failed-episodes` to skip episodes with such frames.
+For pose actions, `rel_to_abs` uses the source task's `tilt_frame`. `abs_to_rel` uses the target task's `tilt_frame` when `--task-new-dataset` is supplied and the source task's setting otherwise.
 Only the selected action term is converted. Action dimensions belonging to other terms, such as gripper commands, are copied unchanged.
 
 > **Note:** For conversions that use joint state, the script assumes that the first `N` entries in the feature selected by `--state-feature` correspond to the joint positions, expressed either as absolute positions or relative to the robot's initial pose. The selected feature defaults to `observation.state`. Use `--joint-position-mode absolute` when the joint positions are absolute, or `--joint-position-mode rel_init` when they are relative to the robot's initial pose.

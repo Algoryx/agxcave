@@ -19,15 +19,18 @@ from lerobot.datasets.dataset_tools import delete_episodes, recompute_stats
 from tqdm import tqdm
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+from agxcave.agxenvs.managers.manager_term_cfg import ActionBounds
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     JointPositionActionCfg,
     TaskSpaceActionCfg,
     TaskSpacePoseActionCfg,
+    TiltFrame,
 )
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.lerobot.convert_spaces import (
     FromJointSpaceConverter,
     FromTaskSpaceConverter,
+    UnrepresentableRotationError,
     create_action_space_converter,
 )
 from agxcave.agxrl.lerobot.dataset_utils import WriteMode, ensure_output_path
@@ -75,8 +78,9 @@ def parse_args() -> argparse.Namespace:
         type=str,
         default=None,
         help=(
-            "AGX Cave task for the converted dataset; used to obtain the target action-term scale and offset, "
-            "and used as 'robot_type' metadata in the new dataset."
+            "AGX Cave task for the converted dataset. Provides the target action-term scale and offset "
+            "and sets the new dataset's 'robot_type' metadata. For abs_to_rel pose conversions, "
+            "it also determines the target tilt frame and rotation action bounds."
         ),
     )
     p.add_argument("--dataset-id", required=True, help="Source dataset repo_id to convert.")
@@ -157,6 +161,9 @@ def parse_args() -> argparse.Namespace:
 def _resolve_processor(
     converter: FromTaskSpaceConverter | FromJointSpaceConverter,
     operation: str,
+    *,
+    target_tilt_frame: TiltFrame | None = None,
+    target_action_bounds: ActionBounds | None = None,
 ) -> Callable:
     if operation == "ee_to_joint":
         if not isinstance(converter, FromTaskSpaceConverter):
@@ -167,6 +174,14 @@ def _resolve_processor(
             raise RuntimeError("Source actions are in task space and cannot be converted from joint space.")
         return converter.transform_action_space
     if operation == "abs_to_rel":
+        if isinstance(converter, FromTaskSpaceConverter) and (
+            target_tilt_frame is not None or target_action_bounds is not None
+        ):
+            return functools.partial(
+                converter.absolute_to_relative_action,
+                target_tilt_frame=target_tilt_frame,
+                target_action_bounds=target_action_bounds,
+            )
         return converter.absolute_to_relative_action
     if operation == "rel_to_abs":
         return converter.relative_to_absolute_action
@@ -326,6 +341,8 @@ def _parse_new_action_space_from_task(
 ) -> tuple[
     float | Sequence[float] | None,
     float | Sequence[float] | None,
+    TiltFrame | None,
+    ActionBounds | None,
 ]:
     from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
@@ -365,7 +382,9 @@ def _parse_new_action_space_from_task(
         converted_action_offset = getattr(arm_action, "offset", None)
         if type(converted_action_offset) is dict:
             converted_action_offset = list(converted_action_offset.values())
-    return converted_action_scale, converted_action_offset
+    if isinstance(arm_action, TaskSpacePoseActionCfg):
+        return converted_action_scale, converted_action_offset, arm_action.tilt_frame, arm_action.action_bounds
+    return converted_action_scale, converted_action_offset, None, None
 
 
 def _convert_action(
@@ -429,29 +448,32 @@ def _rewrite_action_parquets(
                 state = None
             episode_index = int(episode_index)
 
-            converted_action = _convert_action(
-                action=action,
-                action_processor=action_processor,
-                last_converted_action=last_converted_action,
-                state=state,
-                episode_index=episode_index,
-                last_episode_index=last_episode_index,
-                use_last_converted_action_as_seed=use_last_converted_action_as_seed,
-                use_state=use_state,
-            )
+            failure_reason = "Ensure the source action is reachable by the target action space."
+            try:
+                converted_action = _convert_action(
+                    action=action,
+                    action_processor=action_processor,
+                    last_converted_action=last_converted_action,
+                    state=state,
+                    episode_index=episode_index,
+                    last_episode_index=last_episode_index,
+                    use_last_converted_action_as_seed=use_last_converted_action_as_seed,
+                    use_state=use_state,
+                )
+            except UnrepresentableRotationError as exc:
+                # The recorded pose is essential to abs_to_rel; retrying with the reset pose could hide the error.
+                converted_action = None
+                failure_reason = str(exc)
 
             if converted_action is None:
                 if not drop_failed_episodes:
-                    raise RuntimeError(
-                        f"Action conversion failed for dataset frame index {index}. "
-                        "Ensure the source action is reachable by the target action space; "
-                        "inverse kinematics may fail when the requested target pose is unreachable."
-                    )
+                    raise RuntimeError(f"Action conversion failed for dataset frame index {index}. {failure_reason}")
                 failed_episodes.add(int(episode_index))
                 logger.warning(
-                    "Action conversion failed for dataset frame index %s; episode %s will be dropped.",
+                    "Action conversion failed for dataset frame index %s; episode %s will be dropped. %s",
                     index,
                     episode_index,
+                    failure_reason,
                 )
                 converted_actions.append(np.zeros(expected_action_dim, dtype=np.float32).tolist())
                 continue
@@ -526,14 +548,18 @@ def main() -> None:
     _warn_if_source_action_is_relative(source_action_cfg, args.source_action_term, args.operation)
     converted_action_scale = args.converted_scale
     converted_action_offset = args.converted_offset
+    target_tilt_frame = None
+    target_action_bounds = None
     if args.task_new_dataset is not None:
-        converted_action_scale, converted_action_offset = _parse_new_action_space_from_task(
-            args.task_new_dataset,
-            args.source_action_term,
-            args.operation,
-            source_action_cfg,
-            converted_action_scale,
-            converted_action_offset,
+        converted_action_scale, converted_action_offset, target_tilt_frame, target_action_bounds = (
+            _parse_new_action_space_from_task(
+                args.task_new_dataset,
+                args.source_action_term,
+                args.operation,
+                source_action_cfg,
+                converted_action_scale,
+                converted_action_offset,
+            )
         )
 
     converted_action_scale = converted_action_scale or DEFAULT_ACTION_SCALE
@@ -551,7 +577,9 @@ def main() -> None:
             converted_action_scale=converted_action_scale,
             converted_action_offset=converted_action_offset,
         )
-        converter_processor = _resolve_processor(converter, args.operation)
+        converter_processor = _resolve_processor(
+            converter, args.operation, target_tilt_frame=target_tilt_frame, target_action_bounds=target_action_bounds
+        )
         action_manager = man_env.action_manager
         _validate_action_layout(original_ds.meta.features, action_manager)
         source_action_slice = _resolve_action_term_slice(action_manager, args.source_action_term)
