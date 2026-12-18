@@ -1,7 +1,7 @@
 import gymnasium as gym
 import pytest
 
-from agxcave.agxenvs.sensors import CameraSensorCfg
+from agxcave.agxenvs.sensors import CameraCfg
 from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainBaseCfg
 from agxcave.agxenvs.utils.cleanup import CleanupStack
@@ -25,7 +25,7 @@ CAMERA_TASK_IDS = [
     task_id
     for task_id in AGXCAVE_TASK_IDS
     if any(
-        isinstance(asset_cfg, CameraSensorCfg)
+        isinstance(asset_cfg, CameraCfg)
         for asset_cfg in vars(parse_env_cfg(task_id, headless=True, render_interval=0).scene).values()
     )
 ]

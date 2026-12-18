@@ -18,7 +18,7 @@ from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.noise import NoiseCfg
 
-from camera_output_utils import CameraOutput
+from camera_output_utils import CameraOutput, TEST_CAMERA_CFG
 
 
 def values(env: SimpleNamespace, offset: float = 0.0) -> torch.Tensor:
@@ -124,24 +124,26 @@ def test_group_history_settings_restore_from_yaml_and_reset_to_none():
 
 
 @pytest.fixture(params=["rgb", "depth"])
-def builtin_camera(request):
+def builtin_camera(request, sim_ctx, monkeypatch):
     from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
     from agxcave.agxenvs.mdp.observations import camera_depth, camera_rgb
-    from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg
+    from agxcave.agxenvs.sensors import OpenPLXCamera
 
     depth = request.param == "depth"
-    shape = (2, 4) if depth else (2, 4, 3)
+    output_name = "depth_output" if depth else "color_output"
+    shape = (32, 64, 1) if depth else (32, 64, 3)
     image = np.arange(np.prod(shape), dtype=np.float32 if depth else np.uint8).reshape(shape)
     with CleanupStack() as cleanup:
-        sensor = CameraSensor(CameraSensorCfg(width=4, height=2, depth_camera=depth))
+        sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=(output_name,)))
         cleanup.callback(sensor.close)
-        output = CameraOutput(image)
-        sensor._output = output
+        output = CameraOutput(output_name, image)
+        monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.read_as_memoryview)
         env = SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
         term = ObservationTermCfg(
-            func=camera_depth if depth else camera_rgb, params={"camera_cfg": SceneEntityCfg(name="camera")}
+            func=camera_depth if depth else camera_rgb,
+            params={"camera_cfg": SceneEntityCfg(name="camera"), "output_name": output_name},
         )
-        expected_hwc = image[..., None] if depth else image.astype(np.float32) / 255
+        expected_hwc = image if depth else image.astype(np.float32) / 255
         yield env, sensor, output, term, expected_hwc
 
 
@@ -315,7 +317,9 @@ def test_builtin_cameras_through_manager_with_history(builtin_camera, flatten):
     camera.image = camera.image + 5
     sensor.update(0.01)
     image_obs = cast(dict[str, torch.Tensor], manager.compute()["images"])["value"]
-    expected[:, -1] += 5 if sample.shape[1] == 1 else 5 / 255
+    # Normalize after the uint8 addition so wrapped RGB values are preserved.
+    next_frame = torch.from_numpy(camera.image).permute(2, 0, 1)
+    expected[:, -1] = next_frame.float() / 255 if next_frame.dtype == torch.uint8 else next_frame
     expected = expected.flatten(1) if flatten else expected
     torch.testing.assert_close(image_obs, expected)
     assert manager.group_obs_term_dim["images"] == [tuple(expected.shape)]

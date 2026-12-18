@@ -1,2 +1,2 @@
-  - Introduce `SensorAnchorCfg` and use it to position cameras, height scanners, and lidars. Sensors attached to an observer follow changes to its position and orientation.
+  - Introduce `SensorAnchorCfg` and use it to position cameras, height scanners, and lidars. Sensor anchors attached to an observer follow changes to its position and orientation.
   - Breaking change: Remove obsolete `SensorCfg.name` field.

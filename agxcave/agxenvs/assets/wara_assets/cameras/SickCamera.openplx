@@ -1,0 +1,11 @@
+SickCamera is AGXCaveCameras.Variants.SICK.PLB_522.Camera:
+    logic:
+        sensor:
+            horizontal_resolution: 309
+            vertical_resolution: 258
+            shutter_speed: 6.5e-3
+
+        stereo_depth_output:
+            # Disable automatic capture, since WARA task currently only uses RGB.
+            framerate: 0.0
+            .agx_sensor_camera_output_preview: false

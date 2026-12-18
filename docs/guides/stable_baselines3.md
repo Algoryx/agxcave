@@ -147,23 +147,27 @@ Mixing float and `uint8` images in the same dictionary policy is not currently s
 
 With SB3's default feature extractor, float images cannot be combined with non-image 3D observation tensors: SB3 treats every 3D tensor as an image. Vector observations can be combined with float images.
 
+Configure the camera with `OpenPLXCameraCfg` and set the observation term's `output_name` to one of the camera's configured `output_names`.
+
+With rendering enabled, the first camera observation after reset captures the settled scene without advancing physics. Custom models need a `Sensors.Signals.CameraCaptureInput` named `capture` targeting the camera logic, with `marshalling.value.size: 1`. Bundled models inherit this input from the base camera.
+
 **RGB images**
 
-Float camera terms must declare their bounds using `clip`. For example, `camera_rgb` returns values in `[0, 1]`, but its observation space remains unbounded unless you set `clip=(0.0, 1.0)`:
+`mdp.camera_rgb` scales unsigned integer pixels to `[0, 1]` and expects floating-point pixels to already be in that range. Set `clip=(0.0, 1.0)` to give SB3 a bounded observation space.
 
 ```python
 rgb = ObservationTermCfg(
     func=mdp.camera_rgb,
-    params={"camera_cfg": SceneEntityCfg(name="camera")},
+    params={"camera_cfg": SceneEntityCfg(name="camera"), "output_name": "color_output"},
     clip=(0.0, 1.0),
 )
 ```
 
-Raw `camera_rgb_raw` terms do not need `clip`: their bounds are inferred from the `uint8` dtype.
+Use `mdp.camera` to read a named output with its original pixel values and dtype. `mdp.camera_rgb` and `mdp.camera_depth` return `float32` tensors. The built-in camera observation terms return zero-filled tensors when a frame is unavailable.
 
 **Depth images**
 
-For depth observations, configure `max_depth` and an appropriate `invalid_value` before clipping. These settings normalize metric depths and handle non-finite values.
+In `mdp.camera_depth`, set `invalid_value` to replace non-finite pixels. Set `max_depth` to clip finite values to `[0, max_depth]` and divide them by `max_depth`. If you omit `max_depth`, finite depth values keep their original scale.
 
 **Observation and reward normalization**
 

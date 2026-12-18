@@ -175,6 +175,13 @@ heights when its config uses `update_terrain_heights_every="reset"`. The next
 observation then rebuilds the interpolation data from the current AGX terrain
 heightfield.
 
+Mounted cameras restore their original pose relative to the parent body and
+match its motion on reset. After reset events, `scene.post_reset_relaxation()`
+calls `sync_to_mount()` on each sensor before any physics step, even when
+relaxation is disabled. This keeps a teleported parent and its camera aligned
+without forcing the lock joint to correct their separation. World-mounted
+cameras return to their original pose with zero velocity.
+
 After relaxation, the environment calls `reset_after_relaxation(steps)` on each
 sensor. This invalidates readings taken during reset setup and restarts the
 sampling clock so manager baselines and initial observations use the settled scene.

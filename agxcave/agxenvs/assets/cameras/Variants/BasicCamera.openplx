@@ -1,0 +1,45 @@
+import $"{AGX_DATA_DIR}/models/openplx/basic_camera.obj" as AGXBasicCamera.Visual
+
+Camera is Assets.Base:
+    body:
+        inertia:
+            mass: 1.0
+            tensor: Physics3D.Bodies.Inertia.symmetric_tensor({ 1.0, 1.0, 1.0 }, 0.0, 0.0, 0.0)
+
+        visual is AGXBasicCamera.Visual
+
+        anchor_connector:
+            position: { 0, 0, 0 }
+            # Compensate for rotated visual.
+            normal: -Math.Vec3.X_AXIS()
+
+        logic_connector:
+            position: { -53.0e-3, 0.0, 14.5e-3 }
+            # Compensate for rotated visual.
+            normal: -Math.Vec3.X_AXIS()
+
+    logic:
+        lens becomes Sensors.Optics.Lenses.CameraLens with Sensors.Optics.Lenses.Traits.Autofocus:
+            focal_length: 1.88e-3
+            f_stop: 2.0
+            minimum_focus_distance: 0.1
+
+        sensor becomes Sensors.Optics.CameraCMOSSensor with Sensors.Optics.Traits.GlobalElectronicShutter, Sensors.Optics.Traits.AutoExposure:
+            width: 2066.4e-6
+            height: 1549.8e-6
+            horizontal_resolution: 640
+            vertical_resolution: 480
+            ISO: 100
+            shutter_speed: 5.6e-3
+            dynamic_range: 11.3
+
+        output is Sensors.Signals.CameraColorOutput:
+            source: logic
+            horizontal_resolution: logic.sensor.horizontal_resolution
+            vertical_resolution: logic.sensor.vertical_resolution
+            framerate: 60.0
+
+            .agx_sensor_camera_output_preview: true
+
+    signal_interface:
+        color_output is Sensors.Signals.CameraColorOutput: logic.output

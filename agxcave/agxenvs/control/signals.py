@@ -2,6 +2,7 @@ import logging
 from typing import Any, Dict
 
 import agxOpenPLX
+import openplx
 from agxPythonModules.openplx.control import PyControlInterface
 from agxPythonModules.agxRender.environment import simulation
 
@@ -16,9 +17,12 @@ class Signals(DeallocateableStepEventListener):
         simulation().add(self)
 
         self._scene = plx_load_result.scene()
-        self.interface = self._scene.getObject(signal_interface)
-        if self.interface is None:
+        interface = self._scene.getObject(signal_interface) if self._scene is not None else None
+        if interface is None:
             raise RuntimeError(f"Could not find OpenPLX signal interface {signal_interface!r}.")
+        if not isinstance(interface, openplx.Physics.Signals.SignalInterface):
+            raise TypeError(f"Object {signal_interface!r} is not a signal interface")
+        self.interface = interface
         self._control = PyControlInterface(
             plx_load_result,
             self.interface,

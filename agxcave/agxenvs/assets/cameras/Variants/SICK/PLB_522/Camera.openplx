@@ -1,0 +1,48 @@
+# SICK PLB-522 stereo depth+RGB camera, i.e the Ensenso C57-6/975-S.
+
+import @"house.obj" as PLB_522_house.Visual
+import @"accent_left.obj" as PLB_522_accent_left.Visual
+import @"accent_right.obj" as PLB_522_accent_right.Visual
+
+const body_material is Visuals.Materials.Material:
+	with Visuals.Materials.SurfaceFeatures.BaseColor
+	with Visuals.Materials.SurfaceFeatures.Roughness
+	with Visuals.Materials.SurfaceFeatures.Metallic
+	base_color_tint: { 0.05, 0.05, 0.05, 1.0}
+	roughness: 0.5
+	metallic: 0.0
+
+const accent_material is Visuals.Materials.Material:
+	with Visuals.Materials.SurfaceFeatures.BaseColor
+	with Visuals.Materials.SurfaceFeatures.Roughness
+	with Visuals.Materials.SurfaceFeatures.Metallic
+	base_color_tint: { 0, 0.201556, 0.520996, 1.0}
+	roughness: 0.5
+	metallic: 0.0
+
+Camera is Assets.SICK_PLB_Base:
+    width: 0.290
+    stereo_camera_lens_spacing: 0.240
+    focus_distance: 0.975
+
+    body:
+        inertia.mass: 1.160
+        house_visual is PLB_522_house.Visual with Visuals.Materials.VisualMaterialOverrideTrait:
+            material_override: body_material
+            local_transform:
+                position.x: -thickness / 2
+                rotation: Math.Quat.from_euler_angles(0.0, 0.0, Math.Functions.deg_to_rad(90.0))
+        accent_left_visual is PLB_522_accent_left.Visual with Visuals.Materials.VisualMaterialOverrideTrait:
+            material_override: accent_material
+            local_transform:
+                position.x: -thickness / 2
+                rotation: Math.Quat.from_euler_angles(0.0, 0.0, Math.Functions.deg_to_rad(90.0))
+        accent_right_visual is PLB_522_accent_right.Visual with Visuals.Materials.VisualMaterialOverrideTrait:
+            material_override: accent_material
+            local_transform:
+                position.x: -thickness / 2 - 0.002150
+                position.y: -0.108000
+                rotation: Math.Quat.from_euler_angles(0.0, 0.0, Math.Functions.deg_to_rad(90.0))
+
+    logic.stereo_depth_output:
+        .agx_sensor_camera_output_preview: true
