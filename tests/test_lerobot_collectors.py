@@ -82,7 +82,7 @@ class FakeEnv:
 class FakeObservationManager:
     def __init__(self):
         self.active_terms = {"state": ["position"]}
-        self.group_obs_term_dim = {"state": [(1,)]}
+        self.group_obs_term_dim: dict[str, list[tuple[int, ...]]] = {"state": [(1,)]}
         self.group_obs_concatenate = {"state": True}
         self.group_obs_dim = {"state": (1,)}
         self.group_obs_history_length = {"state": {"position": 1}}
@@ -122,6 +122,57 @@ def test_collection_rejects_unsupported_image_channels():
     env.observation_manager.group_obs_history_length = {"images": {"front": 1}}
     with pytest.raises(ValueError, match=r"images\.front.*4 channels"):
         get_features_from_env(env)
+
+
+@pytest.mark.parametrize("invalid_pixel", [np.nan, np.inf, -np.inf])
+def test_collect_episode_preserves_nonfinite_depth_and_warns_once_per_feature(invalid_pixel, caplog):
+    class DepthEnv:
+        def __init__(self):
+            self.unwrapped = self
+            self.action_manager = FakeActionManager()
+            self._steps = 0
+
+        def reset(self):
+            return {"images": {"front": torch.ones(1, 1, 2, 4), "rear": torch.ones(1, 1, 2, 4)}}, {}
+
+        def step(self, action):
+            self._steps += 1
+            depth = torch.ones(1, 1, 2, 4)
+            depth[0, 0, 1, 3] = invalid_pixel
+            return {"images": {"front": depth, "rear": depth}}, 0.0, self._steps == 3, False, {}
+
+    keys = ["observation.images.front", "observation.images.rear"]
+    depth_feature = {
+        "dtype": "image",
+        "shape": (1, 2, 4),
+        "names": ["channel", "height", "width"],
+        "info": {"is_depth_map": True, "depth_unit": "m"},
+    }
+    features = {
+        "action": FEATURES["action"],
+        **dict.fromkeys(keys, depth_feature),
+    }
+    dataset = FakeDataset()
+    collector = LeRobotCollector(
+        cast(gym.Env, DepthEnv()),
+        cast(LeRobotDataset, dataset),
+        features,
+        task_name="lift cube",
+        control="policy",
+        policy=lambda obs: np.array([3.0], dtype=np.float32),
+    )
+
+    with caplog.at_level(logging.WARNING, logger="agxcave.agxrl.lerobot.collectors"):
+        assert collector.collect_episode() == 3
+    assert len(dataset.frames) == 3
+    assert len(caplog.messages) == 2
+    for key in keys:
+        assert sum(key in message and "statistics" in message for message in caplog.messages) == 1
+        expected = np.ones((2, 4, 1), dtype=np.float32)
+        np.testing.assert_array_equal(dataset.frames[0][key], expected)
+        expected[1, 3, 0] = invalid_pixel
+        for frame in dataset.frames[1:]:
+            np.testing.assert_array_equal(frame[key], expected)
 
 
 def test_collect_episode_records_observation_before_action_step():

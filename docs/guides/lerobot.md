@@ -95,10 +95,16 @@ Collection behavior to keep in mind:
   group and set `concatenate_terms=False` on that group. LeRobot collection
   treats each term with shape `(batch, 3, height, width)` as RGB and
   `(batch, 1, height, width)` as depth.
-- For recorded depth terms, leave `max_depth` unset to keep depths in
-  meters and set a finite `invalid_value`, such as `0.0`, for missing pixels.
-  LeRobot includes that replacement value in the dataset statistics.
+- Return depth in meters. The collector labels all depth values as meters without
+  checking or converting their units. With `camera_depth`, leave `max_depth` unset
+  to avoid normalization.
   Depth is stored as lossless images, including when `--use-videos` stores RGB as video.
+- Each collector logs one warning per depth feature if it encounters NaN or
+  infinity and continues recording those values unchanged. These pixels can
+  make dataset statistics unusable for normalization. If you clean the depth
+  data after collection, recompute the statistics before training. To replace
+  missing pixels during collection, use `invalid_value=0.0` with `camera_depth`.
+  LeRobot includes the replacement value in the statistics.
 - By default, episodes end at the task's step limit or on a teleoperation
   termination request. Use `--max-steps` to override the step limit.
   With `--keep-task-terminations`, the task keeps its own step limit and rules

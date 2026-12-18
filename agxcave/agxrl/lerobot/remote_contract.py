@@ -37,11 +37,11 @@ def feature_spec(name: str, feature: dict, semantics: str) -> FeatureSpec:
     """Convert AGX Cave's CHW dataset schema to canonical remote HWC RGB or vector data."""
     shape = tuple(feature["shape"])
     if feature["dtype"] in {"image", "video"}:
-        if is_depth_map(feature) or "depth_normalization_max_m" in (feature.get("info") or {}):
-            raise ValueError(f"Depth input {name!r} requires synchronous playback. Use 'agxcave play lerobot'.")
         if len(shape) != 3:
             raise ValueError(f"Expected CHW RGB image for {name!r}, got {shape}.")
         channels, height, width = shape
+        if channels == 1 or is_depth_map(feature):
+            raise ValueError(f"Depth input {name!r} requires synchronous playback. Use 'agxcave play lerobot'.")
         return FeatureSpec(name, (height, width, channels), "uint8", kind="rgb", semantics=semantics)
     return FeatureSpec(name, shape, feature["dtype"], names=tuple(feature["names"] or ()), semantics=semantics)
 

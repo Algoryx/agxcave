@@ -1,1 +1,1 @@
-  - LeRobot collection identifies single-channel images as depth and records them losslessly in meters.
+  - LeRobot collection records single-channel depth images losslessly in meters and warns when it encounters NaN or infinity. Recording continues with the original values.

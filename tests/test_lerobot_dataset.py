@@ -100,7 +100,7 @@ def test_image_features_use_each_terms_channel_count_before_reset():
 
     calls = []
 
-    def image(env, channels, invalid_value=None):
+    def image(env, channels):
         calls.append(channels)
         return torch.zeros((1, channels, 4, 8))
 
@@ -108,7 +108,7 @@ def test_image_features_use_each_terms_channel_count_before_reset():
     class Images(ObservationGroupCfg):
         concatenate_terms: bool = False
         front: ObservationTermCfg = ObservationTermCfg(func=image, params={"channels": 3})
-        rear: ObservationTermCfg = ObservationTermCfg(func=image, params={"channels": 1, "invalid_value": 0.0})
+        rear: ObservationTermCfg = ObservationTermCfg(func=image, params={"channels": 1})
 
     env = _camera_env(Images(), {})
     features = get_features_from_env(env, "video")
@@ -216,27 +216,23 @@ def _depth_features(**params) -> dict[str, dict[str, Any]]:
     return get_features_from_env(_camera_env(DepthObservations(), sensors))
 
 
-def test_lerobot_collection_rejects_normalized_depth_before_creating_dataset(tmp_path):
+def test_lerobot_depth_metadata_is_independent_of_max_depth():
     features = _depth_features(max_depth=8.0)
-    output_root = tmp_path / "normalized_depth"
-
-    with pytest.raises(ValueError, match=r"Remove 'max_depth'.*observation\.images\.depth"):
-        create_or_open_dataset(
-            repo_id="agx/normalized_depth", fps=10, features=features, output_root=output_root, use_videos=False
-        )
-    assert not output_root.exists()
+    depth = features["observation.images.depth"]
+    assert depth["dtype"] == "image"
+    assert depth["info"] == {"is_depth_map": True, "depth_unit": "m"}
 
 
 @pytest.mark.parametrize("params", [{}, {"invalid_value": None}], ids=["omitted", "none"])
-def test_lerobot_collection_requires_depth_invalid_value(params, tmp_path):
+def test_lerobot_collection_allows_depth_without_replacement(params, tmp_path):
     features = _depth_features(**params)
-    output_root = tmp_path / "metric_depth"
-
-    with pytest.raises(ValueError, match=r"finite 'invalid_value'.*observation\.images\.depth"):
-        create_or_open_dataset(
-            repo_id="agx/metric_depth", fps=10, features=features, output_root=output_root, use_videos=False
-        )
-    assert not output_root.exists()
+    dataset = create_or_open_dataset(
+        repo_id="agx/metric_depth", fps=10, features=features, output_root=tmp_path / "metric_depth", use_videos=False
+    )
+    try:
+        assert dataset.features["observation.images.depth"]["info"] == {"is_depth_map": True, "depth_unit": "m"}
+    finally:
+        dataset.finalize()
 
 
 def test_task_space_acceptance_annotation_round_trips_as_int64(tmp_path):

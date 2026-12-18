@@ -274,7 +274,7 @@ def test_contract_export_selects_checkpoint_features_and_closes_environment(
     assert env.close.call_count == 2
 
 
-@pytest.mark.parametrize("info", [{"is_depth_map": True, "depth_unit": "m"}, {"depth_normalization_max_m": 8.0}])
+@pytest.mark.parametrize("info", [{"is_depth_map": True, "depth_unit": "m"}, {}])
 def test_contract_export_rejects_depth_checkpoint(tmp_path, monkeypatch, info):
     name = "observation.images.range"
     model = tmp_path / "model"
