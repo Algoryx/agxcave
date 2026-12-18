@@ -15,7 +15,12 @@ from scripts.teleoperation_agent import log_episode_summary
 
 @pytest.mark.parametrize("retained_outcome", [None, "success", "failure"])
 def test_idle_teleoperation_summary_ignores_retained_task_outcomes(caplog, retained_outcome):
-    extras: dict[str, object] = {"terminated": True, "truncated": False, "Episode_Termination/teleoperation": 1}
+    extras: dict[str, object] = {
+        "episode_length": 7,
+        "terminated": True,
+        "truncated": False,
+        "Episode_Termination/teleoperation": 1,
+    }
     if retained_outcome is not None:
         extras.update(
             termination_reason=retained_outcome,
@@ -25,7 +30,7 @@ def test_idle_teleoperation_summary_ignores_retained_task_outcomes(caplog, retai
     original = deepcopy(info)
 
     with caplog.at_level(logging.INFO, logger="scripts.teleoperation_agent"):
-        log_episode_summary(7, 2.5, info)
+        log_episode_summary(2.5, info)
 
     assert caplog.messages == [
         "Episode complete: 7 steps, reward: 2.50, termination: manual due to: ['Episode_Termination/teleoperation']",
@@ -44,6 +49,7 @@ def test_action_summary_preserves_task_and_teleoperation_causes(
     caplog, action_source, teleop_terminated, task_reason, task_outcome
 ):
     extras = {
+        "episode_length": 4,
         "terminated": teleop_terminated or task_reason in ("success", "failure"),
         "truncated": task_reason == "timeout",
         "Episode_Termination/success": int(task_reason == "success"),
@@ -59,7 +65,7 @@ def test_action_summary_preserves_task_and_teleoperation_causes(
     original = deepcopy(info)
 
     with caplog.at_level(logging.INFO, logger="scripts.teleoperation_agent"):
-        log_episode_summary(4, -1.25, info)
+        log_episode_summary(-1.25, info)
 
     reasons = [f"Episode_Termination/{task_reason}"] if task_reason else []
     if teleop_terminated:
@@ -73,11 +79,11 @@ def test_action_summary_preserves_task_and_teleoperation_causes(
 
 
 def test_teleoperation_agent_reports_manual_and_task_outcomes(monkeypatch, caplog):
-    script = Path(__file__).resolve().parents[1] / "scripts" / "teleoperation_agent.py"
     outcomes = iter(
         [
             {
                 "extras": {
+                    "episode_length": 1,
                     "Episode_Termination/success": 1,
                     "Episode_Termination/teleoperation": 0,
                     "termination_reason": "success",
@@ -86,13 +92,18 @@ def test_teleoperation_agent_reports_manual_and_task_outcomes(monkeypatch, caplo
                 "teleop_terminate_episode": False,
             },
             {
-                "extras": {"Episode_Termination/success": 0, "Episode_Termination/teleoperation": 1},
+                "extras": {
+                    "episode_length": 0,
+                    "Episode_Termination/success": 0,
+                    "Episode_Termination/teleoperation": 1,
+                },
                 "action_source": "none",
                 "teleop_paused": True,
                 "teleop_terminate_episode": True,
             },
             {
                 "extras": {
+                    "episode_length": 1,
                     "Episode_Termination/fail": 1,
                     "Episode_Termination/teleoperation": 1,
                     "termination_reason": "fail",
@@ -102,24 +113,59 @@ def test_teleoperation_agent_reports_manual_and_task_outcomes(monkeypatch, caplo
             },
         ]
     )
-    env = SimpleNamespace(
-        reset=lambda: (None, {}),
-        step=lambda _: (None, 0.0, True, False, next(outcomes)),
-        close=lambda: None,
+    summaries = _run_teleoperation_agent(
+        monkeypatch, caplog, step=lambda _: (None, 0.0, True, False, next(outcomes)), num_episodes=3
     )
-    monkeypatch.setattr(gym, "make", lambda *_args, **_kwargs: env)
-    monkeypatch.setattr(logging, "basicConfig", lambda **_kwargs: None)
-    monkeypatch.setattr(
-        sys, "argv", [str(script), "--task", "agxcave/Rock-Capturing-v0", "--num-episodes", "3", "--realtime", "0"]
-    )
-
-    with caplog.at_level(logging.INFO):
-        runpy.run_path(str(script), run_name="__main__")
-
-    summaries = [message for message in caplog.messages if message.startswith("Episode complete:")]
     assert len(summaries) == 3
     assert "termination: success due to: ['Episode_Termination/success']" in summaries[0]
     assert summaries[1] == (
         "Episode complete: 0 steps, reward: 0.00, termination: manual due to: ['Episode_Termination/teleoperation']"
     )
     assert "termination: fail due to: ['Episode_Termination/fail', 'Episode_Termination/teleoperation']" in summaries[2]
+
+
+def test_teleoperation_agent_reports_action_steps_across_resets(monkeypatch, caplog):
+    idle = {"action_source": "none", "extras": {"episode_length": 0}}
+    manual_stop = {
+        "action_source": "none",
+        "teleop_terminate_episode": True,
+        "extras": {"episode_length": 0, "Episode_Termination/teleoperation": 1},
+    }
+    steps = iter(
+        [
+            (None, 0.0, False, False, idle),
+            (None, 0.0, False, False, idle),
+            (None, 1.0, False, False, {"action_source": "teleop", "extras": {"episode_length": 1}}),
+            (
+                None,
+                0.0,
+                False,
+                False,
+                {"action_source": "none", "teleop_paused": True, "extras": {"episode_length": 1}},
+            ),
+            (None, 1.5, False, True, {"action_source": "teleop", "extras": {"episode_length": 2}}),
+            (None, 0.0, True, False, manual_stop),
+        ]
+    )
+    summaries = _run_teleoperation_agent(monkeypatch, caplog, step=lambda _: next(steps), num_episodes=2)
+
+    assert len(summaries) == 2
+    assert summaries[0].startswith("Episode complete: 2 steps, reward: 2.50,")
+    assert summaries[1].startswith("Episode complete: 0 steps, reward: 0.00, termination: manual")
+
+
+def _run_teleoperation_agent(monkeypatch, caplog, *, step, num_episodes):
+    script = Path(__file__).resolve().parents[1] / "scripts" / "teleoperation_agent.py"
+    env = SimpleNamespace(reset=lambda: (None, {}), step=step, close=lambda: None)
+    monkeypatch.setattr(gym, "make", lambda *_args, **_kwargs: env)
+    monkeypatch.setattr(logging, "basicConfig", lambda **_kwargs: None)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [str(script), "--task", "agxcave/Rock-Capturing-v0", "--num-episodes", str(num_episodes), "--realtime", "0"],
+    )
+
+    with caplog.at_level(logging.INFO):
+        runpy.run_path(str(script), run_name="__main__")
+
+    return [message for message in caplog.messages if message.startswith("Episode complete:")]
