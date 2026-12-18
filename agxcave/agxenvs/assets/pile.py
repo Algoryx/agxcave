@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 import logging
-from copy import deepcopy
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Iterator, override
 
 import agx
 import agxCollide
@@ -47,29 +46,21 @@ class Pile(RigidBodyCollection):
 
     def _initialize_impl(self) -> None:
         self.cfg.validate()
-        self.cfg.rigid_bodies = self._build_object_cfgs()
         super()._initialize_impl()
         # OpenPLX collision shapes are available only after constructing the bodies.
         try:
             self._place_objects()
-            for name, asset in self.assets.items():
-                asset.save_spawn_pose()
-                self.cfg.rigid_bodies[name] = asset.cfg.copy()
+            self._initial_transforms = {name: body.getTransform() for name, body in self.bodies.items()}
         except Exception:
             self.sim.remove(self._assembly)
             raise
 
-    def _build_object_cfgs(self) -> dict[str, RigidBodyCfg]:
-        """Build a named copy of the template for each object."""
-        object_cfgs = {}
+    @override
+    def _iter_body_cfgs(self) -> Iterator[tuple[str, RigidBodyCfg]]:
         prefix = self.cfg.object_cfg.name or "object"
-
         for index in range(self.cfg.num_objects):
-            object_cfg = deepcopy(self.cfg.object_cfg)
-            object_cfg.name = f"{prefix}_{index:03d}"
-            object_cfgs[object_cfg.name] = object_cfg
-
-        return object_cfgs
+            name = f"{prefix}_{index:03d}"
+            yield name, self.cfg.object_cfg.replace(name=name)
 
     def reset(self) -> None:
         """Reset each object and sample a new arrangement for the next episode."""
@@ -78,8 +69,8 @@ class Pile(RigidBodyCollection):
         try:
             self._place_objects()
         except Exception as error:
-            for asset in self.assets.values():
-                asset.reset()
+            for name, body in self.bodies.items():
+                body.setTransform(self._initial_transforms[name])
             if self.cfg.fail_on_reset_overlap or not isinstance(error, _PlacementError):
                 raise
             logger.warning("%s Restored the initial pile arrangement for this episode.", error)

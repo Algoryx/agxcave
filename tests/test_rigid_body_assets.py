@@ -371,7 +371,8 @@ def test_pile_retries_intersections_and_allows_touching(application, monkeypatch
         assert set(pile.bodies) == {"part_000", "part_001"}
         assert first.getPosition().x() == 0.0
         assert second.getPosition().x() == 0.2
-        assert cfg.rigid_bodies["part_001"].init_state.pos == (0.2, 0.0, 0.0)
+        assert cfg.rigid_bodies == {}
+        assert pile.assets["part_001"].cfg.init_state == cfg.object_cfg.init_state
 
         # The first body may take the second body's old position on reset.
         second.setVelocity(agx.Vec3(1.0, 0.0, 0.0))
@@ -428,21 +429,34 @@ def test_impossible_pile_leaves_no_bodies_in_simulation(application, fail_on_res
     # Each arrangement places the first body once, then exhausts the second body's attempts.
     assert sample.call_count == cfg.max_arrangements * (1 + cfg.max_placement_attempts)
     assert len(simulation().getRigidBodies()) == before
+    assert cfg.rigid_bodies == {}
 
 
 def test_failed_pile_reset_restores_the_original_arrangement(application, monkeypatch):
     cfg = PileCfg(object_cfg=SphereRigidBodyCfg(radius=0.1), num_objects=2, max_placement_attempts=1)
-    rotation = (0.0, 0.0, 0.0, 1.0)
-    offsets = iter([-0.5, 0.5])
-    monkeypatch.setattr(Pile, "_sample_pose", lambda self: ((next(offsets, 0.0), 0.0, 0.0), rotation))
+    template = cfg.copy()
+    rotation = (0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5))
+    poses = iter([((x, 0.0, 0.0), rotation) for x in (-0.5, 0.5, -0.3, 0.3)])
+    overlapping_pose = ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0))
+    monkeypatch.setattr(Pile, "_sample_pose", lambda self: next(poses, overlapping_pose))
 
     with CleanupStack() as cleanup:
         pile = Pile(cfg)
         cleanup.callback(pile.close)
+        initial = [body.getTransform() for body in pile.bodies.values()]
+        assert cfg == template
+        assert all(asset.cfg.init_state == template.object_cfg.init_state for asset in pile.assets.values())
+
+        pile.reset()
+        assert [body.getPosition().x() for body in pile.bodies.values()] == pytest.approx([-0.3, 0.3])
+        assert cfg == template
 
         with pytest.raises(RuntimeError, match="without overlap"):
             pile.reset()
         assert [body.getPosition().x() for body in pile.bodies.values()] == [-0.5, 0.5]
+        for body, transform in zip(pile.bodies.values(), initial, strict=True):
+            assert agx.equivalent(body.getTransform(), transform)
+        assert cfg == template
 
 
 def test_pile_can_reuse_initial_arrangement_for_one_reset(application, monkeypatch, caplog):

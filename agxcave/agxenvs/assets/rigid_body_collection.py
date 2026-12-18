@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, Iterator, override
 
 import agx
 import agxSDK
@@ -37,16 +37,21 @@ class RigidBodyCollection(AssetBase):
         self.assets = {}
         self.bodies = {}
 
-        for name, body_cfg in self.cfg.rigid_bodies.items():
-            cfg = body_cfg.copy()
-            if cfg.name is None:
-                cfg.name = name
+        for name, cfg in self._iter_body_cfgs():
             asset = self._create_asset(cfg)
             self.assets[name] = asset
             self.bodies[name] = asset.body
             self._assembly.add(asset.body)
 
         simulation().add(self._assembly)
+
+    def _iter_body_cfgs(self) -> Iterator[tuple[str, RigidBodyCfg]]:
+        """Yield each collection key and an independent configuration for its body."""
+        for name, body_cfg in self.cfg.rigid_bodies.items():
+            cfg = body_cfg.copy()
+            if cfg.name is None:
+                cfg.name = name
+            yield name, cfg
 
     def _create_asset(self, cfg: RigidBodyCfg) -> RigidBody:
         """Construct one configured child asset. Subclasses may provide runtime context."""
