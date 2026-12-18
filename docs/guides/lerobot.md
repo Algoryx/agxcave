@@ -92,8 +92,10 @@ Collection behavior to keep in mind:
 - Human control requires one environment and a visible window. Parallel collection
   (`--num-envs`) supports random or policy control.
 - To record RGB or depth images, put the camera terms in the `images` observation
-  group and set `concatenate_terms=False` on that group.
-- For recorded `camera_depth` terms, leave `max_depth` unset to keep depths in
+  group and set `concatenate_terms=False` on that group. LeRobot collection
+  treats each term with shape `(batch, 3, height, width)` as RGB and
+  `(batch, 1, height, width)` as depth.
+- For recorded depth terms, leave `max_depth` unset to keep depths in
   meters and set a finite `invalid_value`, such as `0.0`, for missing pixels.
   LeRobot includes that replacement value in the dataset statistics.
   Depth is stored as lossless images, including when `--use-videos` stores RGB as video.

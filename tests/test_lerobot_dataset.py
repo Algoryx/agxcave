@@ -91,6 +91,39 @@ def _camera_env(observations: "ObservationGroupCfg", sensors: dict[str, SimpleNa
     return env
 
 
+def test_image_features_use_each_terms_channel_count_before_reset():
+    pytest.importorskip("agx")
+    import torch
+
+    from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
+    from agxcave.agxenvs.utils.configclass import configclass
+
+    calls = []
+
+    def image(env, channels, invalid_value=None):
+        calls.append(channels)
+        return torch.zeros((1, channels, 4, 8))
+
+    @configclass
+    class Images(ObservationGroupCfg):
+        concatenate_terms: bool = False
+        front: ObservationTermCfg = ObservationTermCfg(func=image, params={"channels": 3})
+        rear: ObservationTermCfg = ObservationTermCfg(func=image, params={"channels": 1, "invalid_value": 0.0})
+
+    env = _camera_env(Images(), {})
+    features = get_features_from_env(env, "video")
+
+    assert calls == [3, 1]
+    rgb = features["observation.images.front"]
+    assert rgb["shape"] == (3, 4, 8)
+    assert rgb["dtype"] == "video"
+    assert "info" not in rgb
+    depth = features["observation.images.rear"]
+    assert depth["shape"] == (1, 4, 8)
+    assert depth["dtype"] == "image"
+    assert depth["info"] == {"is_depth_map": True, "depth_unit": "m"}
+
+
 @pytest.mark.parametrize("image_type", ["image", "video"])
 def test_metric_camera_depth_round_trips_losslessly(tmp_path, image_type):
     pytest.importorskip("agx")

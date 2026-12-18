@@ -1,1 +1,1 @@
-  - Recording lossless metric depth in LeRobot datasets is now supported.
+  - LeRobot collection identifies single-channel images as depth and records them losslessly in meters.

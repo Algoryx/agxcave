@@ -63,67 +63,6 @@ def get_features_from_env(
     return features
 
 
-def _observation_features(
-    obs_mgr: ObservationManager, image_type: Literal["image", "video"]
-) -> dict[str, dict[str, Any]]:
-    features: dict[str, dict[str, Any]] = {}
-    for group, terms in obs_mgr.active_terms.items():
-        term_shapes = obs_mgr.group_obs_term_dim[group]
-        concat = obs_mgr.group_obs_concatenate[group]
-        if any(steps > 1 for steps in obs_mgr.group_obs_history_length[group].values()) and (
-            not concat or len(obs_mgr.group_obs_dim[group]) != 1
-        ):
-            raise NotImplementedError(
-                f"LeRobot dataset features require flattened, concatenated observation history in group '{group}'. "
-                "Stacked history and historical image/dictionary encoding are not supported."
-            )
-
-        if concat:
-            names = []
-            for i, shape in enumerate(term_shapes):
-                names.extend([f"{terms[i]}_{j}" for j in range(shape[-1])])
-            features[f"observation.{group}"] = {
-                "dtype": "float32",
-                "shape": obs_mgr.group_obs_dim[group],
-                "names": names,
-            }
-            continue
-
-        unsupported = [term for term, shape in zip(terms, term_shapes) if len(shape) != 4]
-        if unsupported:
-            raise ValueError(
-                f"LeRobot collection does not support non-image terms in non-concatenated observation "
-                f"group {group!r}: {', '.join(unsupported)}. Use concatenated vector groups and separate "
-                "image groups."
-            )
-        from agxcave.agxenvs.mdp.observations import camera_depth
-
-        for term, shape in zip(terms, term_shapes):
-            feature: dict[str, Any] = {
-                "dtype": image_type,
-                "shape": shape[1:],
-                "names": ["channel", "height", "width"],
-            }
-            term_cfg = obs_mgr.get_term_cfg(group, term)
-            if term_cfg.func is camera_depth:
-                feature = _camera_depth_feature(feature, term_cfg)
-            features[f"observation.{group}.{term}"] = feature
-
-    return features
-
-
-def _camera_depth_feature(feature: dict[str, Any], term_cfg: ObservationTermCfg) -> dict[str, Any]:
-    max_depth = term_cfg.params.get("max_depth")
-    if max_depth is not None:
-        return {**feature, "info": {"depth_normalization_max_m": max_depth}}
-
-    info = {"is_depth_map": True, "depth_unit": "m"}
-    invalid_value = cast(float | None, term_cfg.params.get("invalid_value"))
-    if invalid_value is None or not math.isfinite(invalid_value):
-        info["depth_requires_finite_invalid_value"] = True
-    return {**feature, "dtype": "image", "info": info}
-
-
 def _action_feature(action_mgr: ActionManager, action_space: gym.Space) -> dict[str, Any]:
     if not isinstance(action_space, gym.spaces.Box):
         raise NotImplementedError(f"Only Box space supported, got type: {type(action_space).__name__}.")
@@ -135,6 +74,81 @@ def _action_feature(action_mgr: ActionManager, action_space: gym.Space) -> dict[
         else:
             expanded_names.extend(f"{term_name}_{idx}" for idx in range(dim))
     return {"dtype": "float32", "shape": (action_mgr.total_action_dim,), "names": expanded_names}
+
+
+def _observation_features(
+    obs_mgr: ObservationManager, image_type: Literal["image", "video"]
+) -> dict[str, dict[str, Any]]:
+    features: dict[str, dict[str, Any]] = {}
+    for group, terms in obs_mgr.active_terms.items():
+        concatenate = obs_mgr.group_obs_concatenate[group]
+        has_history = any(steps > 1 for steps in obs_mgr.group_obs_history_length[group].values())
+        if has_history and (not concatenate or len(obs_mgr.group_obs_dim[group]) != 1):
+            raise NotImplementedError(
+                f"LeRobot dataset features require flattened, concatenated observation history in group '{group}'. "
+                "Stacked history and historical image/dictionary encoding are not supported."
+            )
+
+        if concatenate:
+            features[f"observation.{group}"] = _vector_feature(obs_mgr, group, terms)
+        else:
+            features.update(_image_features(obs_mgr, group, terms, image_type))
+
+    return features
+
+
+def _vector_feature(obs_mgr: ObservationManager, group: str, terms: list[str]) -> dict[str, Any]:
+    names = []
+    for term, shape in zip(terms, obs_mgr.group_obs_term_dim[group]):
+        names.extend(f"{term}_{index}" for index in range(shape[-1]))
+    return {"dtype": "float32", "shape": obs_mgr.group_obs_dim[group], "names": names}
+
+
+def _image_features(
+    obs_mgr: ObservationManager, group: str, terms: list[str], image_type: Literal["image", "video"]
+) -> dict[str, dict[str, Any]]:
+    features: dict[str, dict[str, Any]] = {}
+    term_shapes = obs_mgr.group_obs_term_dim[group]
+    unsupported = [term for term, shape in zip(terms, term_shapes) if len(shape) != 4]
+    if unsupported:
+        raise ValueError(
+            f"LeRobot collection does not support non-image terms in non-concatenated observation "
+            f"group {group!r}: {', '.join(unsupported)}. Use concatenated vector groups and separate "
+            "image groups."
+        )
+    for term, shape in zip(terms, term_shapes):
+        channels = shape[1]
+        feature = _base_image_feature(shape, image_type)
+        if channels == 1:
+            feature = _with_depth_metadata(feature, obs_mgr.get_term_cfg(group, term))
+        elif channels != 3:
+            raise ValueError(
+                f"Image term 'observation.{group}.{term}' has {channels} channels. "
+                "LeRobot collection expects 1 channel for depth or 3 for RGB."
+            )
+        features[f"observation.{group}.{term}"] = feature
+
+    return features
+
+
+def _base_image_feature(shape: tuple[int, ...], image_type: Literal["image", "video"]) -> dict[str, Any]:
+    return {
+        "dtype": image_type,
+        "shape": shape[1:],
+        "names": ["channel", "height", "width"],
+    }
+
+
+def _with_depth_metadata(feature: dict[str, Any], term_cfg: ObservationTermCfg) -> dict[str, Any]:
+    max_depth = term_cfg.params.get("max_depth")
+    if max_depth is not None:
+        return {**feature, "info": {"depth_normalization_max_m": max_depth}}
+
+    info = {"is_depth_map": True, "depth_unit": "m"}
+    invalid_value = cast(float | None, term_cfg.params.get("invalid_value"))
+    if invalid_value is None or not math.isfinite(invalid_value):
+        info["depth_requires_finite_invalid_value"] = True
+    return {**feature, "dtype": "image", "info": info}
 
 
 def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
@@ -212,7 +226,7 @@ def create_or_open_dataset(
     ]
     if normalized_depth_features:
         raise ValueError(
-            "LeRobot collection requires camera depth in meters. Remove 'max_depth' from the camera_depth "
+            "LeRobot collection requires camera depth in meters. Remove 'max_depth' from the depth "
             f"observation terms for {', '.join(normalized_depth_features)}."
         )
 
@@ -224,7 +238,7 @@ def create_or_open_dataset(
     if depth_features_without_finite_replacement:
         raise ValueError(
             "LeRobot collection requires a finite 'invalid_value' for missing camera depth pixels. "
-            "Set 'invalid_value' (for example, 0.0) on the camera_depth observation terms for "
+            "Set 'invalid_value' (for example, 0.0) on the depth observation terms for "
             f"{', '.join(depth_features_without_finite_replacement)}."
         )
 

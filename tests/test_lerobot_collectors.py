@@ -114,6 +114,16 @@ def test_collection_rejects_mixed_nonconcatenated_group():
         get_features_from_env(env)
 
 
+def test_collection_rejects_unsupported_image_channels():
+    env = FakeFeatureEnv(None)
+    env.observation_manager.active_terms = {"images": ["front"]}
+    env.observation_manager.group_obs_term_dim = {"images": [(1, 4, 64, 64)]}
+    env.observation_manager.group_obs_concatenate = {"images": False}
+    env.observation_manager.group_obs_history_length = {"images": {"front": 1}}
+    with pytest.raises(ValueError, match=r"images\.front.*4 channels"):
+        get_features_from_env(env)
+
+
 def test_collect_episode_records_observation_before_action_step():
     env = FakeEnv()
     dataset = FakeDataset()
