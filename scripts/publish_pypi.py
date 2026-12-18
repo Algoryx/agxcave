@@ -86,7 +86,10 @@ def prepare_source(repo: Path, destination: Path) -> dict:
         if source.is_symlink() or not source.is_file():
             raise ReleaseError(f"Expected a tracked regular file: {filename}")
         with source.open("rb") as stream:
-            if stream.read(128).startswith(b"version https://git-lfs.github.com/spec/v1\n"):
+            if stream.readline(128) in (
+                b"version https://git-lfs.github.com/spec/v1\n",
+                b"version https://git-lfs.github.com/spec/v1\r\n",
+            ):
                 raise ReleaseError(f"Unresolved Git LFS pointer: {filename}. Run git lfs pull first.")
         target = destination / filename
         target.parent.mkdir(parents=True, exist_ok=True)

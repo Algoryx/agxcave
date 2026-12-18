@@ -1,6 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import subprocess
+import sys
+import time
 
 import pytest
 
@@ -131,16 +133,18 @@ def test_probe_refuses_to_render_without_an_active_cap(monkeypatch, capsys):
 
 
 def test_local_workers_share_probe_result(monkeypatch, tmp_path):
-    pytest.importorskip("fcntl")
+    if sys.platform != "win32":
+        pytest.importorskip("fcntl")
     calls = []
 
     def probe():
         calls.append(True)
+        time.sleep(0.15)  # Keep the first worker in the probe while the others try to read the cache.
         return gpu.GpuProbeResult("software adapter")
 
-    monkeypatch.setattr(gpu, "_probe_linux_gpu", probe)
+    monkeypatch.setattr(gpu, "_probe_gpu", probe)
     with ThreadPoolExecutor(max_workers=5) as executor:
-        results = list(executor.map(gpu._probe_linux_gpu_with_shared_cache, [tmp_path] * 5))
+        results = list(executor.map(gpu._probe_gpu_with_shared_cache, [tmp_path] * 5))
 
     assert calls == [True]
     assert results == [gpu.GpuProbeResult("software adapter")] * 5

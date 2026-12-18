@@ -2,6 +2,8 @@
 
 import argparse
 
+# Initialize PyArrow before LeRobot's policy imports to avoid a native crash on Windows.
+import pyarrow  # noqa: F401
 from lerobot.scripts.lerobot_policy_server import serve
 from lerobot.utils import register_third_party_plugins
 

@@ -98,7 +98,9 @@ Collection behavior to keep in mind:
 - Frames with actions rejected by inverse kinematics are filtered by default.
   `--keep-infeasible-actions` retains them and adds `annotation.action_was_accepted`
   (`-1`: not evaluated, `0`: rejected, `1`: accepted).
-- `--realtime` controls simulation pacing without changing the recorded `--fps`.
+- New datasets default to the task's command frequency. Use `--fps` to set
+  the timestamp rate without resampling actions.
+- `--realtime` controls simulation pacing without changing the dataset frame rate.
 
 Pass AGX viewer arguments after `--`.
 

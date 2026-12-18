@@ -1,6 +1,8 @@
 """Exercise imported materials without starting a viewer or stepping the simulation."""
 
+import errno
 import shutil
+from pathlib import Path
 
 import agx
 import agxCollide
@@ -21,6 +23,29 @@ CAB_WINDOW_VISUALS = (
     "visual_BackWindow",
     "visual_SideWindow2",
 )
+
+
+def _stage_read_only_asset(source: Path, destination: Path) -> None:
+    """Share asset data when the temporary directory supports hard links."""
+    try:
+        destination.hardlink_to(source)
+    except OSError:
+        shutil.copyfile(source, destination)
+
+
+def test_stage_read_only_asset_copies_when_hard_links_are_unavailable(tmp_path, monkeypatch):
+    def reject_link(self, target):
+        raise OSError(errno.EXDEV, "different filesystems")
+
+    source = tmp_path / "source"
+    source.write_bytes(b"asset fixture")
+    destination = tmp_path / "staged"
+    monkeypatch.setattr(Path, "hardlink_to", reject_link)
+
+    _stage_read_only_asset(source, destination)
+
+    assert destination.read_bytes() == source.read_bytes()
+    assert not destination.samefile(source)
 
 
 @pytest.fixture(
@@ -79,8 +104,8 @@ def test_visual_overrides_preserve_masses_and_collision_shapes(material_asset, t
     baseline = tmp_path / "asset"
     source = cfg.plx_cfg.model_path.parent
     shutil.copytree(source, baseline / "openPLX")
-    (baseline / "excavator.agx").symlink_to(source.parent / "excavator.agx")
-    (tmp_path / "cameras").symlink_to(ASSETS_DIR / "cameras", target_is_directory=True)
+    _stage_read_only_asset(source.parent / "excavator.agx", baseline / "excavator.agx")
+    shutil.copytree(ASSETS_DIR / "cameras", tmp_path / "cameras")
     model = baseline / "openPLX" / "excavatorPC138US.openplx"
     text = model.read_text()
     start = text.index("    # Imported CAD visual materials")
@@ -156,8 +181,8 @@ def test_visual_overrides_preserve_masses_and_collision_shapes(material_asset, t
 def test_track_shoe_groups_import_separate_link_and_pad_materials(tmp_path):
     model = tmp_path / "shoe.openplx"
     shoe = KOMATSU_EXCAVATOR_CFG.plx_cfg.model_path.parent.parent / "excavator_shoe.obj"
-    (tmp_path / "shoe.obj").symlink_to(shoe)
-    (tmp_path / "Excavator_shoe.mtl").symlink_to(shoe.parent / "Excavator_shoe.mtl")
+    _stage_read_only_asset(shoe, tmp_path / "shoe.obj")
+    _stage_read_only_asset(shoe.parent / "Excavator_shoe.mtl", tmp_path / "Excavator_shoe.mtl")
     model.write_text(
         'import @"shoe.obj" as ShoeMesh\n'
         "Shoe is Physics3D.System:\n"
