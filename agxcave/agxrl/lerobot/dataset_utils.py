@@ -10,12 +10,16 @@ from typing import TYPE_CHECKING, Any, Literal
 
 import gymnasium as gym
 import numpy as np
+from lerobot.configs import DEPTH_MILLIMETER_UNIT, is_depth_map
 from lerobot.datasets.dataset_tools import merge_datasets
+from lerobot.datasets.depth_utils import MM_PER_METRE
 from lerobot.datasets.feature_utils import features_equal_for_merge
 from lerobot.datasets.lerobot_dataset import LeRobotDataset, LeRobotDatasetMetadata
 from lerobot.utils.constants import ACTION, DEFAULT_FEATURES, OBS_STR
 
 if TYPE_CHECKING:
+    import torch
+
     from agxcave.agxenvs.managers.action_manager import ActionManager
     from agxcave.agxenvs.managers.observation_manager import ObservationManager
 
@@ -37,7 +41,7 @@ def get_features_from_env(
 
     Args:
         env: AGX Cave environment with observation_space and action_space
-        image_type: LeRobot storage type for RGB observations. Metric depth always uses lossless images.
+        image_type: LeRobot storage type for RGB observations. Depth uses float32 images in millimeters.
         include_action_acceptance_annotation: Add the optional controller-acceptance annotation.
 
     Returns:
@@ -59,19 +63,6 @@ def get_features_from_env(
         }
 
     return features
-
-
-def _action_feature(action_mgr: ActionManager, action_space: gym.Space) -> dict[str, Any]:
-    if not isinstance(action_space, gym.spaces.Box):
-        raise NotImplementedError(f"Only Box space supported, got type: {type(action_space).__name__}.")
-
-    expanded_names = []
-    for term_name, dim in zip(action_mgr.active_terms, action_mgr.action_term_dim):
-        if dim == 1:
-            expanded_names.append(term_name)
-        else:
-            expanded_names.extend(f"{term_name}_{idx}" for idx in range(dim))
-    return {"dtype": "float32", "shape": (action_mgr.total_action_dim,), "names": expanded_names}
 
 
 def _observation_features(
@@ -138,28 +129,46 @@ def _base_image_feature(shape: tuple[int, ...], image_type: Literal["image", "vi
 
 
 def _with_depth_metadata(feature: dict[str, Any]) -> dict[str, Any]:
-    return {**feature, "dtype": "image", "info": {"is_depth_map": True, "depth_unit": "m"}}
+    return {**feature, "dtype": "image", "info": {"is_depth_map": True, "depth_unit": DEPTH_MILLIMETER_UNIT}}
+
+
+def _action_feature(action_mgr: ActionManager, action_space: gym.Space) -> dict[str, Any]:
+    if not isinstance(action_space, gym.spaces.Box):
+        raise NotImplementedError(f"Only Box space supported, got type: {type(action_space).__name__}.")
+
+    expanded_names = []
+    for term_name, dim in zip(action_mgr.active_terms, action_mgr.action_term_dim):
+        if dim == 1:
+            expanded_names.append(term_name)
+        else:
+            expanded_names.extend(f"{term_name}_{idx}" for idx in range(dim))
+    return {"dtype": "float32", "shape": (action_mgr.total_action_dim,), "names": expanded_names}
 
 
 def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
+    """Prepare selected observations for LeRobot's frame builder."""
     lerobot_obs = {}
     for obs_key, obs_val in obs.items():
-        for feat_key in features:
-            if feat_key.startswith(OBS_STR) and obs_key in feat_key:
-                break
-        else:
-            continue
-
+        lerobot_key = f"{OBS_STR}.{obs_key}"
         if isinstance(obs_val, dict):
             # build_dataset_frame strips the observation.images. prefix when looking up camera values.
             for term_name, image in obs_val.items():
-                lerobot_obs[term_name] = image[0].permute(1, 2, 0).contiguous().numpy()
-        else:
-            lerobot_key = f"observation.{obs_key}"
+                feature = features.get(f"{lerobot_key}.{term_name}")
+                if feature is not None:
+                    lerobot_obs[term_name] = _prepare_image(image, feature)
+        elif lerobot_key in features:
             feature_dict = features[lerobot_key]
             for i, name in enumerate(feature_dict["names"]):
                 lerobot_obs[name] = obs_val[0, i].numpy()
     return lerobot_obs
+
+
+def _prepare_image(image: torch.Tensor, feature: dict) -> np.ndarray:
+    """Convert a single batched CHW image to HWC and scale depth from meters to the requested unit."""
+    pixels = image[0].permute(1, 2, 0).contiguous().numpy()
+    if is_depth_map(feature) and feature["info"]["depth_unit"] == DEPTH_MILLIMETER_UNIT:
+        pixels = np.multiply(pixels, MM_PER_METRE, dtype=np.float32)
+    return pixels
 
 
 def prepare_act_for_lerobot(action: np.ndarray, features: dict) -> dict:

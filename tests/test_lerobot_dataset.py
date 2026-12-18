@@ -127,12 +127,11 @@ def test_image_features_inferred_from_shape():
     depth = features["observation.images.rear"]
     assert depth["shape"] == (1, 4, 8)
     assert depth["dtype"] == "image"
-    assert depth["info"] == {"is_depth_map": True, "depth_unit": "m"}
+    assert depth["info"] == {"is_depth_map": True, "depth_unit": "mm"}
     assert features["observation.images.normalized"] == depth
 
 
-@pytest.mark.parametrize("image_type, raw_params", [("image", {}), ("video", {"invalid_value": None})])
-def test_metric_camera_depth_round_trips_losslessly(tmp_path, image_type, raw_params):
+def _record_camera_dataset(tmp_path, image_type, raw_params):
     pytest.importorskip("agx")
     from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
     from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -179,8 +178,13 @@ def test_metric_camera_depth_round_trips_losslessly(tmp_path, image_type, raw_pa
         dataset.save_episode()
     finally:
         dataset.finalize()
+    return repo_id, root, rgb, mono, stereo
 
-    reopened = LeRobotDataset(repo_id=repo_id, root=root, depth_output_unit="m", video_backend="pyav")
+
+@pytest.mark.parametrize("image_type, raw_params", [("image", {}), ("video", {"invalid_value": None})])
+def test_metric_camera_depth_round_trips_in_float32_millimeters(tmp_path, image_type, raw_params):
+    repo_id, root, rgb, mono, stereo = _record_camera_dataset(tmp_path, image_type, raw_params)
+    reopened = LeRobotDataset(repo_id=repo_id, root=root, video_backend="pyav")
     try:
         restored = cast(dict[str, Any], reopened[0])
         rgb_key = "observation.images.rgb"
@@ -194,17 +198,36 @@ def test_metric_camera_depth_round_trips_losslessly(tmp_path, image_type, raw_pa
             feature = reopened.features[key]
             assert feature["dtype"] == "image"
             assert feature["info"]["is_depth_map"] is True
-            assert feature["info"]["depth_unit"] == "m"
+            assert feature["info"]["depth_unit"] == "mm"
             actual = restored[key].numpy()
             assert actual.dtype == np.float32
-            np.testing.assert_array_equal(actual, expected[None, ...])
+            np.testing.assert_array_equal(actual, expected[None, ...] * 1000)
 
         stats = reopened.meta.stats
         assert stats is not None
-        assert np.isfinite(stats["observation.images.range_image"]["mean"]).all()
+        np.testing.assert_allclose(stats["observation.images.range_image"]["mean"], (replaced * 1000).mean(), rtol=1e-6)
         assert np.isfinite(stats["observation.images.range_image"]["std"]).all()
     finally:
         reopened.finalize()
+
+
+def test_removing_rgb_preserves_recorded_depth_statistics(tmp_path):
+    from lerobot.datasets.dataset_tools import remove_feature
+    from lerobot.datasets.io_utils import load_stats
+
+    repo_id, root, *_ = _record_camera_dataset(tmp_path, "image", {})
+    from agxcave.agxenvs.utils.cleanup import CleanupStack
+
+    with CleanupStack() as cleanup:
+        source = LeRobotDataset(repo_id=repo_id, root=root)
+        cleanup.callback(source.finalize)
+        edited = remove_feature(source, "observation.images.rgb", output_dir=tmp_path / "edited")
+        cleanup.callback(edited.finalize)
+        original_stats = load_stats(root)
+        edited_stats = load_stats(edited.root)
+        assert original_stats is not None and edited_stats is not None
+        key = "observation.images.range_image"
+        np.testing.assert_equal(edited_stats[key], original_stats[key])
 
 
 def test_task_space_acceptance_annotation_round_trips_as_int64(tmp_path):

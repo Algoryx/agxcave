@@ -139,7 +139,7 @@ def test_collect_episode_preserves_nonfinite_depth_and_warns_once_per_feature(ca
         "dtype": "image",
         "shape": (1, 1, 4),
         "names": ["channel", "height", "width"],
-        "info": {"is_depth_map": True, "depth_unit": "m"},
+        "info": {"is_depth_map": True, "depth_unit": "mm"},
     }
     dataset = FakeDataset()
     collector = LeRobotCollector(
@@ -161,9 +161,10 @@ def test_collect_episode_preserves_nonfinite_depth_and_warns_once_per_feature(ca
     assert len(dataset.frames) == 3
     for key in keys:
         assert sum(key in record.getMessage() for record in records) == 1
-        np.testing.assert_array_equal(dataset.frames[0][key], np.ones((1, 4, 1)))
+        np.testing.assert_array_equal(dataset.frames[0][key], np.full((1, 4, 1), 1000.0))
         for frame in dataset.frames[1:]:
-            np.testing.assert_array_equal(frame[key], np.array(pixels).reshape(1, 4, 1))
+            np.testing.assert_array_equal(frame[key], np.array(pixels).reshape(1, 4, 1) * 1000)
+    np.testing.assert_array_equal(depth.numpy().reshape(-1), pixels)
 
 
 def test_collect_episode_records_observation_before_action_step():

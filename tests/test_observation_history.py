@@ -447,6 +447,8 @@ def test_lerobot_builtin_camera_metadata_and_hwc_conversion(builtin_camera):
     assert image_feature["dtype"] == "image"
     assert image_feature["shape"] == (expected_hwc.shape[2], *expected_hwc.shape[:2])
     converted = prepare_obs_for_lerobot(manager.observations, features)["value"]
+    if expected_hwc.shape[2] == 1:
+        expected_hwc = expected_hwc * 1000
     np.testing.assert_allclose(converted, expected_hwc)
     assert converted.flags.c_contiguous
 

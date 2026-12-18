@@ -154,8 +154,6 @@ def make_lerobot_train_pipeline_config(cfg, resume: bool = False) -> tuple[Train
         if key in cfg and key not in excluded_keys
     }
     dataset = _as_kwargs(cfg.get("dataset") or {}, "Dataset configuration")
-    if not resume:
-        dataset.setdefault("depth_output_unit", "m")
     dataset.update(repo_id=cfg.dataset_id, root=str(ds_root))
     if dataset.get("image_transforms") is None:
         dataset.pop("image_transforms", None)

@@ -133,7 +133,7 @@ def test_make_lerobot_dataset_config_builds_nested_image_transform_configs(monke
 
 @pytest.mark.parametrize(
     ("dataset", "expected_unit"),
-    [(None, "m"), ({"depth_output_unit": "mm"}, "mm")],
+    [(None, "mm"), ({"depth_output_unit": "mm"}, "mm"), ({"depth_output_unit": "m"}, "m")],
 )
 def test_new_training_sets_depth_output_unit(monkeypatch, tmp_path, dataset, expected_unit):
     train_cfg = make_training_config(monkeypatch, tmp_path, dataset=dataset)

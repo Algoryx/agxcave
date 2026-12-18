@@ -75,10 +75,13 @@ term as a separate feature. The collector interprets image observations of
 shape `(batch, channels, height, width)` according to their channel count.
 
 - **Three channels** — RGB images, optionally stored as MP4 using `--use-videos`.
-- **One channel** — depth images in meters, always stored losslessly.
+- **One channel** — depth in meters, recorded as `float32` images in millimeters
+  even with `--use-videos`. The collector multiplies by 1000 and keeps fractional
+  millimeters. Converting back to meters can introduce small rounding differences.
 
-When using `camera_depth`, leave `max_depth` unset to preserve depth values
-in meters and set `invalid_value=0.0` to replace missing depth measurements.
+When using `camera_depth`, leave `max_depth` unset so the collector receives
+meters. Set `invalid_value=0.0` to replace missing measurements. Otherwise,
+NaN and infinity are recorded and can make normalization statistics unusable.
 
 ## Dataset Names and Paths
 
@@ -284,15 +287,12 @@ uv run scripts/imitation_learning/train_lerobot.py \
 
 #### Select policy inputs
 
-Training uses all observation features by default. If your policy only
+Training from scratch uses all observation features by default. If your policy only
 supports a subset of these features, select them using `policy.input_features`
 or [remove unused features from the dataset](#edit-dataset).
 For example, some policies accept RGB images but do not support
 single-channel depth images.
 
-When training with depth images, new training runs load depth values in meters
-by default. Set `dataset.depth_output_unit` to `mm` if your workflow expects
-millimeters.
 
 #### Create a custom configuration
 

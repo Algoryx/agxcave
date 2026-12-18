@@ -9,6 +9,8 @@ from typing import Any
 
 import numpy as np
 import torch
+from lerobot.configs import DEFAULT_DEPTH_UNIT, DEPTH_METER_UNIT, DEPTH_MILLIMETER_UNIT, is_depth_map
+from lerobot.configs.train import TRAIN_CONFIG_NAME
 from lerobot.policies.factory import get_policy_class, make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame
 from lerobot.processor.converters import policy_output_to_transition, transition_to_policy_action
@@ -48,6 +50,18 @@ def _resolve_playback_pretrained_path(path: Path) -> Path:
         "Expected a LeRobot pretrained_model directory containing "
         f"{path / 'config.json'} and {path / 'model.safetensors'}."
     )
+
+
+def _checkpoint_depth_unit(pretrained_path: Path) -> str:
+    config_path = pretrained_path / TRAIN_CONFIG_NAME
+    if not config_path.is_file():
+        return DEFAULT_DEPTH_UNIT
+    with config_path.open(encoding="utf-8") as stream:
+        dataset = json.load(stream).get("dataset", {})
+    unit = dataset.get("depth_output_unit", DEFAULT_DEPTH_UNIT)
+    if unit not in (DEPTH_METER_UNIT, DEPTH_MILLIMETER_UNIT):
+        raise ValueError(f"Unsupported dataset.depth_output_unit {unit!r} in {config_path}. Expected 'm' or 'mm'.")
+    return unit
 
 
 def _device_processor_overrides(config_path: Path, device: torch.device) -> dict[str, dict[str, str]] | None:
@@ -97,6 +111,7 @@ class _CheckpointPlaybackEnvironment:
         self,
         *,
         task: str,
+        pretrained_path: Path,
         policy_features: dict,
         input_features: list[str],
         output_features: list[str],
@@ -109,6 +124,7 @@ class _CheckpointPlaybackEnvironment:
         video_path: str | None,
     ) -> None:
         self.task = task
+        self.pretrained_path = pretrained_path
         self.policy_features = policy_features
         self.input_features = input_features
         self.output_features = output_features
@@ -148,6 +164,11 @@ class _CheckpointPlaybackEnvironment:
             available_features = get_features_from_env(self._env)
             _validate_checkpoint_features(self.policy_features, available_features)
             self.features = {name: available_features[name] for name in [*self.input_features, *self.output_features]}
+            depth_features = [feature for feature in self.features.values() if is_depth_map(feature)]
+            if depth_features:
+                depth_unit = _checkpoint_depth_unit(self.pretrained_path)
+                for feature in depth_features:
+                    feature["info"]["depth_unit"] = depth_unit
             self.action_size = sum(int(np.prod(self.features[name]["shape"])) for name in self.output_features)
             self.reset(seed=self.seed)
         except Exception:
@@ -232,6 +253,7 @@ def run_play(args: argparse.Namespace) -> None:
     policy_features = {**input_features, **output_features}
     robot = _CheckpointPlaybackEnvironment(
         task=task,
+        pretrained_path=pretrained_path,
         policy_features=policy_features,
         input_features=list(input_features),
         output_features=list(output_features),
