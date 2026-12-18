@@ -36,6 +36,15 @@ from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import MultiSquareLogCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp.events import randomize_asset_geometry
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, RelaxedBodyCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
+
+
+@pytest.mark.parametrize("cfg_type", [BoxRigidBodyCfg, MultiSquareLogCfg])
+@pytest.mark.parametrize("texture", [None, "", "bark.jpg", Path("bark.jpg")])
+def test_rigid_body_texture_overrides_normalize_paths(cfg_type, texture):
+    cfg = cfg_type()
+    cfg.from_dict({"texture_file": texture})
+    assert cfg.texture_file == (Path(texture) if texture else None)
 
 
 def test_box_rigid_body_creation(application):
@@ -44,11 +53,13 @@ def test_box_rigid_body_creation(application):
         size=(0.2, 0.3, 0.4),
         init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(1.0, 2.0, 3.0)),
     )
-    asset = BoxRigidBody(cfg)
+    with CleanupStack() as cleanup:
+        asset = BoxRigidBody(cfg)
+        cleanup.callback(asset.close)
 
-    assert asset.body is not None
-    assert asset.body.getName() == "box"
-    assert len(asset.body.getGeometries()) == 1
+        assert asset.body is not None
+        assert asset.body.getName() == "box"
+        assert len(asset.body.getGeometries()) == 1
 
 
 def test_box_rigid_body_relaxation_status_uses_relaxation_cfg(application):
@@ -57,18 +68,20 @@ def test_box_rigid_body_relaxation_status_uses_relaxation_cfg(application):
         size=(0.2, 0.3, 0.4),
         relaxation=RelaxationCfg(),
     )
-    asset = BoxRigidBody(cfg)
-    asset.body.setVelocity(agx.Vec3(0.01, 0.0, 0.0))
-    asset.body.setAngularVelocity(agx.Vec3(0.0, 0.02, 0.0))
+    with CleanupStack() as cleanup:
+        asset = BoxRigidBody(cfg)
+        cleanup.callback(asset.close)
+        asset.body.setVelocity(agx.Vec3(0.01, 0.0, 0.0))
+        asset.body.setAngularVelocity(agx.Vec3(0.0, 0.02, 0.0))
 
-    status = asset.reset_relaxation_status()
+        status = asset.reset_relaxation_status()
 
-    assert status.relaxed is True
-    assert status.name == "relaxed_box"
-    assert status.reason is None
-    assert status.metrics is not None
-    assert status.metrics["relaxed_box.linear_velocity"] == pytest.approx(0.01)
-    assert status.metrics["relaxed_box.angular_velocity"] == pytest.approx(0.02)
+        assert status.relaxed is True
+        assert status.name == "relaxed_box"
+        assert status.reason is None
+        assert status.metrics is not None
+        assert status.metrics["relaxed_box.linear_velocity"] == pytest.approx(0.01)
+        assert status.metrics["relaxed_box.angular_velocity"] == pytest.approx(0.02)
 
 
 def test_box_rigid_body_relaxation_status_can_override_velocity_thresholds(application):
@@ -85,17 +98,19 @@ def test_box_rigid_body_relaxation_status_can_override_velocity_thresholds(appli
             ),
         ),
     )
-    asset = BoxRigidBody(cfg)
-    asset.body.setVelocity(agx.Vec3(0.03, 0.0, 0.0))
-    asset.body.setAngularVelocity(agx.Vec3(0.0, 0.01, 0.0))
+    with CleanupStack() as cleanup:
+        asset = BoxRigidBody(cfg)
+        cleanup.callback(asset.close)
+        asset.body.setVelocity(agx.Vec3(0.03, 0.0, 0.0))
+        asset.body.setAngularVelocity(agx.Vec3(0.0, 0.01, 0.0))
 
-    status = asset.reset_relaxation_status()
+        status = asset.reset_relaxation_status()
 
-    assert status.relaxed is False
-    assert status.reason == "velocity thresholds exceeded: relaxed_box.linear_velocity"
-    assert status.metrics is not None
-    assert status.metrics["relaxed_box.linear_velocity"] == pytest.approx(0.03)
-    assert status.metrics["relaxed_box.angular_velocity"] == pytest.approx(0.01)
+        assert status.relaxed is False
+        assert status.reason == "velocity thresholds exceeded: relaxed_box.linear_velocity"
+        assert status.metrics is not None
+        assert status.metrics["relaxed_box.linear_velocity"] == pytest.approx(0.03)
+        assert status.metrics["relaxed_box.angular_velocity"] == pytest.approx(0.01)
 
 
 def test_box_rigid_body_relaxation_status_rejects_unknown_body(application):
@@ -106,13 +121,15 @@ def test_box_rigid_body_relaxation_status_rejects_unknown_body(application):
             bodies=(RelaxedBodyCfg(body="other_body"),),
         ),
     )
-    asset = BoxRigidBody(cfg)
+    with CleanupStack() as cleanup:
+        asset = BoxRigidBody(cfg)
+        cleanup.callback(asset.close)
 
-    with pytest.raises(
-        RuntimeError,
-        match="Rigid body assets only supports relaxation of themselves, i.e. 'other_body' should be changed to 'relaxed_box'.",
-    ):
-        asset.reset_relaxation_status()
+        with pytest.raises(
+            RuntimeError,
+            match="Rigid body assets only supports relaxation of themselves, i.e. 'other_body' should be changed to 'relaxed_box'.",
+        ):
+            asset.reset_relaxation_status()
 
 
 def test_sphere_rigid_body_creation(application):
@@ -120,11 +137,13 @@ def test_sphere_rigid_body_creation(application):
         name="sphere",
         radius=0.1,
     )
-    asset = SphereRigidBody(cfg)
+    with CleanupStack() as cleanup:
+        asset = SphereRigidBody(cfg)
+        cleanup.callback(asset.close)
 
-    assert asset.body is not None
-    assert asset.body.getName() == "sphere"
-    assert len(asset.body.getGeometries()) == 1
+        assert asset.body is not None
+        assert asset.body.getName() == "sphere"
+        assert len(asset.body.getGeometries()) == 1
 
 
 def test_cylinder_rigid_body_creation(application):
@@ -133,11 +152,13 @@ def test_cylinder_rigid_body_creation(application):
         radius=0.05,
         height=0.2,
     )
-    asset = CylinderRigidBody(cfg)
+    with CleanupStack() as cleanup:
+        asset = CylinderRigidBody(cfg)
+        cleanup.callback(asset.close)
 
-    assert asset.body is not None
-    assert asset.body.getName() == "cylinder"
-    assert len(asset.body.getGeometries()) == 1
+        assert asset.body is not None
+        assert asset.body.getName() == "cylinder"
+        assert len(asset.body.getGeometries()) == 1
 
 
 def test_capsule_rigid_body_creation(application):
@@ -146,11 +167,13 @@ def test_capsule_rigid_body_creation(application):
         radius=0.04,
         height=0.3,
     )
-    asset = CapsuleRigidBody(cfg)
+    with CleanupStack() as cleanup:
+        asset = CapsuleRigidBody(cfg)
+        cleanup.callback(asset.close)
 
-    assert asset.body is not None
-    assert asset.body.getName() == "capsule"
-    assert len(asset.body.getGeometries()) == 1
+        assert asset.body is not None
+        assert asset.body.getName() == "capsule"
+        assert len(asset.body.getGeometries()) == 1
 
 
 @pytest.mark.parametrize("mesh_type", [None, "trimesh", "convex"])
@@ -162,18 +185,19 @@ def test_mesh_rigid_body_creation(application, mesh_type: Literal["trimesh", "co
     )
     if mesh_type is not None:
         cfg.mesh_type = mesh_type
-    asset = MeshRigidBody(cfg)
+    with CleanupStack() as cleanup:
+        asset = MeshRigidBody(cfg)
+        cleanup.callback(asset.close)
 
-    assert asset.body is not None
-    assert asset.body.getName() == "mesh"
-    assert len(asset.body.getGeometries()) == 1
-    shape = asset.body.getGeometries()[0].getShapes()[0]
-    if mesh_type == "convex":
-        assert shape.asConvex() is not None
-    else:
-        assert shape.asTrimesh() is not None
-    assert shape.getRenderData() is not None
-    asset.close()
+        assert asset.body is not None
+        assert asset.body.getName() == "mesh"
+        assert len(asset.body.getGeometries()) == 1
+        shape = asset.body.getGeometries()[0].getShapes()[0]
+        if mesh_type == "convex":
+            assert shape.asConvex() is not None
+        else:
+            assert shape.asTrimesh() is not None
+        assert shape.getRenderData() is not None
 
 
 @pytest.mark.parametrize("mesh_type", ["trimesh", "convex"])
@@ -202,8 +226,9 @@ def test_mesh_rigid_body_randomization_preserves_settings_and_updates_mass(
         enable_collisions=enable_collisions,
         init_state=MeshRigidBodyCfg.InitialStateCfg(pos=(1.0, 2.0, 3.0)),
     )
-    asset = MeshRigidBody(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        asset = MeshRigidBody(cfg)
+        cleanup.callback(asset.close)
         geometry = asset.body.getGeometries()[0]
         original_shape = agxCollide.ShapeRef(geometry.getShapes()[0])
         assert agxSensor.Environment.get(asset.sim) is None
@@ -249,8 +274,6 @@ def test_mesh_rigid_body_randomization_preserves_settings_and_updates_mass(
         assert tuple(asset.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
         assert tuple(asset.body.getVelocity()) == pytest.approx((0.0, 0.0, 0.0))
         assert tuple(asset.body.getAngularVelocity()) == pytest.approx((0.0, 0.0, 0.0))
-    finally:
-        asset.close()
 
 
 def test_rigid_body_collection_creation(application):
@@ -266,15 +289,17 @@ def test_rigid_body_collection_creation(application):
     cfg = RigidBodyCollectionCfg(
         rigid_bodies={"a": a_cfg, "b": b_cfg},
     )
-    collection = RigidBodyCollection(cfg)
+    with CleanupStack() as cleanup:
+        collection = RigidBodyCollection(cfg)
+        cleanup.callback(collection.close)
 
-    assert set(collection.assets.keys()) == {"a", "b"}
-    assert set(collection.bodies.keys()) == {"a", "b"}
-    assert collection.get_material("SphereMaterial") is not None
-    assert collection.get_material("CylinderMaterial") is not None
+        assert set(collection.assets.keys()) == {"a", "b"}
+        assert set(collection.bodies.keys()) == {"a", "b"}
+        assert collection.get_material("SphereMaterial") is not None
+        assert collection.get_material("CylinderMaterial") is not None
 
-    with pytest.raises(TypeError):
-        collection.get_material()  # type: ignore[call-arg] - ignore intentional wrong call
+        with pytest.raises(TypeError):
+            collection.get_material()  # type: ignore[call-arg] - ignore intentional wrong call
 
 
 def test_rigid_body_collection_registers_each_collision_geometry_once(sim_ctx, monkeypatch):
@@ -321,39 +346,45 @@ def test_pile_spawns_clipped_positions_in_its_rotated_local_frame(application):
         position_bounds=((1.0, 1.0), (0.0, 0.0), (0.0, 0.0)),
     )
 
-    pile = Pile(cfg)
+    with CleanupStack() as cleanup:
+        pile = Pile(cfg)
+        cleanup.callback(pile.close)
 
-    # Fixed local bounds clip every sample to (1, 0, 0). The pile's 90 deg Z
-    # rotation maps that offset to (0, 1, 0) in world coordinates, so both
-    # bodies are placed at the pile origin plus that offset: (1, 3, 3).
-    assert set(pile.bodies) == {"part_000", "part_001"}
-    for body in pile.bodies.values():
-        assert tuple(body.getPosition()) == pytest.approx((1.0, 3.0, 3.0))
+        # Fixed local bounds clip every sample to (1, 0, 0). The pile's 90 deg Z
+        # rotation maps that offset to (0, 1, 0) in world coordinates, so both
+        # bodies are placed at the pile origin plus that offset: (1, 3, 3).
+        assert set(pile.bodies) == {"part_000", "part_001"}
+        for body in pile.bodies.values():
+            assert tuple(body.getPosition()) == pytest.approx((1.0, 3.0, 3.0))
 
 
 def test_pile_reset_reapplies_sampled_pose(application):
-    pile = Pile(PileCfg(object_cfg=SphereRigidBodyCfg(name="part", radius=0.1)))
-    body = pile.bodies["part_000"]
-    body.setPosition(agx.Vec3(1.0, 2.0, 3.0))
+    with CleanupStack() as cleanup:
+        pile = Pile(PileCfg(object_cfg=SphereRigidBodyCfg(name="part", radius=0.1)))
+        cleanup.callback(pile.close)
+        body = pile.bodies["part_000"]
+        body.setPosition(agx.Vec3(1.0, 2.0, 3.0))
 
-    pile.reset()
+        pile.reset()
 
-    # The default zero position standard deviation makes every sampled pose
-    # the pile origin, so reset must move the manually displaced body to zero.
-    assert tuple(body.getPosition()) == pytest.approx((0.0, 0.0, 0.0))
+        # The default zero position standard deviation makes every sampled pose
+        # the pile origin, so reset must move the manually displaced body to zero.
+        assert tuple(body.getPosition()) == pytest.approx((0.0, 0.0, 0.0))
 
 
 def test_pile_applies_object_rotation_in_its_rotated_local_frame(application):
-    pile = Pile(
-        PileCfg(
-            object_cfg=SphereRigidBodyCfg(name="part", radius=0.1),
-            init_state=PileCfg.InitialStateCfg(rot=(0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5))),
-            object_rot=(0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5)),
+    with CleanupStack() as cleanup:
+        pile = Pile(
+            PileCfg(
+                object_cfg=SphereRigidBodyCfg(name="part", radius=0.1),
+                init_state=PileCfg.InitialStateCfg(rot=(0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5))),
+                object_rot=(0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5)),
+            )
         )
-    )
+        cleanup.callback(pile.close)
 
-    rotated_x_axis = pile.bodies["part_000"].getRotation() * agx.Vec3(1.0, 0.0, 0.0)
-    assert tuple(rotated_x_axis) == pytest.approx((-1.0, 0.0, 0.0))
+        rotated_x_axis = pile.bodies["part_000"].getRotation() * agx.Vec3(1.0, 0.0, 0.0)
+        assert tuple(rotated_x_axis) == pytest.approx((-1.0, 0.0, 0.0))
 
 
 def test_pile_cfg_rejects_invalid_sampling_parameters():
@@ -378,13 +409,15 @@ def test_log_motion_control_helpers(application):
         length=1.0,
         num_boxes=3,
     )
-    log = MultiSquareLog(cfg)
+    with CleanupStack() as cleanup:
+        log = MultiSquareLog(cfg)
+        cleanup.callback(log.close)
 
-    log.activate()
-    assert log.body.getMotionControl() == agx.RigidBody.DYNAMICS
+        log.activate()
+        assert log.body.getMotionControl() == agx.RigidBody.DYNAMICS
 
-    log.deactivate()
-    assert log.body.getMotionControl() == agx.RigidBody.KINEMATICS
+        log.deactivate()
+        assert log.body.getMotionControl() == agx.RigidBody.KINEMATICS
 
 
 def test_brick_wall_cfg_spawns(application):
@@ -396,5 +429,7 @@ def test_brick_wall_cfg_spawns(application):
         stagger=True,
         stagger_fraction=0.5,
     )
-    wall = BrickWall(cfg)
-    assert len(wall.bodies) == 6
+    with CleanupStack() as cleanup:
+        wall = BrickWall(cfg)
+        cleanup.callback(wall.close)
+        assert len(wall.bodies) == 6

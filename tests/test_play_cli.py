@@ -1,4 +1,5 @@
 import argparse
+import json
 import warnings
 from enum import Enum
 from pathlib import Path
@@ -347,12 +348,45 @@ def test_lerobot_play_uses_a_direct_checkpoint_without_hydra(monkeypatch):
     assert captured["args"].path == Path("model/pretrained_model")
 
 
-def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("steps", "expected"),
+    [
+        ([{"registry_name": "device_processor"}], {"device_processor": {"device": "cuda"}}),
+        (
+            [{"class": "lerobot.processor.device_processor.DeviceProcessorStep"}],
+            {"DeviceProcessorStep": {"device": "cuda"}},
+        ),
+        (
+            [
+                {"registry_name": "device_processor"},
+                {"class": "lerobot.processor.device_processor.DeviceProcessorStep"},
+            ],
+            {"device_processor": {"device": "cuda"}, "DeviceProcessorStep": {"device": "cuda"}},
+        ),
+        ([{"registry_name": "other", "class": "lerobot.processor.device_processor.DeviceProcessorStep"}], None),
+        ([{"class": "plugin.DeviceProcessorStep"}], None),
+        (None, None),
+    ],
+)
+def test_lerobot_play_device_processor_overrides(tmp_path, steps, expected):
+    import torch
+
+    from agxcave.cli.play.play_lerobot_impl import _device_processor_overrides
+
+    config_path = tmp_path / "processor.json"
+    if steps is not None:
+        config = {"steps": [{**step, "config": {"device": "cpu"}} for step in steps]}
+        config_path.write_text(json.dumps(config), encoding="utf-8")
+
+    assert _device_processor_overrides(config_path, torch.device("cuda")) == expected
+
+
+def test_lerobot_play_discovers_plugins_before_loading_policy(monkeypatch, tmp_path):
     from agxcave.cli.play import play_lerobot_impl as lerobot_playback
 
     pretrained_path = tmp_path / "pretrained_model"
     _create_pretrained_model(pretrained_path)
-    (pretrained_path / "config.json").write_text('{"type": "act"}', encoding="utf-8")
+    (pretrained_path / "config.json").write_text('{"type": "act_depth"}', encoding="utf-8")
     args = configure_parser(argparse.ArgumentParser()).parse_args(
         ["lerobot", "agxcave/Task-v0", str(pretrained_path), "--device", "cpu", "--num-episodes", "1"]
     )
@@ -388,6 +422,7 @@ def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_p
         last_terminated=False,
         last_truncated=False,
     )
+    monkeypatch.setattr(lerobot_playback, "register_third_party_plugins", lambda: calls.append("discover plugins"))
     monkeypatch.setattr(lerobot_playback, "get_policy_class", get_policy_class)
     monkeypatch.setattr(lerobot_playback, "make_pre_post_processors", make_pre_post_processors)
     monkeypatch.setattr(lerobot_playback, "_CheckpointPlaybackEnvironment", lambda **kwargs: robot)
@@ -395,7 +430,8 @@ def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_p
     play_lerobot_cli.run(args)
 
     assert calls == [
-        ("policy type", "act"),
+        "discover plugins",
+        ("policy type", "act_depth"),
         ("checkpoint", pretrained_path, ["--device=cpu"]),
         ("processors", policy.config, str(pretrained_path)),
         "connect",
@@ -446,7 +482,8 @@ def test_lerobot_play_rejects_incompatible_checkpoint_feature_shapes():
         )
 
 
-def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
+@pytest.mark.parametrize("capture_video", [False, True])
+def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch, capture_video):
     from agxcave.cli.play import play_lerobot_impl as lerobot_playback
 
     class FakeApplication:
@@ -498,8 +535,8 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
         agx_args=[],
         headless=True,
         render_interval=5,
-        capture_video=False,
-        video_path=None,
+        capture_video=capture_video,
+        video_path="playback.webm" if capture_video else None,
     )
 
     playback_environment.connect()
@@ -517,7 +554,7 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
                 "max_steps": None,
                 "headless": True,
                 "render_interval": 5,
-                "agx_args": [],
+                "agx_args": ["--captureVideo", "1", "--videoName", "playback.webm"] if capture_video else [],
                 "apply_play_mode": True,
             },
         )
@@ -784,6 +821,23 @@ def test_play_rehydrates_all_enum_types_in_saved_environment_config(tmp_path):
     assert env_cfg.parameters["playback_mode"] is _PlaybackMode.RUNNING
 
 
+@pytest.mark.parametrize("initial_texture", [None, Path("default.jpg")])
+def test_play_restores_empty_texture_as_disabled(tmp_path, initial_texture):
+    from agxcave.agxenvs.assets import BoxRigidBodyCfg
+    from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+
+    @configclass
+    class TextureEnvCfg(ConfigBase):
+        box: BoxRigidBodyCfg = BoxRigidBodyCfg(texture_file=initial_texture)
+
+    (tmp_path / "env.yaml").write_text(yaml.safe_dump({"box": {"texture_file": ""}}))
+    cfg = TextureEnvCfg()
+
+    _load_play_env_cfg(str(tmp_path / "model.zip"), cfg, "agxcave/Task-v0")
+
+    assert cfg.box.texture_file is None
+
+
 def test_play_restores_path_values_in_saved_environment_config(tmp_path):
     model_path = tmp_path / "final_model.zip"
     saved_model_path = tmp_path / "PandaWithTool.openplx"
@@ -1027,6 +1081,7 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
         assert cfg.sim.headless is args_cli.headless
         assert cfg.sim.render_interval == expected_render_interval
         assert ("--captureVideo" in agx_args) is args_cli.video
+        assert "--synchronize" not in agx_args
         gym_make_calls.append(cfg)
         if not args_cli.video:
             return env
@@ -1122,3 +1177,62 @@ def test_training_saves_packaged_asset_paths_portably(tmp_path):
     with open(tmp_path / "env.yaml", encoding="utf-8") as handle:
         env_yaml = yaml.safe_load(handle)
     assert env_yaml["scene"]["model_path"] == "agxcave://agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"
+
+
+@pytest.mark.parametrize("structured_output", [False, True])
+def test_lerobot_play_postprocesses_tensor_and_structured_outputs(monkeypatch, tmp_path, structured_output):
+    import torch
+    from lerobot.policies.act.configuration_act import ACTConfig
+    from lerobot.processor import DeviceProcessorStep
+    from lerobot.processor.factory import make_policy_processor_pipelines
+    from lerobot.utils.constants import POLICY_POSTPROCESSOR_DEFAULT_NAME, POLICY_PREPROCESSOR_DEFAULT_NAME
+
+    from agxcave.cli.play import play_lerobot_impl as playback
+
+    pretrained_path = tmp_path / "pretrained_model"
+    _create_pretrained_model(pretrained_path)
+    (pretrained_path / "config.json").write_text('{"type": "act"}', encoding="utf-8")
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["lerobot", "agxcave/Task-v0", str(pretrained_path), "--device", "cpu", "--num-episodes", "1"]
+    )
+    args.agx_args = []
+    action = torch.tensor([[0.25, -0.5]])
+    output = {"action": action, "prediction": {"future_state": torch.ones(1, 2)}} if structured_output else action
+    policy = SimpleNamespace(
+        config=ACTConfig(device="cpu"),
+        reset=lambda: None,
+        select_action=lambda frame: output,
+    )
+    preprocessor, postprocessor = make_policy_processor_pipelines([DeviceProcessorStep(device="cpu")], [])
+    preprocessor.save_pretrained(pretrained_path, config_filename=f"{POLICY_PREPROCESSOR_DEFAULT_NAME}.json")
+    postprocessor.save_pretrained(pretrained_path, config_filename=f"{POLICY_POSTPROCESSOR_DEFAULT_NAME}.json")
+    sent_actions = []
+    lifecycle = []
+    robot = SimpleNamespace(
+        features={},
+        connect=lambda: lifecycle.append("connect"),
+        disconnect=lambda: lifecycle.append("disconnect"),
+        viewer_has_closed=lambda: False,
+        get_observation=lambda: {},
+        last_terminated=False,
+        last_truncated=False,
+        last_reward=1.0,
+        info={"extras": {}},
+    )
+
+    def send_action(value):
+        sent_actions.append(value)
+        robot.last_terminated = True
+
+    robot.send_action = send_action
+    monkeypatch.setattr(
+        playback, "get_policy_class", lambda policy_type: SimpleNamespace(from_pretrained=lambda *a, **kw: policy)
+    )
+    monkeypatch.setattr(playback, "build_inference_frame", lambda **kw: {})
+    monkeypatch.setattr(playback, "_CheckpointPlaybackEnvironment", lambda **kw: robot)
+
+    playback.run_play(args)
+
+    assert lifecycle == ["connect", "disconnect"]
+    assert len(sent_actions) == 1
+    torch.testing.assert_close(sent_actions[0], action)

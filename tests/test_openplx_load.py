@@ -20,6 +20,7 @@ from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_CFG
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.openplx import get_agx_name
 
 
@@ -27,7 +28,7 @@ OPENPLX_TEST_DATA = Path(__file__).parent / "data/openplx"
 
 
 @pytest.mark.parametrize("map_visuals", [False, True])
-@pytest.mark.parametrize("render_interval", [0, 1])
+@pytest.mark.parametrize("render_interval", [0, pytest.param(1, marks=pytest.mark.requires_gpu)])
 def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, render_interval):
     """The native loader maps visuals regardless of the option or viewer session."""
     model = tmp_path / "cube.openplx"
@@ -42,8 +43,9 @@ def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, r
 """,
         encoding="utf-8",
     )
-    ctx = SimulationContext(SimulationCfg(headless=True, render_interval=render_interval), agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        ctx = SimulationContext(SimulationCfg(headless=True, render_interval=render_interval), agx_args=None)
+        cleanup.callback(ctx.close)
         options = agxOpenPLX.OptParams().withModelName("cube").withMapVisuals(map_visuals)
         result = agxRenderOpenPLX.loadOpenPlxFile(
             ctx.sim,
@@ -67,8 +69,6 @@ def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, r
             if visual.isValid():
                 assert agxRender.getVisualVisible(visual)
         assert any(candidate == body for candidate in ctx.sim.getRigidBodies())
-    finally:
-        ctx.close()
 
 
 def test_openplx_load_rejects_missing_model(application):
@@ -159,23 +159,25 @@ def test_openplx_rigid_body_uses_configured_load_class(application):
             self.load_calls += 1
             return super().load()
 
-    asset = OpenPlxRigidBody(
-        OpenPlxRigidBodyCfg(
-            plx_cfg=OpenPLXLoadCfg(
-                class_type=RecordingOpenPLXLoad,
-                model_path=OPENPLX_TEST_DATA / "cube.openplx",
-                namespace=None,
-                model_name="cube",
-            ),
-            body_name="cube_body",
-            material_name="OpenPlxTestMaterial",
+    with CleanupStack() as cleanup:
+        asset = OpenPlxRigidBody(
+            OpenPlxRigidBodyCfg(
+                plx_cfg=OpenPLXLoadCfg(
+                    class_type=RecordingOpenPLXLoad,
+                    model_path=OPENPLX_TEST_DATA / "cube.openplx",
+                    namespace=None,
+                    model_name="cube",
+                ),
+                body_name="cube_body",
+                material_name="OpenPlxTestMaterial",
+            )
         )
-    )
+        cleanup.callback(asset.close)
 
-    assert len(loads) == 1
-    assert loads[0].cfg is asset.cfg.plx_cfg
-    assert loads[0].load_calls == 1
-    assert isinstance(asset, OpenPlxRigidBody)
+        assert len(loads) == 1
+        assert loads[0].cfg is asset.cfg.plx_cfg
+        assert loads[0].load_calls == 1
+        assert isinstance(asset, OpenPlxRigidBody)
 
 
 def test_articulation_uses_configured_openplx_load_class():
@@ -191,15 +193,17 @@ def test_articulation_uses_configured_openplx_load_class():
             self.load_calls += 1
             return super().load()
 
-    sim_ctx = SimulationContext(
-        SimulationCfg(headless=True, render_interval=0),
-        agx_args=None,
-    )
+    with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(
+            SimulationCfg(headless=True, render_interval=0),
+            agx_args=None,
+        )
+        cleanup.callback(sim_ctx.close)
 
-    try:
         cfg = FRANKA_PANDA_CFG.copy()
         cfg.plx_cfg.class_type = RecordingOpenPLXArticulation
         robot = Articulation(cfg)
+        cleanup.callback(robot.close)
 
         assert len(loads) == 1
         assert loads[0].cfg is robot.cfg.plx_cfg
@@ -207,8 +211,6 @@ def test_articulation_uses_configured_openplx_load_class():
         assert robot.get_rigid_body(cfg.reference_body_name).getName() == cfg.plx_cfg.get_full_name(
             cfg.reference_body_name
         )
-    finally:
-        sim_ctx.close()
 
 
 @pytest.mark.parametrize("alpha", [None, 1.0, 0.98, 0.22])

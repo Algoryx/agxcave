@@ -15,6 +15,7 @@ pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for act
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction
 from agxcave.agxenvs.scene import InteractiveScene
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxrl.lerobot import convert_spaces
 from agxcave.agxrl.lerobot.convert_spaces import FromJointSpaceConverter, FromTaskSpaceConverter
 
@@ -31,8 +32,8 @@ class _ConverterEnv:
     device: str = "cpu"
 
 
-def _make_panda_conversion_env(sim_ctx):
-
+@pytest.fixture()
+def panda_conversion_env(sim_ctx) -> Generator[_ConverterEnv, None, None]:
     from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
     from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
     from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -42,18 +43,11 @@ def _make_panda_conversion_env(sim_ctx):
     class SceneCfg(InteractiveSceneCfg):
         robot: AssetBaseCfg = FRANKA_PANDA_CFG
 
-    scene = InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
-    scene.reset()
-    return _ConverterEnv(scene=scene)
-
-
-@pytest.fixture()
-def panda_conversion_env(sim_ctx) -> Generator[_ConverterEnv, None, None]:
-    env = _make_panda_conversion_env(sim_ctx)
-    try:
-        yield env
-    finally:
-        env.scene.close()
+    with CleanupStack() as cleanup:
+        scene = InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
+        cleanup.callback(scene.close)
+        scene.reset()
+        yield _ConverterEnv(scene=scene)
 
 
 @pytest.mark.parametrize(

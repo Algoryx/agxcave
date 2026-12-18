@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 import agx
 from agxPythonModules.agxRender.environment import simulation
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus
+from agxcave.agxenvs.sim.simulation_context import SimulationContext
 
 if TYPE_CHECKING:
     import agxSensor
@@ -28,7 +29,8 @@ class AssetBase(ABC):
             self._initialize_impl()
         finally:
             self._is_initializing = False
-        self._create_visual()
+        if SimulationContext.is_rendering_enabled():
+            self._create_visual()
 
     @abstractmethod
     def _initialize_impl(self):

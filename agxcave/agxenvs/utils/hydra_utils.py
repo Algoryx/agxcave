@@ -2,7 +2,7 @@
 # All rights reserved.
 #
 # SPDX-License-Identifier: BSD-3-Clause
-# Adapted for AGXCave by Karam Daaboul | daaboul@fzi.de
+# Adapted for AGX Cave by Karam Daaboul | daaboul@fzi.de
 
 """Sub-module with utilities for the hydra configuration system."""
 
@@ -108,9 +108,9 @@ def _rehydrate_enum_values(value: Any, reference: Any) -> Any:
     return value
 
 
-def hydra_overrides_to_config(overrides: list[str]) -> DictConfig:
-    """Parse Hydra value syntax without resolving references before merging."""
-    cfg = OmegaConf.create({})
+def hydra_overrides_to_config(overrides: list[str], *, base: dict[str, Any] | None = None) -> DictConfig:
+    """Apply Hydra values to an optional base without resolving references."""
+    cfg = OmegaConf.create(base if base is not None else {})
     for override in OverridesParser.create().parse_overrides(overrides):
         OmegaConf.update(cfg, override.key_or_group, override.value(), merge=True)
     return cfg

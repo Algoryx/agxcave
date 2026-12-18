@@ -1,4 +1,4 @@
-"""Visibility and CM axes use agxRender in both headless and rendered scenes."""
+"""Asset visuals respect rendering availability, visibility, and CM axes settings."""
 
 from pathlib import Path
 
@@ -11,10 +11,13 @@ from agxcave.agxenvs.assets.openplx_load import OpenPLXLoad
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 @pytest.mark.parametrize("visible", [False, True])
-def test_primitive_visibility_controls_visuals_and_cm_axes(sim_ctx, monkeypatch, visible):
+@pytest.mark.parametrize("render_interval", [0, 3])
+def test_primitive_visibility_controls_visuals_and_cm_axes(sim_ctx, monkeypatch, visible, render_interval):
+    monkeypatch.setattr(sim_ctx, "_render_interval", render_interval)
     axes = []
     create_axes = agxRender.createAxes
 
@@ -26,17 +29,33 @@ def test_primitive_visibility_controls_visuals_and_cm_axes(sim_ctx, monkeypatch,
     cfg = BoxRigidBodyCfg(cm_frame_visual=True)
     if not visible:
         cfg.visible = False
-    asset = cfg.class_type(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        asset = cfg.class_type(cfg)
+        cleanup.callback(asset.close)
         geometry = asset.body.getGeometries()[0]
-        assert agxRender.findVisual(geometry).isValid() == visible
-        assert len(axes) == int(visible)
-    finally:
-        asset.close()
+        assert agxRender.findVisual(geometry).isValid() == (visible and render_interval > 0)
+        assert len(axes) == int(visible and render_interval > 0)
+
+
+def test_empty_texture_override_creates_plain_body_visual(sim_ctx, monkeypatch):
+    monkeypatch.setattr(sim_ctx, "_render_interval", 1)
+    cfg = BoxRigidBodyCfg(color=(0.2, 0.3, 0.4))
+    cfg.from_dict({"texture_file": ""})
+    # Fail before entering native texture loading if empty paths regress to Path(".").
+    assert cfg.texture_file is None
+    with CleanupStack() as cleanup:
+        asset = cfg.class_type(cfg)
+        cleanup.callback(asset.close)
+        visual = agxRender.findVisual(asset.body.getGeometries()[0])
+        assert visual.isValid()
+        assert agxRender.getBaseColorTexturePath(visual) == ""
+        assert tuple(agxRender.getBaseColor(visual)) == pytest.approx((*cfg.color, 1))
 
 
 @pytest.mark.parametrize("visible", [False, True])
-def test_imported_visibility_controls_visuals_and_cm_axes(sim_ctx, tmp_path, monkeypatch, visible):
+@pytest.mark.parametrize("render_interval", [0, 3])
+def test_imported_visibility_controls_visuals_and_cm_axes(sim_ctx, tmp_path, monkeypatch, visible, render_interval):
+    monkeypatch.setattr(sim_ctx, "_render_interval", render_interval)
     model = tmp_path / "cube.openplx"
     model.write_text(
         """cube is Physics3D.System:
@@ -71,23 +90,32 @@ def test_imported_visibility_controls_visuals_and_cm_axes(sim_ctx, tmp_path, mon
         cm_frame_visual=True,
         visible=visible,
     )
-    asset = cfg.class_type(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        asset = cfg.class_type(cfg)
+        cleanup.callback(asset.close)
         # AGX maps the authored visual to a second, non-colliding geometry.
         assert len(asset.body.getGeometries()) == 2
         assert len(loads) == 1
         assert loads[0] == (sim_ctx.sim, str(model))
-        assert len(axes) == int(visible)
+        assert len(axes) == int(visible and render_interval > 0)
         assert sum(agxRender.findVisual(geometry).isValid() for geometry in asset.body.getGeometries()) == 1
         for geometry in asset.body.getGeometries():
             visual = agxRender.findVisual(geometry)
             assert visual.isValid() == (not geometry.getEnableCollisions())
             if visual.isValid():
                 assert agxRender.getVisualVisible(visual) == visible
-    finally:
-        asset.close()
 
 
+def test_externally_managed_simulation_preserves_visual_creation(sim_ctx, monkeypatch):
+    monkeypatch.setattr(SimulationContext, "_singleton", None)
+    cfg = BoxRigidBodyCfg()
+    with CleanupStack() as cleanup:
+        asset = cfg.class_type(cfg)
+        cleanup.callback(asset.close)
+        assert agxRender.findVisual(asset.body.getGeometries()[0]).isValid()
+
+
+@pytest.mark.requires_gpu
 @pytest.mark.parametrize("authored_visuals", [False, True])
 @pytest.mark.parametrize("debug_enabled", [False, True])
 def test_hidden_openplx_preserves_debug_renderer_with_graphics(tmp_path, authored_visuals, debug_enabled):
@@ -101,11 +129,13 @@ def test_hidden_openplx_preserves_debug_renderer_with_graphics(tmp_path, authore
         model.write_text(model_text, encoding="utf-8")
 
     # Check authored-only rendering with graphics initialized, without opening a window.
-    ctx = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=None)
-    try:
+    with CleanupStack() as cleanup:
+        ctx = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=None)
+        cleanup.callback(ctx.close)
         # Existing scene visuals must retain their visibility across the hidden import.
         other_cfg = BoxRigidBodyCfg()
         other = other_cfg.class_type(other_cfg)
+        cleanup.callback(other.close)
         other_visual = agxRender.findVisual(other.body.getGeometries()[0])
         agxRender.setEnableDebugRendering(debug_enabled)
         ctx.step(render=True)
@@ -119,28 +149,23 @@ def test_hidden_openplx_preserves_debug_renderer_with_graphics(tmp_path, authore
             visible=False,
         )
         asset = cfg.class_type(cfg)
-        try:
-            assert agxRender.getEnableDebugRendering() == debug_enabled
-            assert asset.body.getGeometries()[0].getEnable()
-            assert any(body == asset.body for body in ctx.sim.getRigidBodies())
-            ctx.step(render=True)
-            assert agxRender.getEnableDebugRendering() == debug_enabled
-            assert agxRender.getVisualVisible(other_visual)
-            assert sum(agxRender.findVisual(geometry).isValid() for geometry in asset.body.getGeometries()) == int(
-                authored_visuals
-            )
-            for geometry in asset.body.getGeometries():
-                visual = agxRender.findVisual(geometry)
-                # The loader only renders authored visuals. Collision geometry
-                # remains available to the independent debug renderer.
-                assert visual.isValid() == (authored_visuals and not geometry.getEnableCollisions())
-                if visual.isValid():
-                    assert not agxRender.getVisualVisible(visual)
-        finally:
-            asset.close()
-            other.close()
-    finally:
-        ctx.close()
+        cleanup.callback(asset.close)
+        assert agxRender.getEnableDebugRendering() == debug_enabled
+        assert asset.body.getGeometries()[0].getEnable()
+        assert any(body == asset.body for body in ctx.sim.getRigidBodies())
+        ctx.step(render=True)
+        assert agxRender.getEnableDebugRendering() == debug_enabled
+        assert agxRender.getVisualVisible(other_visual)
+        assert sum(agxRender.findVisual(geometry).isValid() for geometry in asset.body.getGeometries()) == int(
+            authored_visuals
+        )
+        for geometry in asset.body.getGeometries():
+            visual = agxRender.findVisual(geometry)
+            # The loader only renders authored visuals. Collision geometry
+            # remains available to the independent debug renderer.
+            assert visual.isValid() == (authored_visuals and not geometry.getEnableCollisions())
+            if visual.isValid():
+                assert not agxRender.getVisualVisible(visual)
 
 
 @pytest.mark.parametrize("loader_visible", [False, True])
@@ -165,13 +190,12 @@ def test_hidden_body_copies_loader_configuration(sim_ctx, loader_visible):
         material_name="VisibilityTest",
         visible=False,
     )
-    asset = cfg.class_type(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        asset = cfg.class_type(cfg)
+        cleanup.callback(asset.close)
         assert len(loads) == 1
         assert loads[0] is not cfg.plx_cfg
         assert loads[0].visible is False
         assert loads[0] == cfg.plx_cfg.replace(visible=False)
         assert cfg.plx_cfg.visible is loader_visible
         assert caller_cfg.visible is loader_visible
-    finally:
-        asset.close()

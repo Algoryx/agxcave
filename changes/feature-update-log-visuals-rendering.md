@@ -1,0 +1,1 @@
+  - Skip procedural asset visuals when `render_interval=0`.

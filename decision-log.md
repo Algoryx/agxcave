@@ -1,4 +1,4 @@
-# Decision log for AGXCave
+# Decision log for AGX Cave
 
 ## Play env.yaml
 
@@ -57,7 +57,7 @@ Review 2026-10-02: A small problem have arised when running agxcave from a separ
 
 ### Reasoning
 
-We want to be able to showcase what AGXCave can achieve. The goal is to have a pretrained policy for each task.
+We want to be able to showcase what AGX Cave can achieve. The goal is to have a pretrained policy for each task.
 
 ### Pros
 
@@ -66,7 +66,7 @@ We want to be able to showcase what AGXCave can achieve. The goal is to have a p
 
 ### Cons
 
-- Every download of AGXCave needs to download all policies.
+- Every download of AGX Cave needs to download all policies.
 
 ### Alternatives
 
@@ -146,7 +146,7 @@ Decision: Use `agent.seed` for the SB3 training process, including on resume whe
 
 ### Reasoning
 
-Gymnasium applies its seed at reset, while AGXCave can draw from the global generators during scene construction.
+Gymnasium applies its seed at reset, while AGX Cave can draw from the global generators during scene construction.
 
 ### Pros/Cons
 
@@ -162,3 +162,32 @@ Cons
 ### Alternatives
 
 Use the saved SB3 model seed on resume. This can give the training process and workers different base seeds.
+
+## Prefer `CleanupStack` over try/finally for resource cleanup (2026-11-26)
+
+Decision: Prefer `CleanupStack` over manual `try/finally` for managing owned resources and their close callchain.
+
+- Register cleanup immediately after each successful construction, before reset or other setup that can fail.
+- Register callbacks in acquisition order so dependent resources close before their simulation context.
+- Register the highest-level owner's cleanup, such as `env.close()`, and let it close its scene and assets.
+- Tests must leave fixture-owned resources to their fixtures.
+
+### Reasoning
+
+Sequential cleanup calls in a single `finally` block can skip later cleanup if an earlier call raises. `CleanupStack` attempts every registered callback and preserves preceding setup and cleanup failures in the exception chain.
+
+### Pros/Cons
+
+Pros
+
+- Cleanup runs automatically in reverse order when later setup or assertions fail.
+- One cleanup failure does not prevent remaining cleanup attempts.
+- Ownership and teardown order are explicit.
+
+Cons
+
+- Callback registration order must match resource dependencies.
+
+### Alternatives
+
+Nested `try/finally` blocks can provide equivalent teardown guarantees, but require more manual coordination as resources are acquired.

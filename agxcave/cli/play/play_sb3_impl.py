@@ -18,9 +18,15 @@ from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.viewer import Viewer
-from agxcave.agxenvs.utils.dict import get_field_path_type, replace_strings_with_slices
-from agxcave.agxenvs.utils.hydra_utils import _rehydrate_enum_values, hydra_overrides_to_config, hydra_task_config
+from agxcave.agxenvs.utils.dict import get_field_path_type, replace_slices_with_strings, replace_strings_with_slices
+from agxcave.agxenvs.utils.hydra_utils import (
+    _rehydrate_enum_values,
+    convert_numpy_types_minimal,
+    hydra_overrides_to_config,
+    hydra_task_config,
+)
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
+from agxcave.agxrl.playback import playback_capture_args
 from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
 from agxcave.agxrl.sb3.wrappers import (
     EpisodeStatsWrapper,
@@ -29,9 +35,9 @@ from agxcave.agxrl.sb3.wrappers import (
     KeyboardCommandControlWrapper,
     KeyBoardListenerWrapper,
 )
+from agxcave.config_path_utils import deserialize_config_path
 
 from ..argparse_helper import build_agx_args, realtime_from_args
-from ..config_path_utils import deserialize_config_path
 from ..hydra_cli_utils import build_hydra_argv
 
 
@@ -58,7 +64,7 @@ def _env_yaml_path(model_path: str) -> str:
 
 def _rehydrate_path_values(value, reference):
     """Restore serialized ``Path`` values using the registered config as a type guide."""
-    if isinstance(reference, Path) and isinstance(value, str):
+    if isinstance(reference, Path) and isinstance(value, str) and value:
         return type(reference)(deserialize_config_path(value))
     if isinstance(value, dict):
         reference_values = vars(reference) if hasattr(reference, "__dict__") else reference
@@ -68,7 +74,7 @@ def _rehydrate_path_values(value, reference):
         for key, item in value.items():
             # Check type annotation to support restoring optional and missing paths using strings.
             path_type = get_field_path_type(reference, key)
-            if path_type is not None and isinstance(item, str):
+            if path_type is not None and isinstance(item, str) and item:
                 result[key] = path_type(deserialize_config_path(item))
             else:
                 result[key] = _rehydrate_path_values(item, reference_values.get(key))
@@ -142,8 +148,13 @@ def _apply_play_hydra_overrides(env_cfg, agent_cfg: dict, hydra_overrides: list[
         raise ValueError(f"Playback Hydra overrides must target 'env.', 'agent.', or 'hydra.'; received: {overrides}")
 
     if env_overrides:
-        env_override_cfg = hydra_overrides_to_config(env_overrides)
+        # OmegaConf needs the existing list to interpret numeric path components as indices.
+        indexed = any(part.isdecimal() for arg in env_overrides for part in arg.partition("=")[0].split("."))
+        base = convert_numpy_types_minimal(replace_slices_with_strings(env_cfg.to_dict())) if indexed else None
+        env_override_cfg = hydra_overrides_to_config(env_overrides, base=base)
         env_override_dict = cast(dict, OmegaConf.to_container(env_override_cfg, resolve=True))
+        if indexed:
+            env_override_dict = _rehydrate_enum_values(env_override_dict, env_cfg)
         env_cfg.from_dict(replace_strings_with_slices(env_override_dict))
 
     if agent_overrides:
@@ -326,13 +337,14 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         vec_normalize_path = None
         print("agent.normalize_obs is false. Evaluation will not be normalized.")
 
-    if args_cli.video:
-        if "--captureVideo" not in agx_args:
-            agx_args.extend(["--captureVideo", "1"])
-        if "--videoName" not in agx_args:
-            video_dir = Path(checkpoint_path).parent / "video"
-            video_dir.mkdir(exist_ok=True)
-            agx_args.extend(["--videoName", str(video_dir / f"output_{time.time_ns()}.webm")])
+    capture_path = None
+    if args_cli.video and "--videoName" not in agx_args:
+        video_dir = Path(checkpoint_path).parent / "video"
+        video_dir.mkdir(exist_ok=True)
+        capture_path = str(video_dir / f"output_{time.time_ns()}.webm")
+    agx_args = playback_capture_args(
+        agx_args, capture_video=args_cli.video, video_path=capture_path, render_interval=env_cfg.sim.render_interval
+    )
 
     video_path: Path | None = None
     env: gym.Env | VecEnv = gym.make(args_cli.task, cfg=env_cfg, agx_args=agx_args)

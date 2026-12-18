@@ -1,4 +1,4 @@
-# Copyright (c) 2025, AGXCave Project Developers.
+# Copyright (c) 2025, AGX Cave Project Developers.
 # All rights reserved.
 #
 # SPDX-License-Identifier: BSD-3-Clause
@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 
 class KeyBoardListenerWrapper(gym.Wrapper):
-    """Use the viewer's pause and step controls and handle episode restarts in AGXCave."""
+    """Use the viewer's pause and step controls and handle episode restarts in AGX Cave."""
 
     restart_key = "n"
     _restart_binding_name = "Restart episode"

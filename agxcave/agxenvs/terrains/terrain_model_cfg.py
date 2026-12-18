@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from math import isfinite
 from pathlib import Path
 from typing import Literal
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
@@ -24,6 +25,18 @@ TerrainMaterialLib = Literal[
 
 
 @configclass
+class TerrainRelaxationCfg(ConfigBase):
+    """Opt into native avalanche readiness during scene-owned reset relaxation.
+
+    Requires AGX terrain avalanche activity/queue APIs (AGX MR 4873). Readiness
+    covers avalanche work, not free-particle motion or whole-scene convergence.
+    """
+
+    enabled: bool = False
+    required: bool = True
+
+
+@configclass
 class TerrainBaseCfg(ConfigBase):
     class_type: type = MISSING
     name: str = "TerrainGeometry"  # Need to be exactly TerrainGeometry for SimulationView
@@ -31,6 +44,13 @@ class TerrainBaseCfg(ConfigBase):
     num_elements_y: int = 300
     element_size: float = 0.1
     seed: int | None = None
+    """Explicit terrain RNG seed, or derive one from the seeded NumPy stream.
+
+    Set the environment seed before terrain construction for repeatable streams
+    across runs. Explicit terrain seeds retain their existing fixed behavior.
+    """
+
+    relaxation: TerrainRelaxationCfg = TerrainRelaxationCfg()
 
     heightfield: HeightfieldSourceCfg = HeightfieldGeneratorCfg(recipe=FlatCfg())
     regenerate_each_episode: bool = False
@@ -50,6 +70,23 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     spacing. The default preserves AGX's unscaled particle sizing.
     """
 
+    initial_compaction: float = 1.0
+    """Positive finite initial density ratio relative to the material's bank state.
+
+    Values below 1.0 author looser soil without changing the material preset.
+    Reapplied after each height reset; compaction can evolve normally during an
+    episode. Initialization preserves heights, so changing density changes the
+    initial soil mass rather than simulating a mass-conserving raking operation.
+    """
+
+    initial_compaction_depth: float | None = None
+    """Depth in metres below the surface to initialize, at voxel resolution.
+
+    None applies the compaction through the whole terrain depth. Otherwise the
+    depth must be finite, positive and no greater than max_depth. It applies
+    compaction only to a surface layer, leaving deeper soil nominal.
+    """
+
     # ----- rendering -----
     visual_material: str | None = str(Path(__file__).parent / "textures/sandy_gravel_02_1k.zip")
     """PBR material archive; defaults to the bundled gravel material. None uses a plain color."""
@@ -66,6 +103,18 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     """Target visual particles per physical particle when upsampling is enabled; 1 disables refinement. Uses agxRender's default CPU tier."""
 
     def validate(self) -> None:
+        # These setters can warn and ignore invalid values instead of raising
+        # in AGX; fail clearly before authoring a different initial soil state.
+        if not isfinite(self.initial_compaction) or self.initial_compaction <= 0.0:
+            raise ValueError("DeformableTerrainCfg.initial_compaction must be positive and finite.")
+        if self.initial_compaction_depth is not None and (
+            not isfinite(self.initial_compaction_depth) or not 0.0 < self.initial_compaction_depth <= self.max_depth
+        ):
+            raise ValueError(
+                "DeformableTerrainCfg.initial_compaction_depth must be positive, finite and no greater than max_depth."
+            )
+        if not isfinite(self.soil_particle_size_scaling) or self.soil_particle_size_scaling <= 0.0:
+            raise ValueError("DeformableTerrainCfg.soil_particle_size_scaling must be positive and finite.")
         if self.particle_upsampling_factor < 1:
             raise ValueError("DeformableTerrainCfg.particle_upsampling_factor must be at least 1.")
         if not 0.0 <= self.visual_roughness <= 1.0:

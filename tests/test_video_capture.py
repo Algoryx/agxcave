@@ -12,7 +12,9 @@ from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, ResetRelaxationCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxrl.playback import playback_capture_args
 
 
 @configclass
@@ -21,6 +23,25 @@ class _CaptureSceneCfg(InteractiveSceneCfg):
     box: BoxRigidBodyCfg = BoxRigidBodyCfg(motion_control="static")
 
 
+def test_playback_capture_args_preserve_explicit_options():
+    original = ["--videoName", "custom.webm", "--synchronize", "0"]
+    assert playback_capture_args(original, capture_video=True, video_path=None, render_interval=1) == [
+        *original,
+        "--captureVideo",
+        "1",
+    ]
+    assert original == ["--videoName", "custom.webm", "--synchronize", "0"]
+    assert playback_capture_args(None, capture_video=True, video_path=None, render_interval=1) == [
+        "--captureVideo",
+        "1",
+        "--videoName",
+        "agxcave_eval.webm",
+    ]
+    with pytest.raises(ValueError, match="positive render interval"):
+        playback_capture_args(None, capture_video=True, video_path=None, render_interval=0)
+
+
+@pytest.mark.requires_gpu
 @pytest.mark.parametrize("render_relaxation", [False, True])
 def test_video_capture_collects_frames_after_episode_reset(tmp_path: Path, render_relaxation: bool):
     """Exercise real scene resets with a single encoder and unequal episode lengths."""
@@ -29,37 +50,39 @@ def test_video_capture_collects_frames_after_episode_reset(tmp_path: Path, rende
         pytest.skip("Native video capture requires ffmpeg on PATH.")
 
     video_path = tmp_path / "episode_resets.webm"
-    context = SimulationContext(
-        SimulationCfg(headless=True, render_interval=1, dt=1.0 / 60.0),
-        agx_args=[
-            "--captureVideo",
-            "1",
-            "--videoName",
-            str(video_path),
-            "--synchronize",
-            "1",
-            "--width",
-            "320",
-            "--height",
-            "240",
-            "--captureFPS",
-            "30",
-            "--captureImage",
-            "1",
-            "--captureDirectory",
-            str(tmp_path),
-            "--captureImageName",
-            "frame",
-        ],
-    )
-    scene = None
+
+    def captured_image_count():
+        return len(list(tmp_path.glob("frame_*.jpg")))
+
     measurements = []
-    try:
+    # Closing the context flushes the native writers while the scene is still alive.
+    with CleanupStack() as scene_cleanup, CleanupStack() as context_cleanup:
+        context = SimulationContext(
+            SimulationCfg(headless=True, render_interval=1, dt=1.0 / 60.0),
+            agx_args=[
+                "--captureVideo",
+                "1",
+                "--videoName",
+                str(video_path),
+                "--synchronize",
+                "1",
+                "--width",
+                "320",
+                "--height",
+                "240",
+                "--captureFPS",
+                "30",
+                "--captureImage",
+                "1",
+                "--captureDirectory",
+                str(tmp_path),
+                "--captureImageName",
+                "frame",
+            ],
+        )
+        context_cleanup.callback(context.close)
         app = context.app
         assert app is not None, "AGX application did not initialize."
-
-        def captured_image_count():
-            return len(list(tmp_path.glob("frame_*.jpg")))
 
         def settled_image_count(minimum: int = 0):
             # GPU readbacks need later render frames, and JPEGs are written by a
@@ -86,6 +109,7 @@ def test_video_capture_collects_frames_after_episode_reset(tmp_path: Path, rende
             scene_cfg.box.relaxation = RelaxationCfg()
             scene_cfg.reset_relaxation = ResetRelaxationCfg(max_steps=12, stable_steps=12, render_relaxation=True)
         scene = InteractiveScene(scene_cfg, sim_ctx=context)
+        scene_cleanup.callback(scene.close)
         assert app.options().captureSync, "This regression requires simulation-time capture."
         assert app.options().captureFPS == pytest.approx(30.0)
 
@@ -120,13 +144,6 @@ def test_video_capture_collects_frames_after_episode_reset(tmp_path: Path, rende
             f"Capture skipped the beginning of an episode after reset: {measurements}"
         )
         assert [total for _early, total in measurements] == pytest.approx([30, 15, 45], abs=1)
-    finally:
-        # endSession flushes the native encoder while the scene still exists.
-        try:
-            context.close()
-        finally:
-            if scene is not None:
-                scene.close()
 
     # Both native writers have flushed on endSession, including the last GPU
     # readbacks. Count files now so they match the finalized recording.

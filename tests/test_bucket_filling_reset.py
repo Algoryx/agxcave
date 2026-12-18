@@ -9,6 +9,7 @@ from agxcave.agxenvs.managers import CurriculumManager
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndSetDifficulty, CombinedHeightfieldRecipeCfg
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldGenerator
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxtasks.excavator.bucket_filling.config.bucket_filling_cfg import BucketFillingEnvCfg
 from agxcave.agxtasks.excavator.bucket_filling.config.bucket_filling_easy_cfg import BucketFillingEasyEnvCfg
 from agxcave.agxtasks.excavator.mdp.curriculums import BucketFillingDifficultyCurriculum
@@ -81,9 +82,9 @@ def test_bucket_filling_reset_generates_terrain_with_current_episode_difficulty(
 
         attachment.func = record_attachment
     monkeypatch.setattr(HeightfieldGenerator, "generate", record_generate)
-    env = None
-    try:
+    with CleanupStack() as cleanup:
         env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         generations.clear()
         sequence.clear()
         for outcome, expected in ((None, 0.0), ("success", 0.1), ("success", 0.2)):
@@ -96,24 +97,16 @@ def test_bucket_filling_reset_generates_terrain_with_current_episode_difficulty(
             assert env.difficulty == pytest.approx(expected)
             assert cast(DeformableTerrain, env.scene.terrain).renderer.isValid()
             assert sequence == (["generate", "attachment"] if attachment is not None else ["generate"])
-    finally:
-        if env is not None:
-            env.close()
-        else:
-            from agxcave.agxenvs.sim import SimulationContext
-
-            if SimulationContext._singleton is not None:
-                SimulationContext._singleton.close()
 
 
+@pytest.mark.requires_gpu
 def test_bucket_filling_reset_creates_renderer_for_headless_session(tmp_path):
     cfg = headless_cfg(BucketFillingEnvCfg, tmp_path)
     cfg.sim.render_interval = 1
-    env = ManagerBasedEnv(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         assert env.app is not None, "A positive render interval must create an application"
         assert env.app.options().headless
         env.reset()
         assert cast(DeformableTerrain, env.scene.terrain).renderer.isValid()
-    finally:
-        env.close()

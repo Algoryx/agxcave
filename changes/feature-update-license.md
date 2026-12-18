@@ -1,0 +1,1 @@
+  - Update the copyright years and project name in `LICENSE`.

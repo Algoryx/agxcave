@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, cast, override
+from typing import TYPE_CHECKING, override
 
 import agx
 import agxRender
 import agxSensor
-import agxSDK
-from agxPythonModules.agxRender.environment import simulation
 import numpy as np
-from agxcave.agxenvs.sensors.sensor import Sensor
+from agxPythonModules.agxRender.environment import simulation
+
+from .sensor import Sensor
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -18,12 +18,10 @@ if TYPE_CHECKING:
 
 
 class CameraSensor(Sensor):
-    """
-    Camera sensor that follows a rigid body frame
-    • If cfg.depth_camera == False  → captures RGB,   returns (H, W, 3)
-      uint8
-    • If cfg.depth_camera == True   → captures depth, returns (H, W)
-      float32
+    """Capture images from a camera placed relative to a sensor anchor.
+
+    - RGB images have shape ``(H, W, 3)`` and dtype ``uint8``
+    - Depth images have shape ``(H, W)`` and dtype ``float32``.
     """
 
     cfg: CameraSensorCfg
@@ -31,20 +29,14 @@ class CameraSensor(Sensor):
 
     def __init__(self, cfg: CameraSensorCfg):
         super().__init__(cfg)
-        self._frame = None
-        self._output = None
+        self._output: agxSensor.ICameraOutput | None = None
         self._preview = None
-        self._camera_initialized = False
+        self._initial_frame_renderer: Callable[[], None] | None = None
         self._register_scene_geometry: Callable[[agxSensor.Environment], None] | None = None
 
         self._zero_rgb = np.zeros((cfg.height, cfg.width, 3), np.uint8)
         self._zero_depth = np.zeros((cfg.height, cfg.width), np.float32)
         self._latest_frame = (self._zero_depth if cfg.depth_camera else self._zero_rgb).copy()
-
-        # Precompute local offsets (Vec3) once
-        self._eye_local = agx.Vec3(*cfg.eye_relative)
-        self._center_local = agx.Vec3(*cfg.center_relative)
-        self._up_local = agx.Vec3(*cfg.up)
 
     def _initialize_impl(self):
         # Creating a camera is deferred until first access so scenes without camera
@@ -55,13 +47,14 @@ class CameraSensor(Sensor):
     def attach_scene_geometry(self, register_geometry: Callable[[agxSensor.Environment], None]) -> None:
         self._register_scene_geometry = register_geometry
 
-    def _ensure_camera_created(self):
-        """Create the native agxSensor camera and its output on first use."""
-        if self._camera_initialized:
-            return
+    def _ensure_camera_created(self) -> agxSensor.ICameraOutput:
+        """Return the camera output, creating the native camera on first use."""
+        if self._output is not None:
+            return self._output
 
         sim = simulation()
-        frame = self._create_camera_frame(sim)
+        anchor = self.cfg.anchor.class_type(self.cfg.anchor)
+        frame = anchor.observer_frame.getFrame()
         agxRender.registerCameraSensorBackend()
 
         resolution = agx.Vec2i(self.cfg.width, self.cfg.height)
@@ -94,7 +87,6 @@ class CameraSensor(Sensor):
         )
         self.camera.getOutputHandler().add(1, output)
         self._output = output
-        self._camera_initialized = True
 
         if self.cfg.show_in_viewer:
             position = agx.Vec2f(0.0, 0.7)
@@ -105,57 +97,7 @@ class CameraSensor(Sensor):
                 else agxRender.addColorCameraPreview(output, position, size)
             )
 
-    def _create_camera_frame(self, sim: agxSDK.Simulation) -> agx.Frame:
-        if self.cfg.origin_type == "body":
-            src = sim.getRigidBody(cast(str, self.cfg.origin_name))
-            if src is None:
-                raise ValueError(f"Rigid body '{self.cfg.origin_name}' not found in the simulation. ")
-        elif self.cfg.origin_type == "observer":
-            src = sim.getObserverFrame(cast(str, self.cfg.origin_name))
-            if src is None:
-                raise RuntimeError(f"Observer frame: {self.cfg.origin_name} not in simulation")
-        elif self.cfg.origin_type == "world":
-            src = None
-        else:  # pragma: no cover - validated by CameraSensorCfg
-            raise RuntimeError(f"Unsupported origin type: {self.cfg.origin_type}")
-
-        look = self._center_local - self._eye_local
-        if look.length() == 0.0 or self._up_local.length() == 0.0:
-            raise ValueError("Camera eye, center, and up must define a non-zero look direction and up vector.")
-        x_axis = agx.Vec3(look)
-        x_axis.normalize()
-        y_axis = self._up_local.cross(x_axis)
-        if y_axis.length() == 0.0:
-            raise ValueError("Camera up vector must not be parallel to its look direction.")
-        y_axis.normalize()
-        z_axis = x_axis.cross(y_axis)
-
-        frame = agx.Frame()
-        frame.setLocalTranslate(self._eye_local)
-        frame.setLocalRotate(
-            agx.AffineMatrix4x4(
-                x_axis.x(),
-                x_axis.y(),
-                x_axis.z(),
-                0.0,
-                y_axis.x(),
-                y_axis.y(),
-                y_axis.z(),
-                0.0,
-                z_axis.x(),
-                z_axis.y(),
-                z_axis.z(),
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                1.0,
-            ).getRotate()
-        )
-        if src is not None:
-            frame.setParent(src.getFrame())
-        self._frame = frame
-        return frame
+        return output
 
     @property
     def data(self) -> np.ndarray:
@@ -164,6 +106,11 @@ class CameraSensor(Sensor):
         update_period controls buffer sampling, not rendering. A fresh image
         is only available when the simulation has rendered the camera.
         """
+        if self._initial_frame_renderer is not None:
+            render = self._initial_frame_renderer
+            self._capture_initial_frame(render)
+            self._initial_frame_renderer = None
+            self._mark_buffers_updated()
         self._update_outdated_buffers()
         return self._latest_frame
 
@@ -173,19 +120,47 @@ class CameraSensor(Sensor):
 
     def reset(self) -> None:
         super().reset()
+        self._initial_frame_renderer = None
         self._latest_frame = (self._zero_depth if self.cfg.depth_camera else self._zero_rgb).copy()
+
+    def prepare_initial_observation(self, render: Callable[[], None]) -> None:
+        """Request a fresh reset image on first use, leaving unused cameras lazy."""
+        self._initial_frame_renderer = render
+
+    def _capture_initial_frame(self, render: Callable[[], None]) -> None:
+        """Capture a fresh post-reset frame without advancing physics."""
+
+        if not agxRender.getRuntimeFoundationStatus().renderContextReady:
+            raise RuntimeError(
+                "Camera requires an active agxRender session; enable rendering before capturing the initial camera frame."
+            )
+
+        output = self._ensure_camera_created()
+        output.hasUnreadData(True)
+        environment = agxSensor.Environment.getOrCreate(simulation())
+        output.setManualCapture()
+        try:
+            for _ in range(8):
+                output.capture()
+                environment.updateGraphics(simulation().getRenderManager())
+                render()
+                if output.hasUnreadData(False):
+                    self._latest_frame = self._read_frame().copy()
+                    return
+        finally:
+            output.setConstantCapture(
+                1.0 / self.cfg.update_period if self.cfg.update_period > 0 else 1.0 / simulation().getTimeStep()
+            )
+        raise RuntimeError(
+            "Camera did not produce an initial frame; enable rendering before requesting camera observations."
+        )
 
     def _read_frame(self) -> np.ndarray:
         """Return a copy of the latest frame received from agxRender."""
-        self._ensure_camera_created()
-        assert self._output is not None
-        if not self._output.hasUnreadData(True):
+        output = self._ensure_camera_created()
+        if not output.hasUnreadData(True):
             return self._latest_frame
 
         if self.cfg.depth_camera:
-            return np.frombuffer(self._output.view1F32().buffer(), dtype=np.float32).reshape(
-                self.cfg.height, self.cfg.width
-            )
-        return np.frombuffer(self._output.view3U8().buffer(), dtype=np.uint8).reshape(
-            self.cfg.height, self.cfg.width, 3
-        )
+            return np.frombuffer(output.view1F32().buffer(), dtype=np.float32).reshape(self.cfg.height, self.cfg.width)
+        return np.frombuffer(output.view3U8().buffer(), dtype=np.uint8).reshape(self.cfg.height, self.cfg.width, 3)

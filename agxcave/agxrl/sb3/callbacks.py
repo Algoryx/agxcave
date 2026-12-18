@@ -1,4 +1,4 @@
-# Copyright (c) 2025, AGXCave Project Developers.
+# Copyright (c) 2025, AGX Cave Project Developers.
 # All rights reserved.
 #
 # SPDX-License-Identifier: BSD-3-Clause
@@ -13,6 +13,7 @@ from itertools import compress
 import gymnasium as gym
 import numpy as np
 from stable_baselines3.common.callbacks import BaseCallback
+from stable_baselines3.common.logger import HumanOutputFormat
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
@@ -51,10 +52,22 @@ class VecNormalizeCheckpointCallback(BaseCallback):
 
 
 class RewardBreakdownCallback(BaseCallback):
-    """Logs per-term reward breakdowns and curriculum values."""
+    """Log full metric names, expanding human-readable columns only as needed."""
 
     def __init__(self, verbose: int = 0):
         super().__init__(verbose)
+
+    def _record_mean(self, key: str, value: float) -> None:
+        # SB3's default console width can truncate distinct curriculum/reward
+        # names to the same text and abort training. Keep full names in every
+        # backend and widen only human-readable outputs to fit our metrics.
+        group, separator, name = key.partition("/")
+        # HumanOutputFormat displays the group separately and indents the name.
+        width = max(len(group) + 1, len(name) + 3) if separator else len(key)
+        for output in self.logger.output_formats:
+            if isinstance(output, HumanOutputFormat):
+                output.max_length = max(output.max_length, width)
+        self.logger.record_mean(key, value)
 
     def _on_step(self) -> bool:
         # There will be one info and done for each vectorized environment.
@@ -74,15 +87,15 @@ class RewardBreakdownCallback(BaseCallback):
 
                 # Log the episode reward. (Multiple episodes finnishing in the same
                 # log dump interval are automatically averaged by `record_mean`.)
-                self.logger.record_mean(f"episode_reward/{term_name}", reward_value)
+                self._record_mean(f"episode_reward/{term_name}", reward_value)
 
                 # Log the per step reward. This is useful for comparing episodes of different lengths.
-                self.logger.record_mean(f"episode_reward_per_step/{term_name}", reward_value / episode_length)
+                self._record_mean(f"episode_reward_per_step/{term_name}", reward_value / episode_length)
 
             extras = info.get("extras", {})
             for key, value in ((key, value) for key, value in extras.items() if key.startswith("Curriculum/")):
                 curriculum_value = float(value)
-                self.logger.record_mean(key, curriculum_value)
+                self._record_mean(key, curriculum_value)
 
         return True
 

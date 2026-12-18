@@ -1,0 +1,3 @@
+  - Add Unitree H1 locomotion on deformable terrain with OpenPLX foot deformers, sand- and solid-trained policies, and a dedicated playback preset.
+  - Add terrain options for initial soil compaction, particle sizing, flat spawn areas, and live height queries.
+  - Preserve resolved settings in SB3 workers and fix console logging for long metric names.

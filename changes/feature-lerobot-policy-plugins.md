@@ -1,0 +1,1 @@
+  - LeRobot training and playback now automatically discover installed policy plugins.

@@ -14,6 +14,7 @@ from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import ObservationGroupCfg, ObservationTermCfg
 from agxcave.agxenvs.managers.observation_manager import ObservationHistory, ObservationManager, _ObservationTerm
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.noise import NoiseCfg
 
@@ -123,7 +124,7 @@ def test_group_history_settings_restore_from_yaml_and_reset_to_none():
 
 
 @pytest.fixture(params=["rgb", "depth"])
-def builtin_camera(request, monkeypatch):
+def builtin_camera(request):
     from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
     from agxcave.agxenvs.mdp.observations import camera_depth, camera_rgb
     from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg
@@ -131,20 +132,17 @@ def builtin_camera(request, monkeypatch):
     depth = request.param == "depth"
     shape = (2, 4) if depth else (2, 4, 3)
     image = np.arange(np.prod(shape), dtype=np.float32 if depth else np.uint8).reshape(shape)
-    sensor = CameraSensor(CameraSensorCfg(width=4, height=2, depth_camera=depth))
-    output = CameraOutput(image)
-    sensor._output = output
-    sensor._camera_initialized = True
-    monkeypatch.setattr(sensor, "_ensure_camera_created", lambda: None)
-    env = SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
-    term = ObservationTermCfg(
-        func=camera_depth if depth else camera_rgb, params={"camera_cfg": SceneEntityCfg(name="camera")}
-    )
-    expected_hwc = image[..., None] if depth else image.astype(np.float32) / 255
-    try:
+    with CleanupStack() as cleanup:
+        sensor = CameraSensor(CameraSensorCfg(width=4, height=2, depth_camera=depth))
+        cleanup.callback(sensor.close)
+        output = CameraOutput(image)
+        sensor._output = output
+        env = SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
+        term = ObservationTermCfg(
+            func=camera_depth if depth else camera_rgb, params={"camera_cfg": SceneEntityCfg(name="camera")}
+        )
+        expected_hwc = image[..., None] if depth else image.astype(np.float32) / 255
         yield env, sensor, output, term, expected_hwc
-    finally:
-        sensor.close()
 
 
 @pytest.mark.parametrize("flatten", [True, False])
@@ -514,8 +512,9 @@ def test_native_environment_initializes_once_steps_and_resets_history():
     cfg.observations = {"policy": group}
     cfg.sim.dt = 0.01
     cfg.decimation = 2
-    env = ManagerBasedEnv(cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
         assert len(samples) == 1
         initial, _ = env.reset()
         assert len(samples) == 2
@@ -535,5 +534,3 @@ def test_native_environment_initializes_once_steps_and_resets_history():
         reset, _ = env.reset()
         assert len(samples) == 7
         torch.testing.assert_close(reset["policy"], torch.full((1, 3), env.sim.getTimeStamp()))
-    finally:
-        env.close()

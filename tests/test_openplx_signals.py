@@ -14,16 +14,16 @@ if "AGX_DIR" not in os.environ:
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 from agxcave.agxenvs.sim import SimulationContext
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.openplx import get_agx_name
 
 
 @pytest.fixture
 def forwarder(sim_ctx: SimulationContext) -> Iterator[Forwarder895]:
-    robot = Forwarder895(deepcopy(KOMATSU_FORWARDER_CFG))
-    try:
+    with CleanupStack() as cleanup:
+        robot = Forwarder895(deepcopy(KOMATSU_FORWARDER_CFG))
+        cleanup.callback(robot.close)
         yield robot
-    finally:
-        robot.close()
 
 
 def test_openplx_outputs_match_current_agx_state_after_each_step(forwarder: Forwarder895, sim_ctx: SimulationContext):

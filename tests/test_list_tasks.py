@@ -29,7 +29,7 @@ def _assert_lists_expected_tasks(output: str):
     present_task_ids = EXPECTED_TASK_IDS & printed_task_ids
 
     assert len(present_task_ids) >= 5, (
-        "Expected task listing to print at least five known AGXCave tasks, "
+        "Expected task listing to print at least five known AGX Cave tasks, "
         f"but found {len(present_task_ids)}: {sorted(present_task_ids)}\n\n"
         f"Output:\n{output}"
     )

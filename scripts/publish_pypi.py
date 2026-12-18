@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["packaging>=24.2", "setuptools>=77", "tomlkit>=0.13", "twine>=6"]
 # ///
-"""Build AGXCave's PyPI distributions; upload only when --publish is given.
+"""Build AGX Cave's PyPI distributions; upload only when --publish is given.
 
 Run with `uv run --script scripts/publish_pypi.py` to avoid installing AGX or
 the learning dependencies. Only tracked working-tree files enter the build.
@@ -86,7 +86,10 @@ def prepare_source(repo: Path, destination: Path) -> dict:
         if source.is_symlink() or not source.is_file():
             raise ReleaseError(f"Expected a tracked regular file: {filename}")
         with source.open("rb") as stream:
-            if stream.read(128).startswith(b"version https://git-lfs.github.com/spec/v1\n"):
+            if stream.readline(128) in (
+                b"version https://git-lfs.github.com/spec/v1\n",
+                b"version https://git-lfs.github.com/spec/v1\r\n",
+            ):
                 raise ReleaseError(f"Unresolved Git LFS pointer: {filename}. Run git lfs pull first.")
         target = destination / filename
         target.parent.mkdir(parents=True, exist_ok=True)
