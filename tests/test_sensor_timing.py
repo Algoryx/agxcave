@@ -198,6 +198,36 @@ def test_camera_holds_owned_sample_until_due_and_discards_it_on_reset(sim_ctx, m
 
 
 @pytest.mark.parametrize("hold_last_frame", [False, True])
+def test_camera_reset_discards_unread_outputs(sim_ctx, monkeypatch, hold_last_frame):
+    names = ("color_output", "depth_output")
+    with CleanupStack() as cleanup:
+        sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=names, hold_last_frame=hold_last_frame))
+        cleanup.callback(sensor.close)
+        outputs = {name: CameraOutput(name, None) for name in names}
+        monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", lambda name: outputs[name].consume(name))
+
+        def capture(value):
+            for name, output in outputs.items():
+                shape = (32, 64, sensor.get_channel_count(name))
+                output.image = np.full(shape, value, dtype=sensor.get_channel_type(name))
+
+        capture(1)
+        sensor.reset()
+        for name in names:
+            assert sensor.data[name] is None
+
+        capture(2)
+        sensor.update(0.02)
+        for name in names:
+            np.testing.assert_array_equal(sensor.data[name], 2)
+
+        capture(3)
+        sensor.reset_after_relaxation(steps=1)
+        for name in names:
+            assert sensor.data[name] is None
+
+
+@pytest.mark.parametrize("hold_last_frame", [False, True])
 def test_camera_hold_last_frame(sim_ctx, monkeypatch, hold_last_frame):
     with CleanupStack() as cleanup:
         sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(hold_last_frame=hold_last_frame))

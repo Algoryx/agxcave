@@ -26,7 +26,7 @@ class CameraCfg(SensorCfg):
     Useful when the sampling frequency exceeds the camera's capture rate,
     as intermediate samples would otherwise return ``None``.
 
-    Reset clears held frames.
+    Reset clears held frames and discards unread frames from before reset.
     """
 
 

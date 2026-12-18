@@ -125,9 +125,8 @@ class Camera(Sensor):
         if render_manager is None or not agxRender.getRuntimeFoundationStatus().renderContextReady:
             raise RuntimeError("Initial camera capture requires an active agxRender session.")
 
-        # Discard unread frames from before the scene settled.
-        for name in self.output_names:
-            self._read(name)
+        # Frames can arrive between reset and the deferred initial observation.
+        self._discard_unread_frames()
 
         frames: dict[str, Image | None] = dict.fromkeys(self.output_names)
         for _ in range(8):
@@ -153,6 +152,11 @@ class Camera(Sensor):
         super().reset()
         self._initial_frame_renderer = None
         self._latest_data = {}
+        self._discard_unread_frames()
+
+    def _discard_unread_frames(self) -> None:
+        for name in self.output_names:
+            self._read(name, discard=True)
 
     @override
     def _update_buffers_impl(self) -> None:
@@ -165,8 +169,8 @@ class Camera(Sensor):
         self._latest_data = sample
 
     @abstractmethod
-    def _read(self, output_name: str) -> Image | None:
-        """Return a copy of the latest unread frame, or ``None`` if none is available."""
+    def _read(self, output_name: str, *, discard: bool = False) -> Image | None:
+        """Consume the latest frame. Return a copy unless discarded or unavailable."""
 
         raise NotImplementedError()
 
@@ -322,7 +326,7 @@ class OpenPLXCamera(Camera):
             raise RuntimeError("Failed to write the OpenPLX camera capture input")
 
     @override
-    def _read(self, output_name: str) -> Image | None:
+    def _read(self, output_name: str, *, discard: bool = False) -> Image | None:
         if self._control_interface is None:
             raise RuntimeError("The camera is closed.")
 
@@ -330,8 +334,7 @@ class OpenPLXCamera(Camera):
         if buffer is None:
             raise ValueError(f"Cannot read camera output {output_name!r}")
 
-        # Nothing to read yet.
-        if buffer.nbytes == 0:
+        if discard or buffer.nbytes == 0:
             return None
 
         resolution = self.get_resolution(output_name)
@@ -427,9 +430,9 @@ class AssetCamera(Camera):
         self._internal_camera._request_capture()
 
     @override
-    def _read(self, output_name: str) -> Image | None:
+    def _read(self, output_name: str, *, discard: bool = False) -> Image | None:
         # The outer camera owns the sampling period and cached frames.
-        return self._internal_camera._read(output_name)
+        return self._internal_camera._read(output_name, discard=discard)
 
 
 def _get_channel_type_as_numpy_type(channel_type: int) -> ChannelType:
