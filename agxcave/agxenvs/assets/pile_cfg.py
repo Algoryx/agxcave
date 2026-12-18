@@ -18,11 +18,11 @@ class PileCfg(RigidBodyCollectionCfg):
     ``position_bounds`` clip the body origin. Keep enough room for the rest
     of the body when placing a pile in a container.
 
-    At creation and reset, poses that penetrate another body's enabled
-    collision geometry in the pile by more than 1 micrometre are resampled.
-    Orientations combine the pile frame, ``object_rot``,
-    and local roll/pitch/yaw noise sampled from ``sigma_rot``. ``object_rot`` is
-    an AGX quaternion stored as ``(x, y, z, w)``.
+    Orientations combine the pile frame, ``object_rot``, and local roll/pitch/yaw
+    noise sampled from ``sigma_rot``. ``object_rot`` is an AGX quaternion stored
+    as ``(x, y, z, w)``.
+
+    At creation and reset, the pile tries to place its bodies without overlap.
 
     The inherited initial state defines the pile frame:
 
