@@ -1,1 +1,1 @@
-  - LeRobot collection records single-channel depth images losslessly in meters and warns when it encounters NaN or infinity. Recording continues with the original values.
+  - Recording lossless metric depth in LeRobot datasets is now supported.

@@ -60,11 +60,25 @@ To access pretrained models from Hugging Face, you need to log in with a Hugging
 uv run hf auth login
 ```
 
-## Setting up compatible AGX Cave task
-AGX Cave tasks can be recorded in LeRobot format using their observation groups. To train or run a specific policy, ensure the dataset provides the features that policy expects. Typically this includes `state`, and `images` and/or `environment_state`.
+## Configuring an AGX Cave task for LeRobot
 
-The WARA Challenge task's [observation configuration](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/WARA/config/wara_task_cfg.py) defines these groups.
+Configure your task's observation groups to provide the features expected by
+your policy. Common groups include `state`, `images`, and `environment_state`.
+See the WARA Challenge task's [observation configuration](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/WARA/config/wara_task_cfg.py)
+for an example.
 
+
+### RGB and depth images
+
+Set `concatenate_terms=False` on the `images` group to record each observation
+term as a separate feature. The collector interprets image observations of
+shape `(batch, channels, height, width)` according to their channel count.
+
+- **Three channels** — RGB images, optionally stored as MP4 using `--use-videos`.
+- **One channel** — depth images in meters, always stored losslessly.
+
+When using `camera_depth`, leave `max_depth` unset to preserve depth values
+in meters and set `invalid_value=0.0` to replace missing depth measurements.
 
 ## Dataset Names and Paths
 
@@ -87,24 +101,10 @@ See all collection options with:
 uv run scripts/imitation_learning/collect_dataset.py --help
 ```
 
-Collection behavior to keep in mind:
+### Collection settings
 
 - Human control requires one environment and a visible window. Parallel collection
   (`--num-envs`) supports random or policy control.
-- To record RGB or depth images, put the camera terms in the `images` observation
-  group and set `concatenate_terms=False` on that group. LeRobot collection
-  treats each term with shape `(batch, 3, height, width)` as RGB and
-  `(batch, 1, height, width)` as depth.
-- Return depth in meters. The collector labels all depth values as meters without
-  checking or converting their units. With `camera_depth`, leave `max_depth` unset
-  to avoid normalization.
-  Depth is stored as lossless images, including when `--use-videos` stores RGB as video.
-- Each collector logs one warning per depth feature if it encounters NaN or
-  infinity and continues recording those values unchanged. These pixels can
-  make dataset statistics unusable for normalization. If you clean the depth
-  data after collection, recompute the statistics before training. To replace
-  missing pixels during collection, use `invalid_value=0.0` with `camera_depth`.
-  LeRobot includes the replacement value in the statistics.
 - By default, episodes end at the task's step limit or on a teleoperation
   termination request. Use `--max-steps` to override the step limit.
   With `--keep-task-terminations`, the task keeps its own step limit and rules
@@ -145,8 +145,6 @@ uv run scripts/imitation_learning/collect_dataset.py \
   --num-episodes 30 \
   --num-envs 4
 ```
-
-
 
 ## Inspect the Dataset
 
@@ -243,14 +241,13 @@ for details about the available policies.
 
 ### Start training
 
-Minimal working configurations for `act`, `diffusion`, and `gr00t` are located in
-[`training_configs/lerobot`](https://github.com/Algoryx/agxcave/tree/main/training_configs/lerobot), relative to the repository root.
-These demonstrate the training setup; they are not recommended training settings
-for a particular task or dataset. Adapt the policy and training settings to your
-use case.
+Example configurations for `act`, `diffusion`, and `gr00t` are available in
+[`training_configs/lerobot`](https://github.com/Algoryx/agxcave/tree/main/training_configs/lerobot).
+These provide minimal working examples. Adapt the policy and training settings
+to your task and dataset.
 
-The example configurations leave `dataset_id` unset (`???`). Supply the ID of your
-local dataset when launching training. With the default `dataset_root: datasets`,
+The example configurations leave `dataset_id` unset (`???`). Supply the ID of
+your local dataset when launching training. With the default `dataset_root: datasets`,
 `dataset_id=agx/my_dataset` resolves to `datasets/agx/my_dataset`.
 
 From the repository root, launch training with:
@@ -261,19 +258,22 @@ uv run scripts/imitation_learning/train_lerobot.py \
   dataset_id=agx/my_dataset
 ```
 
-Replace `agx/my_dataset` with your dataset ID. `--config-name` selects a YAML file
-by its filename stem; use `diffusion` or `gr00t` to select those examples.
+Replace `agx/my_dataset` with your dataset ID. Use `--config-name` to select
+a configuration by its filename without the `.yaml` extension.
 
-> **Note:** If you encounter a `torch.OutOfMemoryError: CUDA out of memory error`,
-> reducing the batch size may help. See [Adjust the configuration](#adjust-the-configuration).
+> **Note:** If you run out of GPU memory, try reducing the batch size.
+> See [Adjust the configuration](#adjust-the-configuration).
 
 ### Adjust the configuration
 
 #### Command-line overrides
 
-Command-line settings override the selected configuration without editing its YAML file.
-For example, this trains Diffusion Policy with a batch size of 16 and a horizon
-of 32. Dots select nested settings such as `policy.horizon`:
+Use command-line overrides to change settings without editing the YAML file.
+Use dot notation to override nested settings such as `policy.horizon`.
+
+For example, to train Diffusion Policy with a batch size of 16 and a horizon
+of 32, run:
+
 ```bash
 uv run scripts/imitation_learning/train_lerobot.py \
   --config-name diffusion \
@@ -282,25 +282,29 @@ uv run scripts/imitation_learning/train_lerobot.py \
   policy.horizon=32
 ```
 
-#### Train with depth images
+#### Select policy inputs
 
-Some policies that accept RGB images cannot use single-channel depth images.
-Use `policy.input_features` to select the inputs your policy supports.
+Training uses all observation features by default. If your policy only
+supports a subset of these features, select them using `policy.input_features`
+or [remove unused features from the dataset](#edit-dataset).
+For example, some policies accept RGB images but do not support
+single-channel depth images.
 
-New training runs load depth in meters.
-Set `dataset.depth_output_unit` to `mm` if your workflow expects millimeters.
+When training with depth images, new training runs load depth values in meters
+by default. Set `dataset.depth_output_unit` to `mm` if your workflow expects
+millimeters.
 
 #### Create a custom configuration
 
 Copy one of the example YAML files to `training_configs/lerobot/<your_config>.yaml`,
-adapt its settings, and launch it with `--config-name <your_config>`.
+adapt its settings, and launch training with `--config-name <your_config>`.
 
-The wrapper supplies task lookup and Hydra output defaults. This example sets
-the dataset, policy, and training options.
+The training wrapper provides defaults for task lookup and Hydra output paths.
+The following example specifies the dataset, policy, and training settings.
 
 ```yaml
 defaults:
-  - override hydra/job_logging: disabled  # Suppress the creation of an (empty) log file
+  - override hydra/job_logging: disabled
   - _self_
 
 dataset_root: datasets
@@ -313,7 +317,6 @@ batch_size: 32
 policy:
   type: "groot"
   push_to_hub: false
-
 ```
 
 #### Dataset image transforms
