@@ -21,6 +21,7 @@ def test_preserve_logging_restores_state_after_hydra(pytester: pytest.Pytester, 
     pytester.makepyfile(
         f"""
         import logging
+        from pathlib import Path
 
         import pytest
         from hydra.core.utils import configure_log
@@ -29,16 +30,24 @@ def test_preserve_logging_restores_state_after_hydra(pytester: pytest.Pytester, 
         logger = logging.getLogger("logging_isolation_probe")
         logger.setLevel(logging.WARNING)
         logger.propagate = False
-        original_handler = logging.NullHandler()
+        original_logfile = Path(__file__).with_suffix(".log")
+        original_handler = logging.FileHandler(original_logfile, mode="w")
+        original_handler.set_name("original_file")
         original_filter = logging.Filter()
         logger.addHandler(original_handler)
         logger.addFilter(original_filter)
+        logger.warning("before")
         root = logging.getLogger()
         original_root_level = root.level
         original_disable = root.manager.disable
         added_handlers = []
         created_logger_name = "logging_isolation_created_by_hydra"
         named_logfiles = []
+
+
+        def teardown_module():
+            logger.removeHandler(original_handler)
+            original_handler.close()
 
 
         @pytest.mark.usefixtures("preserve_logging")
@@ -80,6 +89,9 @@ def test_preserve_logging_restores_state_after_hydra(pytester: pytest.Pytester, 
             assert not logger.propagate
             assert logger.handlers == [original_handler]
             assert logger.filters == [original_filter]
+            logger.warning("after")
+            assert original_logfile.read_text().splitlines() == ["before", "after"]
+            assert logging.getHandlerByName("original_file") is original_handler
             assert root.level == original_root_level
             assert root.manager.disable == original_disable
             assert all(handler.stream is None for handler in added_handlers)
