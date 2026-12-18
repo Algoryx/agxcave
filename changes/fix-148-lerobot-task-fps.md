@@ -1,0 +1,2 @@
+  - New LeRobot datasets now use the task's command frequency for timestamps unless `--fps` is specified.
+  - LeRobot datasets can now be collected in parallel with a custom `--dataset-root` directory.
