@@ -622,6 +622,19 @@ def test_inverse_uses_equivalent_positive_turn_before_numerical_solve(tilt_frame
     np.testing.assert_allclose(np.asarray(delta), [0, 0, math.radians(350)], atol=1e-10)
 
 
+@pytest.mark.parametrize("tilt_frame", ["base", "heading"])
+def test_inverse_recovers_equivalent_turn_near_horizontal_pose(tilt_frame):
+    import agx
+
+    current = agx.Quat(math.radians(89.99), agx.Vec3(0, 1, 0))
+    target = resolve_relative_tool_rotation(current, agx.Vec3(0, 0, math.radians(-10)), tilt_frame)
+    # With tilt fixed and only positive turns allowed, the only solution is +350 degrees.
+    bounds = (np.zeros(3), np.array([0.0, 0.0, math.tau]))
+    delta = invert_relative_tool_rotation(current, target, tilt_frame, bounds=bounds)
+    assert delta is not None
+    np.testing.assert_allclose(np.asarray(delta), [0, 0, math.radians(350)], atol=1e-10)
+
+
 @pytest.mark.usefixtures("require_analytic_rotation")
 @pytest.mark.parametrize("tilt_frame", ["ee", "base", "heading"])
 def test_inverse_wraps_about_the_original_rotation_axis(tilt_frame):

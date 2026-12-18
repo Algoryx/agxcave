@@ -51,14 +51,20 @@ def invert_relative_tool_rotation(
     angles, turn_constraint = _relative_tool_rotation_components(current, target, tilt_frame, heading)
     analytic = np.asarray(angles)
 
-    # Near a horizontal tool axis, rounding can select large, opposing tilt and turn angles.
-    if turn_constraint >= 1e-3:
+    def analytic_solution() -> agx.Vec3 | None:
         candidate = angles
         if not np.all((low <= analytic) & (analytic <= high)):
             candidate = _equivalent_rotation_in_bounds(analytic, tilt_frame, low, high)
-        if candidate is not None and rotation_matches(
-            resolve_relative_tool_rotation(current, candidate, tilt_frame, heading), target
-        ):
+        if candidate is None:
+            return None
+        rotation = resolve_relative_tool_rotation(current, candidate, tilt_frame, heading)
+        return candidate if rotation_matches(rotation, target) else None
+
+    # Near a horizontal tool axis, rounding can select large, opposing tilt and turn angles.
+    prefer_numerical = turn_constraint < 1e-3
+    if not prefer_numerical:
+        candidate = analytic_solution()
+        if candidate is not None:
             return candidate
     if np.all(low == high):
         fixed = agx.Vec3(*low.tolist())
@@ -71,7 +77,10 @@ def invert_relative_tool_rotation(
         rotation = resolve_relative_tool_rotation(current, agx.Vec3(*delta.tolist()), tilt_frame, heading)
         return _rotation_residual(rotation, target_quaternion)
 
-    return _solve_bounded_rotation(orientation_error, analytic, low, high)
+    solution = _solve_bounded_rotation(orientation_error, analytic, low, high)
+    if solution is None and prefer_numerical:
+        return analytic_solution()
+    return solution
 
 
 def rotation_matches(rotation: agx.Quat, target: agx.Quat) -> bool:
