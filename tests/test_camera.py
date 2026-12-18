@@ -87,6 +87,30 @@ def test_camera_uses_anchor_pose(simulation, source_type, with_body):
             assert agx.equivalent(connector.getTransform(), current_anchor)
 
 
+@pytest.mark.parametrize("angular_speed", [0.0, 2.0], ids=["translating", "rotating"])
+def test_camera_matches_moving_parent_on_attachment(simulation, angular_speed):
+    simulation.setUniformGravity(agx.Vec3())
+    with CleanupStack() as cleanup:
+        parent = agx.RigidBody("parent")
+        simulation.add(parent)
+        cleanup.callback(simulation.remove, parent)
+        velocity = agx.Vec3(1, 0, 0)
+        parent.setVelocity(velocity)
+        parent.setAngularVelocity(agx.Vec3(0, 0, angular_speed))
+
+        anchor = SensorAnchorCfg(source_type="body", source_name="parent", sensor_offset=(0.5, 0, 0))
+        sensor = AssetCamera(AssetCameraCfg(anchor=anchor))
+        cleanup.callback(sensor.close)
+        camera = sensor._internal_camera
+        assert agx.equivalent(camera._camera_body.getAngularVelocity(), parent.getAngularVelocity())
+        assert agx.equivalent(camera._connector_observer_frame.getVelocity(), agx.Vec3(1, 0.5 * angular_speed, 0))
+
+        if angular_speed == 0:
+            simulation.stepForward()
+            assert agx.equivalent(parent.getVelocity(), velocity)
+            assert agx.equivalent(camera._camera_body.getVelocity(), velocity)
+
+
 @pytest.mark.parametrize("camera_cfg", [TEST_CAMERA_CFG, AssetCameraCfg()], ids=["openplx", "asset"])
 @pytest.mark.parametrize("relax", [False, True])
 def test_camera_follows_parent_reset_before_first_physics_step(sim_ctx, camera_cfg, relax):

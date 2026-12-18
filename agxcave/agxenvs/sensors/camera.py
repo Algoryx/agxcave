@@ -255,6 +255,7 @@ class OpenPLXCamera(Camera):
         )
         # Cache the body-relative pose because the lock joint ignores later changes to the observer frame.
         self._camera_to_mount = self._camera_body.getTransform() * world_to_mount
+        self.sync_to_mount()
         lock_joint = agx.LockJoint(self._camera_body, self._mount_body)
         if not simulation().add(lock_joint):
             raise RuntimeError("Failed to attach camera to its mount")
@@ -363,7 +364,7 @@ class AssetCamera(Camera):
 
         variants_directory = ASSETS_DIR / "cameras" / "Variants"
         variants_namespace = "AGXCaveCameras.Variants"
-        model_name="Camera"
+        model_name = "Camera"
         match self.cfg.asset_name.split():
             case ["basic"]:
                 namespace = variants_namespace
