@@ -53,6 +53,11 @@ reverse acquisition order during construction rollback and normal teardown. If
 scene construction fails, the scene unwinds its own stack before the environment
 closes the simulation context.
 
+OpenPLX cameras validate the signal interface and outputs before attaching
+the lock joint. Camera close releases the control interface and load result.
+The simulation owner removes native objects and visuals during teardown,
+including any created before camera construction failed.
+
 Each stack attempts every registered callback once, even if an earlier callback
 raises. Earlier failures are retained in the exception chain.
 `SimulationContext.close()` runs its native teardown steps sequentially and

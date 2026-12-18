@@ -9,7 +9,7 @@ import agxSDK
 from agxPythonModules.agxRender.environment import simulation
 
 if TYPE_CHECKING:
-    from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
+    from .openplx_load_cfg import OpenPLXArticulationCfg, OpenPLXLoadCfg, OpenPLXWithSignalInterfaceCfg
 
 
 class OpenPLXLoad:
@@ -39,6 +39,13 @@ class OpenPLXLoad:
         errors = list(agxOpenPLX.get_error_strings(result.errors()))
         if errors:
             raise RuntimeError(f"Failed to load OpenPLX file: {self.cfg.model_path}\n" + "\n".join(errors))
+        assembly = result.assembly().get()
+        if assembly is None:
+            raise RuntimeError(f"No assembly loaded from {self.cfg.model_path}")
+        self._validate_and_configure(result, assembly)
+        return result, assembly
+
+    def _validate_and_configure(self, result: agxOpenPLX.LoadResult, assembly: agxSDK.Assembly) -> None:
         # NOTE: Temporary workaround: native mapping imports OpenPLX opacity but leaves
         # the agxRender blend mode opaque. Request native support for authored
         # transparency by default (including alpha maps with alpha=1), then remove
@@ -55,10 +62,9 @@ class OpenPLXLoad:
         if not self.cfg.visible:
             # agxRender has no per-load visual root. Hide the resulting collision visuals
             # instead of creating a legacy OSG scene graph.
-            for body in result.assembly().get().getRigidBodies():
+            for body in assembly.getRigidBodies():
                 for geometry in body.getGeometries():
                     agxRender.setVisualVisible(agxRender.findVisual(geometry), False)
-        assembly = result.assembly().get()
 
         model_name: str = assembly.getName()
         if model_name == "":
@@ -72,11 +78,17 @@ class OpenPLXLoad:
                 f"Configured namespace {self.cfg.namespace!r} does not match loaded namespace {namespace!r}"
             )
 
-        return result, assembly
-
     def load(self) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
         return self._load(self._build_options())
 
 
-class OpenPLXArticulation(OpenPLXLoad):
+class OpenPLXWithSignalInterface(OpenPLXLoad):
+    def __init__(self, cfg: OpenPLXWithSignalInterfaceCfg) -> None:
+        super().__init__(cfg)
+
+
+class OpenPLXArticulation(OpenPLXWithSignalInterface):
     """OpenPLX loader for articulated assets."""
+
+    def __init__(self, cfg: OpenPLXArticulationCfg) -> None:
+        super().__init__(cfg)

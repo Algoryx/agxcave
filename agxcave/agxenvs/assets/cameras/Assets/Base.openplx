@@ -1,0 +1,42 @@
+# Base for camera variants
+#
+# The camera lens is assumed to be pointed along the positive x-axis, and the
+# up-direction is defined along the positive z-axis.
+
+Base is Physics3D.System:
+    # Camera body.
+    # To add by variants:
+    # - geometry or interia
+    # - visual
+    body is Physics3D.Bodies.RigidBody:
+        # Where on the body the camera is attached to another object.
+        # To add by variants:
+        # - position
+        anchor_connector is Physics3D.Interactions.MateConnector:
+            normal: Math.Vec3.X_AXIS()
+            # Ensure the observer frame is accessible from Python.
+            .agx_observer_frame: true
+
+        # Where on the body the logic is attached.
+        # To add by variants:
+        # - position
+        logic_connector is Physics3D.Interactions.MateConnector:
+            normal: Math.Vec3.X_AXIS()
+
+    # Camera logic.
+    # To add by variants:
+    # - lens
+    # - sensor
+    # - output(s)
+    logic is Sensors.CameraLogic:
+        mate_connector_attachment: body.logic_connector
+
+    # Signal interface for camera outputs.
+    # To add by variants:
+    # - output signal for each camera output.
+    signal_interface is Physics.Signals.SignalInterface:
+        enable: true
+        capture is Sensors.Signals.CameraCaptureInput:
+            source: logic
+            # Work around AGX 2.50.0.0 defaulting the capture boolean to zero bytes.
+            marshalling.value.size: 1

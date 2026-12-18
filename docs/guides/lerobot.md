@@ -225,6 +225,33 @@ Only the selected action term is converted. Action dimensions belonging to other
 
 > **Note:** For conversions that use joint state, the script assumes that the first `N` entries in the feature selected by `--state-feature` correspond to the joint positions, expressed either as absolute positions or relative to the robot's initial pose. The selected feature defaults to `observation.state`. Use `--joint-position-mode absolute` when the joint positions are absolute, or `--joint-position-mode rel_init` when they are relative to the robot's initial pose.
 
+#### Previous actions in converted datasets
+
+The converter warns about recorded previous-action observations, which still contain values from the source action space. Before training on a converted WARA recording, remove `observation.action_history` with `lerobot-edit-dataset --operation.type remove_feature`, or omit it from `policy.input_features`. Cube-lift packs its previous actions into `observation.policy`. If you need the other values in that group, record with its previous-action term disabled.
+
+[LeRobot temporal sampling](https://huggingface.co/docs/lerobot/en/lerobot-dataset-v3) replaces `sample["action"]` with the requested window. For single-step training on a 10 FPS dataset, request both the previous converted action (`-0.1` seconds) and the current training target (`0.0` seconds).
+
+```python
+import torch
+from lerobot.datasets import LeRobotDataset
+
+dataset = LeRobotDataset(
+    repo_id="agx/converted_dataset",
+    root="datasets/agx/converted_dataset",
+    delta_timestamps={"action": [-0.1, 0.0]},
+)
+
+
+def history_and_target(sample):
+    history, target = sample["action"]
+    if sample["action_is_pad"][0]:
+        history = torch.zeros_like(history)
+    return history, target
+```
+
+At the start of each episode, LeRobot repeats the first action to pad the missing history. Zeroing that entry matches AGX Cave's reset behavior and keeps the target out of the policy input. For actions A and B, the first two `(history, target)` pairs are `(zero, A)` and `(A, B)`.
+
+LeRobot training derives the time offsets from the policy configuration. To use this example in training, the policy or processor must pass only `history` as the previous-action input and keep `target` for the loss.
 
 ## Train a policy
 

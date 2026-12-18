@@ -4,52 +4,107 @@ import math
 from typing import TYPE_CHECKING, Sequence, cast
 
 import agx
+import numpy as np
 import torch
 
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.sensors import IdealIMU
+from agxcave.agxenvs.sensors import Camera, IdealIMU
 from agxcave.agxenvs.utils.agx_math import rotation_6d_from
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
 
-def camera_rgb_raw(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
-    """Return batched channel-first (1, 3, H, W) uint8 RGB in [0, 255]."""
-    cam = env.scene.sensors[camera_cfg.name]
-    img = cam.data
-    if img.ndim != 3 or img.shape[-1] != 3:
-        raise RuntimeError("requested RGB but sensor is depth-only")
-    return torch.from_numpy(img).permute(2, 0, 1).unsqueeze(0).to(device=env.device, dtype=torch.uint8)
+def camera(env: ManagerBasedEnv, camera_cfg: SceneEntityCfg, output_name: str) -> torch.Tensor:
+    """Return a batched channel-first (1, C, H, W) image in the output's dtype.
+
+    If the data is missing, a zero tensor is instead returned.
+
+    Specify ``output_name`` to match the output name defined in the OpenPLX
+    camera signal interface.
+    """
+    sensor = env.scene.sensors.get(camera_cfg.name)
+    if sensor is None:
+        raise RuntimeError(f"Cannot find {camera_cfg.name!r} in scene")
+    sensor = cast(Camera, sensor)
+
+    image = sensor.data[output_name]
+    # Image can be missing for the first few frames, or if camera framerate is low.
+    if image is None:
+        resolution = sensor.get_resolution(output_name)
+        channel_count = sensor.get_channel_count(output_name)
+        channel_type = sensor.get_channel_type(output_name)
+        image = np.zeros((resolution.y(), resolution.x(), channel_count), dtype=channel_type)
+
+    # Permutation brings channel count from last dimension to first.
+    return torch.from_numpy(image).permute(2, 0, 1).unsqueeze(0).to(device=env.device)
 
 
-def camera_rgb(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
-    """Return batched channel-first (1, 3, H, W) float32 RGB in [0, 1]."""
-    return camera_rgb_raw(env, camera_cfg).to(dtype=torch.float32) / 255.0
+def camera_rgb(env: ManagerBasedEnv, camera_cfg: SceneEntityCfg, output_name: str) -> torch.Tensor:
+    """Return a batched channel-first (1, 3, H, W) float32 RGB image.
+
+    If the data is missing, a zero tensor is instead returned.
+
+    Specify ``output_name`` to match the output name defined in the OpenPLX
+    camera signal interface.
+
+    Floating-point data is assumed to already be normalized to [0.0, 1.0]. Unsigned
+    integer data is normalized to [0.0, 1.0] after conversion to float32.
+
+    **NOTE:** Signed integer data normalization is unsupported.
+    """
+    image = camera(env, camera_cfg, output_name)
+    channel_count = image.shape[1]
+    if channel_count != 3:
+        raise RuntimeError(f"RGB output should have 3 channels, not {channel_count}")
+
+    if image.is_floating_point():
+        return image.to(dtype=torch.float32)
+
+    # Normalize integer data.
+    limits = torch.iinfo(image.dtype)
+    if limits.min < 0:
+        raise RuntimeError("No normalization policy defined for signed integers")
+    return image.to(dtype=torch.float32) / limits.max
 
 
 def camera_depth(
-    env, camera_cfg: SceneEntityCfg, max_depth: float | None = None, invalid_value: float | None = None
+    env: ManagerBasedEnv,
+    camera_cfg: SceneEntityCfg,
+    output_name: str,
+    max_depth: float | None = None,
+    invalid_value: float | None = None,
 ) -> torch.Tensor:
-    """Return (1, 1, H, W) float32 depth; replace nonfinite values before optional normalization.
+    """Return a batched channel-first (1, 1, H, W) float32 depth image.
 
-    With max_depth, finite depths are clipped to [0, max_depth] and divided by max_depth.
-    Without invalid_value, nonfinite values remain nonfinite (including during normalization).
+    If the data is missing, a zero tensor is instead returned.
+
+    Specify ``output_name`` to match the output name defined in the OpenPLX
+    camera signal interface.
+
+    If ``max_depth`` is not None, finite depths are normalized by clipping to
+    [0, ``max_depth``] and then dividing by ``max_depth``.
+
+    Nonfinite values are replaced with ``invalid_value``, if set, before the
+    optional normalization. Therefore, without ``invalid_value``, nonfinite
+    values remain nonfinite, even with normalization.
     """
     if max_depth is not None and (not math.isfinite(max_depth) or max_depth <= 0):
-        raise ValueError("max_depth must be finite and positive.")
+        raise ValueError("max_depth must be finite and positive")
     if invalid_value is not None and not math.isfinite(invalid_value):
-        raise ValueError("invalid_value must be finite.")
-    cam = env.scene.sensors[camera_cfg.name]
-    depth = cam.data
-    if depth.ndim != 2:
-        raise RuntimeError("requested depth but sensor is RGB-only")
-    result = torch.from_numpy(depth).unsqueeze(0).unsqueeze(0).to(device=env.device, dtype=torch.float32)
+        raise ValueError("invalid_value must be finite")
+
+    image = camera(env, camera_cfg, output_name).to(dtype=torch.float32)
+    channel_count = image.shape[1]
+    if channel_count != 1:
+        raise RuntimeError(f"Depth output should have 1 channel, not {channel_count}")
+
     if invalid_value is not None:
-        result = torch.where(torch.isfinite(result), result, invalid_value)
+        image = torch.where(torch.isfinite(image), image, invalid_value)
     if max_depth is not None:
-        result = torch.where(torch.isfinite(result), result.clamp(0, max_depth) / max_depth, result)
-    return result
+        image = torch.where(torch.isfinite(image), image.clamp(0, max_depth) / max_depth, image)
+
+    return image
 
 
 def height_scan(

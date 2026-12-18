@@ -6,6 +6,7 @@ import agxSDK
 import agxTerrain
 import numpy as np
 import pytest
+import openplx
 
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import (
@@ -17,6 +18,12 @@ from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
 from agxcave.agxenvs.utils.cleanup import CleanupStack
+
+
+def _required_object(parent: openplx.Object, path: str) -> openplx.Object:
+    obj = parent.getObject(path)
+    assert obj is not None, f"Missing OpenPLX object {path!r} in {parent.getName()!r}"
+    return obj
 
 
 def _terrain() -> DeformableTerrain:
@@ -44,21 +51,22 @@ def test_deformers_have_four_vertical_faces_per_original_foot(sim_ctx: Simulatio
         assert len(robot.joint_interface.joints) == 19
         assert robot.assembly.collect(tools) == 2
         scene = robot.openplx_result.scene()
+        assert scene is not None
         plane_names = ("plane1_front", "plane2_left", "plane3_back", "plane4_right")
         expected_normals = ((1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0))
         for name, tool in zip(UNITREE_H1_FOOT_BODY_NAMES, tools, strict=True):
             assert tool.getSimulation() == sim_ctx.sim
             assert tool.getName() == f"{robot.get_rigid_body(name).getName()}_ExternalDeformer"
-            foot = scene.getObject(name)
+            foot = _required_object(scene, name)
             assert foot.getBool("deformer_enabled")
             for plane_name, expected_normal in zip(plane_names, expected_normals, strict=True):
-                plane = foot.getObject(plane_name)
+                plane = _required_object(foot, plane_name)
                 assert plane.getTypeNameWithNamespace() == "AGX.AGXTerrain.DeformerPlane"
-                lower = plane.getObject("cutting_edge")
-                upper = plane.getObject("top_edge")
+                lower = _required_object(plane, "cutting_edge")
+                upper = _required_object(plane, "top_edge")
                 for lower_point, upper_point in ((lower.start(), upper.start()), (lower.end(), upper.end())):
                     assert (lower_point.x(), lower_point.y()) == pytest.approx((upper_point.x(), upper_point.y()))
-                direction = plane.getObject("cutting_direction")
+                direction = _required_object(plane, "cutting_direction")
                 assert (direction.x(), direction.y(), direction.z()) == (0, 0, -1)
                 edge = np.array([lower.end().x() - lower.start().x(), lower.end().y() - lower.start().y(), 0.0])
                 normal = np.cross([0, 0, -1], edge)
@@ -184,7 +192,8 @@ def test_authored_deformer_dimensions_match_the_original_sole(
         cleanup.callback(sim_ctx.sim.remove, robot.assembly)
         cleanup.callback(robot.close)
         scene = robot.openplx_result.scene()
+        assert scene is not None
         for foot_name in UNITREE_H1_FOOT_BODY_NAMES:
-            edge = scene.getObject(f"{foot_name}.plane1_front.{edge_name}")
+            edge = _required_object(scene, f"{foot_name}.plane1_front.{edge_name}")
             assert edge.start().x() == pytest.approx(0.194)
             assert getattr(edge.start(), component)() == pytest.approx(expected)

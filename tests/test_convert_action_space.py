@@ -365,6 +365,26 @@ def test_converter_factory_rejects_missing_action_term(monkeypatch):
         convert_spaces.create_action_space_converter("agxcave/test", cast(ManagerBasedEnv, SimpleNamespace()))
 
 
+@pytest.mark.parametrize(
+    ("features", "expected"),
+    [
+        ({"observation.action_history": {"names": None}}, "observation.action_history"),
+        ({"observation.policy": {"names": ["joint_pos_0", "actions_0"]}}, "observation.policy"),
+        ({"observation.policy": {"names": ["joint_pos_0", "last_actions_0"]}}, "observation.policy"),
+        ({"observation.state": {"names": ["joint_pos_0"]}, "action": {"names": ["actions_0"]}}, None),
+    ],
+)
+def test_warn_if_previous_action_observations(features, expected, caplog):
+    convert_action_space._warn_if_previous_action_observations(features)
+
+    if expected is None:
+        assert not caplog.records
+    else:
+        assert len(caplog.records) == 1
+        assert expected in caplog.text
+        assert "source action space" in caplog.text
+
+
 def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, panda_conversion_env):
     """Joint-space dataset actions survive joint -> EE -> joint conversion."""
     from lerobot.datasets import LeRobotDataset

@@ -60,7 +60,7 @@ def build_scene(cleanup: CleanupStack) -> Lidar:
     lidar = Lidar(lidar_cfg)
     cleanup.callback(lidar.close)
     for asset in (robot, terrain, stone):
-        asset.add_to_sensor_environment(lidar.environment)
+        lidar.attach_scene_geometry(asset.add_to_sensor_environment)
 
     return lidar
 

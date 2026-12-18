@@ -90,6 +90,9 @@ class Sensor(ABC):
         self._elapsed_since_update = 0.0
         self._is_outdated = True
 
+    def sync_to_mount(self) -> None:
+        """Sync the sensor to its parent after reset events and before relaxation."""
+
     def reset_after_relaxation(self, steps: int) -> None:
         """Invalidate any setup readings before sampling the initial observations."""
         self.reset()

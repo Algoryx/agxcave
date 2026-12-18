@@ -4,7 +4,7 @@ from typing import Protocol, Sequence
 
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
-from .openplx_load import OpenPLXArticulation, OpenPLXLoad
+from .openplx_load import OpenPLXArticulation, OpenPLXLoad, OpenPLXWithSignalInterface
 
 
 class BundleReadMode(Protocol):
@@ -32,6 +32,7 @@ class OpenPLXLoadCfg(ConfigBase):
     """Configuration for loading an OpenPLX model."""
 
     class_type: type[OpenPLXLoad] = OpenPLXLoad
+
     namespace: str | None = MISSING
     """Namespace used for object names.
 
@@ -68,13 +69,21 @@ class OpenPLXLoadCfg(ConfigBase):
 
 
 @configclass
-class OpenPLXArticulationCfg(OpenPLXLoadCfg):
-    """Configuration bridging an OpenPLX articulation and the Python control layer."""
+class OpenPLXWithSignalInterfaceCfg(OpenPLXLoadCfg):
+    """Configuration for loading an OpenPLX model with a signal interface."""
 
-    class_type: type[OpenPLXLoad] = OpenPLXArticulation
+    class_type: type[OpenPLXWithSignalInterface] = OpenPLXWithSignalInterface
+
     signal_interface_name: str = MISSING
     """Name of the OpenPLX signal interface block exposing the inputs/outputs used
         by the Python control interface, usually ``signal_interface``."""
+
+
+@configclass
+class OpenPLXArticulationCfg(OpenPLXWithSignalInterfaceCfg):
+    """Configuration bridging an OpenPLX articulation and the Python control layer."""
+
+    class_type: type[OpenPLXArticulation] = OpenPLXArticulation
 
     read_mode: BundleReadMode = RoboticsReadMode()
     """Naming convention used when looking up the main joint constraint, actuator,

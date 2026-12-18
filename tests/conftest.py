@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 import sys
+from weakref import WeakValueDictionary
 
 import pytest
 
@@ -68,8 +69,12 @@ def _isolate_lerobot_logs(config: pytest.Config) -> None:
 
 
 @pytest.fixture
-def preserve_logging() -> Generator[None, None, None]:
+def preserve_logging(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
     """Restore process-wide logging after tests that run Hydra or configure handlers."""
+    # Hydra's dictConfig clears named handlers and closes every registered stream.
+    # Give it temporary registries so existing file handlers stay open across tests.
+    monkeypatch.setattr(logging, "_handlers", WeakValueDictionary())
+    monkeypatch.setattr(logging, "_handlerList", [])
     root = logging.getLogger()
     loggers = [root, *(logger for logger in root.manager.loggerDict.values() if isinstance(logger, logging.Logger))]
     states = {
