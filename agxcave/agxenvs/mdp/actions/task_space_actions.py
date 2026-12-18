@@ -13,6 +13,7 @@ from agxcave.agxenvs.utils import agx_math
 
 from .ik_methods import BaseIKMethod
 from .ik_objectives import LINEAR_VELOCITY, POSE, POSITION, TWIST, IKObjective
+from .tool_rotation import resolve_relative_tool_rotation
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -135,13 +136,14 @@ class TaskSpaceAction[TargetT](ActionTerm):
             return command_pos_agx + current_pos_b
         return command_pos_agx
 
-    def _resolve_rotation_target_b(self, current_rot_b: agx.Quat) -> agx.Quat:
-        command_rot = self._processed_actions.tolist()[3:]
-        command_rot_agx = agx.Vec3(*command_rot)
-        delta_quat_b = agx_math.quat_from_angle_axis(command_rot_agx)
+    def _resolve_rotation_target_b(self, current_rot_b: agx.Quat, *, heading: float = 0.0) -> agx.Quat:
+        command_rot = agx.Vec3(*self._processed_actions.tolist()[3:])
         if self._use_relative_targets:
-            return delta_quat_b * current_rot_b
-        return delta_quat_b
+            return self._resolve_relative_tool_rotation(current_rot_b, command_rot, heading=heading)
+        return agx_math.quat_from_angle_axis(command_rot)
+
+    def _resolve_relative_tool_rotation(self, current_rot_b: agx.Quat, delta: agx.Vec3, *, heading: float) -> agx.Quat:
+        return agx_math.quat_from_angle_axis(delta) * current_rot_b
 
     def _record_ik_result(self, candidate: Sequence[float] | None) -> None:
         if candidate is None:
@@ -216,21 +218,12 @@ class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
         super().process_actions(actions)
         q = self._get_current_q()
         rotation, position = self._chain.compute_FK_b(q=q)
-        if self.cfg.tilt_frame == "ee":
-            target_rotation = self._resolve_rotation_target_b(rotation)
-        else:
-            target_rotation = self._tilt_and_turn(rotation, q)
+        heading = q[0] if self.cfg.tilt_frame == "heading" else 0.0
+        target_rotation = self._resolve_rotation_target_b(rotation, heading=heading)
         self._target = (target_rotation, self._resolve_position_target_b(position))
 
-    def _tilt_and_turn(self, rotation: agx.Quat, q: list[float]) -> agx.Quat:
-        """rot_x, rot_y about the tilt frame's x and y; rot_z about the end effector's own z axis."""
-        rot_x, rot_y, rot_z = self._processed_actions.tolist()[3:]
-        tilt = agx.Vec3(rot_x, rot_y, 0.0)
-        if self.cfg.tilt_frame == "heading":
-            tilt = agx.Quat(q[0], agx.Vec3(0.0, 0.0, 1.0)) * tilt
-        # AGX composes rotations left to right: d * q turns about q's own axes, q * d about the base's.
-        turn = agx_math.quat_from_angle_axis(agx.Vec3(0.0, 0.0, rot_z))
-        return turn * rotation * agx_math.quat_from_angle_axis(tilt)
+    def _resolve_relative_tool_rotation(self, current_rot_b: agx.Quat, delta: agx.Vec3, *, heading: float) -> agx.Quat:
+        return resolve_relative_tool_rotation(current_rot_b, delta, self.cfg.tilt_frame, heading)
 
     def apply_actions(self) -> None:
         q = self._get_current_q()

@@ -1,0 +1,1 @@
+  - Enable automatic AGX renderer detection for pytest on Windows using a memory-capped Job Object.
