@@ -41,6 +41,8 @@ AGX Cave installs dependencies for the following policies:
 > **Note:** Training and inference have been tested with ACT and Diffusion Policy.
 Other listed policies may not have been verified.
 
+To use a policy from another project, [install its LeRobot plugin](#install-and-train-a-custom-policy).
+
 ## Prerequisites
 
 Training and playing policies with the LeRobot ecosystem requires Python 3.12 or later and the `lerobot` extra (also included in `learn`):
@@ -89,12 +91,16 @@ Collection behavior to keep in mind:
 
 - Human control requires one environment and a visible window. Parallel collection
   (`--num-envs`) supports random or policy control.
-- Episodes end at the maximum-step timeout or on a teleoperation termination request.
-  `--keep-task-terminations` retains the task's rules for ending episodes early.
+- By default, episodes end at the task's step limit or on a teleoperation
+  termination request. Use `--max-steps` to override the step limit.
+  With `--keep-task-terminations`, the task keeps its own step limit and rules
+  for ending episodes early, and the collector ignores `--max-steps`.
 - Frames with actions rejected by inverse kinematics are filtered by default.
   `--keep-infeasible-actions` retains them and adds `annotation.action_was_accepted`
   (`-1`: not evaluated, `0`: rejected, `1`: accepted).
-- `--realtime` controls simulation pacing without changing the recorded `--fps`.
+- New datasets default to the task's command frequency. Use `--fps` to set
+  the timestamp rate without resampling actions.
+- `--realtime` controls simulation pacing without changing the dataset frame rate.
 
 Pass AGX viewer arguments after `--`.
 
@@ -254,6 +260,8 @@ by its filename stem; use `diffusion` or `gr00t` to select those examples.
 
 ### Adjust the configuration
 
+#### Command-line overrides
+
 Command-line settings override the selected configuration without editing its YAML file.
 For example, this trains Diffusion Policy with a batch size of 16 and a horizon
 of 32. Dots select nested settings such as `policy.horizon`:
@@ -265,14 +273,9 @@ uv run scripts/imitation_learning/train_lerobot.py \
   policy.horizon=32
 ```
 
-You can create your own configuration by copying one of the example YAML files to
-`training_configs/lerobot/<your_config>.yaml`, adapting its settings, and launching it
-with `--config-name <your_config>`.
+#### Create a custom configuration
 
-#### Configuration shape
-
-The wrapper supplies task lookup and Hydra output defaults. A custom configuration
-only needs its dataset, policy, and training settings, for example:
+You can create your own configuration by copying one of the example YAML files to training_configs/lerobot/<your_config>.yaml, adapting its settings, and launching it with --config-name <your_config>.
 
 ```yaml
 defaults:
@@ -342,6 +345,85 @@ The `++` prefix adds `resume_from` on the first resume and overrides it on later
 Here, `<run_dir>` is relative to the project root; Hydra resolves
 `--config-path` relative to the training script, hence the `../../` prefix.
 Resume preserves existing training output regardless of `on_exist`.
+
+
+### Install and train a custom policy
+
+AGX Cave supports custom LeRobot policies through LeRobot's plugin system.
+Installed policy plugins are automatically discovered at startup for both
+training and playback.
+
+Policy plugin packages follow the naming convention `lerobot_policy_<name>`.
+Make sure the plugin is compatible with the version of LeRobot used by
+AGX Cave.
+
+The examples below use `lerobot_policy_my_policy` as the package name and
+`my_policy` as the registered policy type.
+
+#### Install the plugin
+
+From the AGX Cave repository root, install the plugin using one of the
+following methods.
+
+For a published package, install it by name:
+
+```bash
+uv add lerobot_policy_my_policy
+```
+
+For a local plugin, specify the path to the directory containing its
+`pyproject.toml`:
+
+```bash
+uv add --editable ../lerobot_policy_my_policy
+```
+
+An editable installation allows you to modify the plugin's source code
+without reinstalling it.
+
+#### Configure and train the policy
+
+Create a training configuration in `training_configs/lerobot/my_policy.yaml`.
+Set `policy.type` to the registered policy type specified in the plugin's
+documentation and add any policy-specific settings.
+
+```yaml
+dataset_root: datasets
+dataset_id: ???
+device: null
+
+policy:
+  type: my_policy
+  push_to_hub: false
+```
+
+Make sure your dataset contains the observations and actions expected by
+the policy.
+
+Start training with the new configuration:
+
+```bash
+uv run --extra lerobot scripts/imitation_learning/train_lerobot.py \
+  --config-name my_policy \
+  dataset_id=agx/my_dataset
+```
+
+Replace `agx/my_dataset` with your dataset ID.
+
+Once trained, the policy can be used for [inference](#inference) in the
+same way as a built-in policy.
+
+For instructions on developing and packaging your own policy, see
+[LeRobot's plugin authoring guide](https://github.com/huggingface/lerobot/blob/v0.7.0/docs/source/bring_your_own_policies.mdx#path-a-out-of-tree-plugin).
+
+> **Troubleshooting**
+>
+> - If AGX Cave reports an **unknown policy type**, check the startup logs for
+>   plugin import errors and verify that `policy.type` matches the registered type.
+> - If LeRobot 0.7.0 raises a **`KeyError`** when you [fine-tune or resume training](#fine-tune-or-resume)
+>   or run [asynchronous inference](#asynchronous-inference), check that the saved
+>   pipeline includes the step named in the error, such as `device_processor`.
+
 
 ### Run a parameter sweep
 
