@@ -381,6 +381,23 @@ def test_pile_retries_intersections_and_allows_touching(application, monkeypatch
         assert second.getVelocity().length() == 0.0
 
 
+@pytest.mark.parametrize(("tolerance", "expected_x"), [(0.0, 0.3), (0.01, 0.195)])
+def test_pile_respects_penetration_tolerance_on_creation_and_reset(application, monkeypatch, tolerance, expected_x):
+    cfg = PileCfg(object_cfg=SphereRigidBodyCfg(radius=0.1), num_objects=2, penetration_tolerance=tolerance)
+    rotation = (0.0, 0.0, 0.0, 1.0)
+    # The second sphere overlaps the first by 5 mm at its first candidate position.
+    offsets = iter([0.0, 0.195, 0.3])
+    monkeypatch.setattr(Pile, "_sample_pose", lambda self: ((next(offsets), 0.0, 0.0), rotation))
+
+    with CleanupStack() as cleanup:
+        pile = Pile(cfg)
+        cleanup.callback(pile.close)
+        assert [body.getPosition().x() for body in pile.bodies.values()] == pytest.approx([0.0, expected_x])
+        offsets = iter([0.0, 0.195, 0.3])
+        pile.reset()
+        assert [body.getPosition().x() for body in pile.bodies.values()] == pytest.approx([0.0, expected_x])
+
+
 def test_pile_restarts_when_first_box_blocks_both_ends(application, monkeypatch):
     cfg = PileCfg(object_cfg=BoxRigidBodyCfg(size=(0.4, 0.1, 0.1)), num_objects=2, max_placement_attempts=2)
     rotation = (0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5))
@@ -394,11 +411,20 @@ def test_pile_restarts_when_first_box_blocks_both_ends(application, monkeypatch)
 
 
 def test_impossible_pile_leaves_no_bodies_in_simulation(application):
-    cfg = PileCfg(name="crowded", object_cfg=SphereRigidBodyCfg(radius=0.1), num_objects=2, max_placement_attempts=2)
+    cfg = PileCfg(
+        name="crowded",
+        object_cfg=SphereRigidBodyCfg(radius=0.1),
+        num_objects=2,
+        max_placement_attempts=2,
+        max_arrangements=4,
+    )
     before = len(simulation().getRigidBodies())
-    with CleanupStack() as cleanup, pytest.raises(RuntimeError, match="crowded.*position_bounds"):
-        pile = Pile(cfg)
-        cleanup.callback(pile.close)
+    with patch.object(Pile, "_sample_pose", return_value=((0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0))) as sample:
+        with CleanupStack() as cleanup, pytest.raises(RuntimeError, match="crowded.*4 arrangements.*position_bounds"):
+            pile = Pile(cfg)
+            cleanup.callback(pile.close)
+    # Each arrangement places the first body once, then exhausts the second body's attempts.
+    assert sample.call_count == cfg.max_arrangements * (1 + cfg.max_placement_attempts)
     assert len(simulation().getRigidBodies()) == before
 
 
@@ -483,6 +509,13 @@ def test_pile_cfg_rejects_invalid_sampling_parameters():
 
     with pytest.raises(ValueError, match="max_placement_attempts"):
         PileCfg(object_cfg=body_cfg, max_placement_attempts=0).validate()
+
+    with pytest.raises(ValueError, match="max_arrangements"):
+        PileCfg(object_cfg=body_cfg, max_arrangements=0).validate()
+
+    for tolerance in (-1.0, math.nan, math.inf):
+        with pytest.raises(ValueError, match="penetration_tolerance"):
+            PileCfg(object_cfg=body_cfg, penetration_tolerance=tolerance).validate()
 
     with pytest.raises(ValueError, match="num_objects"):
         PileCfg(object_cfg=body_cfg, num_objects=0).validate()

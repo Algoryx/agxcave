@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from .pile import Pile
@@ -38,14 +40,24 @@ class PileCfg(RigidBodyCollectionCfg):
     object_rot: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 1.0)
     position_bounds: tuple[tuple[float, float], tuple[float, float], tuple[float, float]] | None = None
     max_placement_attempts: int = 100
-    """Pose samples per body before restarting the pile. After three failed arrangements,
-    placement raises RuntimeError. Only collisions within this pile are checked."""
+    """Maximum attempts to place each body before starting a new arrangement."""
+
+    max_arrangements: int = 3
+    """Maximum attempts to arrange the whole pile, including the first attempt.
+    Placement raises ``RuntimeError`` if all attempts fail."""
+
+    penetration_tolerance: float = 1e-6
+    """Maximum allowed overlap in metres between colliding bodies in this pile."""
 
     def validate(self) -> None:
         if self.num_objects < 1:
             raise ValueError("PileCfg.num_objects must be at least 1.")
         if self.max_placement_attempts < 1:
             raise ValueError("PileCfg.max_placement_attempts must be at least 1.")
+        if type(self.max_arrangements) is not int or self.max_arrangements < 1:
+            raise ValueError("PileCfg.max_arrangements must be a positive integer.")
+        if not math.isfinite(self.penetration_tolerance) or self.penetration_tolerance < 0.0:
+            raise ValueError("PileCfg.penetration_tolerance must be finite and non-negative.")
         if len(self.sigma_pos) != 3 or any(sigma < 0.0 for sigma in self.sigma_pos):
             raise ValueError("PileCfg.sigma_pos must contain three non-negative values.")
         if len(self.sigma_rot) != 3 or any(sigma < 0.0 for sigma in self.sigma_rot):

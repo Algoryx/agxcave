@@ -16,11 +16,9 @@ if TYPE_CHECKING:
     from .rigid_body_cfg import RigidBodyCfg
 
 
-_MAX_ARRANGEMENTS = 3
-_PENETRATION_TOLERANCE = 1e-6  # metres
-
-
-def _intersects(candidate: list[agxCollide.Geometry], placed: list[agxCollide.Geometry]) -> bool:
+def _intersects(
+    candidate: list[agxCollide.Geometry], placed: list[agxCollide.Geometry], penetration_tolerance: float
+) -> bool:
     for geometry in candidate:
         bounds = geometry.getBoundingVolume()
         for other in placed:
@@ -30,13 +28,13 @@ def _intersects(candidate: list[agxCollide.Geometry], placed: list[agxCollide.Ge
             if not geometry.canCollide(other):
                 continue
             contact = agxCollide.GeometryCollider.calculateContacts(geometry, other)
-            if any(point.getDepth() > _PENETRATION_TOLERANCE for point in contact.points()):
+            if any(point.getDepth() > penetration_tolerance for point in contact.points()):
                 return True
     return False
 
 
 class Pile(RigidBodyCollection):
-    """Spawn rigid bodies around a common local origin without intersecting each other."""
+    """Spawn rigid bodies around a common local origin within the configured overlap tolerance."""
 
     cfg: PileCfg
 
@@ -78,7 +76,7 @@ class Pile(RigidBodyCollection):
             raise
 
     def _place_objects(self) -> None:
-        for _ in range(_MAX_ARRANGEMENTS):
+        for _ in range(self.cfg.max_arrangements):
             placed: list[agxCollide.Geometry] = []
             for asset in self.assets.values():
                 if not self._try_place_object(asset, placed):
@@ -90,7 +88,7 @@ class Pile(RigidBodyCollection):
         name = self.cfg.name or self.cfg.object_cfg.name or "unnamed"
         raise RuntimeError(
             f"Could not place {self.cfg.num_objects} bodies in pile {name!r} "
-            f"without overlap after {_MAX_ARRANGEMENTS} arrangements "
+            f"without overlap after {self.cfg.max_arrangements} arrangements "
             f"({self.cfg.max_placement_attempts} attempts per body). "
             "Widen position_bounds, increase sigma_pos, or reduce num_objects."
         )
@@ -102,7 +100,7 @@ class Pile(RigidBodyCollection):
             # The simulation has not stepped since the pose changed.
             for geometry in candidate:
                 geometry.updateBoundingVolume()
-            if not _intersects(candidate, placed):
+            if not _intersects(candidate, placed, self.cfg.penetration_tolerance):
                 placed.extend(candidate)
                 return True
         return False
