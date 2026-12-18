@@ -1,5 +1,6 @@
 from typing import cast
 from types import SimpleNamespace
+from unittest.mock import Mock
 import logging
 
 import gymnasium as gym
@@ -104,75 +105,65 @@ class FakeFeatureEnv:
         self.action_space = gym.spaces.Box(low=-1.0, high=1.0, shape=(3,), dtype=np.float32)
 
 
-def test_collection_rejects_mixed_nonconcatenated_group():
+@pytest.mark.parametrize(
+    "group, shapes, error",
+    [
+        ("policy", {"state": (1, 2), "camera": (1, 3, 64, 64)}, "policy.*state"),
+        ("images", {"front": (1, 4, 64, 64)}, r"images\.front.*4 channels"),
+    ],
+    ids=["mixed-nonconcatenated-group", "unsupported-image-channels"],
+)
+def test_collection_rejects_invalid_image_groups(group, shapes, error):
     env = FakeFeatureEnv(None)
-    env.observation_manager.active_terms = {"policy": ["state", "camera"]}
-    env.observation_manager.group_obs_term_dim = {"policy": [(1, 2), (1, 3, 64, 64)]}
-    env.observation_manager.group_obs_concatenate = {"policy": False}
-    env.observation_manager.group_obs_history_length = {"policy": {"state": 1, "camera": 1}}
-    with pytest.raises(ValueError, match="policy.*state"):
+    manager = env.observation_manager
+    manager.active_terms = {group: list(shapes)}
+    manager.group_obs_term_dim = {group: list(shapes.values())}
+    manager.group_obs_concatenate = {group: False}
+    manager.group_obs_history_length = {group: dict.fromkeys(shapes, 1)}
+    with pytest.raises(ValueError, match=error):
         get_features_from_env(env)
 
 
-def test_collection_rejects_unsupported_image_channels():
-    env = FakeFeatureEnv(None)
-    env.observation_manager.active_terms = {"images": ["front"]}
-    env.observation_manager.group_obs_term_dim = {"images": [(1, 4, 64, 64)]}
-    env.observation_manager.group_obs_concatenate = {"images": False}
-    env.observation_manager.group_obs_history_length = {"images": {"front": 1}}
-    with pytest.raises(ValueError, match=r"images\.front.*4 channels"):
-        get_features_from_env(env)
-
-
-@pytest.mark.parametrize("invalid_pixel", [np.nan, np.inf, -np.inf])
-def test_collect_episode_preserves_nonfinite_depth_and_warns_once_per_feature(invalid_pixel, caplog):
-    class DepthEnv:
-        def __init__(self):
-            self.unwrapped = self
-            self.action_manager = FakeActionManager()
-            self._steps = 0
-
-        def reset(self):
-            return {"images": {"front": torch.ones(1, 1, 2, 4), "rear": torch.ones(1, 1, 2, 4)}}, {}
-
-        def step(self, action):
-            self._steps += 1
-            depth = torch.ones(1, 1, 2, 4)
-            depth[0, 0, 1, 3] = invalid_pixel
-            return {"images": {"front": depth, "rear": depth}}, 0.0, self._steps == 3, False, {}
+def test_collect_episode_preserves_nonfinite_depth_and_warns_once_per_feature(caplog):
+    pixels = [1.0, np.nan, np.inf, -np.inf]
+    depth = torch.tensor(pixels).reshape(1, 1, 1, 4)
+    valid = torch.ones_like(depth)
+    observations = {"images": {"front": depth, "rear": depth}}
+    env = Mock(spec=gym.Env)
+    env.unwrapped.action_manager = FakeActionManager()
+    env.reset.return_value = ({"images": {"front": valid, "rear": valid}}, {})
+    env.step.side_effect = [(observations, 0.0, done, False, {}) for done in (False, False, True)]
 
     keys = ["observation.images.front", "observation.images.rear"]
     depth_feature = {
         "dtype": "image",
-        "shape": (1, 2, 4),
+        "shape": (1, 1, 4),
         "names": ["channel", "height", "width"],
         "info": {"is_depth_map": True, "depth_unit": "m"},
     }
-    features = {
-        "action": FEATURES["action"],
-        **dict.fromkeys(keys, depth_feature),
-    }
     dataset = FakeDataset()
     collector = LeRobotCollector(
-        cast(gym.Env, DepthEnv()),
+        env,
         cast(LeRobotDataset, dataset),
-        features,
+        {"action": FEATURES["action"], **dict.fromkeys(keys, depth_feature)},
         task_name="lift cube",
         control="policy",
         policy=lambda obs: np.array([3.0], dtype=np.float32),
     )
 
-    with caplog.at_level(logging.WARNING, logger="agxcave.agxrl.lerobot.collectors"):
+    logger = "agxcave.agxrl.lerobot.collectors"
+    with caplog.at_level(logging.WARNING, logger=logger):
         assert collector.collect_episode() == 3
+
+    records = [record for record in caplog.records if record.name == logger]
+    assert len(records) == len(keys)
+    assert all(record.levelno == logging.WARNING and "statistics" in record.getMessage() for record in records)
     assert len(dataset.frames) == 3
-    assert len(caplog.messages) == 2
     for key in keys:
-        assert sum(key in message and "statistics" in message for message in caplog.messages) == 1
-        expected = np.ones((2, 4, 1), dtype=np.float32)
-        np.testing.assert_array_equal(dataset.frames[0][key], expected)
-        expected[1, 3, 0] = invalid_pixel
+        assert sum(key in record.getMessage() for record in records) == 1
+        np.testing.assert_array_equal(dataset.frames[0][key], np.ones((1, 4, 1)))
         for frame in dataset.frames[1:]:
-            np.testing.assert_array_equal(frame[key], expected)
+            np.testing.assert_array_equal(frame[key], np.array(pixels).reshape(1, 4, 1))
 
 
 def test_collect_episode_records_observation_before_action_step():

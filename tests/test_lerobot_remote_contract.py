@@ -194,6 +194,27 @@ def test_robot_observation_requires_connection_and_current_sensory_data(connecte
         robot.get_observation()
 
 
+def _write_checkpoint(tmp_path, input_shapes, policy_type="act", temporal_ensemble_coeff=None):
+    model = tmp_path / "model"
+    model.mkdir()
+    config = {
+        "type": policy_type,
+        "temporal_ensemble_coeff": temporal_ensemble_coeff,
+        "input_features": {name: {"shape": shape} for name, shape in input_shapes.items()},
+        "output_features": {"action": {"shape": [1]}},
+    }
+    (model / "config.json").write_text(json.dumps(config), encoding="utf-8")
+    return model
+
+
+def _mock_export_environment(monkeypatch, features):
+    env = Mock()
+    env.unwrapped.step_dt = 0.01
+    monkeypatch.setattr(exporter, "create_env", Mock(return_value=env))
+    monkeypatch.setattr(exporter, "get_features_from_env", lambda env: features)
+    return env
+
+
 @pytest.mark.parametrize("policy_type, temporal_ensemble_coeff", [("act", None), ("diffusion", None), ("act", 0.1)])
 @pytest.mark.parametrize(
     "deployment, semantics", [("test", "task-v1"), (None, None), ("custom", None), (None, "custom-v2")]
@@ -202,20 +223,11 @@ def test_contract_export_selects_checkpoint_features_and_closes_environment(
     tmp_path, monkeypatch, capsys, policy_type, temporal_ensemble_coeff, deployment, semantics
 ):
     monkeypatch.chdir(tmp_path)
-    model = tmp_path / "model"
-    model.mkdir()
-    (model / "config.json").write_text(
-        json.dumps(
-            {
-                "type": policy_type,
-                "temporal_ensemble_coeff": temporal_ensemble_coeff,
-                "input_features": {
-                    "observation.state": {"shape": [2]},
-                    "observation.images.camera": {"shape": [3, 8, 12]},
-                },
-                "output_features": {"action": {"shape": [1]}},
-            }
-        )
+    model = _write_checkpoint(
+        tmp_path,
+        {"observation.state": [2], "observation.images.camera": [3, 8, 12]},
+        policy_type,
+        temporal_ensemble_coeff,
     )
     features = SimulationRobot().features
     features["observation.images.camera"] = {
@@ -229,10 +241,7 @@ def test_contract_export_selects_checkpoint_features_and_closes_environment(
         "shape": (1, 8, 12),
         "info": {"is_depth_map": True, "depth_unit": "m"},
     }
-    env = Mock()
-    env.unwrapped.step_dt = 0.01
-    monkeypatch.setattr(exporter, "create_env", Mock(return_value=env))
-    monkeypatch.setattr(exporter, "get_features_from_env", lambda env: features)
+    env = _mock_export_environment(monkeypatch, features)
     overrides = []
     if deployment is not None:
         overrides.extend(["--deployment", deployment])
@@ -277,24 +286,10 @@ def test_contract_export_selects_checkpoint_features_and_closes_environment(
 @pytest.mark.parametrize("info", [{"is_depth_map": True, "depth_unit": "m"}, {}])
 def test_contract_export_rejects_depth_checkpoint(tmp_path, monkeypatch, info):
     name = "observation.images.range"
-    model = tmp_path / "model"
-    model.mkdir()
-    (model / "config.json").write_text(
-        json.dumps(
-            {
-                "type": "act",
-                "input_features": {name: {"shape": [1, 8, 12]}},
-                "output_features": {"action": {"shape": [1]}},
-            }
-        ),
-        encoding="utf-8",
-    )
-    env = Mock()
-    env.unwrapped.step_dt = 0.01
+    model = _write_checkpoint(tmp_path, {name: [1, 8, 12]})
     features = SimulationRobot().features
     features[name] = {"dtype": "image", "shape": (1, 8, 12), "info": info}
-    monkeypatch.setattr(exporter, "create_env", Mock(return_value=env))
-    monkeypatch.setattr(exporter, "get_features_from_env", lambda env: features)
+    env = _mock_export_environment(monkeypatch, features)
     output = tmp_path / "deployment.yaml"
     args = configure_parser(argparse.ArgumentParser()).parse_args(
         ["lerobot", "export-contract", "task", str(model), "--output", str(output)]
@@ -309,20 +304,8 @@ def test_contract_export_rejects_depth_checkpoint(tmp_path, monkeypatch, info):
 
 @pytest.mark.parametrize("existing_output", [False, True])
 def test_contract_export_closes_on_incompatible_checkpoint(tmp_path, monkeypatch, existing_output):
-    model = tmp_path / "model"
-    model.mkdir()
-    (model / "config.json").write_text(
-        json.dumps(
-            {
-                "type": "act",
-                "input_features": {"observation.state": {"shape": [99]}},
-                "output_features": {"action": {"shape": [1]}},
-            }
-        )
-    )
-    env = Mock()
-    monkeypatch.setattr(exporter, "create_env", Mock(return_value=env))
-    monkeypatch.setattr(exporter, "get_features_from_env", lambda env: SimulationRobot().features)
+    model = _write_checkpoint(tmp_path, {"observation.state": [99]})
+    env = _mock_export_environment(monkeypatch, SimulationRobot().features)
     output = tmp_path / "out.yaml"
     if existing_output:
         output.write_text("existing configuration")

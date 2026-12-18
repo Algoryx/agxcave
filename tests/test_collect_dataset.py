@@ -111,13 +111,13 @@ def test_realtime_option_wraps_collection_environment(monkeypatch, tmp_path):
         assert calls[-1] == (env, enabled, factor)
 
 
-def test_parallel_collection_reports_worker_validation_error(monkeypatch, tmp_path):
-    def reject_depth(*args):
-        raise ValueError("LeRobot collection requires a finite 'invalid_value'")
+def test_parallel_collection_propagates_worker_error(monkeypatch, tmp_path):
+    def failing_worker(*args):
+        raise RuntimeError("Collection worker failed")
 
-    monkeypatch.setattr(collect_dataset, "collect_worker_dataset", reject_depth)
+    monkeypatch.setattr(collect_dataset, "collect_worker_dataset", failing_worker)
     monkeypatch.setattr(collect_dataset.mp, "get_context", lambda method: SimpleNamespace(Pool=ThreadPool))
     args = collect_dataset.build_parser().parse_args(["--task", "test-task", "--dataset-id", "test"])
 
-    with pytest.raises(ValueError, match="requires a finite 'invalid_value'"):
+    with pytest.raises(RuntimeError, match="Collection worker failed"):
         collect_dataset.collect_worker_datasets(args, [1, 1], tmp_path)
