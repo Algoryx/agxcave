@@ -13,7 +13,7 @@ from agxcave.cli.argparse_helper import add_realtime_arg, realtime_from_args
 logger = logging.getLogger(__name__)
 
 
-def log_episode_summary(step_count: int, total_reward: float, info: dict) -> None:
+def log_episode_summary(total_reward: float, info: dict) -> None:
     """Log episode completion and task termination metadata."""
     extras = info["extras"]
     outcome = "unknown"
@@ -35,7 +35,7 @@ def log_episode_summary(step_count: int, total_reward: float, info: dict) -> Non
 
     logger.info(
         "Episode complete: %d steps, reward: %.2f, termination: %s due to: %s",
-        step_count,
+        extras["episode_length"],
         total_reward,
         outcome,
         reasons,
@@ -120,18 +120,15 @@ def main() -> None:
         logger.info(f"Episode {episode + 1}/{args.num_episodes}")
         obs, info = env.reset()
 
-        step_count = 0
         total_reward = 0.0
         done = False
 
         while not done:
             obs, reward, terminated, truncated, info = env.step(None)
             done = terminated or truncated
-            if not info.get("teleop_paused", False):
-                step_count += 1
             total_reward += float(reward)
 
-        log_episode_summary(step_count, total_reward, info)
+        log_episode_summary(total_reward, info)
 
     logger.info("Teleoperation session complete")
     env.close()
