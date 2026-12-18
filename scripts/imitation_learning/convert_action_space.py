@@ -331,6 +331,24 @@ def _warn_if_source_action_is_relative(source_action_cfg, source_action_term: st
     )
 
 
+def _warn_if_previous_action_observations(features: dict) -> None:
+    # AGX Cave records vector components as <observation term>_<index>.
+    history_names = {"actions_0", "last_action_0", "last_actions_0"}
+    history_features = [
+        key
+        for key, feature in features.items()
+        if key.startswith("observation.")
+        and (key == "observation.action_history" or history_names.intersection(feature.get("names") or ()))
+    ]
+    if history_features:
+        logger.warning(
+            "Previous-action observations in %s will remain in the source action space. "
+            "Remove them or exclude the affected features from policy inputs before training on the converted dataset. "
+            "See the LeRobot guide for temporal sampling with delta_timestamps.",
+            ", ".join(history_features),
+        )
+
+
 def _parse_new_action_space_from_task(
     task_name: str,
     source_action_term: str,
@@ -536,6 +554,7 @@ def main() -> None:
     requested_output_root = args.dataset_root / Path(args.new_dataset_id)
     _validate_distinct_dataset_paths(ds_root, requested_output_root)
     original_ds = LeRobotDataset(repo_id=args.dataset_id, root=str(ds_root))
+    _warn_if_previous_action_observations(original_ds.meta.features)
     agxcave_task = args.task if args.task is not None else original_ds.meta.info.get("robot_type")
     if type(agxcave_task) is not str:
         raise ValueError(
