@@ -1,2 +1,3 @@
   - Bodies in the same `Pile` now spawn without intersecting each other at creation and reset.
+    - With `fail_on_reset_overlap=False`, a failed reset placement reuses the initial arrangement so training can continue.
   - WARA parts now spawn clear of the rack box walls.

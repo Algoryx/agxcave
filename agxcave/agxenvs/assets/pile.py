@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from copy import deepcopy
 from typing import TYPE_CHECKING
 
@@ -14,6 +15,12 @@ if TYPE_CHECKING:
     from .pile_cfg import PileCfg
     from .rigid_body import RigidBody
     from .rigid_body_cfg import RigidBodyCfg
+
+logger = logging.getLogger(__name__)
+
+
+class _PlacementError(RuntimeError):
+    """All attempts to arrange the pile within the overlap tolerance failed."""
 
 
 def _intersects(
@@ -70,10 +77,12 @@ class Pile(RigidBodyCollection):
             asset.reset()
         try:
             self._place_objects()
-        except Exception:
+        except Exception as error:
             for asset in self.assets.values():
                 asset.reset()
-            raise
+            if self.cfg.fail_on_reset_overlap or not isinstance(error, _PlacementError):
+                raise
+            logger.warning("%s Restored the initial pile arrangement for this episode.", error)
 
     def _place_objects(self) -> None:
         for _ in range(self.cfg.max_arrangements):
@@ -86,7 +95,7 @@ class Pile(RigidBodyCollection):
                 return
 
         name = self.cfg.name or self.cfg.object_cfg.name or "unnamed"
-        raise RuntimeError(
+        raise _PlacementError(
             f"Could not place {self.cfg.num_objects} bodies in pile {name!r} "
             f"without overlap after {self.cfg.max_arrangements} arrangements "
             f"({self.cfg.max_placement_attempts} attempts per body). "

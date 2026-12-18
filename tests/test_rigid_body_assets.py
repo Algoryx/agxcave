@@ -410,13 +410,15 @@ def test_pile_restarts_when_first_box_blocks_both_ends(application, monkeypatch)
         assert [body.getPosition().y() for body in pile.bodies.values()] == pytest.approx([-0.3, 0.3])
 
 
-def test_impossible_pile_leaves_no_bodies_in_simulation(application):
+@pytest.mark.parametrize("fail_on_reset_overlap", [True, False])
+def test_impossible_pile_leaves_no_bodies_in_simulation(application, fail_on_reset_overlap):
     cfg = PileCfg(
         name="crowded",
         object_cfg=SphereRigidBodyCfg(radius=0.1),
         num_objects=2,
         max_placement_attempts=2,
         max_arrangements=4,
+        fail_on_reset_overlap=fail_on_reset_overlap,
     )
     before = len(simulation().getRigidBodies())
     with patch.object(Pile, "_sample_pose", return_value=((0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0))) as sample:
@@ -441,6 +443,45 @@ def test_failed_pile_reset_restores_the_original_arrangement(application, monkey
         with pytest.raises(RuntimeError, match="without overlap"):
             pile.reset()
         assert [body.getPosition().x() for body in pile.bodies.values()] == [-0.5, 0.5]
+
+
+def test_pile_can_reuse_initial_arrangement_for_one_reset(application, monkeypatch, caplog):
+    cfg = PileCfg(
+        name="parts",
+        object_cfg=SphereRigidBodyCfg(radius=0.1),
+        num_objects=2,
+        max_placement_attempts=1,
+        max_arrangements=1,
+        fail_on_reset_overlap=False,
+    )
+    rotation = (0.0, 0.0, 0.0, 1.0)
+    offsets = iter([-0.5, 0.5, 0.0, 0.0, -0.3, 0.3])
+    monkeypatch.setattr(Pile, "_sample_pose", lambda self: ((next(offsets), 0.0, 0.0), rotation))
+
+    with CleanupStack() as cleanup:
+        pile = Pile(cfg)
+        cleanup.callback(pile.close)
+        first, second = pile.bodies.values()
+        first.setVelocity(agx.Vec3(1.0, 0.0, 0.0))
+
+        pile.reset()
+        assert (first.getPosition().x(), second.getPosition().x()) == (-0.5, 0.5)
+        assert first.getVelocity().length() == 0.0
+        assert "pile 'parts'" in caplog.text
+        assert "Restored the initial pile arrangement" in caplog.text
+
+        pile.reset()
+        assert (first.getPosition().x(), second.getPosition().x()) == pytest.approx((-0.3, 0.3))
+
+
+def test_pile_reset_fallback_propagates_unexpected_errors(application):
+    cfg = PileCfg(object_cfg=SphereRigidBodyCfg(radius=0.1), fail_on_reset_overlap=False)
+    with CleanupStack() as cleanup:
+        pile = Pile(cfg)
+        cleanup.callback(pile.close)
+        with patch.object(Pile, "_sample_pose", side_effect=RuntimeError("sampling failed")):
+            with pytest.raises(RuntimeError, match="sampling failed"):
+                pile.reset()
 
 
 def test_pile_ignores_disabled_collision_geometry(application):

@@ -43,11 +43,15 @@ class PileCfg(RigidBodyCollectionCfg):
     """Maximum attempts to place each body before starting a new arrangement."""
 
     max_arrangements: int = 3
-    """Maximum attempts to arrange the whole pile, including the first attempt.
-    Placement raises ``RuntimeError`` if all attempts fail."""
+    """Maximum attempts to arrange the whole pile, including the first attempt."""
 
     penetration_tolerance: float = 1e-6
     """Maximum allowed overlap in metres between colliding bodies in this pile."""
+
+    fail_on_reset_overlap: bool = True
+    """Raise ``RuntimeError`` if all placement attempts fail during reset.
+    If disabled, log a warning and reuse the initial arrangement for that episode.
+    Creation always requires a valid initial arrangement."""
 
     def validate(self) -> None:
         if self.num_objects < 1:
