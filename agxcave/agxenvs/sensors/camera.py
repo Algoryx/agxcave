@@ -371,7 +371,7 @@ class AssetCamera(Camera):
         match self.cfg.asset_name.split():
             case ["basic"]:
                 namespace = variants_namespace
-                model_path = variants_directory / "Camera.openplx"
+                model_path = variants_directory / "BasicCamera.openplx"
                 output_names = ("color_output",)
             case ["SICK" as manufacturer, product_name]:
                 variant = product_name.replace("-", "_")

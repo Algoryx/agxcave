@@ -18,6 +18,15 @@ from agxcave.agxenvs.utils.configclass import configclass
 
 from camera_output_utils import TEST_CAMERA_CFG
 
+BASIC_CAMERA_CFG = TEST_CAMERA_CFG.replace(
+    plx_cfg=TEST_CAMERA_CFG.plx_cfg.replace(
+        namespace="AGXCaveCameras.Variants",
+        model_path=ASSETS_DIR / "cameras/Variants/BasicCamera.openplx",
+        model_name="Camera",
+        additional_bundle_paths=(),
+    )
+)
+
 
 @pytest.mark.parametrize(
     ("source_type", "with_body"),
@@ -185,18 +194,24 @@ def test_camera_close_releases_openplx_load_result(sim_ctx):
     camera.close()
 
 
+def test_basic_camera_has_square_pixels(sim_ctx):
+    with CleanupStack() as cleanup:
+        camera = OpenPLXCamera(BASIC_CAMERA_CFG)
+        cleanup.callback(camera.close)
+        assert camera._load_result is not None
+        scene = camera._load_result.scene()
+        assert scene is not None
+        resolution = camera.get_resolution("color_output")
+        pixel_width = scene.getNumber("logic.sensor.width") / resolution.x()
+        pixel_height = scene.getNumber("logic.sensor.height") / resolution.y()
+        assert pixel_width == pytest.approx(pixel_height)
+
+
 @pytest.mark.requires_gpu
 @pytest.mark.parametrize(
     "cfg",
     [
-        TEST_CAMERA_CFG.replace(
-            plx_cfg=TEST_CAMERA_CFG.plx_cfg.replace(
-                namespace="AGXCaveCameras.Variants",
-                model_path=ASSETS_DIR / "cameras/Variants/Camera.openplx",
-                model_name="Camera",
-                additional_bundle_paths=(),
-            )
-        ),
+        BASIC_CAMERA_CFG,
         AssetCameraCfg(asset_name="basic"),
     ],
     ids=["openplx", "asset"],
@@ -223,8 +238,15 @@ def test_camera_reads_named_color_frame(cfg):
         assert frame is not None
         assert frame.shape == (480, 640, 3)
         assert frame.dtype == np.uint8
-        red, green, blue = frame[240, 320]
-        assert red > max(green, blue)
+        red, green, blue = frame.transpose(2, 0, 1)
+        target_mask = red > np.maximum(green, blue)
+        assert target_mask[240, 320]
+        width = np.count_nonzero(target_mask[240, :])
+        height = np.count_nonzero(target_mask[:, 320])
+        assert 0 < width < frame.shape[1]
+        assert 0 < height < frame.shape[0]
+        # Check that the sensor size and resolution have similar aspect ratio.
+        assert width == pytest.approx(height, abs=2)
 
 
 @pytest.mark.requires_gpu

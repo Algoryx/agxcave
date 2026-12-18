@@ -25,7 +25,7 @@ Camera is Assets.Base:
             minimum_focus_distance: 0.1
 
         sensor becomes Sensors.Optics.CameraCMOSSensor with Sensors.Optics.Traits.GlobalElectronicShutter, Sensors.Optics.Traits.AutoExposure:
-            width: 2728.8e-6
+            width: 2066.4e-6
             height: 1549.8e-6
             horizontal_resolution: 640
             vertical_resolution: 480
