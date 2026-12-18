@@ -11,12 +11,8 @@ sourceType = Literal["body", "observer", "world"]
 class SensorAnchorCfg(ConfigBase):
     """Config for how to anchor a sensor to the scene.
 
-    The camera is rigidly attached to the anchor's rigid body, or to the
-    world if the anchor has no rigid body. The mounting pose is determined
-    at initialization.
-
-    Subsequent changes to an observer frame's transform do not reposition
-    the camera. The camera follows movements of the underlying rigid body only.
+    An anchor attached to an observer follows changes to the observer's position
+    and orientation. How the sensor uses the anchor depends on the sensor type.
     """
 
     class_type: type[SensorAnchor] = SensorAnchor

@@ -18,7 +18,16 @@ class CameraCfg(SensorCfg):
     class_type: type[Camera] = Camera
 
     anchor: SensorAnchorCfg = SensorAnchorCfg()
-    """Specifies how to anchor the camera to the scene."""
+    """Specifies how to anchor the camera to the scene.
+
+    The camera is rigidly attached to the anchor's rigid body, or to the
+    world if the anchor has no rigid body. The mounting pose is determined
+    at initialization.
+
+    Moving or rotating an observer frame independently after initialization
+    does not reposition the camera. For a movable mount, attach the camera
+    to a separate rigid body and control its motion through joints.
+    """
 
     hold_last_frame: bool = False
     """Reuse the last frame for each output between captures.
