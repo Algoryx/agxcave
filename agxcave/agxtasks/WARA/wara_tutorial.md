@@ -64,6 +64,10 @@ The main components are:
 
 Each camera uses `OpenPLXCameraCfg` to load an OpenPLX camera model. The camera looks along its `anchor` frame's +X axis with +Z up.
 
+The overhead camera captures images at 10 FPS to match the physical camera, while the task takes actions at 50 Hz.
+With `hold_last_frame=True`, the camera reuses the latest overhead image between captures.
+In a LeRobot dataset recorded at 50 Hz, the same overhead image typically appears in five consecutive samples. The wrist camera image and robot state can change at every step.
+
 ### 3b. Environment Configuration
 
 The other classes in the file configure the remaining parts of the environment. 
