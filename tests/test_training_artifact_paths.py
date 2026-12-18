@@ -22,6 +22,9 @@ from agxcave.cli import train_impl
 from agxcave.cli.train_cli import configure_parser
 
 
+pytestmark = pytest.mark.usefixtures("preserve_logging")
+
+
 @configclass
 class ArtifactEnvCfg(ConfigBase):
     sim: SimulationCfg = SimulationCfg()

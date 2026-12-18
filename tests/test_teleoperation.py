@@ -73,6 +73,7 @@ from agxcave.agxenvs.ui.teleoperation.mapping import (
     ScalarActionMapping,
 )
 from agxcave.agxenvs.utils import agx_math
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import (
     FRANKA_ARM_DEFAULTS,
@@ -490,56 +491,54 @@ def test_mapped_quick_taps_work_while_paused(
 @pytest.mark.parametrize("mock_controller", [True], indirect=True)
 @pytest.mark.parametrize("terminate", [False, True])
 def test_paused_teleoperation_renders_without_advancing_episode(env_cfg, monkeypatch, terminate):
-    from types import SimpleNamespace
     from unittest.mock import Mock
 
     monkeypatch.setattr("agxcave.agxenvs.manager_based_env.time.sleep", lambda _: None)
-    env = ManagerBasedEnv(cfg=env_cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg=env_cfg)
+        cleanup.callback(env.close)
         obs, _ = env.reset()
         paused = True
-        manager = SimpleNamespace(
-            compute=lambda: (
+
+        def compute_teleoperation():
+            return (
                 torch.zeros(env.action_manager.total_action_dim),
                 {"teleop_paused": paused, "teleop_terminate_episode": terminate},
             )
-        )
-        env.teleoperation_manager = cast(TeleoperationManager, manager)
+
         render = Mock()
         monkeypatch.setattr(env._sim_ctx, "render", render)
         before = (env.sim.getTimeStamp(), env.step_count, env._sim_step_count, env.total_step_count)
-        for _ in range(3):
-            result_obs, reward, done, truncated, info = env.step(None)
-            assert result_obs is obs
-            assert reward == 0.0
-            assert done == terminate
-            assert not truncated
-            assert info["teleop_paused"]
-            extras = info["extras"]
-            assert extras["terminated"] == terminate
-            assert extras["truncated"] is False
-            assert extras["episode_length"] == before[1]
-            assert extras["sim_step_count"] == before[2]
-            assert extras["total_step_count"] == before[3]
-            # The teleoperation runner reads this when an episode ends.
-            reasons = [k for k, v in extras.items() if k.startswith("Episode_Termination") and v == 1]
-            assert reasons == (["Episode_Termination/teleoperation"] if terminate else [])
-        assert render.call_count == 3
-        assert (env.sim.getTimeStamp(), env.step_count, env._sim_step_count, env.total_step_count) == before
-        paused = False
-        env.step(None)
-        assert env.sim.getTimeStamp() > before[0]
-        assert env.step_count == before[1] + 1
-        env.teleoperation_manager = None
+        with monkeypatch.context() as teleop_patch:
+            teleop_patch.setattr(env.teleoperation_manager, "compute", compute_teleoperation)
+            for _ in range(3):
+                result_obs, reward, done, truncated, info = env.step(None)
+                assert result_obs is obs
+                assert reward == 0.0
+                assert done == terminate
+                assert not truncated
+                assert info["teleop_paused"]
+                extras = info["extras"]
+                assert extras["terminated"] == terminate
+                assert extras["truncated"] is False
+                assert extras["episode_length"] == before[1]
+                assert extras["sim_step_count"] == before[2]
+                assert extras["total_step_count"] == before[3]
+                # The teleoperation runner reads this when an episode ends.
+                reasons = [k for k, v in extras.items() if k.startswith("Episode_Termination") and v == 1]
+                assert reasons == (["Episode_Termination/teleoperation"] if terminate else [])
+            assert render.call_count == 3
+            assert (env.sim.getTimeStamp(), env.step_count, env._sim_step_count, env.total_step_count) == before
+            paused = False
+            env.step(None)
+            assert env.sim.getTimeStamp() > before[0]
+            assert env.step_count == before[1] + 1
         env.reset()
         _, _, done, truncated, info = env.step(torch.zeros(env.action_manager.total_action_dim))
         assert not done
         assert not truncated
         assert not info["extras"]["terminated"]
         assert info["extras"]["Episode_Termination/teleoperation"] == 0
-    finally:
-        env.teleoperation_manager = None
-        env.close()
 
 
 @configclass
@@ -1453,12 +1452,11 @@ def test_cannot_create_control_base_class(env_cfg):
     """Ensures base control class cannot be created."""
 
     control_cfg = TeleoperationControlCfg()
-    env = ManagerBasedEnv(cfg=env_cfg)
-    try:
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg=env_cfg)
+        cleanup.callback(env.close)
         with pytest.raises(TypeError, match="abstract"):
             control_cfg.class_type(env, control_cfg)
-    finally:
-        env.close()
 
 
 @pytest.mark.parametrize("mock_controller", [True], indirect=True)
@@ -1466,59 +1464,55 @@ def test_cannot_create_keyboard_control_with_missing_mappings(env_cfg):
     """Ensures keyboard control with missing mappings cannot be created."""
 
     control_cfg = KeyboardControlCfg()
-    env = ManagerBasedEnv(cfg=env_cfg)
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg=env_cfg)
+        cleanup.callback(env.close)
 
-    try:
         with pytest.raises(RuntimeError, match="No teleoperation mapping specified"):
             control_cfg.class_type(env, control_cfg)
-    finally:
-        env.close()
 
 
 def test_cannot_create_joystick_control_with_missing_mappings(env_cfg):
     """Ensures joystick control with missing mappings cannot be created."""
 
     control_cfg = JoystickControlCfg(fallback_input_map=JoystickControlCfg.FallbackInputMapCfg())
-    env = ManagerBasedEnv(cfg=env_cfg)
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg=env_cfg)
+        cleanup.callback(env.close)
 
-    try:
         with pytest.raises(RuntimeError, match="No teleoperation mapping specified"):
             control_cfg.class_type(env, control_cfg)
-    finally:
-        env.close()
 
 
 @pytest.mark.parametrize("mock_controller", [True], indirect=True)
 def test_can_create_keyboard_control_with_correct_mappings(env_cfg):
     """Ensures keyboard control with correct mappings can be created."""
 
-    # Create env without teleoperation so that we can create the teleoperation ourselves within the try-catch block.
-    env = ManagerBasedEnv(cfg=env_cfg)
+    # Create env without teleoperation so that we can create the teleoperation ourselves within the cleanup scope.
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg=env_cfg)
+        cleanup.callback(env.close)
 
-    try:
         teleoperation_cfg = OrderedKeyboardTeleoperationCfg()
         control_cfg = teleoperation_cfg.keyboard_control
         assert isinstance(control_cfg, KeyboardControlCfg)
 
         control_cfg.class_type(env, control_cfg)
-    finally:
-        env.close()
 
 
 def test_can_create_joystick_control_with_correct_mappings(env_cfg):
     """Ensures joystick control with correct mappings can be created."""
 
-    # Create env without teleoperation so that we can create the teleoperation ourselves within the try-catch block.
-    env = ManagerBasedEnv(cfg=env_cfg)
+    # Create env without teleoperation so that we can create the teleoperation ourselves within the cleanup scope.
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg=env_cfg)
+        cleanup.callback(env.close)
 
-    try:
         teleoperation_cfg = OrderedJoystickTeleoperationCfg()
         control_cfg = teleoperation_cfg.joystick_control
         assert isinstance(control_cfg, JoystickControlCfg)
 
         control_cfg.class_type(env, control_cfg)
-    finally:
-        env.close()
 
 
 @pytest.mark.parametrize("mock_controller", [True], indirect=True)
@@ -1642,9 +1636,10 @@ def test_keyboard_mappings_ordered_by_action(env_cfg):
     """
 
     env_cfg.teleoperation = UnorderedKeyboardTeleoperationCfg()
-    env = ManagerBasedEnv(cfg=env_cfg)
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg=env_cfg)
+        cleanup.callback(env.close)
 
-    try:
         # Actions define the correct joint order.
         joint_names_from_actions: list[str] = []
         for action in fields(env_cfg.actions):
@@ -1687,17 +1682,16 @@ def test_keyboard_mappings_ordered_by_action(env_cfg):
             correct_name == sorted_name
             for correct_name, sorted_name in zip(joint_names_from_actions, joint_names_from_sorted_mappings)
         )
-    finally:
-        env.close()
 
 
 def test_joystick_mappings_ordered_by_action(env_cfg):
     """Same as `test_keyboard_mappings_ordered_by_action` but for joystick."""
 
     env_cfg.teleoperation = UnorderedJoystickTeleoperationCfg()
-    env = ManagerBasedEnv(cfg=env_cfg)
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg=env_cfg)
+        cleanup.callback(env.close)
 
-    try:
         # Actions define the correct joint order.
         joint_names_from_actions: list[str] = []
         for action in fields(env_cfg.actions):
@@ -1740,8 +1734,6 @@ def test_joystick_mappings_ordered_by_action(env_cfg):
             correct_name == sorted_name
             for correct_name, sorted_name in zip(joint_names_from_actions, joint_names_from_sorted_mappings)
         )
-    finally:
-        env.close()
 
 
 @pytest.mark.parametrize("mock_controller", [True], indirect=True)
@@ -1752,9 +1744,10 @@ def test_multiple_task_space_mappings_map_to_different_actions(multi_arm_env_cfg
     """
 
     multi_arm_env_cfg.teleoperation = MultiArmKeyboardTeleoperationCfg()
-    env = ManagerBasedEnv(cfg=multi_arm_env_cfg)
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg=multi_arm_env_cfg)
+        cleanup.callback(env.close)
 
-    try:
         teleoperation_cfg = env.cfg.teleoperation
         assert isinstance(teleoperation_cfg, MultiArmKeyboardTeleoperationCfg)
         control_cfg = teleoperation_cfg.keyboard_control
@@ -1766,8 +1759,6 @@ def test_multiple_task_space_mappings_map_to_different_actions(multi_arm_env_cfg
         _, mapping_1 = control._action_mappings[0]
         _, mapping_2 = control._action_mappings[1]
         assert mapping_1 != mapping_2
-    finally:
-        env.close()
 
 
 @pytest.mark.parametrize("TeleoperationCfg", [ArmFirstKeyboardTeleoperationCfg, ArmLastKeyboardTeleoperationCfg])
@@ -1776,9 +1767,10 @@ def test_mix_of_mapping_types_ordered_by_action(task_space_env_cfg, Teleoperatio
     """Ensures different mapping types are ordered by action."""
 
     task_space_env_cfg.teleoperation = TeleoperationCfg()
-    env = ManagerBasedEnv(cfg=task_space_env_cfg)
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg=task_space_env_cfg)
+        cleanup.callback(env.close)
 
-    try:
         teleoperation_cfg = env.cfg.teleoperation
         assert isinstance(teleoperation_cfg, ArmFirstKeyboardTeleoperationCfg | ArmLastKeyboardTeleoperationCfg)
         control_cfg = teleoperation_cfg.keyboard_control
@@ -1790,8 +1782,6 @@ def test_mix_of_mapping_types_ordered_by_action(task_space_env_cfg, Teleoperatio
         _, mapping_2 = control._action_mappings[1]
         assert isinstance(mapping_1, PositionActionMapping)
         assert isinstance(mapping_2, ScalarActionMapping)
-    finally:
-        env.close()
 
 
 @pytest.mark.parametrize("reserved_key", RESERVED_KEYS)

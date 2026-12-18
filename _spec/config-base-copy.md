@@ -124,8 +124,8 @@ compatibility tests. New generated projects must use the typed API through the
 updated [`env_cfg.py.template`](../agxcave/cli/templates/env_cfg.py.template).
 
 Document the complete helper API in
-[`architecture.md`](../docs/architecture.md), keep current examples and the
-release log aligned, and preserve historical version-specific examples.
+[the configuration model](../docs/concepts/configuration.md), keep current examples
+and the release log aligned, and preserve historical version-specific examples.
 Existing method call sites remain valid. No decision-log changes are part of
 this work.
 

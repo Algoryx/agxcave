@@ -1,0 +1,1 @@
+  - Lift tasks, WARA tasks, and the robotic arm tutorial now truncate episodes at the configured step limit instead of one step early.

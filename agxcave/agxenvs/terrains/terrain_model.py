@@ -16,6 +16,7 @@ from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import TerrainMaterialVariant
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 
 if TYPE_CHECKING:
     from .terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg, TerrainBaseCfg
@@ -43,7 +44,10 @@ class TerrainBase(ABC):
     def __init__(self, cfg: TerrainBaseCfg) -> None:
         self.cfg = cfg
         self.sim = simulation()
-        self._rng = np.random.default_rng(cfg.seed)
+        # A None terrain seed inherits the environment's seeded NumPy stream,
+        # giving distinct but reproducible terrain streams in seeded workers.
+        seed = cfg.seed if cfg.seed is not None else int(np.random.randint(0, 2**32, dtype=np.uint32))
+        self._rng = np.random.default_rng(seed)
 
         source_cfg = cfg.heightfield
         self._height_source = source_cfg.class_type(source_cfg)
@@ -81,6 +85,16 @@ class TerrainBase(ABC):
         self,
         variant: TerrainMaterialVariant,
     ) -> agx.Material: ...
+
+    def prepare_reset_relaxation(self) -> None:
+        """The scene steps the simulation before collecting terrain status."""
+
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        """Rigid terrain has no avalanche work to settle."""
+        return ResetRelaxationStatus(relaxed=True, name=self.cfg.name)
+
+    def finalize_reset_relaxation(self) -> None:
+        """Terrain relaxation does not modify persistent native settings."""
 
     @abstractmethod
     def add_to_sensor_environment(self, environment: agxSensor.Environment) -> None:
@@ -199,6 +213,7 @@ class DeformableTerrain(TerrainBase):
     cfg: DeformableTerrainCfg
 
     def __init__(self, cfg: DeformableTerrainCfg) -> None:
+        cfg.validate()
         super().__init__(cfg)
 
     @override
@@ -298,6 +313,22 @@ class DeformableTerrain(TerrainBase):
             flipY=False,
             resetCompaction=True,
         )
+        self._apply_initial_compaction()
+
+    def _apply_initial_compaction(self) -> None:
+        # Height resets restore AGX's nominal state. Apply authored initial state
+        # here, not each step, so loading/episode resets agree and soil can settle.
+        compaction = self.cfg.initial_compaction
+        if compaction == 1.0:
+            return
+        depth = self.cfg.initial_compaction_depth
+        if depth is None:
+            self.terrain.setCompaction(compaction)
+        else:
+            grid = self.terrain.getTerrainGridControl()
+            for x in range(self.cfg.num_elements_x):
+                for y in range(self.cfg.num_elements_y):
+                    grid.setSurfaceCompactionToDepth(agx.Vec2i64(x, y), compaction, depth)
 
     def _set_position_xy(self, position_xy: np.ndarray) -> None:
         position: agx.Vec3 = self.terrain.getPosition()
@@ -316,6 +347,18 @@ class DeformableTerrain(TerrainBase):
             self._set_heights(self._initial_heights)
 
         self.terrain.triggerForceAvalancheAll()
+
+    @override
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        """Query last-step movement and pending work after the scene steps AGX."""
+        avalanching = self.terrain.isAvalanching()
+        queued = self.terrain.hasQueuedAvalancheVertices()
+        return ResetRelaxationStatus(
+            relaxed=not avalanching and not queued,
+            name=self.cfg.name,
+            reason="avalanching" if avalanching else ("avalanche_work_pending" if queued else None),
+            metrics={"avalanching": float(avalanching), "queued_avalanche_vertices": float(queued)},
+        )
 
     @override
     def get_material(

@@ -39,7 +39,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 from agxcave.agxenvs.scene.scene_decorator_cfg import RectangularLightCfg, SceneDecoratorCfg
 from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, RelaxedBodyCfg, ResetRelaxationCfg
-from agxcave.agxenvs.sensors import CameraSensorCfg
+from agxcave.agxenvs.sensors import CameraSensorCfg, SensorAnchorCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.utils.configclass import MISSING, ConfigBase, configclass
 from agxcave.agxtasks.manipulation.lift import mdp
@@ -73,7 +73,10 @@ PALLET_HEIGHT = 0.143432
 PALLET_TOP_OFFSET = -0.071717 + PALLET_HEIGHT / 2
 
 FIXED_CAMERA_POSITION = (0.74252, 0.39614, 1.49402)
-FIXED_CAMERA_ROTATION = Rotation.from_quat((-0.680145, 0.730329, -0.051787, -0.036597))
+# The fixed camera calibration is expressed with AGX's +X forward and +Z up axes.
+FIXED_CAMERA_ROTATION = (1.5545355749740404, (-0.027233812665126474, 0.9947356824777028, -0.09878887312516325))
+# Align camera forward and up with the wrist observer's +Z and -Y axes.
+WRIST_CAMERA_ROTATION = (2 * math.pi / 3, (1 / math.sqrt(3), -1 / math.sqrt(3), 1 / math.sqrt(3)))
 
 PART_G_LIFT_MIN_HEIGHT = 0.24
 
@@ -450,7 +453,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
 
     # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522 and RealSense D405) ------
     fixed_camera_above = CameraSensorCfg(
-        origin_type="world",
+        anchor=SensorAnchorCfg(sensor_offset=FIXED_CAMERA_POSITION, sensor_rotation=FIXED_CAMERA_ROTATION),
         show_in_viewer=False,
         width=SICK_CAMERA_RESOLUTION[0],
         height=SICK_CAMERA_RESOLUTION[1],
@@ -458,14 +461,14 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         near=0.1,
         far=600.0,
         depth_camera=False,
-        eye_relative=FIXED_CAMERA_POSITION,
-        center_relative=tuple(FIXED_CAMERA_ROTATION.apply((0.0, 0.0, 1.0)) + FIXED_CAMERA_POSITION),
-        up=tuple(FIXED_CAMERA_ROTATION.apply((0.0, -1.0, 0.0))),
     )
 
     wrist_mounted_camera = CameraSensorCfg(
-        origin_type="observer",
-        origin_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name("tool.gripper_house.wrist_camera_frame"),
+        anchor=SensorAnchorCfg(
+            source_type="observer",
+            source_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name("tool.gripper_house.wrist_camera_frame"),
+            sensor_rotation=WRIST_CAMERA_ROTATION,
+        ),
         show_in_viewer=True,
         width=D405_CAMERA_RESOLUTION[0],
         height=D405_CAMERA_RESOLUTION[1],
@@ -473,9 +476,6 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         near=0.001,
         far=600.0,
         depth_camera=False,
-        eye_relative=(0.0, 0.0, 0.0),
-        center_relative=(0.0, 0.0, 1.0),
-        up=(0.0, -1.0, 0.0),
     )
 
     # ---- Visuals ----

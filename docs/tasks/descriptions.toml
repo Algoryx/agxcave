@@ -19,5 +19,6 @@
 "agxcave/BucketFilling-v0" = "Use an excavator to dig a trench."
 "agxcave/BucketFilling-Easy-v0" = "Use an excavator to dig a trench with only boom, arm, and bucket-curl controls."
 "agxcave/UnitreeH1-Locomotion-v0" = "Track commanded walking velocities with a Unitree H1 humanoid."
+"agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0" = "Track commanded walking velocities with a Unitree H1 humanoid on rough, deformable terrain."
 "agxcave/Wara-Challenge-Joint-Space-v1" = "Manipulate parts in the WARA scene using GoFa joint-position control."
 "agxcave/Wara-Challenge-Task-Space-v1" = "Manipulate parts in the WARA scene using GoFa end-effector pose control."

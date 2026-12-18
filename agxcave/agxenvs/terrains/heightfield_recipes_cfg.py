@@ -3,6 +3,7 @@
 # Examples can easily be extended or combined.
 
 import os
+from math import isfinite
 from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
@@ -88,15 +89,48 @@ class AngledPlaneCfg(HeightfieldRecipeCfg):
 
 @configclass
 class AndFlatInCenterCfg(HeightfieldRecipeCfg):
+    """Compose a central plane over the existing heightfield.
+
+    The default sharp mask and randomized plane orientation preserve the
+    original recipe. A positive transition_width smoothly blends each side.
+    Set randomize_orientation=False for a fixed pitch with no random draws.
+    """
+
     width: float = 5
     pitch_deg: float = 0
+    enabled: bool = True
+    transition_width: float = 0.0
+    randomize_orientation: bool = True
+
+    def validate(self) -> None:
+        super().validate()
+        if not isinstance(self.enabled, bool) or not isinstance(self.randomize_orientation, bool):
+            raise ValueError("Flat center enabled and randomize_orientation must be booleans.")
+        if not isfinite(self.width) or self.width <= 0.0:
+            raise ValueError("Flat center width must be finite and positive.")
+        if not isfinite(self.transition_width) or self.transition_width < 0.0:
+            raise ValueError("Flat center transition_width must be finite and nonnegative.")
+        if not isfinite(self.pitch_deg):
+            raise ValueError("Flat center pitch_deg must be finite.")
 
     @property
-    def modules(self):
+    def modules(self) -> list:
+        self.validate()
+        if not self.enabled:
+            return []
+        if self.transition_width == 0.0:
+            mask = ("Cube", {"width": self.width})
+        else:
+            ramp = f"np.clip((np.maximum(np.abs(x), np.abs(y)) - {self.width / 2!r}) / {self.transition_width!r}, 0.0, 1.0)"
+            mask = ("Function", {"expression": f"1.0 - ({ramp})**2 * (3.0 - 2.0 * ({ramp}))"})
+        pitch, yaw = self.pitch_deg, 0.0
+        if self.randomize_orientation:
+            pitch *= np.random.uniform(0, 1)
+            yaw = np.random.uniform(0, 360)
         return [
-            ("Cube", {"width": self.width}),
+            mask,
             ("AsFactor", {}),
-            ("Plane", {"pitch_deg": self.pitch_deg * np.random.uniform(0, 1), "yaw_deg": np.random.uniform(0, 360)}),
+            ("Plane", {"pitch_deg": pitch, "yaw_deg": yaw}),
             ("ToPrimary", {}),
             ("Compose", {}),
         ]

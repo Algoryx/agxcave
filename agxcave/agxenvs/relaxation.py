@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     import agx
@@ -28,7 +28,15 @@ class ResetRelaxationResult:
     reason: str | None = None
 
 
-ResetRelaxationParticipant = tuple[str, Any, bool]
+class ResetRelaxationTarget(Protocol):
+    """Lifecycle contract shared by assets and optional terrain participants."""
+
+    def prepare_reset_relaxation(self) -> None: ...
+    def reset_relaxation_status(self) -> ResetRelaxationStatus: ...
+    def finalize_reset_relaxation(self) -> None: ...
+
+
+ResetRelaxationParticipant = tuple[str, ResetRelaxationTarget, bool]
 
 
 def velocity_status_for_bodies(

@@ -1,16 +1,15 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, cast, override
+from typing import TYPE_CHECKING, override
 
 import agx
 import agxRender
-import agxSDK
 import agxSensor
 import numpy as np
 from agxPythonModules.agxRender.environment import simulation
 
-from agxcave.agxenvs.sensors.sensor import Sensor
+from .sensor import Sensor
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -19,12 +18,10 @@ if TYPE_CHECKING:
 
 
 class CameraSensor(Sensor):
-    """
-    Camera sensor that follows a rigid body frame
-    • If cfg.depth_camera == False  → captures RGB,   returns (H, W, 3)
-      uint8
-    • If cfg.depth_camera == True   → captures depth, returns (H, W)
-      float32
+    """Capture images from a camera placed relative to a sensor anchor.
+
+    - RGB images have shape ``(H, W, 3)`` and dtype ``uint8``
+    - Depth images have shape ``(H, W)`` and dtype ``float32``.
     """
 
     cfg: CameraSensorCfg
@@ -32,7 +29,6 @@ class CameraSensor(Sensor):
 
     def __init__(self, cfg: CameraSensorCfg):
         super().__init__(cfg)
-        self._frame = None
         self._output: agxSensor.ICameraOutput | None = None
         self._preview = None
         self._initial_frame_renderer: Callable[[], None] | None = None
@@ -41,11 +37,6 @@ class CameraSensor(Sensor):
         self._zero_rgb = np.zeros((cfg.height, cfg.width, 3), np.uint8)
         self._zero_depth = np.zeros((cfg.height, cfg.width), np.float32)
         self._latest_frame = (self._zero_depth if cfg.depth_camera else self._zero_rgb).copy()
-
-        # Precompute local offsets (Vec3) once
-        self._eye_local = agx.Vec3(*cfg.eye_relative)
-        self._center_local = agx.Vec3(*cfg.center_relative)
-        self._up_local = agx.Vec3(*cfg.up)
 
     def _initialize_impl(self):
         # Creating a camera is deferred until first access so scenes without camera
@@ -62,7 +53,8 @@ class CameraSensor(Sensor):
             return self._output
 
         sim = simulation()
-        frame = self._create_camera_frame(sim)
+        anchor = self.cfg.anchor.class_type(self.cfg.anchor)
+        frame = anchor.observer_frame.getFrame()
         agxRender.registerCameraSensorBackend()
 
         resolution = agx.Vec2i(self.cfg.width, self.cfg.height)
@@ -106,58 +98,6 @@ class CameraSensor(Sensor):
             )
 
         return output
-
-    def _create_camera_frame(self, sim: agxSDK.Simulation) -> agx.Frame:
-        if self.cfg.origin_type == "body":
-            src = sim.getRigidBody(cast(str, self.cfg.origin_name))
-            if src is None:
-                raise ValueError(f"Rigid body '{self.cfg.origin_name}' not found in the simulation. ")
-        elif self.cfg.origin_type == "observer":
-            src = sim.getObserverFrame(cast(str, self.cfg.origin_name))
-            if src is None:
-                raise RuntimeError(f"Observer frame: {self.cfg.origin_name} not in simulation")
-        elif self.cfg.origin_type == "world":
-            src = None
-        else:  # pragma: no cover - validated by CameraSensorCfg
-            raise RuntimeError(f"Unsupported origin type: {self.cfg.origin_type}")
-
-        look = self._center_local - self._eye_local
-        if look.length() == 0.0 or self._up_local.length() == 0.0:
-            raise ValueError("Camera eye, center, and up must define a non-zero look direction and up vector.")
-        x_axis = agx.Vec3(look)
-        x_axis.normalize()
-        y_axis = self._up_local.cross(x_axis)
-        if y_axis.length() == 0.0:
-            raise ValueError("Camera up vector must not be parallel to its look direction.")
-        y_axis.normalize()
-        z_axis = x_axis.cross(y_axis)
-
-        frame = agx.Frame()
-        frame.setLocalTranslate(self._eye_local)
-        frame.setLocalRotate(
-            agx.AffineMatrix4x4(
-                x_axis.x(),
-                x_axis.y(),
-                x_axis.z(),
-                0.0,
-                y_axis.x(),
-                y_axis.y(),
-                y_axis.z(),
-                0.0,
-                z_axis.x(),
-                z_axis.y(),
-                z_axis.z(),
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                1.0,
-            ).getRotate()
-        )
-        if src is not None:
-            frame.setParent(src.getFrame())
-        self._frame = frame
-        return frame
 
     @property
     def data(self) -> np.ndarray:

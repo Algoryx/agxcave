@@ -3,8 +3,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
 import hydra
+import pytest
 from lerobot.configs.default import DatasetConfig
 from lerobot.configs.train import TrainPipelineConfig
 from lerobot.optim import AdamWConfig
@@ -13,6 +13,9 @@ from lerobot.transforms import ImageTransformConfig, ImageTransformsConfig
 from omegaconf import OmegaConf
 
 from agxcave.agxrl.lerobot.run_utils import resolve_hydra_config_path, resolve_pretrained_path
+
+
+pytestmark = pytest.mark.usefixtures("preserve_logging")
 
 
 def load_train_lerobot_module():
@@ -297,6 +300,7 @@ def test_main_forwards_resume_from_as_lerobot_config_path(monkeypatch, tmp_path,
     resume_from.write_text(json.dumps({"dataset": {"repo_id": "agx/test", **saved_dataset_options}}), encoding="utf-8")
 
     def fake_make_lerobot_train_pipeline_config(cfg, resume):
+        assert captured["plugins_discovered"]
         captured["builder_resume"] = resume
         return train_cfg, tmp_path / "run" / "train"
 
@@ -304,6 +308,7 @@ def test_main_forwards_resume_from_as_lerobot_config_path(monkeypatch, tmp_path,
         captured["train_cfg"] = cfg
         captured["argv"] = module.sys.argv[:]
 
+    monkeypatch.setattr(module, "register_third_party_plugins", lambda: captured.update(plugins_discovered=True))
     monkeypatch.setattr(module, "make_lerobot_train_pipeline_config", fake_make_lerobot_train_pipeline_config)
     monkeypatch.setattr(module, "train", fake_train)
     monkeypatch.setattr(module.sys, "argv", ["train_lerobot.py"])

@@ -18,8 +18,13 @@ from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.viewer import Viewer
-from agxcave.agxenvs.utils.dict import get_field_path_type, replace_strings_with_slices
-from agxcave.agxenvs.utils.hydra_utils import _rehydrate_enum_values, hydra_overrides_to_config, hydra_task_config
+from agxcave.agxenvs.utils.dict import get_field_path_type, replace_slices_with_strings, replace_strings_with_slices
+from agxcave.agxenvs.utils.hydra_utils import (
+    _rehydrate_enum_values,
+    convert_numpy_types_minimal,
+    hydra_overrides_to_config,
+    hydra_task_config,
+)
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
 from agxcave.agxrl.playback import playback_capture_args
 from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
@@ -143,8 +148,13 @@ def _apply_play_hydra_overrides(env_cfg, agent_cfg: dict, hydra_overrides: list[
         raise ValueError(f"Playback Hydra overrides must target 'env.', 'agent.', or 'hydra.'; received: {overrides}")
 
     if env_overrides:
-        env_override_cfg = hydra_overrides_to_config(env_overrides)
+        # OmegaConf needs the existing list to interpret numeric path components as indices.
+        indexed = any(part.isdecimal() for arg in env_overrides for part in arg.partition("=")[0].split("."))
+        base = convert_numpy_types_minimal(replace_slices_with_strings(env_cfg.to_dict())) if indexed else None
+        env_override_cfg = hydra_overrides_to_config(env_overrides, base=base)
         env_override_dict = cast(dict, OmegaConf.to_container(env_override_cfg, resolve=True))
+        if indexed:
+            env_override_dict = _rehydrate_enum_values(env_override_dict, env_cfg)
         env_cfg.from_dict(replace_strings_with_slices(env_override_dict))
 
     if agent_overrides:

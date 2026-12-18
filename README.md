@@ -6,7 +6,7 @@
 
 Robot learning powered by accurate physics.
 
-AGX Cave is a framework for robot learning built on [AGX Dynamics](https://www.algoryx.se/technology/), whose simulation of deformable terrain, frictional contact with stick-slip behavior, and closed-loop mechanisms supports learning in complex settings.
+AGX Cave is a framework for robot learning built on [AGX Dynamics](https://www.algoryx.se/agx-dynamics/), whose simulation of deformable terrain, frictional contact with stick-slip behavior, and closed-loop mechanisms supports learning in complex settings.
 
 From excavators working in soil to robotic arms handling objects and legged robots walking over deformable terrain, AGX Cave provides tools for reinforcement and imitation learning. Workflows cover policy training and evaluation, teleoperation, and demonstration collection, with integrations for Stable-Baselines3 and LeRobot.
 

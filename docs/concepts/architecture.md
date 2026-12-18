@@ -27,12 +27,12 @@ uses AGX Dynamics and OpenPLX, so scenes, assets, sensors, terrains, reset
 behavior, and teardown are implemented around AGX objects and AGX lifecycle
 requirements rather than Omniverse/USD objects.
 
-The main similarities are
+Both projects share several design patterns.
 
 - the `ManagerBasedEnv` runtime environment pattern
 - declarative `XXXCfg` config classes
 - separate managers for actions, observations, rewards, commands, events, terminations, curricula, etc.
-- *TermCfg objects that point to functions/classes with parameters.
+- `*TermCfg` objects that point to functions/classes with parameters.
 - Reusable MDP functions used by configs instead of putting all task behavior in one env class.
 - Gymnasium task registration pointing to an env class plus config.
 - Hydra/config parsing utilities and some SB3/RL wrapper patterns.
@@ -45,8 +45,8 @@ an environment config. At runtime, `gym.make(...)` creates a `ManagerBasedEnv`
 instance from that config.
 
 The task config selects which scene, assets, managers, and MDP terms are active.
-Scenes assemble AGX-backed scene objects such as articulations, rigid bodies,
-rigid-body collections, mesh objects, contact materials, sensors, frames, and terrain.
+Scenes assemble AGX-backed objects such as articulations, rigid bodies,
+rigid-body collections, contact materials, sensors, frames, and terrain.
 Independent world-space frames use `FrameCfg` / `Frame` and the typed
 `scene.frames` registry. See [scene frames](../reference/scene_frames.md) for pose conventions,
 lifecycle and migration from `target_position`.

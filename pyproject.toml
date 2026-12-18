@@ -137,6 +137,14 @@ include = ["agxcave*"]
     "pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3/final_model.zip",
 ]
 
+"share/agxcave/pretrained/agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0/sb3" = [
+    "pretrained/agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0/sb3/sand_trained.zip",
+    "pretrained/agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0/sb3/solid_trained.zip",
+    "pretrained/agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0/sb3/env.yaml",
+    "pretrained/agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0/sb3/agent.yaml",
+    "pretrained/agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0/sb3/README.md",
+]
+
 [build-system]
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"

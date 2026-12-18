@@ -5,7 +5,7 @@ Use this to validate direct gamepad control of the Franka Panda joints.
 
 import logging
 
-from agxPythonModules.utils.environment import application, init_app, simulation
+from agxPythonModules.utils.environment import init_app, simulation
 
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxtasks.manipulation.lift.config.franka import FrankaCubeLiftEnvCfg
@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 def build_scene():
 
-    sim_ctx = SimulationContext.create_from_agx_env(simulation(), application())
+    sim_ctx = SimulationContext.create_from_agx_env(simulation())
     scene = InteractiveScene(FrankaCubeLiftEnvCfg().scene, sim_ctx=sim_ctx)
     scene.reset()
 

@@ -18,7 +18,7 @@ def object_dropping(
 
 
 def time_out(env: ManagerBasedEnv, limit: int) -> torch.Tensor:
-    is_timeout = env.step_count >= limit - 1
+    is_timeout = env.step_count >= limit
     return torch.tensor([is_timeout], dtype=torch.bool, device=env.device)
 
 

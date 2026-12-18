@@ -1,0 +1,17 @@
+  - Breaking change: Refactor `ManagerBasedEnv`.
+    - Expose simulation context through read-only properties instead.
+    - Pass the scene-owned viewer explicitly when rendering through the simulation context.
+    - Always construct managers, using empty managers when configuration is absent.
+    - Initialize buffers and counters before managers so environment state is available to them.
+    - Breaking change: Remove redundant and unused `ManagerBasedEnv.episode_length_buf`.
+    - Use side-effect-free manager metric snapshots instead of inspecting private members.
+    - Return step info by copy instead, preventing mutation of internal state.
+    - Reduce code duplication using shared methods for physics stepping and scene-owned sensor update/reset.
+    - Honor teleoperation termination when no action is provided.
+    - Fix idle steps to return the same metadata as action steps.
+  - Improve exception-safety.
+    - Make environment and scene construction and teardown exception-safe.
+    - Make AGX test and fixture cleanup exception-safe.
+    - Prevent AGX from invoking closed step listeners after standalone scene teardown or rollback.
+    - Release the scene overlay's HUD text during scene teardown and rollback.
+  - Restore logging state after Hydra tests to prevent intermittent test failures.

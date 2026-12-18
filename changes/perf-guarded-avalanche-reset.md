@@ -1,0 +1,1 @@
+  - Deformable terrain can now opt into waiting for avalanches to settle during reset. Requires AGX 2.50.0.0 or later.

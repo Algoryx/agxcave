@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import argparse
 import logging
+import math
 import multiprocessing as mp
 import tempfile
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any, cast, get_args
 
 import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
+from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.agxrl.lerobot.collectors import ControlMode, LeRobotCollector
 from agxcave.agxrl.lerobot.dataset_utils import (
@@ -52,6 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--dataset-root",
+        type=Path,
         default=Path("./datasets"),
         help="Base directory where the dataset-id path is created.",
     )
@@ -72,7 +75,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=1,
         help="Number of parallel environments to use. Human control supports only one environment.",
     )
-    p.add_argument("--fps", type=int, default=60, help="Frame rate stored in the LeRobot dataset metadata.")
+    p.add_argument(
+        "--fps",
+        type=int,
+        help="Override the task's command frequency with a positive integer frame rate for dataset timestamps.",
+    )
     add_realtime_arg(p)
     p.add_argument(
         "--use-videos",
@@ -107,13 +114,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-steps",
         type=int,
         default=None,
-        help="Max number of steps for each episode. Default to task configuration",
+        help="Override the task's episode step limit. Ignored with --keep-task-terminations.",
     )
     p.add_argument(
         "--keep-task-terminations",
         action="store_true",
         default=False,
-        help="Keep episode termination conditions from task cfg. Otherwise episode only ends from timeout.",
+        help=(
+            "Keep the task's rules for ending episodes early. By default, "
+            "episodes end at the step limit or when the operator requests "
+            "termination through teleoperation."
+        ),
     )
     p.add_argument(
         "--keep-infeasible-actions",
@@ -320,6 +331,12 @@ def make_env_and_dataset(
         max_steps=args.max_steps,
     )
     try:
+        fps = args.fps
+        command_hz = None
+        if fps is None:
+            command_hz = 1 / cast(ManagerBasedEnv, env.unwrapped).step_dt
+            fps = max(1, round(command_hz))
+
         image_type = "video" if args.use_videos else "image"
         features = get_features_from_env(
             env,
@@ -328,9 +345,10 @@ def make_env_and_dataset(
         )
         logger.info("Features: %s", list(features.keys()))
 
+        appending = on_exist == "append" and output_root.exists()
         dataset = create_or_open_dataset(
             repo_id=repo_id,
-            fps=args.fps,
+            fps=fps,
             features=features,
             output_root=output_root,
             robot_type=args.task,
@@ -343,6 +361,22 @@ def make_env_and_dataset(
     except BaseException:
         env.close()
         raise
+
+    if command_hz is not None and not math.isclose(command_hz, dataset.fps):
+        if appending:
+            rate_message = f"The existing dataset uses {dataset.fps} FPS. Appended episodes will retain this rate."
+            advice = "Consider collecting a new dataset with a matching frame rate."
+        else:
+            rate_message = f"The dataset frame rate was rounded to {dataset.fps} FPS."
+            advice = "Adjust the simulation timestep or decimation to match the dataset's integer frame rate."
+        logger.warning(
+            "The task's command frequency is %g Hz. %s "
+            "Dataset timestamps drift from simulation time, which may affect playback speed and policy training. %s",
+            command_hz,
+            rate_message,
+            advice,
+        )
+    logger.info("Dataset frame rate: %d FPS", dataset.fps)
 
     real_time = args.realtime if args.realtime is not None else (0.0 if headless else 1.0)
     return (
@@ -370,6 +404,8 @@ def main() -> None:
         raise ValueError("--num-envs must be at least 1.")
     if args.num_episodes < 1:
         raise ValueError("--num-episodes must be at least 1.")
+    if args.fps is not None and args.fps < 1:
+        raise ValueError("--fps must be a positive integer.")
 
     out_root = ensure_output_path(args.dataset_root, args.dataset_id, on_exist=args.on_exist)
     episode_counts = split_episode_counts(args.num_episodes, args.num_envs)

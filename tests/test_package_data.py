@@ -19,6 +19,13 @@ def test_pretrained_assets_are_included_as_data_files() -> None:
         "pretrained/agxcave/Lift-Cube-Franka-v0/sb3/final_model.zip",
         "pretrained/agxcave/Lift-Cube-Franka-v0/sb3/vec_normalize.pkl",
     ]
+    assert data_files["share/agxcave/pretrained/agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0/sb3"] == [
+        "pretrained/agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0/sb3/sand_trained.zip",
+        "pretrained/agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0/sb3/solid_trained.zip",
+        "pretrained/agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0/sb3/env.yaml",
+        "pretrained/agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0/sb3/agent.yaml",
+        "pretrained/agxcave/UnitreeH1-Locomotion-DeformableTerrain-v0/sb3/README.md",
+    ]
 
 
 def test_gofa_meshes_are_included_in_package_data() -> None:
