@@ -134,6 +134,8 @@ def test_async_policy_server_starts_without_agx(tmp_path):
                     raise ImportError(f"Policy server tried to import an AGX dependency: {fullname}")
 
         sys.meta_path.insert(0, RejectAGX())
+        # Let the production server module initialize its dependencies before patching the serve loop.
+        import agxcave.cli.play_async.serve_lerobot_async_impl
         from lerobot.remote_inference import PolicyServer
         original_serve = PolicyServer.serve
         started = []

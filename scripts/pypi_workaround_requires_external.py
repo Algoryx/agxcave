@@ -57,9 +57,11 @@ def add_external_metadata(data: bytes, requirements: list[str]) -> bytes:
         if existing != requirements:
             raise ValueError(f"Conflicting Requires-External metadata: {existing}")
         return data
-    headers, separator, body = data.partition(b"\n\n")
-    additions = b"".join(f"Requires-External: {value}\n".encode() for value in requirements)
-    return headers.rstrip(b"\n") + b"\n" + additions + (b"\n" + body if separator else b"")
+    first_line = data.partition(b"\n")[0]
+    newline = b"\r\n" if first_line.endswith(b"\r") else b"\n"
+    headers, separator, body = data.partition(newline * 2)
+    additions = b"".join(f"Requires-External: {value}".encode() + newline for value in requirements)
+    return headers.rstrip(b"\r\n") + newline + additions + (newline + body if separator else b"")
 
 
 def patch_wheel(path: Path, requirements: list[str]) -> None:

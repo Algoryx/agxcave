@@ -9,6 +9,7 @@ from agxcave.agxenvs.terrains.heightfield_recipes_cfg import (
     FlatCfg,
     MountansInHorizonCfg,
 )
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 def test_combined_recipe_propagates_difficulty_to_supported_recipe():
@@ -87,3 +88,22 @@ def test_low_horizon_hills_preserve_work_area_and_existing_curriculum(resolution
     updated = generate(recipe)
     expected = generate(ExplicitFunctionCfg(function="0.03*x + 0.02*y"))
     np.testing.assert_allclose(updated.heights[work_area], expected.heights[work_area], atol=0.02, rtol=0)
+
+
+@pytest.mark.parametrize("pitch_deg", [0.0, 7.0])
+def test_flat_center_defaults_preserve_original_modules_and_random_draws(pitch_deg: float) -> None:
+    with CleanupStack() as cleanup:
+        before = np.random.get_state()
+        cleanup.callback(np.random.set_state, before)
+        np.random.seed(123)
+        expected = [
+            ("Cube", {"width": 1.2}),
+            ("AsFactor", {}),
+            ("Plane", {"pitch_deg": pitch_deg * np.random.uniform(0, 1), "yaw_deg": np.random.uniform(0, 360)}),
+            ("ToPrimary", {}),
+            ("Compose", {}),
+        ]
+        expected_state = np.random.get_state()
+        np.random.seed(123)
+        assert AndFlatInCenterCfg(width=1.2, pitch_deg=pitch_deg).modules == expected
+        np.testing.assert_equal(np.random.get_state(), expected_state)

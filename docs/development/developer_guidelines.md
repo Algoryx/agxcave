@@ -34,12 +34,25 @@ If the request already has a change file, update it. When creating a change file
 
 Reserve edits to `releaselog.md` for release preparation, when the release script collects the change files.
 
-Aim for one or two short bullets that describe what changes for users. Use more when the request has several distinct changes users need to know about. Use nested bullets for related details users need, such as migration steps. For a bug fix, describe the corrected behavior.
+Write in the present tense using a neutral, professional tone. Focus on the affected feature or component and describe what users can now do or what now works correctly. Avoid addressing the reader directly (“you”, “your”) or referring to the authors (“we”, “our”).
 
-The file must contain the entry exactly as it should appear in `releaselog.md`, including the two leading spaces before top-level list bullets and the indentation of any nested bullets or continuation lines. Do not add a heading or wrap the entry in a code fence. For example, the file contents could be:
+Use active or passive voice, whichever makes the entry clearer and more concise. Avoid commit-style commands such as “Add support for…” or “Fix…”. Reserve the imperative for migration steps that users need to take.
+
+| Avoid | Prefer |
+| --- | --- |
+| Fix parallel LeRobot collection with a custom `--dataset-root` directory. | LeRobot datasets can now be collected in parallel with a custom `--dataset-root` directory. |
+| You can now pause and resume teleoperation. | Teleoperation can now be paused and resumed. |
+| We added support for AGX 2.50. | AGX Cave now supports AGX 2.50. |
+| Fix invalid camera frames after reset. | `CameraSensor` now returns a valid frame on the first read after reset. |
+
+Aim for one or two short bullets. Use more when the request has several distinct changes users need to know about. Use nested bullets for related details, such as migration steps.
+
+The file must contain the entry exactly as it should appear in `releaselog.md`, including the two leading spaces before top-level list bullets and the indentation of any nested bullets or continuation lines. Do not add a heading or wrap the entry in a code fence.
+
+For example, the file contents could be:
 
 ```markdown
-  - Return a valid camera frame on the first read after reset.
+  - `CameraSensor` now returns a valid frame on the first read after reset.
 ```
 
 ## Running tests, linting and formatting
@@ -100,12 +113,14 @@ before starting the renderer. The task-space fixtures do this when `--view-agx`
 enables rendering. Set `NO_GPU=1` to skip rendering cases without starting a
 probe. Leave `NO_GPU` unset to enable GPU detection.
 
-On Linux, pytest probes the AGX renderer in a memory-capped systemd user scope
-and shares the result across local workers. An unavailable or failed probe skips
-rendering cases by default. Set `AGXCAVE_REQUIRE_GPU_TESTS=1` on GPU CI to fail them
-instead. With `--run-rendering-tests`, a known-working graphics environment can
-run the tests when a capped probe is unavailable, including on Windows and
-macOS. This option preserves the result of a probe that ran and failed. `NO_GPU`
+On Linux, pytest probes the AGX renderer in a memory-capped systemd user scope.
+On Windows, the probe runs in a Job Object that limits committed process memory
+and cleans up the probe processes on timeout. Both platforms share the result
+across local workers. An unavailable or failed probe skips rendering cases by
+default. Set `AGXCAVE_REQUIRE_GPU_TESTS=1` on GPU CI to fail them instead. With
+`--run-rendering-tests`, a known-working graphics environment can run the tests
+when a capped probe is unavailable, including on macOS. This option preserves
+the result of a probe that ran and failed. `NO_GPU`
 takes precedence over both settings.
 
 ### pyright

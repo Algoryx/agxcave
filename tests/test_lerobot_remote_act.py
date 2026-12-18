@@ -75,10 +75,14 @@ def test_real_act_server_and_remote_playback(tmp_path):
             env={**os.environ, "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"},
         )
     try:
-        deadline = time.monotonic() + 30
+        # A fresh Windows process can take longer than 30 seconds to import the policy stack.
+        startup_timeout = 120
+        deadline = time.monotonic() + startup_timeout
         while "Policy server ready" not in log.read_text():
             assert process.poll() is None, log.read_text()
-            assert time.monotonic() < deadline, log.read_text()
+            assert time.monotonic() < deadline, (
+                f"Policy server did not become ready in {startup_timeout}s.\n{log.read_text()}"
+            )
             time.sleep(0.01)
         client.start("test ACT")
         client.control_loop()

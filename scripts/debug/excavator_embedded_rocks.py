@@ -7,7 +7,7 @@ import argparse
 import logging
 from typing import cast
 
-from agxPythonModules.utils.environment import simulation, application, root, init_app
+from agxPythonModules.utils.environment import simulation, init_app
 
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.utils.configclass import configclass
@@ -68,7 +68,7 @@ def build_scene():
         bucket_particle_cm = BUCKET_PARTICLE_CFG
         track_terrain_cm = TRACK_TERRAIN_CFG
 
-    sim_ctx = SimulationContext.create_from_agx_env(simulation(), application(), root())
+    sim_ctx = SimulationContext.create_from_agx_env(simulation())
     scene = InteractiveScene(SceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
 

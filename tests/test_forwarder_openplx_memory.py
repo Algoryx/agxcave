@@ -21,6 +21,7 @@ from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 def _rss_mib(process: psutil.Process) -> float:
@@ -53,61 +54,55 @@ def test_forwarder_openplx_repeated_load_memory():
         after_load_mib = before_mib
         body_count = 0
         constraint_count = 0
-        robot: Forwarder895 | None = None
-        sim_ctx = None
-
-        try:
+        with CleanupStack() as cleanup:
             sim_ctx = SimulationContext(
                 SimulationCfg(headless=True, render_interval=0),
                 agx_args=None,
             )
+            cleanup.callback(sim_ctx.close)
             robot = Forwarder895(KOMATSU_FORWARDER_CFG.copy())
+            cleanup.callback(robot.close)
             body_count = len(robot._bodies)
             constraint_count = len(robot._constraints)
             after_load_mib = _rss_mib(process)
-        finally:
-            assert robot is not None, "Test failed - robot was never created"
             openplx_ref = weakref.ref(robot._openplx_result)
-            robot.close()
-            if sim_ctx is not None:
-                sim_ctx.close()
-            after_close_mib = _rss_mib(process)
+        after_close_mib = _rss_mib(process)
 
-            # robot.joint_interface._articulation = None
-            # robot.joint_interface = None
+        # robot.joint_interface._articulation = None
+        # robot.joint_interface = None
 
-            robot_ref = weakref.ref(robot)
-            # ji_ref = weakref.ref(robot.joint_interface)
-            robot = None
-            sim_ctx = None
-            collected = gc.collect()
-            print(f"gc collected={collected}", flush=True)
+        robot_ref = weakref.ref(robot)
+        # ji_ref = weakref.ref(robot.joint_interface)
+        robot = None
+        sim_ctx = None
+        collected = gc.collect()
+        print(f"gc collected={collected}", flush=True)
 
-            target = robot_ref()
-            if target is None:
-                print("robot freed", flush=True)
-            else:
-                referrers = gc.get_referrers(target)
-                referrer_classes = Counter(f"{type(ref).__module__}.{type(ref).__qualname__}" for ref in referrers)
+        target = robot_ref()
+        if target is None:
+            print("robot freed", flush=True)
+        else:
+            referrers = gc.get_referrers(target)
+            referrer_classes = Counter(f"{type(ref).__module__}.{type(ref).__qualname__}" for ref in referrers)
 
-                print("robot still alive; top referrer classes:", flush=True)
-                for class_name, count in referrer_classes.most_common(10):
-                    print(f"  {count}x {class_name}", flush=True)
+            print("robot still alive; top referrer classes:", flush=True)
+            for class_name, count in referrer_classes.most_common(10):
+                print(f"  {count}x {class_name}", flush=True)
 
-            target = openplx_ref()
-            if target is None:
-                print("Openplx freed", flush=True)
-            else:
-                referrers = gc.get_referrers(target)
-                referrer_classes = Counter(f"{type(ref).__module__}.{type(ref).__qualname__}" for ref in referrers)
+        target = openplx_ref()
+        if target is None:
+            print("Openplx freed", flush=True)
+        else:
+            referrers = gc.get_referrers(target)
+            referrer_classes = Counter(f"{type(ref).__module__}.{type(ref).__qualname__}" for ref in referrers)
 
-                print("openplx still alive; top referrer classes:", flush=True)
-                for class_name, count in referrer_classes.most_common(10):
-                    print(f"  {count}x {class_name}", flush=True)
+            print("openplx still alive; top referrer classes:", flush=True)
+            for class_name, count in referrer_classes.most_common(10):
+                print(f"  {count}x {class_name}", flush=True)
 
-            target = None
+        target = None
 
-            after_gc_mib = _rss_mib(process)
+        after_gc_mib = _rss_mib(process)
 
         print(
             f"{loop_index} - "

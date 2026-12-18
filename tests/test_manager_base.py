@@ -47,6 +47,35 @@ def test_resolves_function_term_from_string(manager: _Manager):
     assert term_cfg.func is _function_term
 
 
+def test_default_metrics_are_independent_empty_snapshots(manager: _Manager):
+    metrics = manager.get_step_metrics()
+    metrics["caller_value"] = 1.0
+    assert manager.get_step_metrics() == {}
+
+
+def test_default_reset_metrics_are_independent_empty_snapshots(manager: _Manager):
+    metrics = manager._get_reset_metrics()
+    metrics["caller_value"] = 1.0
+    assert manager._get_reset_metrics() == {}
+    assert manager.reset() == {}
+
+
+def test_base_reset_returns_reset_metrics_separately_from_step_metrics():
+    class ReportingManager(_Manager):
+        def get_step_metrics(self) -> dict[str, float]:
+            return {"Step/value": 2.0}
+
+        def _get_reset_metrics(self) -> dict[str, float]:
+            return {"Reset/value": 5.0}
+
+    manager = ReportingManager(None, SimpleNamespace(device="cpu"))
+    metrics = manager.reset()
+    assert metrics == {"Reset/value": 5.0}
+    metrics.clear()
+    assert manager.reset() == {"Reset/value": 5.0}
+    assert manager.get_step_metrics() == {"Step/value": 2.0}
+
+
 def test_instantiates_class_term_with_cfg_and_env(manager: _Manager):
     term_cfg = ManagerTermBaseCfg(func=_ClassTerm, params={"scale": 2.0})
 

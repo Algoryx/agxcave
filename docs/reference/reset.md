@@ -39,8 +39,9 @@ NumPy generators before building the scene and managers.
    terrain recipe difficulty here.
 3. Calls `self.scene.reset()` to reset terrain, assets, asset controllers, and sensors.
 4. Calls `EventManager.apply("reset")` to establish randomized episode state.
-5. Calls `self.scene.post_reset_relaxation()` to settle the reset state.
-6. Resets managers in IsaacLab order: `ObservationManager`, `ActionManager`,
+5. Calls `self.scene.post_reset_relaxation()` to settle the reset state, then
+   invalidates sensor caches so initial consumers sample the settled state.
+6. Resets managers in order: `ActionManager`,
    `RewardManager`, `CostManager`, `CurriculumManager`, `CommandManager`,
    `EventManager`, then `TerminationManager`. Stateful reward/cost terms capture
    the settled scene before event-term bookkeeping resets. `EventManager.reset()`
@@ -48,7 +49,8 @@ NumPy generators before building the scene and managers.
 7. Resets teleoperation devices, if configured, and updates the scene decorator.
 8. Clears episode counters while preserving lifetime counters. Events and manager
    reset callbacks can still read the completed episode's counters.
-9. Computes initial observations and evaluates reward/cost terms at `dt=0.0`,
+9. Resets `ObservationManager`, initializing history with one sample, and
+   evaluates reward/cost terms at `dt=0.0`,
    then returns `(obs, info)`. These computations see episode step zero;
    zero dt does not suppress term execution.
 
@@ -66,12 +68,14 @@ flowchart TD
     C --> D[InteractiveScene.reset: terrain, assets, sensors]
     D --> E[EventManager.apply reset: physical randomization]
     E --> F[InteractiveScene.post_reset_relaxation]
-    F --> G[Reset observation, action, reward, cost managers]
+    F --> S[Invalidate sensor caches]
+    S --> G[Reset action, reward, cost managers]
     G --> H[Reset curriculum and command managers]
     H --> I[EventManager.reset: metrics and stateful event terms]
     I --> J[Reset termination and teleoperation]
     J --> K[Clear episode counters]
-    K --> L[Compute initial observations and dt=0 reward/cost]
+    K --> O[Reset observations and initialize history once]
+    O --> L[Evaluate dt=0 reward/cost]
     L --> M[Return obs and info]
 ```
 
@@ -171,6 +175,10 @@ heights when its config uses `update_terrain_heights_every="reset"`. The next
 observation then rebuilds the interpolation data from the current AGX terrain
 heightfield.
 
+After relaxation, the environment calls `reset_after_relaxation(steps)` on each
+sensor. This invalidates readings taken during reset setup and restarts the
+sampling clock so manager baselines and initial observations use the settled scene.
+
 ### Event Reset Terms
 
 `EventManager` only supports `EventTermCfg(mode="reset")`. On every full
@@ -254,6 +262,14 @@ normal owning `SimulationContext(cfg, agx_args)`, or, for callers that
 bootstrap AGX themselves (pytest fixtures, `init_app`-driven scripts),
 `SimulationContext.create_from_agx_env(sim, app, root)` to wrap the existing objects
 without taking over process ownership.
+
+Terrain can also participate through `TerrainBaseCfg.relaxation`, which defaults
+to disabled. Its explicit lifecycle hooks follow the same shared contract as
+assets. `DeformableTerrain` always queues a full native avalanche evaluation on
+reset. Its status uses the native last-step activity and pending-work APIs; the
+scene only registers the configured terrain participant and runs the shared
+convergence policy. The native readiness APIs are available in AGX 2.50.0.0.
+See [terrain readiness](../guides/terrains.md#terrain-readiness-during-reset).
 
 The asset hooks should separate mechanics from convergence:
 
@@ -351,10 +367,12 @@ The intended environment reset order is therefore:
 self.scene.reset()
 self.event_manager.apply("reset")
 self.scene.post_reset_relaxation()
-# Reset observation, action, reward/cost, curriculum, and command managers.
+# Invalidate sensor caches.
+# Reset action, reward/cost, curriculum, and command managers.
 self.event_manager.reset()  # collect metrics and reset stateful event terms
 # Reset termination and teleoperation, then clear episode counters.
-# Compute initial observations and dt=0 reward/cost at episode step zero.
+# Reset observations and initialize history once at episode step zero.
+# Evaluate reward/cost at dt=0.
 ```
 
 That ordering keeps baseline restoration deterministic, keeps episodic
@@ -424,13 +442,14 @@ reward sums from the reward manager and episode metadata from the environment.
 `reset` event mode is supported; these events run after scene reset so default
 asset resets do not overwrite their poses or joint states.
 
-Scene relaxation runs before managers reset in IsaacLab order: observation,
-action, reward/cost, curriculum, command, event, and termination. Event bookkeeping
-collects/clears metrics and resets stateful event terms after dependent reward/cost
-terms have captured the settled scene. Teleoperation resets next. Episode counters
-clear after these callbacks while lifetime counters are preserved, so initial
-observations and the existing reward/cost evaluation at `dt=0` see episode step
-zero. That evaluation still calls terms and can update their internal state.
+Once the scene has settled and sensor caches have been invalidated, managers reset
+in the [order above](#high-level-order). Reward and cost terms capture their
+baselines before event bookkeeping collects and clears metrics and resets stateful
+event terms. Manager and teleoperation reset callbacks can still read the completed
+episode's counters. The environment then clears `step_count` and preserves lifetime
+counters. At episode step zero, observation reset initializes history with one
+sample, followed by reward and cost evaluation at `dt=0.0`. That evaluation can
+still update term state.
 
 Curriculum computation precedes command reset, so updated ranges on the live
 command term are used when commands are resampled for the next episode. Command

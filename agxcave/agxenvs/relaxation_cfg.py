@@ -19,8 +19,8 @@ class ResetRelaxationCfg(ConfigBase):
     Maximum number of simulation steps allowed for relaxation.
     5 steps by default to encourage fast relaxation.
 
-    This is an upper bound only when at least one asset participates. If no
-    assets participate, relaxation returns immediately with zero steps and
+    This is an upper bound only when at least one asset or terrain participates.
+    If no entities participate, relaxation returns immediately with zero steps and
     reason ``"no_participants"``.
     """
     stable_steps: int = 2
@@ -33,7 +33,7 @@ class ResetRelaxationCfg(ConfigBase):
     """
     log_every_n_steps: int = 0
     """
-    Interval for logging per-asset relaxation status.
+    Interval for logging per-participant relaxation status.
 
     A value of ``0`` disables periodic logging. When positive, the stable step
     is always logged even if it does not fall on the interval.

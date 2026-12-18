@@ -1,4 +1,5 @@
 import argparse
+import json
 import warnings
 from enum import Enum
 from pathlib import Path
@@ -347,12 +348,45 @@ def test_lerobot_play_uses_a_direct_checkpoint_without_hydra(monkeypatch):
     assert captured["args"].path == Path("model/pretrained_model")
 
 
-def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("steps", "expected"),
+    [
+        ([{"registry_name": "device_processor"}], {"device_processor": {"device": "cuda"}}),
+        (
+            [{"class": "lerobot.processor.device_processor.DeviceProcessorStep"}],
+            {"DeviceProcessorStep": {"device": "cuda"}},
+        ),
+        (
+            [
+                {"registry_name": "device_processor"},
+                {"class": "lerobot.processor.device_processor.DeviceProcessorStep"},
+            ],
+            {"device_processor": {"device": "cuda"}, "DeviceProcessorStep": {"device": "cuda"}},
+        ),
+        ([{"registry_name": "other", "class": "lerobot.processor.device_processor.DeviceProcessorStep"}], None),
+        ([{"class": "plugin.DeviceProcessorStep"}], None),
+        (None, None),
+    ],
+)
+def test_lerobot_play_device_processor_overrides(tmp_path, steps, expected):
+    import torch
+
+    from agxcave.cli.play.play_lerobot_impl import _device_processor_overrides
+
+    config_path = tmp_path / "processor.json"
+    if steps is not None:
+        config = {"steps": [{**step, "config": {"device": "cpu"}} for step in steps]}
+        config_path.write_text(json.dumps(config), encoding="utf-8")
+
+    assert _device_processor_overrides(config_path, torch.device("cuda")) == expected
+
+
+def test_lerobot_play_discovers_plugins_before_loading_policy(monkeypatch, tmp_path):
     from agxcave.cli.play import play_lerobot_impl as lerobot_playback
 
     pretrained_path = tmp_path / "pretrained_model"
     _create_pretrained_model(pretrained_path)
-    (pretrained_path / "config.json").write_text('{"type": "act"}', encoding="utf-8")
+    (pretrained_path / "config.json").write_text('{"type": "act_depth"}', encoding="utf-8")
     args = configure_parser(argparse.ArgumentParser()).parse_args(
         ["lerobot", "agxcave/Task-v0", str(pretrained_path), "--device", "cpu", "--num-episodes", "1"]
     )
@@ -388,6 +422,7 @@ def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_p
         last_terminated=False,
         last_truncated=False,
     )
+    monkeypatch.setattr(lerobot_playback, "register_third_party_plugins", lambda: calls.append("discover plugins"))
     monkeypatch.setattr(lerobot_playback, "get_policy_class", get_policy_class)
     monkeypatch.setattr(lerobot_playback, "make_pre_post_processors", make_pre_post_processors)
     monkeypatch.setattr(lerobot_playback, "_CheckpointPlaybackEnvironment", lambda **kwargs: robot)
@@ -395,7 +430,8 @@ def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_p
     play_lerobot_cli.run(args)
 
     assert calls == [
-        ("policy type", "act"),
+        "discover plugins",
+        ("policy type", "act_depth"),
         ("checkpoint", pretrained_path, ["--device=cpu"]),
         ("processors", policy.config, str(pretrained_path)),
         "connect",
@@ -1146,8 +1182,10 @@ def test_training_saves_packaged_asset_paths_portably(tmp_path):
 @pytest.mark.parametrize("structured_output", [False, True])
 def test_lerobot_play_postprocesses_tensor_and_structured_outputs(monkeypatch, tmp_path, structured_output):
     import torch
-    from lerobot.processor import PolicyProcessorPipeline
-    from lerobot.processor.converters import policy_action_to_transition, transition_to_policy_action
+    from lerobot.policies.act.configuration_act import ACTConfig
+    from lerobot.processor import DeviceProcessorStep
+    from lerobot.processor.factory import make_policy_processor_pipelines
+    from lerobot.utils.constants import POLICY_POSTPROCESSOR_DEFAULT_NAME, POLICY_PREPROCESSOR_DEFAULT_NAME
 
     from agxcave.cli.play import play_lerobot_impl as playback
 
@@ -1161,13 +1199,13 @@ def test_lerobot_play_postprocesses_tensor_and_structured_outputs(monkeypatch, t
     action = torch.tensor([[0.25, -0.5]])
     output = {"action": action, "prediction": {"future_state": torch.ones(1, 2)}} if structured_output else action
     policy = SimpleNamespace(
-        config=SimpleNamespace(input_features={}, output_features={}),
+        config=ACTConfig(device="cpu"),
         reset=lambda: None,
         select_action=lambda frame: output,
     )
-    postprocessor = PolicyProcessorPipeline(
-        steps=[], to_transition=policy_action_to_transition, to_output=transition_to_policy_action
-    )
+    preprocessor, postprocessor = make_policy_processor_pipelines([DeviceProcessorStep(device="cpu")], [])
+    preprocessor.save_pretrained(pretrained_path, config_filename=f"{POLICY_PREPROCESSOR_DEFAULT_NAME}.json")
+    postprocessor.save_pretrained(pretrained_path, config_filename=f"{POLICY_POSTPROCESSOR_DEFAULT_NAME}.json")
     sent_actions = []
     lifecycle = []
     robot = SimpleNamespace(
@@ -1190,7 +1228,6 @@ def test_lerobot_play_postprocesses_tensor_and_structured_outputs(monkeypatch, t
     monkeypatch.setattr(
         playback, "get_policy_class", lambda policy_type: SimpleNamespace(from_pretrained=lambda *a, **kw: policy)
     )
-    monkeypatch.setattr(playback, "make_pre_post_processors", lambda *a, **kw: (lambda frame: frame, postprocessor))
     monkeypatch.setattr(playback, "build_inference_frame", lambda **kw: {})
     monkeypatch.setattr(playback, "_CheckpointPlaybackEnvironment", lambda **kw: robot)
 

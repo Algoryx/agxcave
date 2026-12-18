@@ -14,6 +14,7 @@ from agxcave.agxenvs.utils.agx_math import (
     transform_vector_to_local,
     transform_vector_to_world,
 )
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 
 @pytest.fixture
@@ -25,11 +26,10 @@ def imu_setup(simulation):
     simulation.add(body)
     frame = agx.ObserverFrame("imu_frame", body, agx.AffineMatrix4x4())
     simulation.add(frame)
-    imu = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame"))
-    try:
+    with CleanupStack() as cleanup:
+        imu = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame"))
+        cleanup.callback(imu.close)
         yield imu, body, frame
-    finally:
-        imu.close()
 
 
 def test_imu_configuration_and_missing_frame(simulation):
@@ -70,15 +70,18 @@ def test_imu_transforms_with_rotation(imu_setup):
 
 def test_imu_adjustment_and_relative_orientation(imu_setup, simulation):
     imu, body, _ = imu_setup
-    adjusted = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=(0.2, 0.1, -0.3)))
-    roll_adjusted = IdealIMU(
-        IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=(0, 0, -math.pi / 2))
-    )
-    other_frame = agx.ObserverFrame("other_imu_frame")
-    other_frame.setLocalTransform(agx.AffineMatrix4x4(agx.Quat(0.5, agx.Vec3.Z_AXIS()), agx.Vec3()))
-    simulation.add(other_frame)
-    other = IdealIMU(IdealIMUCfg(attachment_frame_name="other_imu_frame"))
-    try:
+    with CleanupStack() as cleanup:
+        adjusted = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=(0.2, 0.1, -0.3)))
+        cleanup.callback(adjusted.close)
+        roll_adjusted = IdealIMU(
+            IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=(0, 0, -math.pi / 2))
+        )
+        cleanup.callback(roll_adjusted.close)
+        other_frame = agx.ObserverFrame("other_imu_frame")
+        other_frame.setLocalTransform(agx.AffineMatrix4x4(agx.Quat(0.5, agx.Vec3.Z_AXIS()), agx.Vec3()))
+        simulation.add(other_frame)
+        other = IdealIMU(IdealIMUCfg(attachment_frame_name="other_imu_frame"))
+        cleanup.callback(other.close)
         assert adjusted.data.ypr == pytest.approx((0.2, 0.1, -0.3))
         assert adjusted.data.rpy == pytest.approx((-0.3, 0.1, 0.2))
         assert roll_adjusted.data.ypr == pytest.approx((0, 0, -math.pi / 2))
@@ -87,10 +90,6 @@ def test_imu_adjustment_and_relative_orientation(imu_setup, simulation):
         assert relative_yaw_pitch_roll(imu.attachment_frame, other.attachment_frame) == pytest.approx(
             (0.3, 0, 0), abs=1e-12
         )
-    finally:
-        adjusted.close()
-        roll_adjusted.close()
-        other.close()
 
 
 @pytest.mark.parametrize(
@@ -103,17 +102,17 @@ def test_imu_adjustment_and_relative_orientation(imu_setup, simulation):
     ],
 )
 def test_imu_adjustment_axes(imu_setup, adjustment, expected_rpy):
-    imu = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=adjustment))
-    try:
+    with CleanupStack() as cleanup:
+        imu = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=adjustment))
+        cleanup.callback(imu.close)
         assert imu.data.ypr == pytest.approx(adjustment)
         assert imu.data.rpy == pytest.approx(expected_rpy)
-    finally:
-        imu.close()
 
 
 def test_adjusted_orientation_is_stored_per_reading(imu_setup):
-    imu = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=(0.2, 0.1, -0.3)))
-    try:
+    with CleanupStack() as cleanup:
+        imu = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=(0.2, 0.1, -0.3)))
+        cleanup.callback(imu.close)
         reading = imu.data
         assert reading.ypr == pytest.approx((0.2, 0.1, -0.3))
         assert reading.rpy == pytest.approx((-0.3, 0.1, 0.2))
@@ -125,8 +124,6 @@ def test_adjusted_orientation_is_stored_per_reading(imu_setup):
         assert imu.data.ypr == pytest.approx((0.7, 0.0, 0.0))
         assert reading.ypr == pytest.approx((0.2, 0.1, -0.3))
         assert reading.rpy == pytest.approx((-0.3, 0.1, 0.2))
-    finally:
-        imu.close()
 
 
 def test_imu_data_refreshes_and_survives_reset(imu_setup):
@@ -157,8 +154,9 @@ def test_zero_period_uses_sensor_buffer_lifecycle(imu_setup):
 
 def test_imu_period_caches_all_measurements(imu_setup):
     _, body, _ = imu_setup
-    imu = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", update_period=0.1))
-    try:
+    with CleanupStack() as cleanup:
+        imu = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", update_period=0.1))
+        cleanup.callback(imu.close)
         initial = imu.data.to_numpy()
         initial_local_velocity = tuple(imu.data.local_velocity)
         initial_angular_velocity = tuple(imu.data.angular_velocity)
@@ -181,14 +179,13 @@ def test_imu_period_caches_all_measurements(imu_setup):
         body.setPosition(agx.Vec3(10, 11, 12))
         imu.reset()
         np.testing.assert_allclose(imu.data.to_numpy()[:3], [10, 11, 12])
-    finally:
-        imu.close()
 
 
 def test_local_acceleration_respects_update_period(imu_setup, simulation):
     live, body, _ = imu_setup
-    cached = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", update_period=0.1))
-    try:
+    with CleanupStack() as cleanup:
+        cached = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", update_period=0.1))
+        cleanup.callback(cached.close)
         body.setAngularVelocity(agx.Vec3())
         body.setRotation(agx.Quat(math.pi / 2, agx.Vec3.X_AXIS()))
         simulation.stepForward()
@@ -204,8 +201,6 @@ def test_local_acceleration_respects_update_period(imu_setup, simulation):
         cached.update(0.05)
         live.update(0.0)
         assert tuple(cached.data.local_acceleration) == pytest.approx(tuple(live.data.acceleration), abs=1e-10)
-    finally:
-        cached.close()
 
 
 def test_imu_observations_and_stability_use_buffered_data(imu_setup):

@@ -1,5 +1,6 @@
 from typing import cast
 from types import SimpleNamespace
+import logging
 
 import gymnasium as gym
 import numpy as np
@@ -66,7 +67,7 @@ class FakeEnv:
     def reset(self):
         return self._obs, {}
 
-    def step(self, action):
+    def step(self, action) -> tuple[dict[str, torch.Tensor], float, bool, bool, dict[str, object]]:
         self._steps += 1
         action_value = float(np.asarray(action).reshape(-1)[0])
         self.action_manager.action = torch.tensor([action_value])
@@ -314,3 +315,81 @@ def test_human_collection_computes_only_when_environment_skips_observations(acti
     )
     assert collector.collect_episode() == 1
     assert calls == (["compute"] if action_source == "none" else [])
+
+
+@pytest.mark.parametrize("ending", ["teleop", "task", "timeout", "task_and_teleop"])
+@pytest.mark.parametrize("action_source", ["none", "teleop"])
+@pytest.mark.parametrize(
+    ("acceptance", "keep_infeasible_actions"),
+    [
+        (None, False),
+        (ActionAcceptance.ACCEPTED, False),
+        (ActionAcceptance.REJECTED, False),
+        (ActionAcceptance.REJECTED, True),
+    ],
+)
+def test_human_collection_processes_final_step_before_exit(
+    caplog, ending, action_source, acceptance, keep_infeasible_actions
+):
+    refresh_steps = []
+
+    class HumanEnv(FakeEnv):
+        def step(self, action):
+            assert action is None
+            assert self._steps < 2, "collector must stop after the terminal step"
+            self._steps += 1
+            self.action_manager.action = torch.tensor([float(self._steps)])
+            self.action_manager.action_was_accepted = acceptance if self._steps == 2 else ActionAcceptance.ACCEPTED
+            if action_source == "teleop":
+                self._obs = self.current_observation()
+            terminal = self._steps == 2
+            return (
+                self._obs,
+                0.0,
+                terminal and ending != "timeout",
+                terminal and ending == "timeout",
+                {
+                    "action_source": action_source,
+                    "teleop_terminate_episode": terminal and ending in ("teleop", "task_and_teleop"),
+                },
+            )
+
+        def current_observation(self):
+            return {"state": torch.tensor([[10.0 * (self._steps + 1), float(self._steps)]])}
+
+        def refresh_observation(self):
+            refresh_steps.append(self._steps)
+            return self.current_observation()
+
+    env = HumanEnv()
+    env.observation_manager = SimpleNamespace(compute=env.refresh_observation)
+    dataset = FakeDataset()
+    collector = LeRobotCollector(
+        cast(gym.Env, env),
+        cast(LeRobotDataset, dataset),
+        ANNOTATED_FEATURES,
+        task_name="lift cube",
+        control="human",
+        keep_infeasible_actions=keep_infeasible_actions,
+    )
+
+    with caplog.at_level(logging.INFO, logger="agxcave.agxrl.lerobot.collectors"):
+        frames = collector.collect_episode()
+
+    filtered = action_source == "teleop" and acceptance == ActionAcceptance.REJECTED and not keep_infeasible_actions
+    assert frames == len(dataset.frames) == (1 if filtered else 2)
+    assert env._steps == 2
+    assert refresh_steps == ([1, 2] if action_source == "none" else [])
+    np.testing.assert_array_equal(dataset.frames[0]["observation.state"], [10.0, 0.0])
+    np.testing.assert_array_equal(dataset.frames[0]["action"], [1.0])
+    if not filtered:
+        final_frame = dataset.frames[-1]
+        np.testing.assert_array_equal(final_frame["observation.state"], [20.0, 1.0])
+        np.testing.assert_array_equal(final_frame["action"], [2.0])
+        expected_acceptance = (
+            ActionAcceptance.NOT_EVALUATED if action_source == "none" or acceptance is None else acceptance
+        )
+        np.testing.assert_array_equal(final_frame[ACTION_ACCEPTANCE_ANNOTATION], [expected_acceptance])
+    assert caplog.messages == (
+        ["Episode terminated by teleoperation"] if ending in ("teleop", "task_and_teleop") else []
+    )

@@ -1,65 +1,81 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 from typing import Literal, Tuple
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
-from agxcave.agxenvs.sensors import SensorCfg
+
 from .height_scanner import HeightScanner
+from .sensor_anchor_cfg import SensorAnchorCfg
+from .sensor_cfg import SensorCfg
 
 
 @configclass
 class HeightScannerCfg(SensorCfg):
+    """Configuration of a sensor that samples terrain heights on a regular grid."""
+
     class_type: type = HeightScanner
 
-    # Name of the AGX geometry that owns the height field to scan.
     height_field_geometry_name: str = MISSING
+    """Name of the AGX geometry containing the height field to scan."""
 
-    # Where the scanner pose is defined.
-    origin_type: Literal["body", "observer", "world"] = "observer"
+    anchor: SensorAnchorCfg = SensorAnchorCfg()
+    """Defines the frame that positions and orients the scan grid."""
 
-    # Required for "body" and "observer"; ignored for "world".
-    origin_name: str | None = None
-
-    # translational offset from the origin frame
-    origin_offset: tuple[float, float, float] = (0, 0, 0)
-
-    # Rotation as angle-axis (angle in rad, (ax, ay, az))
-    origin_rotation: tuple[float, tuple[float, float, float]] = (0, (1, 0, 0))
-
-    # grid size in meters: (length, width)
     size: Tuple[float, float] = MISSING
+    """Grid length and width in meters.
 
-    # number of points (length, width)
+    A negative span reverses that axis's sample order.
+    """
+
     shape: Tuple[int, int] = MISSING
+    """Number of samples along the grid's length and width."""
 
-    # offset position (length, width)
     offset: Tuple[float, float] = (0.0, 0.0)
+    """Offset of the grid center along its length and width axes, in meters."""
 
-    # The heightfield is always refreshed during reset.
-    # "step" also refreshes before each new sensor sample.
-    # "reset" is cheaper and should be used when the terrain is rigid.
     update_terrain_heights_every: Literal["step", "reset"] = "step"
+    """Refresh rate of cached terrain heights.
 
-    # Clip heights at these values
+    The heightfield is always refreshed during reset.
+    ``"step"`` also refreshes before each new sensor sample.
+    ``"reset"`` is cheaper and should be used when the terrain is rigid.
+    """
+
+    height_read_mode: Literal["snapshot", "live"] = "snapshot"
+    """Snapshot copies terrain at the configured refresh times.
+
+    Live mode reads a fresh native vertex view for each height query, avoiding
+    whole-grid copies. It requires step refresh and zero update_period. Sensor
+    data still follows normal buffering, while explicit point/grid queries read
+    current native heights. Reads must run synchronously with physics/reset
+    paused. Suitable for small scans on deforming terrain; other tasks retain
+    snapshot behavior unless they opt in.
+    """
+
     height_range: Tuple[float, float] = (-10, 10)
+    """Minimum and maximum heights used when clipping and scaling."""
 
-    # If True, when interpolated values are requested outside of the domain of the input data,
-    # a ValueError is raised. If False, then fill_value is used.
     bounds_error: bool = True
+    """If True, Raise ``ValueError`` for samples outside the height field."""
 
-    # The value to use for points outside of the interpolation domain.
-    # If None, values outside the domain are extrapolated. Default is np.nan.
-    fill_value: float = float("nan")
+    fill_value: float | None = float("nan")
+    """Value outside the height field when ``bounds_error`` is False. Use ``None`` to extrapolate."""
 
-    # if we want to visualize the markers.
     debug_vis: bool = False
+    """Draw a marker at each terrain sample."""
 
-    # If points are to be given relative the height of the reference_frame
     relative_heights_frame_name: str | None = None
+    """Name of the observer frame whose world Z position defines the height reference.
 
-    # Offset to use
+    If ``None``, report terrain heights in world coordinates.
+    """
+
     heights_offset: float = 0.0
+    """Vertical offset of the height reference, in meters."""
 
-    def __post_init__(self):
-        if self.origin_type in ("body", "observer") and not self.origin_name:
-            raise ValueError("origin_name must be set when origin_type is 'body' or 'observer'.")
+    def validate(self) -> None:
+        super().validate()
+        if self.height_read_mode not in ("snapshot", "live"):
+            raise ValueError("HeightScannerCfg.height_read_mode must be 'snapshot' or 'live'.")
+        if self.height_read_mode == "live" and (
+            self.update_terrain_heights_every != "step" or self.update_period != 0.0
+        ):
+            raise ValueError("Live height queries require step terrain refresh and update_period=0.")

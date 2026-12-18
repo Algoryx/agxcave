@@ -10,6 +10,7 @@ pytest.importorskip("agx")
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 from agxcave.agxenvs.sim import SimulationContext
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.openplx import get_agx_name
 
 
@@ -33,10 +34,10 @@ def test_forwarder_wheel_motor_limits_and_rolling_resistance(
             variant.append(f"    RearTire_{pos}.CollisionCylinder.radius: {0.8 + i * 0.05}")
         with cfg.plx_cfg.model_path.open("a", encoding="utf-8") as model_file:
             model_file.write("\n".join(variant) + "\n")
-    robot = None
-    try:
+    with CleanupStack() as cleanup:
         if initialize_python_asset:
             robot = Forwarder895(cfg)
+            cleanup.callback(robot.close)
             result = robot.openplx_result
         else:
             # These settings must also exist when loading without WheelBogie's Python setup.
@@ -69,6 +70,3 @@ def test_forwarder_wheel_motor_limits_and_rolling_resistance(
                 friction = hinge.getFrictionController()
                 assert friction.getEnable(), name
                 assert friction.getFrictionCoefficient() == pytest.approx(expected_friction, rel=0, abs=1e-12), name
-    finally:
-        if robot is not None:
-            robot.close()

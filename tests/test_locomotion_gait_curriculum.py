@@ -7,17 +7,22 @@ import torch
 import yaml
 
 from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg, TerminationsCfg
 from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg, TerminationTermCfg
 from agxcave.agxenvs.managers.command_manager import CommandManager
 from agxcave.agxenvs.managers.curriculum_manager import CurriculumManager
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import CurriculumTermCfg, RewardTermCfg
 from agxcave.agxenvs.managers.reward_manager import RewardManager
+from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxtasks.locomotion.config.unitree_h1.locomotion_cfg import LocomotionEnvCfg
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command import UniformVelocityCommand
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
 from agxcave.agxtasks.locomotion.mdp.curriculums import WalkingCurriculum
-from agxcave.agxtasks.locomotion.mdp.observations import gait_phase
+from agxcave.agxtasks.locomotion.mdp.observations import gait_phase, stance_mask
 from agxcave.cli.play.play_sb3_impl import _apply_play_hydra_overrides, _load_play_env_cfg
 
 
@@ -35,6 +40,30 @@ class RecordingCurriculum(ManagerTermBase):
 
     def reset(self) -> None:
         self.reset_count += 1
+
+
+def test_h1_gait_observations_initialize_with_zero_step_count():
+    class GaitObservations(ObservationGroupCfg):
+        phase = ObservationTermCfg(func=gait_phase)
+        stance = ObservationTermCfg(func=stance_mask)
+
+    cfg = ManagerBasedEnvCfg(
+        sim=SimulationCfg(headless=True, render_interval=0),
+        decimation=1,
+        scene=InteractiveSceneCfg(),
+        actions=SimpleNamespace(),
+        rewards=SimpleNamespace(),
+        observations=SimpleNamespace(policy=GaitObservations()),
+        curriculums={"vel_prog": CurriculumTermCfg(func=WalkingCurriculum)},
+        terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda env: torch.tensor(False))),
+    )
+    with CleanupStack() as cleanup:
+        env = ManagerBasedEnv(cfg)
+        cleanup.callback(env.close)
+        assert env.step_count == 0
+        observations = env.observation_manager.compute()["policy"]
+        assert isinstance(observations, torch.Tensor)
+        torch.testing.assert_close(observations, torch.tensor([[0.0, 1.0, 1.0, 1.0]]))
 
 
 def test_curriculum_manager_lookup_returns_the_lifecycle_term():
@@ -71,7 +100,7 @@ def test_walking_curriculum_reset_preserves_cycle_time():
     assert 0.0 <= curriculum.gait_phase_offset < 1.0
 
 
-@pytest.mark.parametrize("period", [1, 0.54872])
+@pytest.mark.parametrize("period", [1, 0.5, 0.54872, 0.6, 0.64, 0.7])
 def test_walking_curriculum_accepts_numeric_initial_period(period):
     curriculum = WalkingCurriculum(
         CurriculumTermCfg(func=WalkingCurriculum, params={"initial_cycle_time": period}),
@@ -80,9 +109,13 @@ def test_walking_curriculum_accepts_numeric_initial_period(period):
 
     assert curriculum.cycle_time == period
     assert isinstance(curriculum.cycle_time, float)
+    curriculum.reset()
+    assert curriculum.cycle_time == period
 
 
-@pytest.mark.parametrize("period", [True, False, "0.6", None, [0.6], 0.0, -0.1, float("nan"), float("inf")])
+@pytest.mark.parametrize(
+    "period", [True, False, "0.6", None, [0.6], 0.0, -0.1, float("nan"), float("inf"), -float("inf")]
+)
 def test_walking_curriculum_rejects_invalid_initial_period(period):
     with pytest.raises(ValueError, match="initial_cycle_time must be a finite number greater than zero"):
         WalkingCurriculum(
@@ -147,7 +180,6 @@ def walking_reset_env(reset_env: ManagerBasedEnv, monkeypatch: pytest.MonkeyPatc
     # Resampling only retains the robot reference; heading control is disabled.
     monkeypatch.setattr(reset_env.scene, "articulations", {"robot": cast(Articulation, object())}, raising=False)
     reset_env.step_count = 0
-    reset_env.episode_length_buf = torch.zeros((), dtype=torch.long)
     reset_env.total_step_count = 0
     reset_env._sim_step_count = 0
     reset_env.command_manager = CommandManager(
@@ -182,7 +214,6 @@ def test_walking_curriculum_changes_ranges_before_command_resampling(walking_res
     episode_steps = 2000
     episode_duration = episode_steps * env.step_dt
     env.step_count = episode_steps
-    env.episode_length_buf = torch.tensor(episode_steps)
     env.total_step_count = episode_steps
     env.extras.update({"episode_length": episode_steps, "truncated": True, "terminated": False})
     # Accumulate a qualifying episode score without stepping physics or training.
@@ -197,7 +228,7 @@ def test_walking_curriculum_changes_ranges_before_command_resampling(walking_res
     assert logs["Episode_Reward/tracking_lin_vel_x"] == episode_duration
     assert logs["Curriculum/vel_prog/expanded"] == 1.0
     assert logs["Curriculum/vel_prog/vel_fwd"] == 0.75
-    assert env.step_count == env.episode_length_buf.item() == 0
+    assert env.step_count == 0
     assert env.total_step_count == episode_steps
 
 
@@ -220,7 +251,7 @@ def test_walking_curriculum_initial_reset_has_no_completed_episode(walking_reset
     assert logs["Episode_Reward/tracking_lin_vel_x"] == 0.0
     assert logs["Curriculum/vel_prog/expanded"] == 0.0
     assert logs["Curriculum/vel_prog/vel_fwd"] == 0.5
-    assert env.step_count == env.episode_length_buf.item() == env.total_step_count == 0
+    assert env.step_count == env.total_step_count == 0
 
 
 @pytest.mark.parametrize("period_override", [None, 0.6])
@@ -260,7 +291,6 @@ def test_h1_playback_freezes_progression_but_keeps_phase_and_command_sampling(
 
     for _ in range(3):
         env.step_count = 2000
-        env.episode_length_buf = torch.tensor(2000)
         env.extras.update({"episode_length": 2000, "truncated": True, "terminated": False})
         env.reward_manager.compute(dt=2000 * env.step_dt)
         env.reset()

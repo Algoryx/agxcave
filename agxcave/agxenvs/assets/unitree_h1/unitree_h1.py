@@ -127,3 +127,10 @@ def make_unitree_h1_cfg(model_name: UnitreeH1ControlModels) -> ArticulationCfg:
 
 
 UNITREE_H1_CFG = make_unitree_h1_cfg("UnitreeH1ToolTorqueControl")
+
+UNITREE_H1_DEFORMABLE_CFG = UNITREE_H1_CFG.replace(
+    plx_cfg=UNITREE_H1_CFG.plx_cfg.replace(
+        model_name="UnitreeH1ToolTorqueControlWithDeformers",
+        model_path=UNITREE_H1_CFG.plx_cfg.model_path.with_name("unitree_h1_deformable.openplx"),
+    ),
+)

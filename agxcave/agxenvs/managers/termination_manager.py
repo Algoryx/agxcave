@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from __future__ import annotations
 
 from prettytable import PrettyTable
@@ -66,9 +63,8 @@ class TerminationManager(ManagerBase):
     # ------------------------------------------------------------------ #
     def reset(self) -> dict[str, float]:
         """Return episode counts and clear internal flags."""
-        extras: dict[str, float] = {}
-        for name, flag in self._term_dones.items():
-            extras[f"Episode_Termination/{name}"] = int(flag)
+        extras = self._get_reset_metrics()
+        for name in self._term_dones:
             self._term_dones[name] = False
 
         self._terminated = False
@@ -80,6 +76,14 @@ class TerminationManager(ManagerBase):
             cast(ManagerTermBase, cfg.func).reset()
 
         return extras
+
+    def get_step_metrics(self) -> dict[str, float]:
+        """Snapshot current per-term termination flags as zero/one counts."""
+        return {f"Episode_Termination/{name}": int(flag) for name, flag in self._term_dones.items()}
+
+    def _get_reset_metrics(self) -> dict[str, float]:
+        """Return the same metrics as `get_step_metrics`."""
+        return self.get_step_metrics()
 
     def compute(self) -> bool:
         """Evaluate all terms, update internal flags, return union."""

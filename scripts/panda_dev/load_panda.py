@@ -7,7 +7,7 @@ import logging
 import agx
 import agxModel
 import agxOSG
-from agxPythonModules.utils.environment import simulation, application, init_app, root
+from agxPythonModules.utils.environment import simulation, init_app, root
 
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.assets import Articulation
@@ -43,7 +43,7 @@ def build_scene():
     Simple scene with a Franka Panda to make sure it loads.
     """
 
-    sim_ctx = SimulationContext.create_from_agx_env(simulation(), application())
+    sim_ctx = SimulationContext.create_from_agx_env(simulation())
     scene = InteractiveScene(FrankaCubeLiftEnvCfg().scene, sim_ctx=sim_ctx)
     scene.reset()
 

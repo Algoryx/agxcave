@@ -1,10 +1,12 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
+import math
+
+import agx
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.sensors import CameraSensorCfg
+from agxcave.agxenvs.sensors import CameraSensorCfg, SensorAnchorCfg
+from agxcave.agxenvs.utils.agx_math import angle_axis_from
 from agxcave.agxtasks.excavator import mdp
 from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_cfg import (
     SceneCfg,
@@ -16,13 +18,30 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
 )
 
 
+def _bucket_camera_anchor() -> SensorAnchorCfg:
+    offset = agx.Vec3(0.0, -0.5, 0.3)
+    aim_point = agx.Vec3(0.0, -3.0, -1.0)
+    forward = aim_point - offset
+
+    yaw = math.atan2(forward.y(), forward.x())
+    pitch = math.atan2(-forward.z(), math.hypot(forward.x(), forward.y()))
+    rotation = agx.AffineMatrix4x4.rotate(pitch, agx.Vec3.Y_AXIS()) * agx.AffineMatrix4x4.rotate(yaw, agx.Vec3.Z_AXIS())
+    angle, axis = angle_axis_from(rotation.getRotate())
+
+    return SensorAnchorCfg(
+        source_type="body",
+        source_name=HINGE_KOMATSU_EXCAVATOR_CFG.plx_cfg.get_full_name("Bucket"),
+        sensor_offset=(offset.x(), offset.y(), offset.z()),
+        sensor_rotation=(angle, (axis.x(), axis.y(), axis.z())),
+    )
+
+
 @configclass
 class RockCapturingVisionSceneCfg(SceneCfg):
     robot = HINGE_KOMATSU_EXCAVATOR_CFG
     # Update the scene to include the bucket camera
     bucket_camera = CameraSensorCfg(
-        origin_type="body",
-        origin_name=HINGE_KOMATSU_EXCAVATOR_CFG.plx_cfg.get_full_name("Bucket"),
+        anchor=_bucket_camera_anchor(),
         show_in_viewer=True,
         width=640,
         height=480,
@@ -30,9 +49,6 @@ class RockCapturingVisionSceneCfg(SceneCfg):
         near=0.1,
         far=100.0,
         depth_camera=False,
-        eye_relative=(0.0, -0.5, 0.3),
-        center_relative=(0.0, -3.0, -1.0),
-        up=(0.0, 0.0, 1.0),
     )
 
 

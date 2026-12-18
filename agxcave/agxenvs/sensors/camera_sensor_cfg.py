@@ -1,16 +1,16 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
-from typing import Literal
-
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.sensors import SensorCfg
+
 from .camera_sensor import CameraSensor
+from .sensor_anchor_cfg import SensorAnchorCfg
+from .sensor_cfg import SensorCfg
 
 
 @configclass
 class CameraSensorCfg(SensorCfg):
+    """Configuration of a camera sensor."""
+
     class_type: type = CameraSensor
+
     # Camera parameters
     width: int = 640
     height: int = 480
@@ -19,20 +19,8 @@ class CameraSensorCfg(SensorCfg):
     far: float = 1000.0
     depth_camera: bool = False
 
-    origin_type: Literal["world", "body", "observer"] = "world"
+    anchor: SensorAnchorCfg = SensorAnchorCfg()
+    """Camera pose. The camera looks along the anchor's +X axis with +Z up."""
 
-    # Camera position relative to the origin
-    eye_relative: tuple = (0.0, -0.5, 0.3)  # Camera: behind, side, above
-    center_relative: tuple = (0.0, -3.0, -1.0)  # Look: forward/down
-    up: tuple = (0.0, 0.0, 1.0)  # Up direction (usually world Z)
-
-    # Frame following parameters
-    origin_name: str | None = None  # Name of the rigid body to follow
-
-    # If we want to add a heads-up display in the main viewer window
     show_in_viewer: bool = True
-
-    def __post_init__(self):
-        # Validate origin_name presence
-        if self.origin_type in ("body", "observer") and not self.origin_name:
-            raise ValueError("origin_name must be set when origin_type is 'body' or 'observer'.")
+    """Show a preview of the camera output in the main viewer window."""

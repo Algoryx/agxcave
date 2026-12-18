@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from __future__ import annotations
 
 import torch
@@ -46,16 +43,22 @@ class RewardManager(ManagerBase):
 
     def reset(self) -> dict[str, float]:
         """Reset the reward manager, returning episode sums."""
-        extras: dict[str, float] = {}
-        for name, total in self._episode_sums.items():
-            # normalize by episode length if desired, or just report total
-            extras[f"Episode_Reward/{name}"] = total  # or total / self._env.max_episode_length_s
+        extras = self._get_reset_metrics()
+        for name in self._episode_sums:
             self._episode_sums[name] = 0.0
         # reset any stateful term objects
         for term_cfg in self._class_term_cfgs:
             if hasattr(term_cfg.func, "reset"):
                 term_cfg.func.reset()
         return extras
+
+    def get_step_metrics(self) -> dict[str, float]:
+        """Return the last weighted reward rates before multiplication by dt."""
+        return {f"Step_Reward/{name}": value for name, value in self._step_reward.items()}
+
+    def _get_reset_metrics(self) -> dict[str, float]:
+        """Snapshot time-integrated episode reward sums before they are cleared."""
+        return {f"Episode_Reward/{name}": total for name, total in self._episode_sums.items()}
 
     def compute(self, dt) -> float:
         # def compute(self) -> float:
