@@ -74,20 +74,23 @@ def camera_depth(
     output_name: str,
     max_depth: float | None = None,
     invalid_value: float | None = None,
+    valid_depth_range: tuple[float, float] | None = None,
 ) -> torch.Tensor:
     """Return a batched channel-first (1, 1, H, W) float32 depth image.
 
-    If the data is missing, a zero tensor is instead returned.
+    A missing frame is treated as an image of zeros.
 
     Specify ``output_name`` to match the output name defined in the OpenPLX
     camera signal interface.
 
-    If ``max_depth`` is not None, finite depths are normalized by clipping to
-    [0, ``max_depth``] and then dividing by ``max_depth``.
+    Set ``invalid_value`` to replace nonfinite depths. Optionally supply
+    ``valid_depth_range=(minimum, maximum)`` in the camera output's units
+    to also replace depths outside this inclusive interval. This requires
+    ``invalid_value`` and preserves the scale of valid measurements.
 
-    Nonfinite values are replaced with ``invalid_value``, if set, before the
-    optional normalization. Therefore, without ``invalid_value``, nonfinite
-    values remain nonfinite, even with normalization.
+    If set, ``max_depth`` clips finite values (including replacements) to
+    [0, ``max_depth``] and divides them by ``max_depth``. Without
+    ``invalid_value``, nonfinite depths remain nonfinite.
     """
     if max_depth is not None and (not math.isfinite(max_depth) or max_depth <= 0):
         raise ValueError("max_depth must be finite and positive")
@@ -99,7 +102,14 @@ def camera_depth(
     if channel_count != 1:
         raise RuntimeError(f"Depth output should have 1 channel, not {channel_count}")
 
-    if invalid_value is not None:
+    if valid_depth_range is not None:
+        if invalid_value is None:
+            raise ValueError("valid_depth_range requires an invalid_value")
+        minimum, maximum = valid_depth_range
+        if not (0 <= minimum < maximum and math.isfinite(maximum)):
+            raise ValueError("valid_depth_range must have finite bounds with 0 <= minimum < maximum")
+        image = torch.where((image >= minimum) & (image <= maximum), image, invalid_value)
+    elif invalid_value is not None:
         image = torch.where(torch.isfinite(image), image, invalid_value)
     if max_depth is not None:
         image = torch.where(torch.isfinite(image), image.clamp(0, max_depth) / max_depth, image)

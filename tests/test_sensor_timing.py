@@ -344,6 +344,55 @@ def test_camera_observations_preserve_configured_shape_and_validate_mode(sim_ctx
             (camera_rgb if depth else camera_depth)(env, entity, output_name)
 
 
+@pytest.fixture
+def depth_camera_env():
+    from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+
+    depths = np.array([0.1, 0.5, 2.5, 8.0, 3_073_870.5, np.nan, np.inf, -np.inf], dtype=np.float32)
+    sensor = SimpleNamespace(data={"depth_output": depths.copy().reshape(1, -1, 1)})
+    env = cast(ManagerBasedEnv, SimpleNamespace(scene=SimpleNamespace(sensors={"camera": sensor}), device="cpu"))
+    return env, SceneEntityCfg(name="camera"), depths
+
+
+def test_camera_depth_filters_measurements_before_optional_normalization(depth_camera_env):
+    from agxcave.agxenvs.mdp.observations import camera_depth
+
+    env, entity, depths = depth_camera_env
+    filtered = camera_depth(env, entity, "depth_output", invalid_value=0.0, valid_depth_range=(0.5, 8.0))
+    expected = torch.tensor([0.0, 0.5, 2.5, 8.0, 0.0, 0.0, 0.0, 0.0]).reshape(1, 1, 1, -1)
+    torch.testing.assert_close(filtered, expected)
+
+    normalized = camera_depth(
+        env, entity, "depth_output", max_depth=5.0, invalid_value=1.0, valid_depth_range=(0.5, 8.0)
+    )
+    torch.testing.assert_close(normalized.flatten(), torch.tensor([0.2, 0.1, 0.5, 1.0, 0.2, 0.2, 0.2, 0.2]))
+
+    unfiltered = camera_depth(env, entity, "depth_output", invalid_value=0.0)
+    torch.testing.assert_close(unfiltered.flatten(), torch.from_numpy(np.where(np.isfinite(depths), depths, 0.0)))
+    raw = camera_depth(env, entity, "depth_output")
+    torch.testing.assert_close(raw.flatten(), torch.from_numpy(depths), equal_nan=True)
+
+
+@pytest.mark.parametrize(
+    "bounds",
+    [(-1.0, 8.0), (2.0, 2.0), (8.0, 2.0), (np.nan, 8.0), (0.0, np.inf)],
+)
+def test_camera_depth_rejects_invalid_range(depth_camera_env, bounds):
+    from agxcave.agxenvs.mdp.observations import camera_depth
+
+    env, entity, _ = depth_camera_env
+    with pytest.raises(ValueError, match="valid_depth_range"):
+        camera_depth(env, entity, "depth_output", invalid_value=0.0, valid_depth_range=bounds)
+
+
+def test_camera_depth_range_requires_replacement(depth_camera_env):
+    from agxcave.agxenvs.mdp.observations import camera_depth
+
+    env, entity, _ = depth_camera_env
+    with pytest.raises(ValueError, match="invalid_value"):
+        camera_depth(env, entity, "depth_output", valid_depth_range=(0.0, 8.0))
+
+
 def test_reset_discards_samples_read_before_relaxation(reset_env):
     state = [0]
 
