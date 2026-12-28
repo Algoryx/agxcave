@@ -1,11 +1,11 @@
-"""Episode reporting without starting an interactive viewer."""
+"""Teleoperation session cleanup and episode reporting without an interactive viewer."""
 
 from copy import deepcopy
 import logging
 from pathlib import Path
 import runpy
 import sys
-from types import SimpleNamespace
+from unittest.mock import Mock
 
 import gymnasium as gym
 import pytest
@@ -78,7 +78,37 @@ def test_action_summary_preserves_task_and_teleoperation_causes(
     assert info == original
 
 
-def test_teleoperation_agent_reports_manual_and_task_outcomes(monkeypatch, caplog):
+@pytest.fixture
+def agent_env(monkeypatch):
+    env = Mock(spec=gym.Env)
+    env.reset.return_value = (None, {})
+    monkeypatch.setattr(gym, "make", lambda *_args, **_kwargs: env)
+    return env
+
+
+@pytest.mark.parametrize("failure", ["wrap", "reset", "step", "quit"])
+def test_teleoperation_agent_closes_once_on_exit_or_error(monkeypatch, caplog, agent_env, failure):
+    wrapped = Mock(wraps=agent_env)
+    wrap = Mock(return_value=wrapped)
+    monkeypatch.setattr("agxcave.agxenvs.realtime_wrapper.optional_realtime_wrapper", wrap)
+    error = SystemExit(0) if failure == "quit" else RuntimeError(failure)
+    if failure == "wrap":
+        wrap.side_effect = error
+    elif failure == "reset":
+        agent_env.reset.side_effect = error
+    else:
+        agent_env.step.side_effect = error
+
+    with pytest.raises(type(error)) as raised:
+        _run_teleoperation_agent(monkeypatch, caplog, num_episodes=1, realtime=1)
+
+    assert raised.value is error
+    agent_env.close.assert_called_once_with()
+    if failure != "wrap":
+        wrapped.close.assert_called_once_with()
+
+
+def test_teleoperation_agent_reports_manual_and_task_outcomes(monkeypatch, caplog, agent_env):
     outcomes = iter(
         [
             {
@@ -113,9 +143,9 @@ def test_teleoperation_agent_reports_manual_and_task_outcomes(monkeypatch, caplo
             },
         ]
     )
-    summaries = _run_teleoperation_agent(
-        monkeypatch, caplog, step=lambda _: (None, 0.0, True, False, next(outcomes)), num_episodes=3
-    )
+    agent_env.step.side_effect = lambda _: (None, 0.0, True, False, next(outcomes))
+    summaries = _run_teleoperation_agent(monkeypatch, caplog, num_episodes=3)
+    agent_env.close.assert_called_once_with()
     assert len(summaries) == 3
     assert "termination: success due to: ['Episode_Termination/success']" in summaries[0]
     assert summaries[1] == (
@@ -124,7 +154,7 @@ def test_teleoperation_agent_reports_manual_and_task_outcomes(monkeypatch, caplo
     assert "termination: fail due to: ['Episode_Termination/fail', 'Episode_Termination/teleoperation']" in summaries[2]
 
 
-def test_teleoperation_agent_reports_action_steps_across_resets(monkeypatch, caplog):
+def test_teleoperation_agent_reports_action_steps_across_resets(monkeypatch, caplog, agent_env):
     idle = {"action_source": "none", "extras": {"episode_length": 0}}
     manual_stop = {
         "action_source": "none",
@@ -147,22 +177,29 @@ def test_teleoperation_agent_reports_action_steps_across_resets(monkeypatch, cap
             (None, 0.0, True, False, manual_stop),
         ]
     )
-    summaries = _run_teleoperation_agent(monkeypatch, caplog, step=lambda _: next(steps), num_episodes=2)
+    agent_env.step.side_effect = steps
+    summaries = _run_teleoperation_agent(monkeypatch, caplog, num_episodes=2)
 
     assert len(summaries) == 2
     assert summaries[0].startswith("Episode complete: 2 steps, reward: 2.50,")
     assert summaries[1].startswith("Episode complete: 0 steps, reward: 0.00, termination: manual")
 
 
-def _run_teleoperation_agent(monkeypatch, caplog, *, step, num_episodes):
+def _run_teleoperation_agent(monkeypatch, caplog, *, num_episodes, realtime=0):
     script = Path(__file__).resolve().parents[1] / "scripts" / "teleoperation_agent.py"
-    env = SimpleNamespace(reset=lambda: (None, {}), step=step, close=lambda: None)
-    monkeypatch.setattr(gym, "make", lambda *_args, **_kwargs: env)
     monkeypatch.setattr(logging, "basicConfig", lambda **_kwargs: None)
     monkeypatch.setattr(
         sys,
         "argv",
-        [str(script), "--task", "agxcave/Rock-Capturing-v0", "--num-episodes", str(num_episodes), "--realtime", "0"],
+        [
+            str(script),
+            "--task",
+            "agxcave/Rock-Capturing-v0",
+            "--num-episodes",
+            str(num_episodes),
+            "--realtime",
+            str(realtime),
+        ],
     )
 
     with caplog.at_level(logging.INFO):

@@ -5,6 +5,7 @@ import os
 import gymnasium as gym
 import agxcave.agxtasks  # noqa: F401
 from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.cli.argparse_helper import add_realtime_arg, realtime_from_args
@@ -111,27 +112,29 @@ def main() -> None:
             pose_action.__post_init__()
     logger.info(f"Teleoperation enabled: {args.device}")
 
-    env = gym.make(args.task, cfg=cfg, agx_args=agx_args)
-    real_time = realtime_from_args(args)
-    env = optional_realtime_wrapper(env, real_time=bool(real_time), real_time_factor=real_time or 1.0)
+    with CleanupStack() as cleanup:
+        env = gym.make(args.task, cfg=cfg, agx_args=agx_args)
+        # Resolve env at cleanup so a successful wrapper closes its environment exactly once.
+        cleanup.callback(lambda: env.close())
+        real_time = realtime_from_args(args)
+        env = optional_realtime_wrapper(env, real_time=bool(real_time), real_time_factor=real_time or 1.0)
 
-    # Run episodes
-    for episode in range(args.num_episodes):
-        logger.info(f"Episode {episode + 1}/{args.num_episodes}")
-        obs, info = env.reset()
+        # Run episodes
+        for episode in range(args.num_episodes):
+            logger.info(f"Episode {episode + 1}/{args.num_episodes}")
+            obs, info = env.reset()
 
-        total_reward = 0.0
-        done = False
+            total_reward = 0.0
+            done = False
 
-        while not done:
-            obs, reward, terminated, truncated, info = env.step(None)
-            done = terminated or truncated
-            total_reward += float(reward)
+            while not done:
+                obs, reward, terminated, truncated, info = env.step(None)
+                done = terminated or truncated
+                total_reward += float(reward)
 
-        log_episode_summary(total_reward, info)
+            log_episode_summary(total_reward, info)
 
-    logger.info("Teleoperation session complete")
-    env.close()
+        logger.info("Teleoperation session complete")
 
 
 if __name__ == "__main__":
