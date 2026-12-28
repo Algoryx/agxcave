@@ -112,10 +112,11 @@ def test_image_features_inferred_from_shape():
         front: ObservationTermCfg = ObservationTermCfg(func=image, params={"channels": 3})
         rear: ObservationTermCfg = ObservationTermCfg(func=image, params={"channels": 1})
         normalized: ObservationTermCfg = ObservationTermCfg(
-            func=camera_depth, params={"camera_cfg": SceneEntityCfg(name="depth"), "max_depth": 8.0}
+            func=camera_depth,
+            params={"camera_cfg": SceneEntityCfg(name="depth"), "output_name": "depth_output", "max_depth": 8.0},
         )
 
-    env = _camera_env(Images(), {"depth": SimpleNamespace(data=np.ones((4, 8), dtype=np.float32))})
+    env = _camera_env(Images(), {"depth": SimpleNamespace(data={"depth_output": np.ones((4, 8, 1), dtype=np.float32)})})
     calls.clear()
     features = get_features_from_env(env, "video")
 
@@ -141,23 +142,25 @@ def _record_camera_dataset(tmp_path, image_type, raw_params):
     @configclass
     class CameraObservations(ObservationGroupCfg):
         concatenate_terms: bool = False
-        rgb: ObservationTermCfg = ObservationTermCfg(func=camera_rgb, params={"camera_cfg": SceneEntityCfg(name="rgb")})
+        rgb: ObservationTermCfg = ObservationTermCfg(
+            func=camera_rgb, params={"camera_cfg": SceneEntityCfg(name="rgb"), "output_name": "color_output"}
+        )
         range_image: ObservationTermCfg = ObservationTermCfg(
             func=camera_depth,
-            params={"camera_cfg": SceneEntityCfg(name="mono"), "invalid_value": 0.0},
+            params={"camera_cfg": SceneEntityCfg(name="mono"), "output_name": "depth_output", "invalid_value": 0.0},
         )
         stereo_depth: ObservationTermCfg = ObservationTermCfg(
             func=camera_depth,
-            params={"camera_cfg": SceneEntityCfg(name="stereo"), **raw_params},
+            params={"camera_cfg": SceneEntityCfg(name="stereo"), "output_name": "depth_output", **raw_params},
         )
 
     rgb = np.full((64, 64, 3), (32, 128, 224), dtype=np.uint8)
     mono = np.tile(np.array([np.nan, 0.45678, 1.23456, 12.34567, np.inf, -np.inf, 0.0, 0.1], dtype=np.float32), (64, 8))
     stereo = np.tile(np.array([65.56789, np.inf, -np.inf, np.nan], dtype=np.float32), (64, 16))
     sensors = {
-        "rgb": SimpleNamespace(data=rgb),
-        "mono": SimpleNamespace(data=mono),
-        "stereo": SimpleNamespace(data=stereo),
+        "rgb": SimpleNamespace(data={"color_output": rgb}),
+        "mono": SimpleNamespace(data={"depth_output": mono[..., None]}),
+        "stereo": SimpleNamespace(data={"depth_output": stereo[..., None]}),
     }
     env = _camera_env(CameraObservations(), sensors)
 
