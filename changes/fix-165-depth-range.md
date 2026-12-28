@@ -1,0 +1,1 @@
+  - Camera depth observations can now replace out-of-range readings while preserving the original scale of valid distances.

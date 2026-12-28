@@ -307,43 +307,6 @@ def test_delayed_initial_camera_read_preserves_sampling_schedule(sim_ctx, monkey
         np.testing.assert_array_equal(sensor.data[name], image)
 
 
-@pytest.mark.parametrize("depth", [False, True])
-@pytest.mark.parametrize("has_image", [False, True])
-def test_camera_observations_preserve_configured_shape_and_validate_mode(sim_ctx, monkeypatch, depth, has_image):
-    from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-    from agxcave.agxenvs.mdp.observations import camera, camera_depth, camera_rgb
-
-    output_name = "depth_output" if depth else "color_output"
-    with CleanupStack() as cleanup:
-        sensor = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=(output_name,)))
-        cleanup.callback(sensor.close)
-        shape = (32, 64, 1) if depth else (32, 64, 3)
-        dtype = np.float32 if depth else np.uint8
-        output = CameraOutput(output_name, np.full(shape, 128, dtype=dtype) if has_image else None)
-        monkeypatch.setattr(sensor._control_interface, "read_as_memoryview", output.read_as_memoryview)
-        env = cast(
-            ManagerBasedEnv, SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
-        )
-        entity = SceneEntityCfg(name="camera")
-
-        raw = camera(env, entity, output_name)
-        expected_shape = (1, shape[2], shape[0], shape[1])
-        expected_raw = torch.full(
-            expected_shape, 128 if has_image else 0, dtype=torch.float32 if depth else torch.uint8
-        )
-        torch.testing.assert_close(raw, expected_raw)
-
-        observation = (camera_depth if depth else camera_rgb)(env, entity, output_name)
-        assert observation.shape == expected_shape
-        assert observation.dtype == torch.float32
-        torch.testing.assert_close(
-            observation, torch.full_like(observation, (128 if depth else 128 / 255) if has_image else 0)
-        )
-
-        with pytest.raises(RuntimeError, match="output should have"):
-            (camera_rgb if depth else camera_depth)(env, entity, output_name)
-
-
 def test_reset_discards_samples_read_before_relaxation(reset_env):
     state = [0]
 

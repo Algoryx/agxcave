@@ -163,11 +163,29 @@ rgb = ObservationTermCfg(
 )
 ```
 
-Use `mdp.camera` to read a named output with its original pixel values and dtype. `mdp.camera_rgb` and `mdp.camera_depth` return `float32` tensors. The built-in camera observation terms return zero-filled tensors when a frame is unavailable.
+Use `mdp.camera` to read a named output with its original pixel values and dtype. `mdp.camera_rgb` and `mdp.camera_depth` return `float32` tensors. The built-in camera observation terms treat a missing frame as an image of zeros.
 
 **Depth images**
 
-In `mdp.camera_depth`, set `invalid_value` to replace non-finite pixels. Set `max_depth` to clip finite values to `[0, max_depth]` and divide them by `max_depth`. If you omit `max_depth`, finite depth values keep their original scale.
+Depth pixels facing empty space can contain very large finite distances. In `mdp.camera_depth`, `invalid_value` alone replaces only non-finite pixels. Set `valid_depth_range` as well to replace measurements outside the camera's useful range.
+
+For a camera that reports metres, this example keeps distances from 0 to 8 m inclusive and replaces all other readings with zero.
+
+```python
+depth = ObservationTermCfg(
+    func=mdp.camera_depth,
+    params={
+        "camera_cfg": SceneEntityCfg(name="camera"),
+        "output_name": "depth_output",
+        "valid_depth_range": (0.0, 8.0),
+        "invalid_value": 0.0,
+    },
+)
+```
+
+Choose the bounds in the camera output's units. For millimetres, the same range is `(0.0, 8000.0)`. Replacement values still contribute to image statistics.
+
+Omit `max_depth` to keep the original scale. If set, it clips finite values, including replacements, to `[0, max_depth]` and divides them by `max_depth` after filtering.
 
 **Observation and reward normalization**
 

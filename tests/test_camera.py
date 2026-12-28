@@ -9,7 +9,7 @@ import pytest
 
 from agxcave.agxenvs.assets import ASSETS_DIR, BoxRigidBodyCfg
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, ResetRelaxationCfg
-from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg, SceneDecoratorCfg
 from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg
 from agxcave.agxenvs.sensors import AssetCamera, AssetCameraCfg, CameraCfg, OpenPLXCamera, SensorAnchorCfg
 from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
@@ -207,19 +207,36 @@ def test_basic_camera_has_square_pixels(sim_ctx):
         assert pixel_width == pytest.approx(pixel_height)
 
 
+def _camera_context(cleanup: CleanupStack, *, with_excavator_sky: bool = False) -> SimulationContext:
+    context = SimulationContext(SimulationCfg(dt=1 / 60, headless=True, render_interval=1), agx_args=None)
+    cleanup.callback(context.close)
+    if with_excavator_sky:
+        from agxcave.agxtasks.excavator.scene_cfg import ExcavatorSceneCfg
+
+        sky = ExcavatorSceneCfg().scene_decorator.sky_box
+        assert sky is not None
+        sky.class_type(sky)
+        cleanup.callback(agxRender.removeEnvironmentMap)
+
+    # Direct camera tests bypass InteractiveScene, so a previous task's sky can look like part of the target.
+    defaults = SceneDecoratorCfg()
+    decorator = defaults.class_type(defaults)
+    cleanup.callback(decorator.close)
+    return context
+
+
 @pytest.mark.requires_gpu
 @pytest.mark.parametrize(
-    "cfg",
+    ("cfg", "with_excavator_sky"),
     [
-        BASIC_CAMERA_CFG,
-        AssetCameraCfg(asset_name="basic"),
+        pytest.param(BASIC_CAMERA_CFG, False, id="openplx"),
+        pytest.param(AssetCameraCfg(asset_name="basic"), False, id="asset"),
+        pytest.param(BASIC_CAMERA_CFG, True, id="after-excavator"),
     ],
-    ids=["openplx", "asset"],
 )
-def test_camera_reads_named_color_frame(cfg):
+def test_camera_reads_named_color_frame(cfg, with_excavator_sky):
     with CleanupStack() as cleanup:
-        context = SimulationContext(SimulationCfg(dt=1 / 60, headless=True, render_interval=1), agx_args=None)
-        cleanup.callback(context.close)
+        context = _camera_context(cleanup, with_excavator_sky=with_excavator_sky)
         camera = cfg.class_type(cfg)
         cleanup.callback(camera.close)
         target = agxCollide.Geometry(agxCollide.Box(0.5, 0.5, 0.5))
@@ -253,8 +270,7 @@ def test_camera_reads_named_color_frame(cfg):
 @pytest.mark.parametrize("depth_name", ["depth_output", "stereo_depth_output"])
 def test_camera_renders_color_and_depth_grid(depth_name):
     with CleanupStack() as cleanup:
-        context = SimulationContext(SimulationCfg(dt=1 / 60, headless=True, render_interval=1), agx_args=None)
-        cleanup.callback(context.close)
+        context = _camera_context(cleanup)
         camera = OpenPLXCamera(TEST_CAMERA_CFG.replace(output_names=("color_output", depth_name)))
         cleanup.callback(camera.close)
         # Looking along +X, the upper left quadrant is +Y, +Z.
