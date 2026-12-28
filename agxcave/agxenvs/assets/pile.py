@@ -48,12 +48,8 @@ class Pile(RigidBodyCollection):
         self.cfg.validate()
         super()._initialize_impl()
         # OpenPLX collision shapes are available only after constructing the bodies.
-        try:
-            self._place_objects()
-            self._initial_transforms = {name: body.getTransform() for name, body in self.bodies.items()}
-        except Exception:
-            self.sim.remove(self._assembly)
-            raise
+        self._place_objects()
+        self._initial_transforms = {name: body.getTransform() for name, body in self.bodies.items()}
 
     @override
     def _iter_body_cfgs(self) -> Iterator[tuple[str, RigidBodyCfg]]:

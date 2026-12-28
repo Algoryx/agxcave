@@ -279,7 +279,8 @@ def test_mesh_rigid_body_randomization_preserves_settings_and_updates_mass(
         assert tuple(asset.body.getAngularVelocity()) == pytest.approx((0.0, 0.0, 0.0))
 
 
-def test_rigid_body_collection_creation(application):
+def test_rigid_body_collection_creation(sim_ctx):
+    before = len(sim_ctx.sim.getRigidBodies())
     a_cfg = SphereRigidBodyCfg(
         name="a",
         radius=0.1,
@@ -303,6 +304,48 @@ def test_rigid_body_collection_creation(application):
 
         with pytest.raises(TypeError):
             collection.get_material()  # type: ignore[call-arg] - ignore intentional wrong call
+
+    assert len(sim_ctx.sim.getRigidBodies()) == before
+
+
+def test_collection_closes_remaining_children_and_removes_assembly_on_close_error(sim_ctx, monkeypatch):
+    closed = []
+
+    def close(asset):
+        closed.append(asset.cfg.name)
+        if asset.cfg.name == "second":
+            raise RuntimeError("child close failed")
+
+    monkeypatch.setattr(SphereRigidBody, "close", close)
+    cfg = RigidBodyCollectionCfg(rigid_bodies={"first": SphereRigidBodyCfg(), "second": SphereRigidBodyCfg()})
+    before = len(sim_ctx.sim.getRigidBodies())
+    with CleanupStack() as cleanup:
+        collection = RigidBodyCollection(cfg)
+        cleanup.callback(collection.close)
+        assert len(sim_ctx.sim.getRigidBodies()) == before + 2
+        with pytest.raises(RuntimeError, match="child close failed"):
+            collection.close()
+
+    assert closed == ["second", "first"]
+    assert len(sim_ctx.sim.getRigidBodies()) == before
+
+
+def test_collection_cleans_up_earlier_children_when_construction_fails(sim_ctx, monkeypatch):
+    closed = []
+    monkeypatch.setattr(SphereRigidBody, "close", lambda asset: closed.append(asset.cfg.name))
+
+    def fail_geometry(self):
+        raise RuntimeError("box creation failed")
+
+    monkeypatch.setattr(BoxRigidBody, "_build_geometry", fail_geometry)
+    cfg = RigidBodyCollectionCfg(rigid_bodies={"first": SphereRigidBodyCfg(), "second": BoxRigidBodyCfg()})
+    before = len(sim_ctx.sim.getRigidBodies())
+    with CleanupStack() as cleanup, pytest.raises(RuntimeError, match="box creation failed"):
+        collection = RigidBodyCollection(cfg)
+        cleanup.callback(collection.close)
+
+    assert closed == ["first"]
+    assert len(sim_ctx.sim.getRigidBodies()) == before
 
 
 def test_rigid_body_collection_registers_each_collision_geometry_once(sim_ctx, monkeypatch):
@@ -412,7 +455,9 @@ def test_pile_restarts_when_first_box_blocks_both_ends(application, monkeypatch)
 
 
 @pytest.mark.parametrize("fail_on_reset_overlap", [True, False])
-def test_impossible_pile_leaves_no_bodies_in_simulation(application, fail_on_reset_overlap):
+def test_impossible_pile_leaves_no_bodies_in_simulation(application, fail_on_reset_overlap, monkeypatch):
+    closed = []
+    monkeypatch.setattr(SphereRigidBody, "close", lambda asset: closed.append(asset.cfg.name))
     cfg = PileCfg(
         name="crowded",
         object_cfg=SphereRigidBodyCfg(radius=0.1),
@@ -428,6 +473,7 @@ def test_impossible_pile_leaves_no_bodies_in_simulation(application, fail_on_res
             cleanup.callback(pile.close)
     # Each arrangement places the first body once, then exhausts the second body's attempts.
     assert sample.call_count == cfg.max_arrangements * (1 + cfg.max_placement_attempts)
+    assert closed == ["object_001", "object_000"]
     assert len(simulation().getRigidBodies()) == before
     assert cfg.rigid_bodies == {}
 

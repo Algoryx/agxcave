@@ -5,11 +5,11 @@ from typing import TYPE_CHECKING, Iterator, override
 
 import agx
 import agxSDK
-from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
+from agxcave.agxenvs.utils.cleanup import CleanupStack
 
 if TYPE_CHECKING:
     import agxSensor
@@ -30,20 +30,28 @@ class RigidBodyCollection(AssetBase):
         self.assets: dict[str, RigidBody] = {}
         self.bodies: dict[str, agx.RigidBody] = {}
         self._assembly = agxSDK.Assembly()
-        super().__init__(cfg)
+        # Keep rollback active until subclasses have finished initializing the collection.
+        with CleanupStack() as cleanup:
+            self._cleanup = cleanup
+            super().__init__(cfg)
+            self._cleanup = cleanup.pop_all()
 
     @override
     def _initialize_impl(self) -> None:
-        self.assets = {}
-        self.bodies = {}
-
+        # Child bodies enter the simulation before the assembly itself is added.
+        self._cleanup.callback(self.sim.remove, self._assembly)
         for name, cfg in self._iter_body_cfgs():
             asset = self._create_asset(cfg)
+            self._cleanup.callback(asset.close)
             self.assets[name] = asset
             self.bodies[name] = asset.body
             self._assembly.add(asset.body)
 
-        simulation().add(self._assembly)
+        self.sim.add(self._assembly)
+
+    @override
+    def close(self) -> None:
+        self._cleanup.close()
 
     def _iter_body_cfgs(self) -> Iterator[tuple[str, RigidBodyCfg]]:
         """Yield each collection key and an independent configuration for its body."""
