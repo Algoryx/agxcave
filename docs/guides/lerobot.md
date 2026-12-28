@@ -60,11 +60,32 @@ To access pretrained models from Hugging Face, you need to log in with a Hugging
 uv run hf auth login
 ```
 
-## Setting up compatible AGX Cave task
-AGX Cave tasks can be recorded in LeRobot format using their observation groups. To train or run a specific policy, ensure the dataset provides the features that policy expects. Typically this includes `state`, and `images` and/or `environment_state`.
+## Configuring an AGX Cave task for LeRobot
 
-The WARA Challenge task's [observation configuration](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/WARA/config/wara_task_cfg.py) defines these groups.
+Configure your task's observation groups to provide the features expected by
+your policy. Common groups include `state`, `images`, and `environment_state`.
+See the WARA Challenge task's [observation configuration](https://github.com/Algoryx/agxcave/blob/main/agxcave/agxtasks/WARA/config/wara_task_cfg.py)
+for an example.
 
+
+### RGB and depth images
+
+Set `concatenate_terms=False` on the `images` group. Each term has shape
+`(batch, channels, height, width)` and is recorded separately.
+
+- **Three channels** — interpreted as RGB images, optionally stored as MP4 with `--use-videos`.
+- **One channel** — interpreted as depth images, must be in **meters**. The collector stores it in
+  millimeters as `float32` images, even with `--use-videos`.
+
+The collector assumes meters without checking the camera's output unit.
+When using the `mdp.camera_depth()` observation function, leave `max_depth` unset to preserve the original depth values.
+Set `depth_unit: 1.0` in OpenPLX or convert to meters in your observation function.
+
+Pixels facing empty space can report very large finite distances that skew
+normalization statistics. In `mdp.camera_depth()`, setting `invalid_value`
+alone replaces only NaN and infinity. If you also set `valid_depth_range`
+in the camera's output units, the function replaces readings outside that
+range with `invalid_value`.
 
 ## Dataset Names and Paths
 
@@ -87,7 +108,7 @@ See all collection options with:
 uv run scripts/imitation_learning/collect_dataset.py --help
 ```
 
-Collection behavior to keep in mind:
+### Collection settings
 
 - Human control requires one environment and a visible window. Parallel collection
   (`--num-envs`) supports random or policy control.
@@ -129,11 +150,8 @@ uv run scripts/imitation_learning/collect_dataset.py \
   --policy-run-dir agxcave_outputs/sb3/<task>/<experiment>/<timestamp> \
   --headless \
   --num-episodes 30 \
-  --num-envs 4 \
-  --on-exist overwrite
+  --num-envs 4
 ```
-
-
 
 ## Inspect the Dataset
 
@@ -198,11 +216,10 @@ uv run scripts/imitation_learning/convert_action_space.py \
   --dataset-id agx/<original_dataset> \
   --new-dataset-id agx/<converted_dataset> \
   --task-new-dataset agxcave/<name-of-task-with-joint-space-actions> \
-  --operation ee_to_joint \
-  --on-exist overwrite
+  --operation ee_to_joint
 ```
 
-The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its statistics. The source task defaults to the original dataset's `robot_type` metadata; override it with `--task`. `--task-new-dataset` supplies the target action scale and offset and becomes the converted dataset's `robot_type`.
+The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its numeric statistics while preserving image and depth statistics. The source task defaults to the original dataset's `robot_type` metadata; override it with `--task`. `--task-new-dataset` supplies the target action scale and offset and becomes the converted dataset's `robot_type`.
 
 `--source-action-term` selects the action term on the source task to convert (default: `arm_action`). Its position is resolved from the source task's action manager, so the dataset action layout must match that task. The same term name is used to obtain the target scale and offset from `--task-new-dataset`. Use `--converted-scale` and `--converted-offset` to override those target values.
 
@@ -214,8 +231,7 @@ To convert between absolute and relative actions, use `abs_to_rel` or `rel_to_ab
 uv run scripts/imitation_learning/convert_action_space.py \
   --dataset-id agx/<absolute_action_dataset> \
   --new-dataset-id agx/<new_dataset> \
-  --operation abs_to_rel \
-  --on-exist overwrite
+  --operation abs_to_rel
 ```
 
 For absolute/relative conversions, the task stored as `robot_type` in the source dataset metadata determines whether actions are interpreted in joint or end-effector space.
@@ -261,14 +277,13 @@ for details about the available policies.
 
 ### Start training
 
-Minimal working configurations for `act`, `diffusion`, and `gr00t` are located in
-[`training_configs/lerobot`](https://github.com/Algoryx/agxcave/tree/main/training_configs/lerobot), relative to the repository root.
-These demonstrate the training setup; they are not recommended training settings
-for a particular task or dataset. Adapt the policy and training settings to your
-use case.
+Example configurations for `act`, `diffusion`, and `gr00t` are available in
+[`training_configs/lerobot`](https://github.com/Algoryx/agxcave/tree/main/training_configs/lerobot).
+These provide minimal working examples. Adapt the policy and training settings
+to your task and dataset.
 
-The example configurations leave `dataset_id` unset (`???`). Supply the ID of your
-local dataset when launching training. With the default `dataset_root: datasets`,
+The example configurations leave `dataset_id` unset (`???`). Supply the ID of
+your local dataset when launching training. With the default `dataset_root: datasets`,
 `dataset_id=agx/my_dataset` resolves to `datasets/agx/my_dataset`.
 
 From the repository root, launch training with:
@@ -279,19 +294,22 @@ uv run scripts/imitation_learning/train_lerobot.py \
   dataset_id=agx/my_dataset
 ```
 
-Replace `agx/my_dataset` with your dataset ID. `--config-name` selects a YAML file
-by its filename stem; use `diffusion` or `gr00t` to select those examples.
+Replace `agx/my_dataset` with your dataset ID. Use `--config-name` to select
+a configuration by its filename without the `.yaml` extension.
 
-> **Note:** If you encounter a `torch.OutOfMemoryError: CUDA out of memory error`,
-> reducing the batch size may help. See [Adjust the configuration](#adjust-the-configuration).
+> **Note:** If you run out of GPU memory, try reducing the batch size.
+> See [Adjust the configuration](#adjust-the-configuration).
 
 ### Adjust the configuration
 
 #### Command-line overrides
 
-Command-line settings override the selected configuration without editing its YAML file.
-For example, this trains Diffusion Policy with a batch size of 16 and a horizon
-of 32. Dots select nested settings such as `policy.horizon`:
+Use command-line overrides to change settings without editing the YAML file.
+Use dot notation to override nested settings such as `policy.horizon`.
+
+For example, to train Diffusion Policy with a batch size of 16 and a horizon
+of 32, run:
+
 ```bash
 uv run scripts/imitation_learning/train_lerobot.py \
   --config-name diffusion \
@@ -300,13 +318,26 @@ uv run scripts/imitation_learning/train_lerobot.py \
   policy.horizon=32
 ```
 
+#### Select policy inputs
+
+Training from scratch uses all observation features by default. If your policy only
+supports a subset of these features, select them using `policy.input_features`
+or [remove unused features from the dataset](#edit-dataset).
+For example, some policies accept RGB images but do not support
+single-channel depth images.
+
+
 #### Create a custom configuration
 
-You can create your own configuration by copying one of the example YAML files to training_configs/lerobot/<your_config>.yaml, adapting its settings, and launching it with --config-name <your_config>.
+Copy one of the example YAML files to `training_configs/lerobot/<your_config>.yaml`,
+adapt its settings, and launch training with `--config-name <your_config>`.
+
+The training wrapper provides defaults for task lookup and Hydra output paths.
+The following example specifies the dataset, policy, and training settings.
 
 ```yaml
 defaults:
-  - override hydra/job_logging: disabled  # Suppress the creation of an (empty) log file
+  - override hydra/job_logging: disabled
   - _self_
 
 dataset_root: datasets
@@ -319,7 +350,6 @@ batch_size: 32
 policy:
   type: "groot"
   push_to_hub: false
-
 ```
 
 #### Dataset image transforms
@@ -510,6 +540,14 @@ See all playback options with:
 uv run agxcave play lerobot --help
 ```
 
+For policies that use depth images, the task must provide depth observations
+in meters, just as during collection. Playback automatically converts them
+to the unit used during training.
+
+Playback reads this unit from `dataset.depth_output_unit` in the checkpoint's
+`train_config.json`. If the file or setting is missing, it assumes LeRobot's
+default of millimeters.
+
 ### Asynchronous Inference
 
 Run the policy in a server process while an AGX Cave client runs the simulation.
@@ -519,6 +557,10 @@ computes the next action chunk, reducing pauses caused by inference.
 Exporting the deployment configuration and running the client require a sourced
 AGX Dynamics environment. The server requires the LeRobot extra and can run
 without AGX.
+
+Use [synchronous inference](#synchronous-inference) for checkpoints that use
+depth inputs. The pinned LeRobot release requires RGB for visual inputs in its
+[remote policy server](https://huggingface.co/docs/lerobot/v0.7.0/en/remote_inference#schema-camera-names-and-checkpoint-requirements).
 
 First, create `deployment.yaml` from your task and checkpoint:
 

@@ -131,6 +131,16 @@ def test_make_lerobot_dataset_config_builds_nested_image_transform_configs(monke
     assert dataset_config.image_transforms.tfs["brightness"].kwargs == {"brightness": [0.8, 1.2]}
 
 
+@pytest.mark.parametrize(
+    ("dataset", "expected_unit"),
+    [(None, "mm"), ({"depth_output_unit": "mm"}, "mm"), ({"depth_output_unit": "m"}, "m")],
+)
+def test_new_training_sets_depth_output_unit(monkeypatch, tmp_path, dataset, expected_unit):
+    train_cfg = make_training_config(monkeypatch, tmp_path, dataset=dataset)
+
+    assert train_cfg.dataset.depth_output_unit == expected_unit
+
+
 def test_make_lerobot_train_pipeline_config_with_missing_optional_sections(monkeypatch, tmp_path):
     module = load_train_lerobot_module()
     monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
@@ -275,11 +285,19 @@ def test_make_lerobot_train_pipeline_config_sets_resume_from_argument(monkeypatc
     assert checkpoint_marker.exists()
 
 
-def test_main_forwards_resume_from_as_lerobot_config_path(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("saved_dataset_options", "expected_unit"),
+    [({"depth_output_unit": "m"}, "m"), ({"depth_output_unit": "mm"}, "mm"), ({}, "mm")],
+    ids=["meters", "millimeters", "legacy"],
+)
+def test_main_forwards_resume_from_as_lerobot_config_path(monkeypatch, tmp_path, saved_dataset_options, expected_unit):
     module = load_train_lerobot_module()
     captured = {}
-    train_cfg = SimpleNamespace(resume=True)
+    train_cfg = TrainPipelineConfig(dataset=DatasetConfig(repo_id="agx/test"), resume=True)
+    train_cfg.dataset.depth_output_unit = "mm" if expected_unit == "m" else "m"
     resume_from = tmp_path / "run" / "train" / "checkpoints" / "010000" / "pretrained_model" / "train_config.json"
+    resume_from.parent.mkdir(parents=True)
+    resume_from.write_text(json.dumps({"dataset": {"repo_id": "agx/test", **saved_dataset_options}}), encoding="utf-8")
 
     def fake_make_lerobot_train_pipeline_config(cfg, resume):
         assert captured["plugins_discovered"]
@@ -304,6 +322,7 @@ def test_main_forwards_resume_from_as_lerobot_config_path(monkeypatch, tmp_path)
 
     assert captured["builder_resume"] is True
     assert captured["train_cfg"] is train_cfg
+    assert train_cfg.dataset.depth_output_unit == expected_unit
     assert captured["argv"] == [
         "train_lerobot.py",
         f"--config_path={resume_from}",
@@ -546,6 +565,10 @@ def test_lerobot_resume_validation_retains_selected_output_directory(monkeypatch
     checkpoint = tmp_path / "legacy" / "checkpoints" / "010000"
     pretrained = checkpoint / "pretrained_model"
     pretrained.mkdir(parents=True)
+    (pretrained / "train_config.json").write_text(
+        json.dumps({"dataset": {"repo_id": "agx/test", "depth_output_unit": "m"}}),
+        encoding="utf-8",
+    )
     resume_source = "org/checkpoint-repo" if hub_source else str(pretrained)
     if hub_source:
         from lerobot.common import train_utils
@@ -578,6 +601,7 @@ def test_lerobot_resume_validation_retains_selected_output_directory(monkeypatch
     assert len(captured) == 1
     assert captured[0].output_dir == output_dir
     assert captured[0].checkpoint_path == checkpoint
+    assert captured[0].dataset.depth_output_unit == "m"
     assert module.sys.argv == ["test"]
 
 

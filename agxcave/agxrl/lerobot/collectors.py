@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Callable, Literal, Self, cast
 
 import gymnasium as gym
 import numpy as np
+from lerobot.configs import is_depth_map
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.utils.constants import ACTION, OBS_STR
 from lerobot.utils.feature_utils import build_dataset_frame
@@ -26,12 +27,15 @@ ControlMode = Literal["human", "random", "policy"]
 
 
 class LeRobotCollector:
-    """
-    Minimal collector that:
-      - reads teleop actions from ManagerBasedEnv.action_manager
-      - builds frames from features
-      - appends to a LeRobotDataset
-    LeRobotDataset.add_frame() auto-adds frame_index/timestamp and pops "task".
+    """Collect demonstrations from an AGX Cave environment into a LeRobot dataset.
+
+    Concatenated observation groups are recorded as float32 vectors.
+    Non-concatenated image observations are interpreted by channel count:
+        - Three channels: RGB images.
+        - One channel: Depth in meters, recorded in millimeters.
+
+    The collector assumes depth observations are in meters without checking
+    the camera's configured output unit.
     """
 
     def __init__(
@@ -53,6 +57,7 @@ class LeRobotCollector:
         self.policy = policy
         self.keep_infeasible_actions = keep_infeasible_actions
         self.policy_reset = policy_reset
+        self._depth_keys_to_check = [key for key, feature in features.items() if is_depth_map(feature)]
         self._acceptance_annotation_enabled = ACTION_ACCEPTANCE_ANNOTATION in features
         self._evaluated_task_space_actions = 0
         self._rejected_task_space_actions = 0
@@ -77,6 +82,16 @@ class LeRobotCollector:
         # control == "policy"
         assert self.policy is not None
         return self.policy(obs)
+
+    def _warn_on_nonfinite_depth(self, frame: dict[str, np.ndarray]) -> None:
+        for key in self._depth_keys_to_check.copy():
+            if not np.isfinite(frame[key]).all():
+                logger.warning(
+                    "Depth observation %r contains NaN or infinity. Recording continues with the original values. "
+                    "Dataset statistics may be nonfinite. Recompute them after cleaning the depth data.",
+                    key,
+                )
+                self._depth_keys_to_check.remove(key)
 
     def collect_episode(self) -> int:
         """
@@ -124,6 +139,7 @@ class LeRobotCollector:
                 # LeRobot rows are aligned as observation_t -> action_t.
                 le_obs = prepare_obs_for_lerobot(obs, self.features)
                 le_obs_frame = build_dataset_frame(self.features, le_obs, prefix=OBS_STR)
+                self._warn_on_nonfinite_depth(le_obs_frame)
                 le_act = prepare_act_for_lerobot(action_requested, self.features)
                 le_act_frame = build_dataset_frame(self.features, le_act, prefix=ACTION)
 

@@ -16,6 +16,8 @@ import numpy as np
 import pandas as pd
 from lerobot.datasets import LeRobotDataset
 from lerobot.datasets.dataset_tools import delete_episodes, recompute_stats
+from lerobot.datasets.io_utils import load_stats
+from numpy.typing import NDArray
 from tqdm import tqdm
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -406,10 +408,10 @@ def _parse_new_action_space_from_task(
 
 
 def _convert_action(
-    action: Sequence | float,
+    action: Sequence | NDArray | float,
     action_processor: Callable,
     last_converted_action: Sequence | float | None,
-    state: Sequence | None,
+    state: Sequence | NDArray | None,
     episode_index: int,
     last_episode_index: int | None,
     use_last_converted_action_as_seed: bool = False,
@@ -465,6 +467,9 @@ def _rewrite_action_parquets(
                 index, episode_index, action = values
                 state = None
             episode_index = int(episode_index)
+            action = np.atleast_1d(action)
+            if state is not None:
+                state = np.atleast_1d(state)
 
             failure_reason = "Ensure the source action is reachable by the target action space."
             try:
@@ -516,7 +521,10 @@ def _rewrite_action_parquets(
             last_converted_action = converted_action
             last_episode_index = episode_index
 
-        df["action"] = pd.Series(converted_actions, dtype=object)
+        if expected_action_dim == 1:
+            df["action"] = np.asarray(converted_actions, dtype=np.float32).reshape(-1)
+        else:
+            df["action"] = pd.Series(converted_actions, dtype=object)
         df.to_parquet(parquet_path, index=False)
 
     return failed_episodes
@@ -538,6 +546,12 @@ def _drop_failed_episodes(dataset_root: Path, repo_id: str, failed_episodes: set
         )
         shutil.rmtree(dataset_root)
         shutil.move(str(staging_root), str(dataset_root))
+
+
+def _recompute_converted_stats(dataset_root: Path, repo_id: str) -> None:
+    dataset = LeRobotDataset(repo_id=repo_id, root=dataset_root)
+    dataset.meta.stats = load_stats(dataset_root)
+    recompute_stats(dataset, skip_image_video=True)
 
 
 def main() -> None:
@@ -650,8 +664,7 @@ def main() -> None:
         )
         _drop_failed_episodes(output_root, args.new_dataset_id, failed_episodes)
 
-        new_ds = LeRobotDataset(repo_id=args.new_dataset_id, root=str(output_root))
-        recompute_stats(new_ds, skip_image_video=True)
+        _recompute_converted_stats(output_root, args.new_dataset_id)
         logger.info("New dataset has been created: %s", output_root)
     finally:
         env.close()

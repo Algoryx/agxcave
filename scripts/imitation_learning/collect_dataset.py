@@ -14,6 +14,7 @@ import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
 from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.agxrl.lerobot.collectors import ControlMode, LeRobotCollector
 from agxcave.agxrl.lerobot.dataset_utils import (
     WriteMode,
@@ -24,7 +25,6 @@ from agxcave.agxrl.lerobot.dataset_utils import (
 )
 from agxcave.agxrl.lerobot.environment import create_env
 from agxcave.agxrl.lerobot.policy_control_utils import build_policy_action_fn
-from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.cli.argparse_helper import add_realtime_arg
 
 logger = logging.getLogger(__name__)
@@ -84,7 +84,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--use-videos",
         action="store_true",
-        help="Store visual observations as MP4 videos instead of embedding image data in parquet files.",
+        help="Store RGB observations as MP4 videos.",
     )
     p.add_argument(
         "--on-exist",
@@ -287,7 +287,7 @@ def collect_worker_datasets(
     else:
         pool.close()
     finally:
-        if interrupted and not all(collected):
+        if not all(collected):
             pool.terminate()
         elif interrupted:
             pool.close()
@@ -319,7 +319,6 @@ def merge_collected_worker_datasets(
 def make_env_and_dataset(
     args: argparse.Namespace, output_root: Path, repo_id: str, on_exist: WriteMode = "error", headless: bool = False
 ) -> tuple[gym.Env, LeRobotDataset, dict[str, Any]]:
-    # Env and features
     env = create_env(
         args.task,
         args.control,
@@ -331,34 +330,38 @@ def make_env_and_dataset(
         keep_only_max_steps=not args.keep_task_terminations,
         max_steps=args.max_steps,
     )
-    fps = args.fps
-    command_hz = None
-    if fps is None:
-        command_hz = 1 / cast(ManagerBasedEnv, env.unwrapped).step_dt
-        fps = max(1, round(command_hz))
+    try:
+        fps = args.fps
+        command_hz = None
+        if fps is None:
+            command_hz = 1 / cast(ManagerBasedEnv, env.unwrapped).step_dt
+            fps = max(1, round(command_hz))
 
-    image_type = "video" if args.use_videos else "image"
-    features = get_features_from_env(
-        env,
-        image_type,
-        include_action_acceptance_annotation=args.keep_infeasible_actions,
-    )
-    logger.info("Features: %s", list(features.keys()))
+        image_type = "video" if args.use_videos else "image"
+        features = get_features_from_env(
+            env,
+            image_type,
+            include_action_acceptance_annotation=args.keep_infeasible_actions,
+        )
+        logger.info("Features: %s", list(features.keys()))
 
-    # Dataset
-    appending = on_exist == "append" and output_root.exists()
-    dataset = create_or_open_dataset(
-        repo_id=repo_id,
-        fps=fps,
-        features=features,
-        output_root=output_root,
-        robot_type=args.task,
-        image_writer_processes=args.image_writer_processes,
-        image_writer_threads=args.image_writer_threads,
-        batch_encoding_size=args.batch_encoding_size,
-        use_videos=args.use_videos,
-        on_exist=on_exist,
-    )
+        appending = on_exist == "append" and output_root.exists()
+        dataset = create_or_open_dataset(
+            repo_id=repo_id,
+            fps=fps,
+            features=features,
+            output_root=output_root,
+            robot_type=args.task,
+            image_writer_processes=args.image_writer_processes,
+            image_writer_threads=args.image_writer_threads,
+            batch_encoding_size=args.batch_encoding_size,
+            use_videos=args.use_videos,
+            on_exist=on_exist,
+        )
+    except BaseException:
+        env.close()
+        raise
+
     if command_hz is not None and not math.isclose(command_hz, dataset.fps):
         if appending:
             rate_message = f"The existing dataset uses {dataset.fps} FPS. Appended episodes will retain this rate."

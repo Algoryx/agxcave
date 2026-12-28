@@ -5,6 +5,7 @@ from enum import Enum
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -482,8 +483,54 @@ def test_lerobot_play_rejects_incompatible_checkpoint_feature_shapes():
         )
 
 
+@pytest.mark.parametrize(
+    ("dataset_config", "expected"),
+    [(None, 2000.0), ({}, 2000.0), ({"depth_output_unit": "mm"}, 2000.0), ({"depth_output_unit": "m"}, 2.0)],
+)
+@pytest.mark.parametrize("byte_depth", [False, True], ids=["float32", "uint8"])
+def test_lerobot_play_uses_checkpoint_depth_unit(monkeypatch, tmp_path, dataset_config, expected, byte_depth):
+    import torch
+
+    from agxcave.cli.play import play_lerobot_impl as playback
+
+    model = tmp_path / "pretrained_model"
+    _create_pretrained_model(model)
+    (model / "config.json").write_text('{"type": "act"}', encoding="utf-8")
+    if dataset_config is not None:
+        (model / "train_config.json").write_text(json.dumps({"dataset": dataset_config}), encoding="utf-8")
+
+    key = "observation.images.depth"
+    features = {
+        key: {"dtype": "image", "shape": (1, 4, 8), "info": {"is_depth_map": True, "depth_unit": "mm"}},
+        "action": {"dtype": "float32", "shape": (1,), "names": ["joint"]},
+    }
+    env = Mock()
+    depth = torch.full((1, 1, 4, 8), 2, dtype=torch.uint8 if byte_depth else torch.float32)
+    env.reset.return_value = ({"images": {"depth": depth}}, {})
+    env.step.return_value = ({}, 0.0, True, False, {"extras": {}})
+    policy = Mock()
+    policy.config.input_features = {key: SimpleNamespace(shape=(1, 4, 8))}
+    policy.config.output_features = {"action": SimpleNamespace(shape=(1,))}
+    policy.select_action.return_value = torch.zeros(1, 1)
+    monkeypatch.setattr(playback, "create_env", Mock(return_value=env))
+    monkeypatch.setattr(playback, "get_features_from_env", lambda env: features)
+    policy_class = Mock()
+    policy_class.from_pretrained.return_value = policy
+    monkeypatch.setattr(playback, "get_policy_class", lambda name: policy_class)
+    monkeypatch.setattr(playback, "make_pre_post_processors", lambda *args, **kwargs: (lambda x: x, lambda x: x))
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["lerobot", "agxcave/Task-v0", str(model), "--device", "cpu", "--num-episodes", "1"]
+    )
+    args.agx_args = []
+    playback.run_play(args)
+
+    frame = policy.select_action.call_args.args[0]
+    torch.testing.assert_close(frame[key], torch.full((1, 1, 4, 8), expected))
+    env.close.assert_called_once()
+
+
 @pytest.mark.parametrize("capture_video", [False, True])
-def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch, capture_video):
+def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch, tmp_path, capture_video):
     from agxcave.cli.play import play_lerobot_impl as lerobot_playback
 
     class FakeApplication:
@@ -527,6 +574,7 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch, c
     }
     playback_environment = lerobot_playback._CheckpointPlaybackEnvironment(
         task="agxcave/Task-v0",
+        pretrained_path=tmp_path,
         policy_features=policy_features,
         input_features=["observation.state"],
         output_features=["action"],

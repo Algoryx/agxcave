@@ -1,0 +1,1 @@
+  - Recording depth in LeRobot datasets is now supported using float32 millimeters.

@@ -17,6 +17,7 @@ from lerobot.configs.train import TrainPipelineConfig
 from lerobot.configs.types import FeatureType, PolicyFeature
 from lerobot.scripts.lerobot_train import train
 from lerobot.utils import register_third_party_plugins
+from lerobot.utils.constants import PRETRAINED_MODEL_DIR
 from lerobot.utils.feature_utils import dataset_to_policy_features
 from omegaconf import OmegaConf
 
@@ -176,6 +177,24 @@ def make_lerobot_train_pipeline_config(cfg, resume: bool = False) -> tuple[Train
     return train_cfg, output_dir
 
 
+def _resolve_resume_source(resume_from: str, output_dir: Path, train_cfg: TrainPipelineConfig) -> str:
+    """Resolve the checkpoint source and restore its depth unit for local training."""
+    resume_path = Path(to_absolute_path(resume_from))
+    if train_cfg.job.is_remote:
+        return str(resume_path) if resume_path.exists() else resume_from
+
+    if not resume_path.exists():
+        from lerobot.common.train_utils import resolve_resume_checkpoint
+
+        checkpoint = resolve_resume_checkpoint(resume_from, output_dir)
+        resume_path = checkpoint / PRETRAINED_MODEL_DIR
+
+    # Passing a built config to train() bypasses LeRobot's checkpoint config loading.
+    checkpoint_cfg = TrainPipelineConfig.from_pretrained(str(resume_path))
+    train_cfg.dataset.depth_output_unit = checkpoint_cfg.dataset.depth_output_unit
+    return str(resume_path)
+
+
 @training_hydra_output()
 @hydra.main(version_base=None, config_path="../../training_configs/lerobot")
 def main(cfg) -> None:
@@ -193,8 +212,7 @@ def main(cfg) -> None:
     original_argv = sys.argv.copy()
     try:
         if resume:
-            resume_path = Path(to_absolute_path(str(cfg.resume_from)))
-            resume_source = str(resume_path) if resume_path.exists() else str(cfg.resume_from)
+            resume_source = _resolve_resume_source(str(resume), output_directory, train_pipeline_config)
             sys.argv.extend([f"--config_path={resume_source}", f"--output_dir={output_directory}"])
         train(train_pipeline_config)
     finally:

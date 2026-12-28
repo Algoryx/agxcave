@@ -7,6 +7,7 @@ from pathlib import Path
 
 import draccus
 import yaml
+from lerobot.configs import is_depth_map
 from lerobot.inference import FeatureSpec
 from lerobot.remote_inference import ServerConfig
 
@@ -39,6 +40,8 @@ def feature_spec(name: str, feature: dict, semantics: str) -> FeatureSpec:
         if len(shape) != 3:
             raise ValueError(f"Expected CHW RGB image for {name!r}, got {shape}.")
         channels, height, width = shape
+        if channels == 1 or is_depth_map(feature):
+            raise ValueError(f"Depth input {name!r} requires synchronous playback. Use 'agxcave play lerobot'.")
         return FeatureSpec(name, (height, width, channels), "uint8", kind="rgb", semantics=semantics)
     return FeatureSpec(name, shape, feature["dtype"], names=tuple(feature["names"] or ()), semantics=semantics)
 

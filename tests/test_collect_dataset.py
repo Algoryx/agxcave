@@ -1,3 +1,4 @@
+from multiprocessing.pool import ThreadPool
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -108,3 +109,15 @@ def test_realtime_option_wraps_collection_environment(monkeypatch, tmp_path):
         assert result == (expected, dataset, features)
         assert create_dataset.call_args.kwargs["fps"] == 50
         assert calls[-1] == (env, enabled, factor)
+
+
+def test_parallel_collection_propagates_worker_error(monkeypatch, tmp_path):
+    def failing_worker(*args):
+        raise RuntimeError("Collection worker failed")
+
+    monkeypatch.setattr(collect_dataset, "collect_worker_dataset", failing_worker)
+    monkeypatch.setattr(collect_dataset.mp, "get_context", lambda method: SimpleNamespace(Pool=ThreadPool))
+    args = collect_dataset.build_parser().parse_args(["--task", "test-task", "--dataset-id", "test"])
+
+    with pytest.raises(RuntimeError, match="Collection worker failed"):
+        collect_dataset.collect_worker_datasets(args, [1, 1], tmp_path)
