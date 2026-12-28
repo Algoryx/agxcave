@@ -67,6 +67,8 @@ class Pile(RigidBodyCollection):
         except Exception as error:
             for name, body in self.bodies.items():
                 body.setTransform(self._initial_transforms[name])
+                for geometry in body.getGeometries():
+                    geometry.updateBoundingVolume()
             if self.cfg.fail_on_reset_overlap or not isinstance(error, _PlacementError):
                 raise
             logger.warning("%s Restored the initial pile arrangement for this episode.", error)

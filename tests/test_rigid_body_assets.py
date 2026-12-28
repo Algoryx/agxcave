@@ -478,6 +478,11 @@ def test_impossible_pile_leaves_no_bodies_in_simulation(application, fail_on_res
     assert cfg.rigid_bodies == {}
 
 
+def _pile_geometry_bounds(pile: Pile):
+    bounds = (geometry.getBoundingVolume() for body in pile.bodies.values() for geometry in body.getGeometries())
+    return [(tuple(bound.min()), tuple(bound.max())) for bound in bounds]
+
+
 def test_failed_pile_reset_restores_the_original_arrangement(application, monkeypatch):
     cfg = PileCfg(object_cfg=SphereRigidBodyCfg(radius=0.1), num_objects=2, max_placement_attempts=1)
     template = cfg.copy()
@@ -490,6 +495,7 @@ def test_failed_pile_reset_restores_the_original_arrangement(application, monkey
         pile = Pile(cfg)
         cleanup.callback(pile.close)
         initial = [body.getTransform() for body in pile.bodies.values()]
+        initial_bounds = _pile_geometry_bounds(pile)
         assert cfg == template
         assert all(asset.cfg.init_state == template.object_cfg.init_state for asset in pile.assets.values())
 
@@ -500,6 +506,7 @@ def test_failed_pile_reset_restores_the_original_arrangement(application, monkey
         with pytest.raises(RuntimeError, match="without overlap"):
             pile.reset()
         assert [body.getPosition().x() for body in pile.bodies.values()] == [-0.5, 0.5]
+        assert _pile_geometry_bounds(pile) == initial_bounds
         for body, transform in zip(pile.bodies.values(), initial, strict=True):
             assert agx.equivalent(body.getTransform(), transform)
         assert cfg == template
@@ -523,9 +530,11 @@ def test_pile_can_reuse_initial_arrangement_for_one_reset(application, monkeypat
         cleanup.callback(pile.close)
         first, second = pile.bodies.values()
         first.setVelocity(agx.Vec3(1.0, 0.0, 0.0))
+        initial_bounds = _pile_geometry_bounds(pile)
 
         pile.reset()
         assert (first.getPosition().x(), second.getPosition().x()) == (-0.5, 0.5)
+        assert _pile_geometry_bounds(pile) == initial_bounds
         assert first.getVelocity().length() == 0.0
         assert "pile 'parts'" in caplog.text
         assert "Restored the initial pile arrangement" in caplog.text
