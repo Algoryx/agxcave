@@ -1,5 +1,3 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 from typing import Literal, Tuple
 
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
@@ -55,7 +53,7 @@ class SceneDecoratorCfg(ConfigBase):
     environment_map: str | None = None
     """Optional image for ambient lighting and reflections behind the solid background; None removes the environment map."""
     environment_map_intensity: float = 0.75
-    """Brightness multiplier for the environment map, including a configured skybox."""
+    """Brightness multiplier for the skybox or environment map. Also applies to the default sky when both are absent."""
     sun_intensity: float = 4.0
     """Intensity of the renderer's default directional sun light."""
     sun_color: Tuple[float, float, float, float] = (1.0, 0.96, 0.88, 1.0)

@@ -1,0 +1,1 @@
+  - Scenes without a skybox or environment map now use their configured `environment_map_intensity` (default `0.75`) regardless of which scene ran previously.

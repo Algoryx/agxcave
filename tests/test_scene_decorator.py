@@ -30,6 +30,22 @@ def test_environment_map_is_disabled_by_default(monkeypatch):
     assert removed == [True]
 
 
+@pytest.mark.parametrize(
+    "cfg", [SceneDecoratorCfg(), SceneDecoratorCfg(environment_map_intensity=0.36)], ids=["default", "custom"]
+)
+@pytest.mark.parametrize("previous_intensity", [0.23, 1.0])
+def test_scene_without_map_applies_its_own_intensity(sim_ctx, cfg, previous_intensity):
+    renderer = scene_decorator_module.agxRender
+    with CleanupStack() as cleanup:
+        cleanup.callback(renderer.setEnvironmentMapIntensity, renderer.getEnvironmentMapIntensity())
+        renderer.setEnvironmentMapIntensity(previous_intensity)
+        scene = InteractiveScene(InteractiveSceneCfg(scene_decorator=cfg), sim_ctx)
+        cleanup.callback(scene.close)
+
+        assert not renderer.getEnvironmentMap()
+        assert renderer.getEnvironmentMapIntensity() == pytest.approx(cfg.environment_map_intensity)
+
+
 def test_effect_defaults_match_a_fresh_agxrender_process():
     # A subprocess avoids settings modified by other tests or previously loaded scenes.
     script = """
