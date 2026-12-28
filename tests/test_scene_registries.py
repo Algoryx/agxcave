@@ -272,10 +272,8 @@ def test_scene_lifecycle_visits_each_asset_once_including_collection_members(sim
         scene.reset()
         scene.close()
 
-        expected = [(method, name) for method in ("reset", "close") for name in (*scene.assets, "sensor")]
+        expected = [(method, name) for method in ("reset", "close") for name in (*scene.assets, "member", "sensor")]
         expected.extend([("reset", "target"), ("set_debug_vis", "target")])
-        # Members reset through their collection.
-        expected.append(("reset", "member"))
         assert Counter(calls) == Counter(expected)
         top_level_resets = [name for method, name in calls if method == "reset" and name in scene.assets]
         assert top_level_resets == list(scene.assets)

@@ -1,0 +1,4 @@
+  - `Pile` now checks for overlapping bodies during creation and reset and resamples their poses when necessary.
+    - With `fail_on_reset_overlap=False`, the initial arrangement is reused if placement fails during reset, allowing training to continue.
+  - Parts in the WARA challenge tasks now spawn clear of the rack box walls.
+  - Closing a `RigidBodyCollection` now closes its child assets and removes the assembly from the simulation.
