@@ -540,6 +540,14 @@ See all playback options with:
 uv run agxcave play lerobot --help
 ```
 
+For policies that use depth images, the task must provide depth observations
+in meters, just as during collection. Playback automatically converts them
+to the unit used during training.
+
+Playback reads this unit from `dataset.depth_output_unit` in the checkpoint's
+`train_config.json`. If the file or setting is missing, it assumes LeRobot's
+default of millimeters.
+
 ### Asynchronous Inference
 
 Run the policy in a server process while an AGX Cave client runs the simulation.
