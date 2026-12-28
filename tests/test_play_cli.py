@@ -487,7 +487,8 @@ def test_lerobot_play_rejects_incompatible_checkpoint_feature_shapes():
     ("dataset_config", "expected"),
     [(None, 2000.0), ({}, 2000.0), ({"depth_output_unit": "mm"}, 2000.0), ({"depth_output_unit": "m"}, 2.0)],
 )
-def test_lerobot_play_uses_checkpoint_depth_unit(monkeypatch, tmp_path, dataset_config, expected):
+@pytest.mark.parametrize("byte_depth", [False, True], ids=["float32", "uint8"])
+def test_lerobot_play_uses_checkpoint_depth_unit(monkeypatch, tmp_path, dataset_config, expected, byte_depth):
     import torch
 
     from agxcave.cli.play import play_lerobot_impl as playback
@@ -504,7 +505,8 @@ def test_lerobot_play_uses_checkpoint_depth_unit(monkeypatch, tmp_path, dataset_
         "action": {"dtype": "float32", "shape": (1,), "names": ["joint"]},
     }
     env = Mock()
-    env.reset.return_value = ({"images": {"depth": torch.full((1, 1, 4, 8), 2.0)}}, {})
+    depth = torch.full((1, 1, 4, 8), 2, dtype=torch.uint8 if byte_depth else torch.float32)
+    env.reset.return_value = ({"images": {"depth": depth}}, {})
     env.step.return_value = ({}, 0.0, True, False, {"extras": {}})
     policy = Mock()
     policy.config.input_features = {key: SimpleNamespace(shape=(1, 4, 8))}

@@ -164,11 +164,14 @@ def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
 
 
 def _prepare_image(image: torch.Tensor, feature: dict) -> np.ndarray:
-    """Convert a single batched CHW image to HWC and scale depth from meters to the requested unit."""
-    pixels = image[0].permute(1, 2, 0).contiguous().numpy()
-    if is_depth_map(feature) and feature["info"]["depth_unit"] == DEPTH_MILLIMETER_UNIT:
-        pixels = np.multiply(pixels, MM_PER_METRE, dtype=np.float32)
-    return pixels
+    """Convert a single batched CHW image to HWC, with float32 depth in the requested unit."""
+    pixels = image[0].permute(1, 2, 0).contiguous()
+    if is_depth_map(feature):
+        # LeRobot divides uint8 image values by 255 during inference.
+        pixels = pixels.float()
+        if feature["info"]["depth_unit"] == DEPTH_MILLIMETER_UNIT:
+            pixels = pixels * MM_PER_METRE
+    return pixels.numpy()
 
 
 def prepare_act_for_lerobot(action: np.ndarray, features: dict) -> dict:
