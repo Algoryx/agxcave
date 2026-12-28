@@ -1,0 +1,1 @@
+  - The teleoperation agent now closes the environment when **Q** is pressed or an error occurs during wrapping, reset, or stepping.
