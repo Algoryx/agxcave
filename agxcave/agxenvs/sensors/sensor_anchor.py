@@ -18,7 +18,6 @@ class SensorAnchor:
 
         self._observer_frame = self._make_observer_frame()
         simulation().add(self._observer_frame)
-
         if self.cfg.debug_vis:
             agxRender.createAxes(self._observer_frame.getFrame(), 1.0)
 
@@ -30,6 +29,17 @@ class SensorAnchor:
     def observer_frame(self) -> agx.ObserverFrame:
         """Observer frame to attach a sensor to."""
         return self._observer_frame
+
+    @property
+    def rigid_body(self) -> agx.RigidBody | None:
+        """Return the nearest body in the anchor's frame hierarchy, or ``None`` for world."""
+        frame: agx.Frame | None = self._observer_frame.getFrame()
+        while frame is not None:
+            body = frame.getRigidBody()
+            if body is not None:
+                return body
+            frame = frame.getParent()
+        return None
 
     def _make_observer_frame(self) -> agx.ObserverFrame:
         """Creates an observer frame relative to the source."""

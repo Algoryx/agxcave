@@ -1,0 +1,3 @@
+  - Breaking change: `OpenPLXCameraCfg` replaces `CameraSensorCfg` and supports multiple outputs with configurable data types.
+    - The `camera` observation replaces `camera_rgb_raw`. All camera observations now require `output_name` to select an OpenPLX output.
+    - Cameras follow their mounting rigid body or remain fixed in the world if the anchor has no body. Moving or rotating the observer frame independently after initialization no longer moves the camera.

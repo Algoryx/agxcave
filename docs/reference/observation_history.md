@@ -90,7 +90,7 @@ from agxcave.agxenvs.utils.configclass import configclass
 class ImageObservations(ObservationGroupCfg):
     rgb: ObservationTermCfg = ObservationTermCfg(
         func=camera_rgb,
-        params={"camera_cfg": SceneEntityCfg(name="camera")},
+        params={"camera_cfg": SceneEntityCfg(name="camera"), "output_name": "color_output"},
         clip=(0.0, 1.0),
         num_steps=3,
         flatten_history=False,

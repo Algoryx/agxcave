@@ -9,7 +9,11 @@ sourceType = Literal["body", "observer", "world"]
 
 @configclass
 class SensorAnchorCfg(ConfigBase):
-    """Config for how to anchor a sensor to the scene."""
+    """Config for how to anchor a sensor to the scene.
+
+    An anchor attached to an observer follows changes to the observer's position
+    and orientation. How the sensor uses the anchor depends on the sensor type.
+    """
 
     class_type: type[SensorAnchor] = SensorAnchor
 

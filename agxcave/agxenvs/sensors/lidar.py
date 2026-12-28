@@ -35,8 +35,8 @@ class Lidar(Sensor):
     @override
     def _initialize_impl(self) -> None:
         self.sensor = self._create_lidar()
-        self.environment = agxSensor.Environment.getOrCreate(simulation())
-        self.environment.add(self.sensor)
+        self._environment = agxSensor.Environment.getOrCreate(simulation())
+        self._environment.add(self.sensor)
 
         output = agxSensor.RtOutputVec4f()
         output.add(agxSensor.RtOutput.XYZ_VEC3_F32)
@@ -49,7 +49,7 @@ class Lidar(Sensor):
 
     @override
     def attach_scene_geometry(self, register_geometry: Callable[[agxSensor.Environment], None]) -> None:
-        register_geometry(self.environment)
+        register_geometry(self._environment)
 
     @property
     @override

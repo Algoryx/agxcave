@@ -57,6 +57,7 @@ def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, r
             "Revisit OpenPLXLoad's visual-mapping assumptions."
         )
         assembly = result.assembly().get()
+        assert assembly is not None
         body = assembly.getRigidBodies()[0].get()
         assert len(body.getGeometries()) == 2
         ctx.step(render=True)
@@ -114,7 +115,10 @@ def test_panda_snap_uses_authored_world_anchor(simulation):
     cfg.visible = False
     result, _ = OpenPLXArticulation(cfg).load()
 
-    world_position = result.scene().getObject("world.kinematics.local_transform.position")
+    scene = result.scene()
+    assert scene is not None
+    world_position = scene.getObject("world.kinematics.local_transform.position")
+    assert world_position is not None
     # SNAP can compute the same position, but its generated value has no owner.
     assert world_position.getOwner() is not None, "Panda's URDF world must have an authored SNAP anchor"
     assert tuple(world_position.getNumber(axis) for axis in "xyz") == pytest.approx((0.0, 0.0, 0.0))

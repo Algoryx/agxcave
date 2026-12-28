@@ -299,7 +299,7 @@ class InteractiveScene:
         self.scene_decorator.on_context(context)
 
     def reset(self) -> None:
-        """Reset terrain, assets, configured frame poses, then sensor buffers.
+        """Reset terrain, assets, configured frame poses, then sensors.
 
         Apply reset events and call post_reset_relaxation() afterward.
         """
@@ -322,6 +322,9 @@ class InteractiveScene:
     def post_reset_relaxation(self) -> ResetRelaxationResult:
         """Step the simulation to settle participating assets and terrain after reset events.
 
+        Updates mounted sensors' poses and velocities to match their parent
+        bodies after reset events, even when relaxation is disabled.
+
         Uses entity cfg.relaxation settings and scene cfg.reset_relaxation.
         Resets simulation and capture times before and after relaxation, even
         when disabled or on failure. Reset sensor buffers before collecting
@@ -338,6 +341,9 @@ class InteractiveScene:
                 participants.append((name, terrain, terrain.cfg.relaxation.required))
         self._reset_time()
         try:
+            for sensor in self.sensors.values():
+                sensor.sync_to_mount()
+
             with ResetRelaxation(
                 participants,
                 self.cfg.reset_relaxation,

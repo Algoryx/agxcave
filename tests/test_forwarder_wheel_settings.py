@@ -43,6 +43,7 @@ def test_forwarder_wheel_motor_limits_and_rolling_resistance(
             # These settings must also exist when loading without WheelBogie's Python setup.
             result, _ = cfg.plx_cfg.class_type(cfg.plx_cfg).load()
         assembly = result.assembly().get()
+        assert assembly is not None
 
         for pos in ("fl", "fr", "rl", "rr"):
             for side in ("front", "rear"):

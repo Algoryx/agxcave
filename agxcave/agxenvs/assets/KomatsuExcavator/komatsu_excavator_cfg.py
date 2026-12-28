@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import ClassVar, Literal
 
 import agxcave.agxenvs.scene.materials.contact_material_cfg as cm_cfg
-from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg, PolynomialJointMappingCfg
+from agxcave.agxenvs.assets import ASSETS_DIR, ArticulationCfg, KinematicChainCfg, PolynomialJointMappingCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import (
     KomatsuExcavator,
     create_track_friction_model,
@@ -222,3 +222,5 @@ BUCKET_PARTICLE_CFG = cm_cfg.ContactMaterialCfg(
     ),
 )
 """ Contact material for bucket-particles """
+
+EXCAVATOR_CAMERA_FILEPATH = ASSETS_DIR / "KomatsuExcavator/openPLX/Camera.openplx"

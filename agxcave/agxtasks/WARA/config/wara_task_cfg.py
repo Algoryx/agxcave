@@ -11,7 +11,7 @@ from agxcave.agxenvs.assets.GoFa.gofa import (
     GOFA_ARM_JOINTS,
     GOFA_WARA_DEFAULT_JOINT_POSITIONS,
 )
-from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg, OpenPLXWithSignalInterfaceCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
     CurriculumTermCfg,
@@ -39,7 +39,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 from agxcave.agxenvs.scene.scene_decorator_cfg import RectangularLightCfg, SceneDecoratorCfg
 from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, RelaxedBodyCfg, ResetRelaxationCfg
-from agxcave.agxenvs.sensors import CameraSensorCfg, SensorAnchorCfg
+from agxcave.agxenvs.sensors import OpenPLXCameraCfg, SensorAnchorCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.utils.configclass import MISSING, ConfigBase, configclass
 from agxcave.agxtasks.manipulation.lift import mdp
@@ -60,21 +60,18 @@ GOFA_ARM_DEFAULTS = {joint_name: GOFA_WARA_DEFAULT_JOINT_POSITIONS[joint_name] f
 FINGER_MATERIAL_NAME = "SchunkEGU60.GripperMaterial"
 FINGER_JOINT_NAME = "tool.finger_joint_1"
 
-SICK_CAMERA_RESOLUTION = (309, 258)
-"""Actual resolution of SICK PLB-521/522 is 8 times larger: 2472x2064."""
-SICK_CAMERA_VERTICAL_FOV = 50.46
-
-D405_CAMERA_RESOLUTION = (512, 288)
-"""Actual resolution of RealSense D405 is 2.5 times larger: 1280x720."""
-D405_CAMERA_VERTICAL_FOV = 58.0
-
 # Local collision bounds from pallet.openplx (center Z + half height).
 PALLET_HEIGHT = 0.143432
 PALLET_TOP_OFFSET = -0.071717 + PALLET_HEIGHT / 2
 
-FIXED_CAMERA_POSITION = (0.74252, 0.39614, 1.49402)
+TIME_STEP = 1 / 100
+DECIMATION = 2
+
 # The fixed camera calibration is expressed with AGX's +X forward and +Z up axes.
 FIXED_CAMERA_ROTATION = (1.5545355749740404, (-0.027233812665126474, 0.9947356824777028, -0.09878887312516325))
+# PLB-522 rear mount = calibrated optical center (0.74252, 0.39614, 1.49402)
+# minus the local mount-to-lens offset (0.0463, -0.120, 0) rotated into world coordinates.
+FIXED_CAMERA_POSITION = (0.750388482, 0.520707592, 1.525079492)
 # Align camera forward and up with the wrist observer's +Z and -Y axes.
 WRIST_CAMERA_ROTATION = (2 * math.pi / 3, (1 / math.sqrt(3), -1 / math.sqrt(3), 1 / math.sqrt(3)))
 
@@ -451,31 +448,33 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         friction_model=FrictionModelCfg(),
     )
 
-    # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522 and RealSense D405) ------
-    fixed_camera_above = CameraSensorCfg(
+    fixed_camera_above = OpenPLXCameraCfg(
+        update_period=TIME_STEP * DECIMATION,
         anchor=SensorAnchorCfg(sensor_offset=FIXED_CAMERA_POSITION, sensor_rotation=FIXED_CAMERA_ROTATION),
-        show_in_viewer=False,
-        width=SICK_CAMERA_RESOLUTION[0],
-        height=SICK_CAMERA_RESOLUTION[1],
-        fovy=SICK_CAMERA_VERTICAL_FOV,
-        near=0.1,
-        far=600.0,
-        depth_camera=False,
+        hold_last_frame=True,
+        plx_cfg=OpenPLXWithSignalInterfaceCfg(
+            namespace="WaraCameras",
+            model_path=WARA_ASSETS_DIR / "cameras/SickCamera.openplx",
+            model_name="SickCamera",
+            signal_interface_name="signal_interface",
+        ),
+        output_names=("color_output",),
     )
 
-    wrist_mounted_camera = CameraSensorCfg(
+    wrist_mounted_camera = OpenPLXCameraCfg(
         anchor=SensorAnchorCfg(
             source_type="observer",
             source_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name("tool.gripper_house.wrist_camera_frame"),
             sensor_rotation=WRIST_CAMERA_ROTATION,
         ),
-        show_in_viewer=True,
-        width=D405_CAMERA_RESOLUTION[0],
-        height=D405_CAMERA_RESOLUTION[1],
-        fovy=D405_CAMERA_VERTICAL_FOV,
-        near=0.001,
-        far=600.0,
-        depth_camera=False,
+        hold_last_frame=True,
+        plx_cfg=OpenPLXWithSignalInterfaceCfg(
+            namespace="WaraCameras",
+            model_path=WARA_ASSETS_DIR / "cameras/D405Camera.openplx",
+            model_name="D405Camera",
+            signal_interface_name="signal_interface",
+        ),
+        output_names=("color_output",),
     )
 
     # ---- Visuals ----
@@ -525,10 +524,12 @@ class VisualObservationsCfg(ConfigBase):
         """Camera observations from both ee-mounted and stationary cameras."""
 
         wrist_camera = ObservationTermCfg(
-            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="wrist_mounted_camera")}
+            func=mdp.camera_rgb,
+            params={"camera_cfg": SceneEntityCfg(name="wrist_mounted_camera"), "output_name": "color_output"},
         )
         fixed_camera_above = ObservationTermCfg(
-            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="fixed_camera_above")}
+            func=mdp.camera_rgb,
+            params={"camera_cfg": SceneEntityCfg(name="fixed_camera_above"), "output_name": "color_output"},
         )
 
         def __post_init__(self):
@@ -766,8 +767,8 @@ class LiftCurriculumCfg(ConfigBase):
 
 @configclass
 class WaraBasicEnvCfg(ManagerBasedEnvCfg):
-    sim: SimulationCfg = SimulationCfg(dt=1 / 100, headless=False)
-    decimation: int = 2
+    sim: SimulationCfg = SimulationCfg(dt=TIME_STEP, headless=False)
+    decimation: int = DECIMATION
     commands: LiftCommandsCfg = LiftCommandsCfg()
     curriculums: LiftCurriculumCfg = LiftCurriculumCfg()
     scene: WaraChallengeSceneCfg = WaraChallengeSceneCfg()

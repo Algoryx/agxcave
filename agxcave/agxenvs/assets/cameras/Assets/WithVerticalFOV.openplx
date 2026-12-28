@@ -1,0 +1,9 @@
+# Trait to set the vertical field of view (FOV) of the camera.
+# Sets the focal length based on the sensor size and desired FOV.
+
+trait WithVerticalFOV:
+    # Vertical FOV in radians.
+    fov_vertical is Real
+
+    # For a rectilinear lens, FOV = 2 * atan(sensor_size / (2 * focal_length)).
+    logic.lens.focal_length: logic.sensor.height / (2.0 * Math.Functions.tan(fov_vertical / 2.0))
