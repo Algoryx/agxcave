@@ -30,18 +30,30 @@ def test_environment_map_is_disabled_by_default(monkeypatch):
     assert removed == [True]
 
 
+@pytest.mark.requires_gpu
 @pytest.mark.parametrize(
     "cfg", [SceneDecoratorCfg(), SceneDecoratorCfg(environment_map_intensity=0.36)], ids=["default", "custom"]
 )
 @pytest.mark.parametrize("previous_intensity", [0.23, 1.0])
-def test_scene_without_map_applies_its_own_intensity(sim_ctx, cfg, previous_intensity):
+def test_scene_without_map_applies_its_own_intensity(cfg, previous_intensity):
+    from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
+
     renderer = scene_decorator_module.agxRender
     with CleanupStack() as cleanup:
+        sim_ctx = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=[])
+        cleanup.callback(sim_ctx.close)
+
+        # AGX Render reports the updated sky intensity only after rendering a frame.
+        sim_ctx.render()
+        cleanup.callback(sim_ctx.render)
         cleanup.callback(renderer.setEnvironmentMapIntensity, renderer.getEnvironmentMapIntensity())
         renderer.setEnvironmentMapIntensity(previous_intensity)
+        sim_ctx.render()
+        assert renderer.getEnvironmentMapIntensity() == pytest.approx(previous_intensity)
+
         scene = InteractiveScene(InteractiveSceneCfg(scene_decorator=cfg), sim_ctx)
         cleanup.callback(scene.close)
-
+        sim_ctx.render()
         assert not renderer.getEnvironmentMap()
         assert renderer.getEnvironmentMapIntensity() == pytest.approx(cfg.environment_map_intensity)
 
