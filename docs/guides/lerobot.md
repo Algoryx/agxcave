@@ -70,18 +70,22 @@ for an example.
 
 ### RGB and depth images
 
-Set `concatenate_terms=False` on the `images` group to record each observation
-term as a separate feature. The collector interprets image observations of
-shape `(batch, channels, height, width)` according to their channel count.
+Set `concatenate_terms=False` on the `images` group. Each term has shape
+`(batch, channels, height, width)` and is recorded separately.
 
-- **Three channels** — RGB images, optionally stored as MP4 using `--use-videos`.
-- **One channel** — depth in meters, recorded as `float32` images in millimeters
-  even with `--use-videos`. The collector multiplies by 1000 and keeps fractional
-  millimeters. Converting back to meters can introduce small rounding differences.
+- **Three channels** — interpreted as RGB images, optionally stored as MP4 with `--use-videos`.
+- **One channel** — interpreted as depth images, must be in **meters**. The collector stores it in
+  millimeters as `float32` images, even with `--use-videos`.
 
-When using `camera_depth`, leave `max_depth` unset so the collector receives
-meters. Set `invalid_value=0.0` to replace missing measurements. Otherwise,
-NaN and infinity are recorded and can make normalization statistics unusable.
+The collector assumes meters without checking the camera's output unit.
+When using the `mdp.camera_depth()` observation function, leave `max_depth` unset to preserve the original depth values.
+Set `depth_unit: 1.0` in OpenPLX or convert to meters in your observation function.
+
+Pixels facing empty space can report very large finite distances that skew
+normalization statistics. In `mdp.camera_depth()`, setting `invalid_value`
+alone replaces only NaN and infinity. If you also set `valid_depth_range`
+in the camera's output units, the function replaces readings outside that
+range with `invalid_value`.
 
 ## Dataset Names and Paths
 

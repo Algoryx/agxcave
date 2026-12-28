@@ -27,12 +27,15 @@ ControlMode = Literal["human", "random", "policy"]
 
 
 class LeRobotCollector:
-    """
-    Minimal collector that:
-      - reads teleop actions from ManagerBasedEnv.action_manager
-      - builds frames from features
-      - appends to a LeRobotDataset
-    LeRobotDataset.add_frame() auto-adds frame_index/timestamp and pops "task".
+    """Collect demonstrations from an AGX Cave environment into a LeRobot dataset.
+
+    Concatenated observation groups are recorded as float32 vectors.
+    Non-concatenated image observations are interpreted by channel count:
+        - Three channels: RGB images.
+        - One channel: Depth in meters, recorded in millimeters.
+
+    The collector assumes depth observations are in meters without checking
+    the camera's configured output unit.
     """
 
     def __init__(
