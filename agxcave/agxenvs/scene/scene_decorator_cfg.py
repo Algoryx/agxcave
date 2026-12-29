@@ -52,7 +52,7 @@ class SceneDecoratorCfg(ConfigBase):
     """Optional environment image shown as the sky and used for ambient lighting; takes precedence over environment_map."""
     environment_map: str | None = None
     """Optional image for ambient lighting and reflections behind the solid background; None removes the environment map."""
-    environment_map_intensity: float = 0.75
+    environment_map_intensity: float = 0.984
     """Brightness multiplier for the skybox or environment map. Also applies to the default sky when both are absent."""
     sun_intensity: float = 4.0
     """Intensity of the renderer's default directional sun light."""

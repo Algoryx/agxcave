@@ -1,1 +1,2 @@
-  - Scenes without a skybox or environment map now use their configured `environment_map_intensity` (default `0.75`) regardless of which scene ran previously.
+  - Scenes without a skybox or environment map now use their own lighting intensity regardless of which scene ran previously.
+  - The default `environment_map_intensity` has changed from `0.75` to `0.984` to match agxRender. Tasks that use a skybox or environment map without setting an explicit intensity may appear brighter.
