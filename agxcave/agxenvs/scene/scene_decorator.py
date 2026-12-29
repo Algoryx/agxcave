@@ -66,7 +66,6 @@ class SceneDecorator:
                         raise RuntimeError(f"agxRender could not load environment map: {self.cfg.environment_map}")
                 agxRender.setBackgroundColor(agx.Vec4f(*self.cfg.background_colour))
 
-            # Removing the map leaves the previous intensity active on the procedural sky.
             agxRender.setEnvironmentMapIntensity(self.cfg.environment_map_intensity)
 
             # simple colors
